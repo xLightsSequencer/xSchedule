@@ -85,6 +85,7 @@ class xScheduleFrame : public xlFrame {
     void UpdateTree() const;
     void UpdateUpcoming();
     void RefreshTreeStates();
+    bool SaveSchedule();
     void GetActionSelection(PlayList*& playlist, PlayListStep*& step, Schedule*& schedule);
     void DeleteSelectedItem();
     void ValidateWindow();

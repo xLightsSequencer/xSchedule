@@ -302,31 +302,6 @@ ScheduleDialog::~ScheduleDialog()
 {
 	//(*Destroy(ScheduleDialog)
 	//*)
-    _schedule->SetName(TextCtrl_Name->GetValue().ToStdString());
-    _schedule->SetNthDay(SpinCtrl_NthDay->GetValue());
-    _schedule->SetNthDayOffset(SpinCtrl_NthDayOffset->GetValue());
-    _schedule->SetStartTime(TextCtrl_OnTime->GetValue().ToStdString());
-    _schedule->SetEndTime(TextCtrl_OffTime->GetValue().ToStdString());
-    _schedule->SetPriority(SpinCtrl_Priority->GetValue());
-    _schedule->SetLoops(SpinCtrl_MaxLoops->GetValue());
-    _schedule->SetStartDate(DatePickerCtrl_Start->GetValue());
-    _schedule->SetEndDate(DatePickerCtrl_End->GetValue());
-    _schedule->SetGracefullyInterrupt(CheckBox_GracefullyInterrupt->GetValue());
-    _schedule->SetEveryYear(CheckBox_EveryYear->GetValue());
-    _schedule->SetLoop(CheckBox_Loop->GetValue());
-    _schedule->SetRandom(CheckBox_Shuffle->GetValue());
-    _schedule->SetDOW(CheckBox_Mon->GetValue(),
-        CheckBox_Tue->GetValue(),
-        CheckBox_Wed->GetValue(),
-        CheckBox_Thu->GetValue(),
-        CheckBox_Fri->GetValue(),
-        CheckBox_Sat->GetValue(),
-        CheckBox_Sun->GetValue());
-    _schedule->SetEnabled(CheckBox_Enabled->GetValue());
-    _schedule->SetFireFrequency(Choice_FireFrequency->GetStringSelection());
-	_schedule->SetOnOffsetMins(SpinCtrl_OnOffsetMins->GetValue());
-	_schedule->SetOffOffsetMins(SpinCtrl_OffOffsetMins->GetValue());
-	_schedule->SetHardStop(CheckBox_HardStop->GetValue());
 }
 
 void ScheduleDialog::ValidateWindow()
@@ -422,6 +397,31 @@ void ScheduleDialog::OnTextCtrl_OffTimeText(wxCommandEvent& event)
 
 void ScheduleDialog::OnButton_OkClick(wxCommandEvent& event)
 {
+    _schedule->SetName(TextCtrl_Name->GetValue().ToStdString());
+    _schedule->SetNthDay(SpinCtrl_NthDay->GetValue());
+    _schedule->SetNthDayOffset(SpinCtrl_NthDayOffset->GetValue());
+    _schedule->SetStartTime(TextCtrl_OnTime->GetValue().ToStdString());
+    _schedule->SetEndTime(TextCtrl_OffTime->GetValue().ToStdString());
+    _schedule->SetPriority(SpinCtrl_Priority->GetValue());
+    _schedule->SetLoops(SpinCtrl_MaxLoops->GetValue());
+    _schedule->SetStartDate(DatePickerCtrl_Start->GetValue());
+    _schedule->SetEndDate(DatePickerCtrl_End->GetValue());
+    _schedule->SetGracefullyInterrupt(CheckBox_GracefullyInterrupt->GetValue());
+    _schedule->SetEveryYear(CheckBox_EveryYear->GetValue());
+    _schedule->SetLoop(CheckBox_Loop->GetValue());
+    _schedule->SetRandom(CheckBox_Shuffle->GetValue());
+    _schedule->SetDOW(CheckBox_Mon->GetValue(),
+        CheckBox_Tue->GetValue(),
+        CheckBox_Wed->GetValue(),
+        CheckBox_Thu->GetValue(),
+        CheckBox_Fri->GetValue(),
+        CheckBox_Sat->GetValue(),
+        CheckBox_Sun->GetValue());
+    _schedule->SetEnabled(CheckBox_Enabled->GetValue());
+    _schedule->SetFireFrequency(Choice_FireFrequency->GetStringSelection());
+    _schedule->SetOnOffsetMins(SpinCtrl_OnOffsetMins->GetValue());
+    _schedule->SetOffOffsetMins(SpinCtrl_OffOffsetMins->GetValue());
+    _schedule->SetHardStop(CheckBox_HardStop->GetValue());
     EndDialog(wxID_OK);
 }
 

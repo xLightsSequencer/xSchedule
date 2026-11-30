@@ -13,6 +13,7 @@
 #include <wx/xml/xml.h>
 #include <log.h>
 #include "City.h"
+#include "../xlights/src-core/utils/UtilFunctions.h"
 
 int __scheduleid = 0;
 std::string Schedule::__city = "Sydney";
@@ -248,7 +249,7 @@ Schedule::Schedule()
 
 std::string Schedule::GetJSON(const std::string& reference)
 {
-    std::string res = "{\"name\":\"" + _name +
+    std::string res = "{\"name\":\"" + JSONSafe(_name) +
         "\",\"id\":\"" + wxString::Format(wxT("%i"), _id).ToStdString() +
         "\",\"enabled\":\"" + std::string(_enabled ? "TRUE" : "FALSE") +
         "\",\"active\":\"" + std::string(CheckActive() ? "TRUE" : "FALSE") +
@@ -259,7 +260,7 @@ std::string Schedule::GetJSON(const std::string& reference)
  
     if (reference != "")
     {
-        res += "\",\"reference\":\"" + reference;
+        res += "\",\"reference\":\"" + JSONSafe(reference);
     }
 
     res += "\",\"scheduleend\":\"" + (CheckActive() ? GetNextEndTime() : "N/A") +
@@ -386,7 +387,6 @@ bool Schedule::CheckActive()
 
 bool Schedule::ShouldFire() const
 {
-    static 
     bool fire = true;
     wxDateTime start = GetStartTime();
     wxTimeSpan gap = wxDateTime::Now() - _lastFired;
@@ -489,6 +489,9 @@ void Schedule::DidFire()
 
 bool Schedule::IsOkNthDay(const wxDateTime& date)
 {
+    if (_nthDay < 1) {
+        return true; // every day; also guards against a bad value in the file
+    }
     return ((date.GetDayOfYear() % _nthDay) - _nthDayOffset == 0);
 }
 
@@ -651,10 +654,6 @@ bool Schedule::CheckActiveAt(const wxDateTime& now)
 
 wxDateTime Schedule::GetNextTriggerDateTime()
 {
-#ifdef LOGCALCNEXTTRIGGERTIME
-    static 
-#endif
-
     wxDateTime now = wxDateTime::Now();
     wxDateTime end = _endDate.GetDateOnly();
     wxDateTime start = _startDate.GetDateOnly();
@@ -743,6 +742,9 @@ wxDateTime Schedule::GetNextTriggerDateTime()
 std::string Schedule::GetNextNthDay(int nthDay, int nthDayOffset)
 {
     wxDateTime now = wxDateTime::Now();
+    if (nthDay < 1) {
+        return now.FormatISODate().ToStdString();
+    }
 
     for (int i = 0; i < 15; i++)
     {

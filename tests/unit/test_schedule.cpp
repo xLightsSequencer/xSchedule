@@ -249,3 +249,26 @@ TEST_CASE("Copying a schedule", "[schedule]") {
     CHECK(fresh.GetId() != s.GetId());
     CHECK(fresh.GetName() == "orig");
 }
+
+TEST_CASE("Nth day of zero means every day", "[schedule]") {
+    // a 0 in the file used to divide by zero
+    Schedule s;
+    s.SetNthDay(0);
+    CHECK(A::OkNthDay(s, D(3, 1, 2020)));
+    CHECK(A::OkNthDay(s, D(4, 1, 2020)));
+    CHECK(Schedule::GetNextNthDay(0, 0) != "Unknown");
+}
+
+TEST_CASE("Loaded schedule starts inactive", "[schedule]") {
+    auto n = Node({ { "Enabled", "TRUE" } });
+    Schedule s(n.get());
+    CHECK_FALSE(s.IsActive());
+}
+
+TEST_CASE("Schedule JSON escapes names", "[schedule]") {
+    Schedule s;
+    s.SetName("Say \"hi\" \\ bye");
+    std::string json = s.GetJSON("ref\"1");
+    CHECK(json.find("\"name\":\"Say \\\"hi\\\" \\\\ bye\"") != std::string::npos);
+    CHECK(json.find("\"reference\":\"ref\\\"1\"") != std::string::npos);
+}
