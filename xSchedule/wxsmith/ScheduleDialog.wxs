@@ -516,7 +516,7 @@
 			</object>
 			<object class="sizeritem">
 				<object class="wxCheckBox" name="ID_CHECKBOX12" variable="CheckBox_GracefullyInterrupt" member="yes">
-					<label>Gracefully interupt any lower priority playing schedule</label>
+					<label>Gracefully interrupt any lower priority playing schedule</label>
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
 				<border>5</border>
@@ -557,6 +557,7 @@
 				<object class="wxChoice" name="ID_CHOICE1" variable="Choice_FireFrequency" member="yes">
 					<content>
 						<item>Fire once</item>
+						<item>Fire every 90 minutes</item>
 						<item>Fire every hour</item>
 						<item>Fire every 30 minutes</item>
 						<item>Fire every 20 minutes</item>

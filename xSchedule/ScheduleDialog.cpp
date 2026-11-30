@@ -256,7 +256,7 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	FlexGridSizer6->Add(SpinCtrl_OffOffsetMins, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer1->Add(FlexGridSizer6, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_GracefullyInterrupt = new wxCheckBox(this, ID_CHECKBOX12, _("Gracefully interupt any lower priority playing schedule"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX12"));
+	CheckBox_GracefullyInterrupt = new wxCheckBox(this, ID_CHECKBOX12, _("Gracefully interrupt any lower priority playing schedule"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX12"));
 	CheckBox_GracefullyInterrupt->SetValue(false);
 	FlexGridSizer1->Add(CheckBox_GracefullyInterrupt, 1, wxALL|wxEXPAND, 5);
 	StaticText_OffAction = new wxStaticText(this, ID_STATICTEXT_OFFACTION, _("At off time:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_OFFACTION"));
@@ -375,7 +375,10 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
     CheckBox_Enabled->SetValue(schedule->GetEnabled());
     SpinCtrl_NthDay->SetValue(schedule->GetNthDay());
     SpinCtrl_NthDayOffset->SetValue(schedule->GetNthDayOffset());
-    Choice_FireFrequency->SetStringSelection(schedule->GetFireFrequency());
+    if (!Choice_FireFrequency->SetStringSelection(schedule->GetFireFrequency())) {
+        // eg "Fire every 2 minutes", only offered in debug builds: keep it rather than saving it back as "Fire once"
+        Choice_FireFrequency->SetSelection(Choice_FireFrequency->Append(schedule->GetFireFrequency()));
+    }
 	SpinCtrl_OnOffsetMins->SetValue(schedule->GetOnOffsetMins());
 	SpinCtrl_OffOffsetMins->SetValue(schedule->GetOffOffsetMins());
     // a hard stop wins if an edited file has both
