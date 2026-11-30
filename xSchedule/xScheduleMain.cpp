@@ -32,6 +32,7 @@
 
 #include "xScheduleMain.h"
 #include "xScheduleConfig.h"
+#include "xScheduleApp.h"
 #include "PlayList/PlayList.h"
 #include "MyTreeItemData.h"
 #include "ScheduleManager.h"
@@ -993,13 +994,6 @@ void xScheduleFrame::LoadSchedule()
         wxLog::SetActiveTarget(new wxLogStderr());
 	}
 
-    // Re-apply spdlog levels from special.options now that show dir is known
-    spdlog::default_logger()->set_level(spdlog::level::from_str(SpecialOptions::GetOption("xschedule_logger", "info")));
-    auto curl_log = spdlog::get("curl");
-    if (curl_log) curl_log->set_level(spdlog::level::from_str(SpecialOptions::GetOption("curl_logger", "info")));
-    auto frame_log = spdlog::get("frame");
-    if (frame_log) frame_log->set_level(spdlog::level::from_str(SpecialOptions::GetOption("frame_logger", "info")));
-
     spdlog::debug("Loading schedule.");
 
     if (_pinger != nullptr)
@@ -1026,6 +1020,8 @@ void xScheduleFrame::LoadSchedule()
 
     spdlog::debug("LoadSchedule: constructing new ScheduleManager for '{}'.", _showDir);
     __schedule = new ScheduleManager(this, _showDir);
+    // the show's log level, now that its options and special.options are known
+    ApplyLogLevel(__schedule->GetOptions()->GetLogLevel());
     spdlog::debug("LoadSchedule: new ScheduleManager constructed.");
 
     _pinger = new Pinger(__schedule->GetListenerManager(), __schedule->GetOutputManager());
@@ -2153,6 +2149,7 @@ void xScheduleFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
         StaticText_IP->SetLabel("    " + __schedule->GetOurIP() + ":" + wxString::Format("%d", __schedule->GetOptions()->GetWebServerPort()) + "   ");
 
         VideoReader::SetHardwareAcceleratedVideo(__schedule->GetOptions()->IsHardwareAcceleratedVideo());
+        ApplyLogLevel(__schedule->GetOptions()->GetLogLevel());
 
         __schedule->OptionsChanged();
 

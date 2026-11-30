@@ -77,6 +77,7 @@ class OptionsDialog: public wxDialog
 		wxChoice* Choice_Holidays;
 		wxChoice* Choice_InputAudioDevice;
 		wxChoice* Choice_Location;
+		wxChoice* Choice_LogLevel;
 		wxChoice* Choice_OnCrash;
 		wxChoice* Choice_SMPTEDevice;
 		wxChoice* Choice_SMPTEFrameRate;
@@ -98,6 +99,7 @@ class OptionsDialog: public wxDialog
 		wxStaticText* StaticText8;
 		wxStaticText* StaticText9;
 		wxStaticText* StaticText_Holidays;
+		wxStaticText* StaticText_LogLevel;
 		wxStaticText* StaticText_SectionAudio;
 		wxStaticText* StaticText_SectionGeneral;
 		wxStaticText* StaticText_SectionWeb;
@@ -126,6 +128,8 @@ class OptionsDialog: public wxDialog
 		static const long ID_CHECKBOX16;
 		static const long ID_CHECKBOX17;
 		static const long ID_CHECKBOX18;
+		static const long ID_STATICTEXT_LOGLEVEL;
+		static const long ID_CHOICE_LOGLEVEL;
 		static const long ID_STATICTEXT2;
 		static const long ID_LISTVIEW1;
 		static const long ID_BUTTON5;

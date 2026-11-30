@@ -12,6 +12,8 @@
 
 #include "../xlights/common/xlBaseApp.h"
 
+#include <string>
+
 
 class wxSingleInstanceChecker;
 class xScheduleFrame;
@@ -30,3 +32,7 @@ class xScheduleApp : public xlBaseApp
 };
 
 DECLARE_APP(xScheduleApp)
+
+// Sets the level of every logger from the Options "Log file" setting ("Normal", "Errors" or "Off"). A level
+// given in special.options for a logger (xschedule_logger, curl_logger, frame_logger, job_logger) wins.
+void ApplyLogLevel(const std::string& setting);

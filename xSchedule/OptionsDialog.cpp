@@ -51,6 +51,8 @@ const long OptionsDialog::ID_CHECKBOX15 = wxNewId();
 const long OptionsDialog::ID_CHECKBOX16 = wxNewId();
 const long OptionsDialog::ID_CHECKBOX17 = wxNewId();
 const long OptionsDialog::ID_CHECKBOX18 = wxNewId();
+const long OptionsDialog::ID_STATICTEXT_LOGLEVEL = wxNewId();
+const long OptionsDialog::ID_CHOICE_LOGLEVEL = wxNewId();
 const long OptionsDialog::ID_STATICTEXT2 = wxNewId();
 const long OptionsDialog::ID_LISTVIEW1 = wxNewId();
 const long OptionsDialog::ID_BUTTON5 = wxNewId();
@@ -107,6 +109,7 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
 
     //(*Initialize(OptionsDialog)
     wxBoxSizer* BoxSizer1;
+    wxBoxSizer* BoxSizer2;
     wxFlexGridSizer* FlexGridSizer1;
     wxFlexGridSizer* FlexGridSizer2;
     wxFlexGridSizer* FlexGridSizer3;
@@ -172,6 +175,16 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
     CheckBoxSuppressDarkMode->SetValue(false);
     FlexGridSizer7->Add(CheckBoxSuppressDarkMode, 1, wxALL | wxEXPAND, 5);
     FlexGridSizer1->Add(FlexGridSizer7, 1, wxALL | wxEXPAND, 5);
+    BoxSizer2 = new wxBoxSizer(wxHORIZONTAL);
+    StaticText_LogLevel = new wxStaticText(this, ID_STATICTEXT_LOGLEVEL, _("Log file:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_LOGLEVEL"));
+    BoxSizer2->Add(StaticText_LogLevel, 0, wxALL | wxALIGN_CENTER_VERTICAL, 5);
+    Choice_LogLevel = new wxChoice(this, ID_CHOICE_LOGLEVEL, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_LOGLEVEL"));
+    Choice_LogLevel->SetSelection(Choice_LogLevel->Append(_("Normal")));
+    Choice_LogLevel->Append(_("Errors and warnings only"));
+    Choice_LogLevel->Append(_("Off"));
+    Choice_LogLevel->SetToolTip(_("What xSchedule writes to xschedule_spdlog.log. Without a log, problems are much harder to track down. A level set in special.options takes precedence."));
+    BoxSizer2->Add(Choice_LogLevel, 0, wxALL | wxALIGN_CENTER_VERTICAL, 5);
+    FlexGridSizer1->Add(BoxSizer2, 1, wxLEFT | wxRIGHT | wxEXPAND, 5);
     FlexGridSizer5 = new wxFlexGridSizer(0, 3, 0, 0);
     FlexGridSizer5->AddGrowableCol(1);
     FlexGridSizer5->AddGrowableRow(0);
@@ -340,6 +353,7 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
     ListView_Buttons->AppendColumn("Web Color");
 
     Choice_OnCrash->SetStringSelection(options->GetCrashBehaviour());
+    Choice_LogLevel->SetSelection(options->GetLogLevel() == "Errors" ? 1 : options->GetLogLevel() == "Off" ? 2 : 0);
     CheckBox_SendOffWhenNotRunning->SetValue(options->IsSendOffWhenNotRunning());
     CheckBox_MultithreadedTransmission->SetValue(options->IsParallelTransmission());
     Choice_ARTNetTimeCodeFormat->SetSelection(static_cast<int>(options->GetARTNetTimeCodeFormat()));
@@ -488,6 +502,7 @@ void OptionsDialog::OnButton_OkClick(wxCommandEvent& event) {
         _options->SetHolidayCountry(data == nullptr ? std::string() : data->GetData().ToStdString());
     }
     _options->SetCrashBehaviour(Choice_OnCrash->GetStringSelection().ToStdString());
+    _options->SetLogLevel(Choice_LogLevel->GetSelection() == 1 ? "Errors" : Choice_LogLevel->GetSelection() == 2 ? "Off" : "Normal");
     _options->SetRemoteAllOff(CheckBox_RemoteAllOff->GetValue());
     _options->SetKeepScreenOn(CheckBox_KeepScreenOn->GetValue());
     _options->SetMinimiseUIUpdates(CheckBox_MinimiseUI->GetValue());

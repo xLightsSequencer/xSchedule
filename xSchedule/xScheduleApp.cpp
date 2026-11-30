@@ -207,6 +207,23 @@ void DumpConfig()
 #endif
 }
 
+void ApplyLogLevel(const std::string& setting)
+{
+    std::string level = "info";
+    if (setting == "Errors") {
+        level = "warn";
+    } else if (setting == "Off") {
+        level = "off";
+    }
+
+    // collected first: apply_all holds the registry lock, and reading special.options can log
+    std::vector<std::shared_ptr<spdlog::logger>> loggers;
+    spdlog::apply_all([&loggers](std::shared_ptr<spdlog::logger> l) { loggers.push_back(l); });
+    for (const auto& l : loggers) {
+        l->set_level(spdlog::level::from_str(SpecialOptions::GetOption(l->name() + "_logger", level)));
+    }
+}
+
 void InitialiseLogging(bool fromMain)
 {
     static bool loggingInitialised = false;
@@ -216,14 +233,13 @@ void InitialiseLogging(bool fromMain)
 
         // wxStandardPaths::Get().Get()
 
-        auto rotating_file_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(logFilePath, 1024 * 1024 * 10, 10);
+        // the current file plus 3 old ones, 10 MB each
+        auto rotating_file_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(logFilePath, 1024 * 1024 * 10, 3);
 
         auto file_logger = std::make_shared<spdlog::logger>("xschedule", rotating_file_sink);
         auto curl_logger = std::make_shared<spdlog::logger>("curl", rotating_file_sink);
         auto frame_logger = std::make_shared<spdlog::logger>("frame", rotating_file_sink);
         auto job_logger = std::make_shared<spdlog::logger>("job", rotating_file_sink);
-        curl_logger->set_level(spdlog::level::from_str(SpecialOptions::GetOption("curl_logger", "info")));
-        frame_logger->set_level(spdlog::level::from_str(SpecialOptions::GetOption("frame_logger", "info")));
         spdlog::register_logger(curl_logger);
         spdlog::register_logger(frame_logger);
         spdlog::register_logger(job_logger);
@@ -233,6 +249,7 @@ void InitialiseLogging(bool fromMain)
         spdlog::set_default_logger(file_logger);
         spdlog::set_pattern("%Y-%m-%d %H:%M:%S.%e [%l] %v");
         spdlog::flush_on(spdlog::level::info);
+        ApplyLogLevel("Normal"); // the show's setting is applied once it is loaded
 
         // wxOperatingSystemId os = wxGetOsVersion();
         // std::string osStr = DecodeOS(os);

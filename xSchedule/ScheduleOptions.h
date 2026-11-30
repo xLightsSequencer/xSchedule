@@ -312,6 +312,7 @@ class ScheduleOptions {
     std::string _defaultPage = "index.html";
     bool _allowUnauth = false;
     std::string _crashBehaviour;
+    std::string _logLevel = "Normal"; // Normal, Errors or Off
     int _passwordTimeout = 0;
     std::vector<UserButton*> _buttons;
     std::list<MatrixMapper*> _matrices;
@@ -590,6 +591,15 @@ public:
     void SetCrashBehaviour(std::string crashBehaviour) {
         if (crashBehaviour != _crashBehaviour) {
             _crashBehaviour = crashBehaviour;
+            _changeCount++;
+        }
+    }
+    std::string GetLogLevel() const {
+        return _logLevel;
+    }
+    void SetLogLevel(const std::string& logLevel) {
+        if (logLevel != _logLevel) {
+            _logLevel = logLevel;
             _changeCount++;
         }
     }
