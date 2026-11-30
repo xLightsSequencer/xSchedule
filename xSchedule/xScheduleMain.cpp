@@ -1388,8 +1388,10 @@ bool xScheduleFrame::CheckForUpdate(bool showMessageBoxes)
         config->Read("xsSkipVersion", &skipver);
     }
 
-#ifdef LINUX
-    const std::string ASSET_EXT = "AppImage";
+#if defined(LINUX) && defined(__aarch64__)
+    const std::string ASSET_EXT = "-aarch64.AppImage";
+#elif defined(LINUX)
+    const std::string ASSET_EXT = "-x86_64.AppImage";
 #else
     const std::string ASSET_EXT = "exe";
 #endif
