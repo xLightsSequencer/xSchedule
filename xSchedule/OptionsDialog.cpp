@@ -462,13 +462,13 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
 
     LoadButtons();
 
-    SetSize(800, 700);
+    SetSize(FromDIP(wxSize(800, 700)));
     Layout();
 
-    int namew = 150;
-    int hotkeyw = 70;
+    int namew = FromDIP(150);
+    int hotkeyw = FromDIP(70);
     int w, h;
-    int colorw = 150;
+    int colorw = FromDIP(150);
     ListView_Buttons->GetSize(&w, &h);
     ListView_Buttons->SetColumnWidth(0, namew);
     ListView_Buttons->SetColumnWidth(1, (w - colorw - namew - hotkeyw - 1) / 2);

@@ -14,7 +14,6 @@
 			<object class="sizeritem">
 				<object class="wxSplitterWindow" name="ID_SPLITTERWINDOW1" variable="SplitterWindow1" member="yes">
 					<orientation>vertical</orientation>
-					<minsize>10,10</minsize>
 					<object class="wxPanel" name="ID_PANEL1" variable="Panel1" member="yes">
 						<object class="wxFlexGridSizer" variable="FlexGridSizer3" member="no">
 							<cols>1</cols>
@@ -31,7 +30,7 @@
 										<item2>TreeCtrl_PlayList</item2>
 										<item2>&lt;none&gt;</item2>
 									</items_text>
-									<minsize>300,300</minsize>
+									<minsize>170,150d</minsize>
 									<handler function="OnTreeCtrl_PlayListBeginDrag" entry="EVT_TREE_BEGIN_DRAG" />
 									<handler function="OnTreeCtrl_PlayListEndDrag" entry="EVT_TREE_END_DRAG" />
 									<handler function="OnTreeCtrl_PlayListSelectionChanged" entry="EVT_TREE_SEL_CHANGED" />

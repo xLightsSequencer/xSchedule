@@ -32,6 +32,7 @@
 
 #include "xScheduleMain.h"
 #include "xScheduleConfig.h"
+#include "WindowGeometry.h"
 #include "xScheduleApp.h"
 #include "PlayList/PlayList.h"
 #include "MyTreeItemData.h"
@@ -478,7 +479,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     SearchCtrl_TreeFilter->ShowCancelButton(true);
     FlexGridSizer7->Add(SearchCtrl_TreeFilter, 0, wxLEFT|wxRIGHT|wxTOP|wxEXPAND, 5);
     TreeCtrl_PlayListsSchedules = new wxTreeCtrl(Panel6, ID_TREECTRL1, wxDefaultPosition, wxDefaultSize, wxTR_DEFAULT_STYLE, wxDefaultValidator, _T("ID_TREECTRL1"));
-    TreeCtrl_PlayListsSchedules->SetMinSize(wxSize(300,300));
+    TreeCtrl_PlayListsSchedules->SetMinSize(wxDLG_UNIT(Panel6,wxSize(170,150)));
     FlexGridSizer7->Add(TreeCtrl_PlayListsSchedules, 1, wxALL|wxEXPAND|wxFIXED_MINSIZE, 5);
     BoxSizer1 = new wxBoxSizer(wxHORIZONTAL);
     Button_Add = new wxButton(Panel6, ID_BUTTON1, _("Add"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
@@ -509,7 +510,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     FlexGridSizer3->AddGrowableRow(0);
     Notebook_Running = new wxNotebook(Panel5, ID_NOTEBOOK1, wxDefaultPosition, wxDefaultSize, 0, _T("ID_NOTEBOOK1"));
     ListView_Running = new wxListView(Notebook_Running, ID_LISTVIEW1, wxDefaultPosition, wxDefaultSize, wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_NO_SORT_HEADER, wxDefaultValidator, _T("ID_LISTVIEW1"));
-    ListView_Running->SetMinSize(wxSize(300,300));
+    ListView_Running->SetMinSize(wxDLG_UNIT(Notebook_Running,wxSize(170,150)));
     ListView_Upcoming = new wxListView(Notebook_Running, ID_LISTVIEW3, wxDefaultPosition, wxDefaultSize, wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_NO_SORT_HEADER, wxDefaultValidator, _T("ID_LISTVIEW3"));
     Notebook_Running->AddPage(ListView_Running, _("Running playlist"), true);
     Notebook_Running->AddPage(ListView_Upcoming, _("Upcoming"), false);
@@ -785,34 +786,18 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     icons.AddIcon(wxIcon(xlights_xpm));
     SetIcons(icons);
 
-    int x, y, w, h;
-    wxConfigBase* config = wxConfigBase::Get();
-    x = config->ReadLong(_("xsWindowPosX"), 50);
-    y = config->ReadLong(_("xsWindowPosY"), 50);
-    w = config->ReadLong(_("xsWindowPosW"), 800);
-    h = config->ReadLong(_("xsWindowPosH"), 600);
-
-    // limit weirdness
-    if (x < -100) x = 0;
-    if (x > 2000) x = 400;
-    if (y < -100) y = 0;
-    if (y > 2000) y = 400;
-
-    SetPosition(wxPoint(x, y));
-    SetSize(w, h);
-    SplitterWindow1->SetSashPosition(config->ReadLong("xsSashPositionV", 500));
+    // sizes are saved in DIPs (older versions saved physical pixels under the legacy keys)
+    LoadWindowGeometry(this, "xsMainWindow", "xsWindowPos", wxSize(800, 600));
+    if (!LoadSashPosition(SplitterWindow1, "xsSashPositionVDIP", "xsSashPositionV")) {
+        SplitterWindow1->SetSashPosition(FromDIP(500));
+    }
     // The controller (ping) list keeps its height: the splitter's gravity gives all size changes to the
     // tree above it, and a negative sash position is measured from the bottom, so the saved height is
     // restored once the window has its final size.
-    long controllerPaneHeight = config->ReadLong("xsControllerPaneHeight", 0);
-    if (controllerPaneHeight > 0) {
-        SplitterWindow2->SetSashPosition(-controllerPaneHeight);
-    } else {
-        SplitterWindow2->SetSashPosition(config->ReadLong("xsSashPositionH", 150));
+    if (!LoadSashPosition(SplitterWindow2, "xsControllerPaneHeightDIP", "xsControllerPaneHeight", true) &&
+        !LoadSashPosition(SplitterWindow2, "", "xsSashPositionH")) {
+        SplitterWindow2->SetSashPosition(FromDIP(150));
     }
-    EnsureWindowHeaderIsOnScreen(this);
-
-    spdlog::debug("xSchedule UI {},{} {}x{}.", x, y, w, h);
 
     ListView_Running->AppendColumn("Step");
     ListView_Running->AppendColumn("Offset", wxLIST_FORMAT_RIGHT);
@@ -1161,22 +1146,12 @@ xScheduleFrame::~xScheduleFrame()
         _pinger = nullptr;
     }
 
-    int x, y;
-    GetPosition(&x, &y);
-
-    int w, h;
-    GetSize(&w, &h);
-
     wxConfigBase* config = wxConfigBase::Get();
     if (config != nullptr)
     {
-        config->Write(_("xsWindowPosX"), x);
-        config->Write(_("xsWindowPosY"), y);
-        config->Write(_("xsWindowPosW"), w);
-        config->Write(_("xsWindowPosH"), h);
-        config->Write("xsSashPositionV", SplitterWindow1->GetSashPosition());
-        config->Write("xsSashPositionH", SplitterWindow2->GetSashPosition());
-        config->Write("xsControllerPaneHeight", SplitterWindow2->GetSize().y - SplitterWindow2->GetSashPosition());
+        SaveWindowGeometry(this, "xsMainWindow");
+        SaveSashPosition(SplitterWindow1, "xsSashPositionVDIP");
+        SaveSashPosition(SplitterWindow2, "xsControllerPaneHeightDIP", true);
         config->Flush();
     }
 
@@ -4332,16 +4307,14 @@ void xScheduleFrame::OnMenuItem_SMPTESelected(wxCommandEvent& event)
 void xScheduleFrame::OnMenuItem_ResetWindowLocationsSelected(wxCommandEvent& event)
 {
     wxConfigBase* config = wxConfigBase::Get();
-    config->DeleteEntry(_("xsPLWindowPosX"));
-    config->DeleteEntry(_("xsPLWindowPosY"));
-    config->DeleteEntry(_("xsPLWindowPosW"));
-    config->DeleteEntry(_("xsPLWindowPosH"));
-    config->DeleteEntry(_("xsWindowPosX"));
-    config->DeleteEntry(_("xsWindowPosY"));
-    config->DeleteEntry(_("xsWindowPosW"));
-    config->DeleteEntry(_("xsWindowPosH"));
+    DeleteWindowGeometry("xsPlayListWindow", "xsPLWindowPos");
+    DeleteWindowGeometry("xsMainWindow", "xsWindowPos");
+    DeleteWindowGeometry("xsEventsWindow");
+    DeleteWindowGeometry("xsVirtualMatricesWindow");
     config->DeleteEntry("xsSashPositionH");
     config->DeleteEntry("xsControllerPaneHeight");
+    config->DeleteEntry("xsControllerPaneHeightDIP");
     config->DeleteEntry("xsSashPositionV");
+    config->DeleteEntry("xsSashPositionVDIP");
 }
 

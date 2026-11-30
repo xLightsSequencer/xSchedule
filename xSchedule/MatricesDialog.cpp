@@ -89,7 +89,7 @@ MatricesDialog::MatricesDialog(wxWindow* parent, OutputManager* outputManager, s
     ListView1->InsertColumn(5, "Start Location");
     ListView1->InsertColumn(6, "Start Channel");
 
-    SetSize(800, 400);
+    SetSize(FromDIP(wxSize(800, 400)));
 
     PopulateList();
 

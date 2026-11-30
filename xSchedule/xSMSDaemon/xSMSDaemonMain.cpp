@@ -28,6 +28,7 @@
 #include <wx/url.h>
 
 #include "../xScheduleVersion.h"
+#include "../WindowGeometry.h"
 #include "xSMSDaemonMain.h"
 
 #include "../../xlights/include/xLights.xpm"
@@ -207,22 +208,8 @@ xSMSDaemonFrame::xSMSDaemonFrame(wxWindow* parent, const std::string& showDir, c
     icons.AddIcon(wxIcon(xlights_xpm));
     SetIcons(icons);
 
-    wxConfigBase* config = wxConfigBase::Get();
-    int x = config->ReadLong(_("xsmsWindowPosX"), 50);
-    int y = config->ReadLong(_("xsmsWindowPosY"), 50);
-    int w = config->ReadLong(_("xsmsWindowPosW"), 800);
-    int h = config->ReadLong(_("xsmsWindowPosH"), 600);
-
-    // limit weirdness
-    if (x < -100) x = 0;
-    if (x > 2000) x = 400;
-    if (y < -100) y = 0;
-    if (y > 2000) y = 400;
-
-    SetPosition(wxPoint(x, y));
-    SetSize(w, h);
-
-    spdlog::debug("xSMSDaemon UI {},{} {}x{}.", x, y, w, h);
+    // sizes are saved in DIPs (older versions saved physical pixels under the legacy keys)
+    LoadWindowGeometry(this, "xsmsWindow", "xsmsWindowPos", wxSize(800, 600));
 
     spdlog::debug("Loading show folder.");
     if (_showDir == "")
@@ -247,18 +234,8 @@ xSMSDaemonFrame::~xSMSDaemonFrame()
 
     Stop();
 
-    int x, y;
-    GetPosition(&x, &y);
-
-    int w, h;
-    GetSize(&w, &h);
-
-    wxConfigBase* config = wxConfigBase::Get();
-    config->Write(_("xsmsWindowPosX"), x);
-    config->Write(_("xsmsWindowPosY"), y);
-    config->Write(_("xsmsWindowPosW"), w);
-    config->Write(_("xsmsWindowPosH"), h);
-    config->Flush();
+    SaveWindowGeometry(this, "xsmsWindow");
+    wxConfigBase::Get()->Flush();
 
     //(*Destroy(xSMSDaemonFrame)
     //*)

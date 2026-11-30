@@ -96,7 +96,7 @@ ButtonDetailsDialog::ButtonDetailsDialog(wxWindow* parent, CommandManager* comma
 
     int x, y;
     GetSize(&x, &y);
-    SetSize(400, y);
+    SetSize(FromDIP(400), y);
 
     auto commands = _commandManager->GetCommands();
     for (auto it = commands.begin(); it != commands.end(); ++it) {

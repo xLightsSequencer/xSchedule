@@ -13,6 +13,7 @@
 #include "PlayListStep.h"
 #include "PlayListItem.h"
 #include "../MyTreeItemData.h"
+#include "../WindowGeometry.h"
 #include "PlayListPanel.h"
 #include "PlayListStepPanel.h"
 #include "PlayListItemVideo.h"
@@ -142,14 +143,13 @@ PlayListDialog::PlayListDialog(wxWindow* parent, OutputManager* outputManager, P
 	FlexGridSizer1->AddGrowableCol(0);
 	FlexGridSizer1->AddGrowableRow(0);
 	SplitterWindow1 = new wxSplitterWindow(this, ID_SPLITTERWINDOW1, wxDefaultPosition, wxDefaultSize, wxSP_3D, _T("ID_SPLITTERWINDOW1"));
-	SplitterWindow1->SetMinSize(wxSize(10,10));
 	SplitterWindow1->SetSashGravity(0.5);
 	Panel1 = new wxPanel(SplitterWindow1, ID_PANEL1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("ID_PANEL1"));
 	FlexGridSizer3 = new wxFlexGridSizer(0, 1, 0, 0);
 	FlexGridSizer3->AddGrowableCol(0);
 	FlexGridSizer3->AddGrowableRow(0);
 	TreeCtrl_PlayList = new wxTreeCtrl(Panel1, ID_TREECTRL1, wxDefaultPosition, wxDefaultSize, wxTR_DEFAULT_STYLE, wxDefaultValidator, _T("ID_TREECTRL1"));
-	TreeCtrl_PlayList->SetMinSize(wxSize(300,300));
+	TreeCtrl_PlayList->SetMinSize(wxDLG_UNIT(Panel1,wxSize(170,150)));
 	FlexGridSizer3->Add(TreeCtrl_PlayList, 1, wxALL|wxEXPAND, 5);
 	StaticText2 = new wxStaticText(Panel1, ID_STATICTEXT2, _("Use Add Item... or right click on the tree to add steps and advanced items."), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT2"));
 	FlexGridSizer3->Add(StaticText2, 1, wxALL|wxEXPAND, 5);
@@ -210,15 +210,7 @@ PlayListDialog::PlayListDialog(wxWindow* parent, OutputManager* outputManager, P
 	Connect(ID_NOTEBOOK1,wxEVT_COMMAND_NOTEBOOK_PAGE_CHANGED,(wxObjectEventFunction)&PlayListDialog::OnNotebook1PageChanged);
 	//*)
 
-    int x, y, w, h;
-    wxConfigBase* config = wxConfigBase::Get();
-    x = config->ReadLong(_("xsPLWindowPosX"), 50);
-    y = config->ReadLong(_("xsPLWindowPosY"), 50);
-    w = config->ReadLong(_("xsPLWindowPosW"), 800);
-    h = config->ReadLong(_("xsPLWindowPosH"), 600);
-    SetPosition(wxPoint(x, y));
-    SetSize(w, h);
-    EnsureWindowHeaderIsOnScreen(this);
+    LoadWindowGeometry(this, "xsPlayListWindow", "xsPLWindowPos", wxSize(800, 600));
 
     // save the current state in case the user cancels
     _savedState = new PlayList(*playlist);
@@ -241,18 +233,8 @@ PlayListDialog::~PlayListDialog()
 	//(*Destroy(PlayListDialog)
 	//*)
 
-    int x, y;
-    GetPosition(&x, &y);
-
-    int w, h;
-    GetSize(&w, &h);
-
-    wxConfigBase* config = wxConfigBase::Get();
-    config->Write(_("xsPLWindowPosX"), x);
-    config->Write(_("xsPLWindowPosY"), y);
-    config->Write(_("xsPLWindowPosW"), w);
-    config->Write(_("xsPLWindowPosH"), h);
-    config->Flush();
+    SaveWindowGeometry(this, "xsPlayListWindow");
+    wxConfigBase::Get()->Flush();
 
     // manually remove the notebook page to force updating now rather than during deletion
     SwapPage(nullptr);

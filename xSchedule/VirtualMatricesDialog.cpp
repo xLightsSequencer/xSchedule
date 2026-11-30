@@ -12,6 +12,7 @@
 #include "ScheduleOptions.h"
 #include "VirtualMatrix.h"
 #include "VirtualMatrixDialog.h"
+#include "WindowGeometry.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 
 //(*InternalHeaders(VirtualMatricesDialog)
@@ -95,7 +96,7 @@ VirtualMatricesDialog::VirtualMatricesDialog(wxWindow* parent, OutputManager* ou
     ListView1->InsertColumn(9, "Matrix Multiplier");
     ListView1->InsertColumn(10, "Pixel");
 
-    SetSize(1000, 400);
+    LoadWindowGeometry(this, "xsVirtualMatricesWindow", "", wxSize(1000, 400));
 
     PopulateList();
 
@@ -105,6 +106,8 @@ VirtualMatricesDialog::VirtualMatricesDialog(wxWindow* parent, OutputManager* ou
 VirtualMatricesDialog::~VirtualMatricesDialog() {
     //(*Destroy(VirtualMatricesDialog)
     //*)
+
+    SaveWindowGeometry(this, "xsVirtualMatricesWindow");
 }
 
 void VirtualMatricesDialog::OnListView1ItemSelect(wxListEvent& event) {

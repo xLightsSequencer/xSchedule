@@ -213,6 +213,7 @@
     <ClCompile Include="..\..\xlights\src-core\utils\xlCrashCapture.cpp" />
     <ClCompile Include="..\..\xlights\src-core\utils\xlExceptionDescribe.cpp" />
     <ClCompile Include="..\xScheduleConfig.cpp" />
+    <ClCompile Include="..\WindowGeometry.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\xlights\common\xlBaseApp.h" />
@@ -245,6 +246,7 @@
     <ClInclude Include="..\..\xlights\src-core\utils\xlCrashCapture.h" />
     <ClInclude Include="..\..\xlights\src-core\utils\xlExceptionDescribe.h" />
     <ClInclude Include="..\xScheduleConfig.h" />
+    <ClInclude Include="..\WindowGeometry.h" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="API Documentation.txt" />

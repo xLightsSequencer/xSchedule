@@ -189,7 +189,7 @@
 														<item2>TreeCtrl_PlayListsSchedules</item2>
 														<item2>&lt;none&gt;</item2>
 													</items_text>
-													<minsize>300,300</minsize>
+													<minsize>170,150d</minsize>
 													<handler function="OnTreeCtrl_PlayListsSchedulesItemActivated" entry="EVT_TREE_ITEM_ACTIVATED" />
 													<handler function="OnTreeCtrl_PlayListsSchedulesSelectionChanged" entry="EVT_TREE_SEL_CHANGED" />
 													<handler function="OnTreeCtrl_PlayListsSchedulesKeyDown" entry="EVT_TREE_KEY_DOWN" />
@@ -286,7 +286,7 @@
 								<object class="wxNotebook" name="ID_NOTEBOOK1" variable="Notebook_Running" member="yes">
 									<object class="notebookpage">
 										<object class="wxListView" name="ID_LISTVIEW1" variable="ListView_Running" member="yes">
-											<minsize>300,300</minsize>
+											<minsize>170,150d</minsize>
 											<style>wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_NO_SORT_HEADER</style>
 											<handler function="OnListView_RunningItemActivated" entry="EVT_LIST_ITEM_ACTIVATED" />
 										</object>

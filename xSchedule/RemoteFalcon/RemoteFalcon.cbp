@@ -140,6 +140,8 @@
 		<Unit filename="../../xlights/src-core/xLightsVersion.h" />
 		<Unit filename="../xScheduleConfig.cpp" />
 		<Unit filename="../xScheduleConfig.h" />
+		<Unit filename="../WindowGeometry.cpp" />
+		<Unit filename="../WindowGeometry.h" />
 		<Unit filename="Bandwidth.h" />
 		<Unit filename="RemoteFalconApp.cpp" />
 		<Unit filename="RemoteFalconApp.h" />

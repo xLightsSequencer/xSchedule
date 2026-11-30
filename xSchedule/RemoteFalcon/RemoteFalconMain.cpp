@@ -28,6 +28,7 @@
 #include <wx/url.h>
 
 #include "../xScheduleVersion.h"
+#include "../WindowGeometry.h"
 #include "RemoteFalconMain.h"
 #include "RemoteFalconSettingsDialog.h"
 #include "RemoteFalconOptions.h"
@@ -278,22 +279,8 @@ RemoteFalconFrame::RemoteFalconFrame(wxWindow* parent, const std::string& showDi
     icons.AddIcon(wxIcon(xlights_xpm));
     SetIcons(icons);
 
-    wxConfigBase* config = wxConfigBase::Get();
-    int x = config->ReadLong(_("RemoteFalconWindowPosX"), 50);
-    int y = config->ReadLong(_("RemoteFalconWindowPosY"), 50);
-    int w = config->ReadLong(_("RemoteFalconWindowPosW"), 800);
-    int h = config->ReadLong(_("RemoteFalconWindowPosH"), 600);
-
-    // limit weirdness
-    if (x < -100) x = 0;
-    if (x > 2000) x = 400;
-    if (y < -100) y = 0;
-    if (y > 2000) y = 400;
-
-    SetPosition(wxPoint(x, y));
-    SetSize(w, h);
-
-    spdlog::debug("RemoteFalcon UI {},{} {}x{}.", x, y, w, h);
+    // sizes are saved in DIPs (older versions saved physical pixels under the legacy keys)
+    LoadWindowGeometry(this, "RemoteFalconWindow", "RemoteFalconWindowPos", wxSize(800, 600));
 
     LoadOptions();
 
@@ -347,18 +334,8 @@ RemoteFalconFrame::~RemoteFalconFrame()
         _remoteFalcon = nullptr;
     }
 
-    int x, y;
-    GetPosition(&x, &y);
-
-    int w, h;
-    GetSize(&w, &h);
-
-    wxConfigBase* config = wxConfigBase::Get();
-    config->Write(_("RemoteFalconWindowPosX"), x);
-    config->Write(_("RemoteFalconWindowPosY"), y);
-    config->Write(_("RemoteFalconWindowPosW"), w);
-    config->Write(_("RemoteFalconWindowPosH"), h);
-    config->Flush();
+    SaveWindowGeometry(this, "RemoteFalconWindow");
+    wxConfigBase::Get()->Flush();
 
     //(*Destroy(RemoteFalconFrame)
     //*)

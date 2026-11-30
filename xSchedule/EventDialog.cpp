@@ -237,8 +237,8 @@ EventDialog::EventDialog(wxWindow* parent, OutputManager* outputManager, EventBa
         TextCtrl_Name->SetValue(_eventBase->GetName());
     }
 
-    SetMinSize(wxSize(800, 600));
-    SetSize(800, 600);
+    SetMinSize(FromDIP(wxSize(800, 600)));
+    SetSize(FromDIP(wxSize(800, 600)));
 
 	wxToolTip::SetAutoPop(10000);
 

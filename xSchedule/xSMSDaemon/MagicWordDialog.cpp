@@ -107,8 +107,8 @@ MagicWordDialog::MagicWordDialog(wxWindow* parent, MagicWord* magicWord, wxWindo
         TextCtrl_Name->SetValue(_magicWord->GetMagicWord());
     }
 
-    SetMinSize(wxSize(800, 600));
-    SetSize(800, 600);
+    SetMinSize(FromDIP(wxSize(800, 600)));
+    SetSize(FromDIP(wxSize(800, 600)));
 
     ValidateWindow();
 }

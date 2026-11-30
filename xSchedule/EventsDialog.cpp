@@ -12,6 +12,7 @@
 #include "ScheduleOptions.h"
 #include "events/EventBase.h"
 #include "EventDialog.h"
+#include "WindowGeometry.h"
 
 //(*InternalHeaders(EventsDialog)
 #include <wx/intl.h>
@@ -73,6 +74,8 @@ EventsDialog::EventsDialog(wxWindow* parent, OutputManager* outputManager, Sched
 
     LoadList();
 
+    LoadWindowGeometry(this, "xsEventsWindow");
+
     ValidateWindow();
 }
 
@@ -118,6 +121,8 @@ EventsDialog::~EventsDialog()
 {
 	//(*Destroy(EventsDialog)
 	//*)
+
+    SaveWindowGeometry(this, "xsEventsWindow");
 }
 
 

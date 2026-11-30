@@ -165,7 +165,7 @@ OutputProcessingDialog::OutputProcessingDialog(wxWindow* parent, OutputManager* 
 
     int w, h;
     GetSize(&w, &h);
-    SetSize(600, h);
+    SetSize(FromDIP(600), h);
 
     ListView_Processes->InsertColumn(0, "Type");
     ListView_Processes->InsertColumn(1, "");
