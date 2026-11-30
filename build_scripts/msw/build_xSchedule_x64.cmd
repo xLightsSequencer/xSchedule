@@ -15,8 +15,8 @@ echo vswhere found no MSBuild - relying on whatever is already on PATH
 
 :Start
 
-cd ..
-cd ..
+rem work from the repository root wherever the script is run from
+cd /d "%~dp0..\.."
 
 rem Stage the prebuilt dependency bundle (wxWidgets, FFmpeg, curl, SDL2, ...) pinned by
 rem xlights\ci_scripts\deps_version.txt, plus the VC++ redistributable for the installer.
@@ -37,19 +37,15 @@ cd ..
 cd RemoteFalcon
 msbuild.exe -m:10 RemoteFalcon.sln -p:Configuration="Release" -p:Platform="x64"
 if %ERRORLEVEL% NEQ 0 goto error
-cd ..
 
-cd ..
-
-cd build_scripts
-cd msw
-
+cd /d "%cwd%"
 goto exit
 
 :error
 
 @echo Error compiling xSchedule x64
+cd /d "%cwd%"
 pause
-exit 1
+exit /b 1
 
 :exit

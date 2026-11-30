@@ -51,6 +51,8 @@ Source: "../../xlights/bin64/SDL2.dll"; DestDir: "{app}"; Flags: "ignoreversion"
 
 ; readmes and licenses
 Source: "../../LICENSE"; DestDir: "{app}";
+Source: "../../xSchedule/libltc/COPYING"; DestDir: "{app}/licenses"; DestName: "libltc-COPYING.txt"
+Source: "../../xSchedule/portmidi/LICENSE.txt"; DestDir: "{app}/licenses"; DestName: "portmidi-LICENSE.txt"
 
 ; VC++ Redistributable
 Source: "../../xlights/build_scripts/msw/vcredist/VC_redist.x64.exe"; DestDir: {tmp}; DestName: "vc_redist.x64.exe"; Flags: deleteafterinstall
