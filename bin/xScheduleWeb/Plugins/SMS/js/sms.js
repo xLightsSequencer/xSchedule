@@ -2,7 +2,8 @@ var pausedSMS = false;
 
 $(document).ready(function() {
 	loadSMSData();
-	setInterval(function(){loadSMSData();}, 5000);
+	// stopped when another page is shown
+	pageSetInterval(function(){loadSMSData();}, 5000);
 
 	if (getQueryVariable("args") == 'noheader'){
 	  $('#nav').css('display', 'none');
@@ -15,11 +16,11 @@ function loadSMSData(){
 	
   if (pausedSMS) return;
 	
-  if (socket.readyState <= '1') {
+  if (socket.readyState == 1) {
     socket.send('{"Type":"xSMSDaemon","Command":"GetSMSQueue", "Reference":"populateSMS"}');
   }else{
     $.ajax({
-      url: '/xSMSDaemon?Command=' + command,
+      url: '/xSMSDaemon?Command=GetSMSQueue&Reference=populateSMS',
       success: function(response) {
         if (response.result == 'ok')
           populateSMS(response);
@@ -43,7 +44,7 @@ function AllowMessage(message, allow, id)
 {
   var all = "y";
   if (!allow) all = "n";
-  if (socket.readyState <= '1') {
+  if (socket.readyState == 1) {
 	var msg = '{"Type":"xSMSDaemon","Command":"ModerateSMS", "Reference":"AMR", "Data":"'+all+',' + message.substring(0, 40)+'"}';
 	//console.log(msg);
 	//console.log(msg.length);
@@ -66,10 +67,12 @@ function AllowMessage(message, allow, id)
 	}
   }else{
     $.ajax({
-      url: '/xSMSDaemon?Command=' + command,
+      type: "POST",
+      url: '/xSMSDaemon?Command=ModerateSMS&Reference=AMR',
+      data: all + ',' + message.substring(0, 40),
       success: function(response) {
         if (response.result == 'ok')
-		  LoadSMSData();
+		  loadSMSData();
         if (response.result == 'failed')
           notification('Failed: ' + response.message, 'danger', '0');
       },
@@ -93,8 +96,8 @@ function populateSMS(response){
 			disp = "background-color: #FFFF80;";
 		}
 		var tr = "<tr class='smsrow' style='border-bottom: 1px solid black;"+disp+"'>'" +
-				 "<td style='width: 18%; padding-top: 1em; padding-bottom: 1em;'>" + response.messages[i].timestamp + "</td>" +
-				 "<td style='width: 25%;'>" + response.messages[i].status + "</td>";
+				 "<td style='width: 18%; padding-top: 1em; padding-bottom: 1em;'>" + escapeHtml(response.messages[i].timestamp) + "</td>" +
+				 "<td style='width: 25%;'>" + escapeHtml(response.messages[i].status) + "</td>";
 		if (response.messages[i].moderatedok != "disabled")
 		{
 			if (response.messages[i].moderatedok == "true")
@@ -106,7 +109,8 @@ function populateSMS(response){
 				tr += '<td style="width: 20%;"><button id="mod'+i+'" class="btn-filled-green" onclick="AllowMessage(\''+response.messages[i].id+'\', true, '+i+')">Allow</button></td>';
 			}
 		}
-		tr += "<td>" + response.messages[i].message + "</td>"  
+		// the message is text sent in by anyone, never HTML
+		tr += "<td>" + escapeHtml(response.messages[i].message) + "</td>"  
 
 		tr += "</tr style='width: 37%;'>";
 		//console.log(tr);

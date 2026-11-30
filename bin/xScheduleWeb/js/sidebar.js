@@ -1,17 +1,11 @@
-$(document).ready(function() {
-  window.setInterval(function() {
-    updateControllerStatus();
-  }, 100);
-});
-
 function populateSideBar() {
 
         var sidebar1 = `
         <div class="list-group">
         <div class="list-group-item active main-color-bg"><span class="glyphicon glyphicon-cog" aria-hidden="true"></span> Navigation </div>
-        <a href="" onclick="updatePage('page','home')" class="list-group-item"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>  Home </a>
-        <a href="" onclick="updatePage('page','playlists')" class="list-group-item"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>  Playlists </a>
-        <a href="" onclick="updatePage('page','settings')" class="list-group-item"><span class="glyphicon glyphicon-user" aria-hidden="true"></span>  Settings </a>
+        <a style="cursor: pointer;" onclick="updatePage('page','home')" class="list-group-item"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>  Home </a>
+        <a style="cursor: pointer;" onclick="updatePage('page','playlists')" class="list-group-item"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>  Playlists </a>
+        <a style="cursor: pointer;" onclick="updatePage('page','settings')" class="list-group-item"><span class="glyphicon glyphicon-user" aria-hidden="true"></span>  Settings </a>
         </div>
         `;
         $('#sideBar1').html(sidebar1);
@@ -39,35 +33,42 @@ function populateSideBar() {
         $(this).prev().find('.glyphicon.pull-right').removeClass('glyphicon-chevron-up').addClass('glyphicon-chevron-down');
     });
 
+    // the page was just loaded, so fill in the table it has now
+    lastControllerStatus = '';
+    updateControllerStatus();
+
   }
 
 
 //update controller status
 
-var oldControllerStatus = '';
+var lastControllerStatus = '';
 
-function updateControllerStatus(oldControllerStatus){
+// Called with each status update: redraws the table only when the ping results change
+function updateControllerStatus(){
+  var pings = playingStatus.pingstatus;
+  if (!Array.isArray(pings)) return;
+  var key = JSON.stringify(pings);
+  if (key == lastControllerStatus) return;
+  lastControllerStatus = key;
 
-  if (oldControllerStatus != playingStatus.pingstatus){
-    //clear old data
-    $('#controllerStatusTable').html("");
+  //clear old data
+  $('#controllerStatusTable').html("");
 
-    //update new status
-    for (var i = 0; i < playingStatus.pingstatus.length; i++) {
-      var statusColor;
-      if (playingStatus.pingstatus[i].result == "Unavailable"){ statusColor = '#ff9800'; textColor = '#000'; }
-      if (playingStatus.pingstatus[i].result == "Failed"){ statusColor = '#ff0000'; textColor = '#000'; }
-      if (playingStatus.pingstatus[i].result == "Ok"){ statusColor = '#00ff0a'; textColor = '#000'; }
-      if (playingStatus.pingstatus[i].result == "Unknown"){ statusColor = '#ffd600'; textColor = '#000'; }
-      var controller =
-      `
-      <tr class="bg-primary" style="background-color: `+statusColor+`; color:`+textColor+`;">
-        <th data-original-title="222" data-container="body" data-toggle="tooltip" data-placement="bottom" class="matrisHeader">`+playingStatus.pingstatus[i].controller+` - `+playingStatus.pingstatus[i].result+`</th>
-      </tr>
-      `;
-      $('#controllerStatusTable').append(controller);
-      oldControllerStatus = playingStatus.pingstatus;
-    }
+  //update new status
+  for (var i = 0; i < pings.length; i++) {
+    var statusColor;
+    var textColor;
+    if (pings[i].result == "Unavailable"){ statusColor = '#ff9800'; textColor = '#000'; }
+    if (pings[i].result == "Failed"){ statusColor = '#ff0000'; textColor = '#000'; }
+    if (pings[i].result == "Ok"){ statusColor = '#00ff0a'; textColor = '#000'; }
+    if (pings[i].result == "Unknown"){ statusColor = '#ffd600'; textColor = '#000'; }
+    var controller =
+    `
+    <tr class="bg-primary" style="background-color: `+statusColor+`; color:`+textColor+`;">
+      <th data-original-title="222" data-container="body" data-toggle="tooltip" data-placement="bottom" class="matrisHeader">`+escapeHtml(pings[i].controller)+` - `+escapeHtml(pings[i].result)+`</th>
+    </tr>
+    `;
+    $('#controllerStatusTable').append(controller);
   }
-
 }

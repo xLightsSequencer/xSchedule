@@ -24,7 +24,7 @@ function loadModels() {
       for (var i = 0; i < response.models.length; i++) {
         var models =
           `<tr>
-            <td>` + response.models[i].name +
+            <td>` + escapeHtml(response.models[i].name) +
           `</td>
           <td class="col-md-2">
           </td>

@@ -102,8 +102,8 @@
 	}
 
 	function loadButtonsData(){
-	  if (socket.readyState <= '1') {
-		socket.send('{"Type":"Query","Query":"GetButtons", "Reference":"populateButtons","Pass":"'+pass+'"}');
+	  if (socket.readyState == 1) {
+		socket.send(JSON.stringify({ "Type": "Query", "Query": "GetButtons", "Reference": "populateButtons", "Pass": pass }));
 	  }else{
 		setTimeout(function(){
 			loadButtonsData();
@@ -118,20 +118,11 @@
 
 	function runCommand(name, param, reference) {
 
-		if (socket.readyState <= '1') {
-			if (param == undefined) {
-				if (reference == undefined) {
-					socket.send('{"Type":"Command","Command":"' + name + '","Pass":"'+pass+'"}');
-				} else {
-					socket.send('{"Type":"Command","Command":"' + name + '","Reference":"' + reference + '","Pass":"'+pass+'"}');
-				}
-			} else {
-				if (reference == undefined) {
-					socket.send('{"Type":"Command","Command":"' + name + '","Parameters":"' + param + '","Pass":"'+pass+'"}');
-				} else {
-					socket.send('{"Type":"Command","Command":"' + name + '","Parameters":"' + param + '", "Reference":"' + reference + '","Pass":"'+pass+'"}');
-				}
-			}
+		if (socket.readyState == 1) {
+			var message = { "Type": "Command", "Command": name, "Pass": pass };
+			if (param != undefined) message.Parameters = String(param);
+			if (reference != undefined) message.Reference = reference;
+			socket.send(JSON.stringify(message));
 		}
 		else {
 			console.log("Websocket not open!");
@@ -145,7 +136,8 @@
 		// only add buttons prefixed by GB_
 		if (response.buttons[i].label.startsWith("GB_"))
 		{
-			var l = response.buttons[i].label.substring(3);
+			// the label is text, not HTML
+			var l = $('<div>').text(response.buttons[i].label.substring(3)).html();
 			if (response.buttons[i].color == "default"){
 			  var color = "btn-default";
 			}else if (response.buttons[i].color == "blue"){

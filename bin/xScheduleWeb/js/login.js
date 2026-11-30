@@ -28,8 +28,7 @@ function loginSubmit() {
     success: function(response) {
       console.log(response);
       if (response.result == "failed") {
-        var message = "<h5>" + response.message + "</h5>";
-        $("#error").html(message);
+        $("#error").html($("<h5>").text(response.message));
         $("#webPassword")[0].value = "";
       } else if (response.result == "ok") {
         var message = "<h5>Logging In</h5>";
@@ -38,7 +37,7 @@ function loginSubmit() {
       }
     },
     error: function(error) {
-      $("#error").html("ERROR: " + error);
+      $("#error").text("ERROR: " + error.statusText);
     }
   });
 }

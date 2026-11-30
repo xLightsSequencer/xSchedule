@@ -8,9 +8,9 @@ $("#brightness").on("slide", function(slideEvt) {
   console.log(slideEvt.value);
 });
 $(document).ready(function() {
-  window.setInterval(function() {
-    checkForUpdate();
-  }, 100);
+  // redraw when a new status arrives (about once a second), only while this page is shown
+  pageOnStatus(checkForUpdate);
+  checkForUpdate();
 
   if (/Android|webOS|iPhone|iPad|iPod|BlackBerry/i.test(navigator.userAgent)) {
     $('#sideNav').html("");
@@ -23,7 +23,13 @@ var oldPlayingStatus = '';
 
 function checkForUpdate() {
   //update Clock begining
-  $('#homeTimeContainer').html(playingStatus.time);
+  $('#homeTimeContainer').text(playingStatus.time);
+
+  // a different playlist started without going through idle
+  if (playingStatus.status != 'idle' && oldPlayingStatus.status == playingStatus.status &&
+      oldPlayingStatus.playlistid != playingStatus.playlistid) {
+    populateTablePlaying();
+  }
 
   if (oldPlayingStatus.status != playingStatus.status) {
     //status changed redraw page
@@ -93,10 +99,10 @@ function dashboardLoadStatus() {
         } else {
 
           var awaitingSchedule = `
-          <p><h2>Schedule: ` + response.schedulename + `</h2></p
-          <p><h4>Playlist: ` + response.playlistname + `</h4></p>
-          <p>Schedule Start: ` + response.start + `</p>
-          <p>Time End: ` + response.end + `</p>
+          <p><h2>Schedule: ` + escapeHtml(response.schedulename) + `</h2></p
+          <p><h4>Playlist: ` + escapeHtml(response.playlistname) + `</h4></p>
+          <p>Schedule Start: ` + escapeHtml(response.start) + `</p>
+          <p>Time End: ` + escapeHtml(response.end) + `</p>
           </p>
 
           `;
@@ -120,15 +126,15 @@ function dashboardLoadStatus() {
 
     var currentPlaylist =
       `<span class="icon"><i class="icon-file"></i></span><h5>Playlist: ` +
-      playingStatus.playlist + `</h5>`
+      escapeHtml(playingStatus.playlist) + `</h5>`
     var Playing = `
-    <h3>` + playingStatus.step + `</h3><h5>Duration: ` + playingStatus.length.split(".")[0] + `</h5>
+    <h3>` + escapeHtml(playingStatus.step) + `</h3><h5>Duration: ` + escapeHtml(playingStatus.length.split(".")[0]) + `</h5>
       <div class="progress">
   <div class="progress-bar" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" style="width: ` + findPercent(playingStatus.length, playingStatus.left) + `;">
-    ` + playingStatus.left.split(".")[0] + `
+    ` + escapeHtml(playingStatus.left.split(".")[0]) + `
   </div>
 </div>
-<h4>Next: ` + playingStatus.nextstep + `</h4>
+<h4>Next: ` + escapeHtml(playingStatus.nextstep) + `</h4>
       `;
 
     $("#currentStep").html(Playing);
@@ -156,12 +162,12 @@ function populateTableIdle(status, query) {
 
         var idle =
           `<tr id='table` + response.playlists[i].id + `'>
-                <td class="col-md-8">` + response.playlists[i].name + `</td>
-                <td class="col-md-3">` + response.playlists[i].nextscheduled + `</td>
-                <td class="col-md-1">` + response.playlists[i].length.split(".")[0] + `</td>
+                <td class="col-md-8">` + escapeHtml(response.playlists[i].name) + `</td>
+                <td class="col-md-3">` + escapeHtml(response.playlists[i].nextscheduled) + `</td>
+                <td class="col-md-1">` + escapeHtml(response.playlists[i].length.split(".")[0]) + `</td>
                 <td class="col-md-2">
                   ` + playlistPlayButton(response.playlists[i].id) + `
-                  <button type="button" onclick="updatePage('page', 'playlists','` + response.playlists[i].name + `')" class="btn btn-default btn-xs" title='More info' name="button">View</button>
+                  <button type="button" data-view-playlist="` + escapeHtml(response.playlists[i].name) + `" class="btn btn-default btn-xs" title='More info' name="button">View</button>
                 </td>
              </tr>`;
         $("#playlistItems").append(idle);
@@ -183,25 +189,25 @@ function populateTableIdle(status, query) {
 function populateTablePlaying() {
 
   $.ajax({
-    url: '/xScheduleQuery?Query=GetPlayListSteps&Parameters=' + playingStatus.playlist,
+    // by id: the server can't take a name with "&" in a URL
+    url: '/xScheduleQuery?Query=GetPlayListSteps&Parameters=' + encodeURIComponent('id:' + playingStatus.playlistid),
     dataType: "json",
     success: function(response) {
 
 	  if (playingStatus.scheduleend == 'N/A') {
-	    populatePlaylistBox('steps', playingStatus.playlist + ': ');
+	    populatePlaylistBox('steps', escapeHtml(playingStatus.playlist) + ': ');
 	  }
 	  else {
-	    populatePlaylistBox('steps', playingStatus.playlist + ': until ' + playingStatus.scheduleend);
+	    populatePlaylistBox('steps', escapeHtml(playingStatus.playlist + ': until ' + playingStatus.scheduleend));
 	  }
 	  
       for (var i = 0; i < response.steps.length; i++) {
         var playing =
           `<tr id='table` + response.steps[i].id + `'>
-              <td class="col-md-8">` + response.steps[i].name + `</td>
-              <td class="col-md-1">` + response.steps[i].length.split(".")[0] + `</td>
+              <td class="col-md-8">` + escapeHtml(response.steps[i].name) + `</td>
+              <td class="col-md-1">` + escapeHtml(response.steps[i].length.split(".")[0]) + `</td>
               <td class="col-md-2">
                   <button type="button" onclick="runCommand('Play playlist starting at step', 'id:` + playingStatus.playlistid + `,id:` + response.steps[i].id + `')" class="btn btn-info btn-xs " name="button" title="Jump to this step">Play</button>
-                   <!--<button type="button" class="btn btn-default btn-xs glyphicon glyphicon-plus" onclick="runCommand('Enqueue playlist step', '` + playingStatus.playlist + `,` + response.steps[i].name + `')" name="button" title="Queue step next"></button
               </td>
            </tr>`;
         $("#playlistItems").append(playing);
@@ -268,3 +274,8 @@ function populatePlaylistBox(type, title) {
   }
 
 }
+
+// View button of a playlist: the name is passed in an attribute, so quotes in it can't break the handler
+$('#playlistsTable').on('click', '[data-view-playlist]', function() {
+  updatePage('page', 'playlists', $(this).attr('data-view-playlist'));
+});

@@ -1,16 +1,8 @@
 $(document).ready(function() {
-  var i = 0;
-  var AJAXTimer = window.setInterval(function() {
-    if (socket.readyState > '1') {
+  // fall back to polling whenever the web socket is not connected (it may drop and reconnect at any time)
+  window.setInterval(function() {
+    if (socket.readyState != 1) {
       updateStatus();
-      updateNavStatus();
-    }
-    if (socket.readyState < '2') {
-      // the socket is connected: stop the polling fallback after a few seconds
-      i++;
-      if (i >= 3) {
-        clearInterval(AJAXTimer);
-      }
     }
   }, 1000);
 
@@ -51,6 +43,10 @@ function updateStatus() {
     dataType: "json",
     success: function(response) {
       playingStatus = response;
+      updateNavStatus();
+      if (response.status != undefined) {
+        callRegisteredForStatus(response);
+      }
     }
   });
 }
@@ -109,7 +105,12 @@ function loadUISettings(resetToDefault) {
           if (getQueryVariable("plugin") == false) {
             populateSideBar();
           }
-          uiSettings = JSON.parse(response);
+          try {
+            uiSettings = (typeof response === "string") ? JSON.parse(response) : response;
+          } catch (e) {
+            loadUISettings(true);
+            return;
+          }
         }
         populateUI();
       }
@@ -138,7 +139,7 @@ function getPage(settings, pageName) {
 
 
 function populateUI() {
-  $('#headerName').html(uiSettings.webName);
+  $('#headerName').text(uiSettings.webName);
   $('#nav').css("background-color", uiSettings.webColor);
   document.title = uiSettings.webName;
   $('#toggleButtonContainer').html("");
@@ -195,14 +196,12 @@ function navLoadPlaylists() {
     url: '/xScheduleQuery?Query=GetPlayLists',
     dataType: "json",
     success: function(response) {
-      for (var i = 0; i < response.playlists.length; i++) {
-        var navPlaylists =
-          `<li><a onclick="updatePage('page', 'playlists','` +
-          response.playlists[
-            i].name + `')">` + response.playlists[i].name +
-          `</a></li>`;
-        $("#playlists ul").append(navPlaylists);
-      }
+      response.playlists.forEach(function(playlist) {
+        var link = $('<a>').text(playlist.name).on('click', function() {
+          updatePage('page', 'playlists', playlist.name);
+        });
+        $("#playlists ul").append($('<li>').append(link));
+      });
     }
   });
 }
@@ -212,19 +211,18 @@ function navLoadPlugins() {
     url: '/xScheduleQuery?Query=ListWebFolders&Parameters=Plugins',
     dataType: "json",
     success: function(response) {
-      for (var i = 0; i < response.folders.length; i++) {
-        var navPlugins =
-          `<li><a onclick="updatePage('plugin', '` + response.folders[
-            i] +
-          `')">` + response.folders[i] + `</a></li>`;
-        $("#plugins ul").append(navPlugins);
-      }
+      response.folders.forEach(function(folder) {
+        var link = $('<a>').text(folder).on('click', function() {
+          updatePage('plugin', folder);
+        });
+        $("#plugins ul").append($('<li>').append(link));
+      });
     }
   });
 }
 
 function logout() {
-  if (socket.readyState <= '1') {
+  if (socket.readyState == 1) {
     socket.send('{"Type":"Login","Credential":"Log Out"}');
   } else {
 
@@ -259,27 +257,18 @@ function playlistPlayButton(id) {
 function runCommand(name, param, reference) {
 
   //if websocket if open use that
-
-  if (socket.readyState <= '1') {
-    if (param == undefined) {
-      if (reference == undefined) {
-        socket.send('{"Type":"Command","Command":"' + name + '"}');
-      } else {
-        socket.send('{"Type":"Command","Command":"' + name + '","Reference":"' + reference + '"}');
-      }
-    } else {
-      if (reference == undefined) {
-        socket.send('{"Type":"Command","Command":"' + name + '","Parameters":"' + param + '"}');
-      } else {
-        socket.send('{"Type":"Command","Command":"' + name + '","Parameters":"' + param + '", "Reference":"' + reference + '"}');
-      }
-    }
+  if (socket.readyState == 1) {
+    var message = {
+      "Type": "Command",
+      "Command": name
+    };
+    if (param != undefined) message.Parameters = String(param);
+    if (reference != undefined) message.Reference = reference;
+    socket.send(JSON.stringify(message));
   } else {
-    console.log("xJAX CALL");
-    if (param == undefined)
-      var command = name
-    else
-      var command = name + '&Parameters=' + param
+    var command = encodeURIComponent(name);
+    if (param != undefined)
+      command += '&Parameters=' + encodeURIComponent(param);
 
     $.ajax({
       url: '/xScheduleCommand?Command=' + command,
@@ -296,14 +285,28 @@ function runCommand(name, param, reference) {
   }
 }
 
+// "h:mm:ss.fff" or "m:ss.fff" to seconds
+function timeToSeconds(time) {
+  var seconds = 0;
+  String(time || '').split('.')[0].split(':').forEach(function(part) {
+    seconds = seconds * 60 + (parseInt(part, 10) || 0);
+  });
+  return seconds;
+}
+
 function findPercent(length, left) {
-  var secLength = parseInt(length.split(":")[0]) * 60 + parseInt(length
-    .split(
-      ":")[1]);
-  var secLeft = parseInt(left.split(":")[0]) * 60 + parseInt(left.split(
-    ":")[1]);
-  var percent = (secLength - secLeft) / secLength * 100;
+  var secLength = timeToSeconds(length);
+  if (secLength <= 0) return "0%";
+  var percent = (secLength - timeToSeconds(left)) / secLength * 100;
   return Math.round(percent) + "%";
+}
+
+// Escapes text from the server (playlist, step, button names ...) for use in HTML, including quoted attribute values.
+// Not enough for text inside a JavaScript string in an onclick attribute: pass such values with data- attributes.
+function escapeHtml(text) {
+  return String(text == undefined ? '' : text).replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
 }
 
 
@@ -321,7 +324,7 @@ function storeKey(key, value, notificationLevel) {
       notification(response.result + response.message, "success", "2");
     },
     error: function(error) {
-      notification("POST failed: ", response, '0');
+      notification("Saving failed", "danger", '0');
     }
   });
 }
@@ -347,8 +350,8 @@ function notification(message, color, priority) {
   //console.log(uiSettings.notificationLevel);
   if (uiSettings == undefined || priority <= uiSettings.notificationLevel) {
     $.notify({
-      // options
-      message: message
+      // options: the message is shown as HTML, and often includes names or text from the server
+      message: escapeHtml(message)
     }, {
       // settings
       type: color
@@ -370,7 +373,10 @@ function loadXyzzyData() {
     type: "GET",
     url: '/xyzzy?c=highscore',
     success: function(response) {
-      xyzzyHighScore = JSON.parse('{"highscoreplayer":"' + response.highscoreplayer + '","highscore":' + response.highscore + '}');
+      xyzzyHighScore = {
+        "highscoreplayer": response.highscoreplayer,
+        "highscore": response.highscore
+      };
     }
 
   });
@@ -381,18 +387,13 @@ function loadXyzzy2Data() {
     type: "GET",
     url: '/xyzzy2?c=highscore',
     success: function(response) {
-      xyzzy2HighScore = JSON.parse('{"highscoreplayer":"' + response.highscoreplayer + '","highscore":' + response.highscore + '}');
+      xyzzy2HighScore = {
+        "highscoreplayer": response.highscoreplayer,
+        "highscore": response.highscore
+      };
     }
 
   });
-}
-
-function findPercent(length, left) {
-  var secLength = parseInt(length.split(":")[0]) * 60 + parseInt(length.split(
-    ":")[1]);
-  var secLeft = parseInt(left.split(":")[0]) * 60 + parseInt(left.split(":")[1]);
-  var percent = (secLength - secLeft) / secLength * 100;
-  return Math.round(percent) + "%";
 }
 
 //Upercase First Letter of string
@@ -425,4 +426,5 @@ function OnStatus(item, index, arr) {
 
 function callRegisteredForStatus(response) {
 	registeredForStatus.forEach(OnStatus, response);
+	pageStatusHandlers.forEach(OnStatus, response);
 }

@@ -93,7 +93,9 @@ function updateNavStatus() {
   }
 
   //update xlights version
-  $("#version").html(" " + playingStatus['version']);
+  $("#version").text(" " + playingStatus['version']);
+
+  updateControllerStatus();
 
 
 }

@@ -11,7 +11,7 @@ $(document).ready(function() {
 })
 
 function loadButtonsData(){
-  if (socket.readyState <= '1') {
+  if (socket.readyState == 1) {
     socket.send('{"Type":"Query","Query":"GetButtons", "Reference":"populateButtons"}');
   }else{
     $.ajax({
@@ -48,7 +48,7 @@ function populateButtons(response){
       var color = "btn-danger";
     }
 
-    var button = `<button onclick="runCommand('PressButton', 'id:`+response.buttons[i].id+`')" class="btn `+color+` notSoBigButtons"><div class="buttonLabel">`+response.buttons[i].label+`</div></button>`;
+    var button = `<button onclick="runCommand('PressButton', 'id:`+response.buttons[i].id+`')" class="btn `+color+` notSoBigButtons"><div class="buttonLabel">`+escapeHtml(response.buttons[i].label)+`</div></button>`;
     $('#buttonContainer').append(button);
   }
 }
@@ -60,13 +60,13 @@ function onNSBBStatus(response) {
 	$('#plstatusplstep').html('Idle');
   }
   else {
-	$('#plstatusplstep').html(response.playlist + ' : ' + response.step + ' : ' + response.left.substr(0, response.left.indexOf('.')));
+	$('#plstatusplstep').text(response.playlist + ' : ' + response.step + ' : ' + response.left.substr(0, response.left.indexOf('.')));
   }
   if (response.scheduleend == "N/A") {
 	$('#plstatusendtime').html('Not Scheduled');
   }
   else {
-	$('#plstatusendtime').html('End Time: ' + response.scheduleend);
+	$('#plstatusendtime').text('End Time: ' + response.scheduleend);
   }
 }
 

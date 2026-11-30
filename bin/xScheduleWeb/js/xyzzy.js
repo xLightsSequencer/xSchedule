@@ -38,7 +38,7 @@ function openXyzzy() {
 
   //load highscore
   $('#highscore').html("High Score: " + xyzzyHighScore.highscore);
-  $('#highscoreName').html(jsUcfirst(xyzzyHighScore.highscoreplayer));
+  $('#highscoreName').text(jsUcfirst(xyzzyHighScore.highscoreplayer));
 
   //Populate Last Name
   if (xyzzyName != undefined) {
@@ -73,7 +73,7 @@ function startXyzzy() {
   xyzzyCommand('g');
 
   xyzzyDraw("step2");
-  $("#xyzzyPlayerName").html(xyzzyName);
+  $("#xyzzyPlayerName").text(xyzzyName);
 
   //check is sockets are running
   if (socket.readyState > '1') {
@@ -145,10 +145,10 @@ function updateXyzzy(response) {
   } else if (response.result == 'gameover') {
     xyzzyStatus = "4";
     xyzzyDraw("step3");
-    $("#xyzzyPlayerName").html(jsUcfirst(response.playername));
+    $("#xyzzyPlayerName").text(jsUcfirst(response.playername));
     $("#xyzzyScore").html("Your Score: " + response.score);
     //console.log(response.score);
-    $("#xyzzyHighScoreName").html(jsUcfirst(response.highscoreplayer));
+    $("#xyzzyHighScoreName").text(jsUcfirst(response.highscoreplayer));
     $("#xyzzyHighScore").html("High Score: " + response.highscore);
 
     //update high score

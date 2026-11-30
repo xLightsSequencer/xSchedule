@@ -15,8 +15,8 @@ $(document).ready(function() {
   });
 });
 
-//if enter
-$(document).keypress(function(e) {
+//if enter in one of the settings fields (bound to this page's fields, not the document, so it stops when the page is left)
+$('#mainContainer').on('keypress', 'input, select', function(e) {
   if (e.which == 13) {
     updateSettings();
   }
@@ -27,16 +27,6 @@ function loadSettings() {
     $('#webNameSetting').val(uiSettings.webName);
     $('#webColorSetting').val(uiSettings.webColor);
     $('#notificationLevelSetting').val(uiSettings.notificationLevel);
-    //home
-
-    $("#homeNavSetting").prop("checked", getPage(uiSettings, "home").values[0]);
-    $("#homeStatusSetting").prop("checked", getPage(uiSettings, "home").values[1]);
-    //playlists
-    $("#playlistsNavSetting").prop("checked", getPage(uiSettings, "playlists").values[0]);
-    $("#playlistsStatusSetting").prop("checked", getPage(uiSettings, "playlists").values[1]);
-    //settings
-    $("#settingsNavSetting").prop("checked", getPage(uiSettings, "settings").values[0]);
-    $("#settingsStatusSetting").prop("checked", getPage(uiSettings, "settings").values[1]);
     //nav buttons
     $("#smartVolumeSetting").prop("checked", uiSettings.navbuttons[0].volumeMute);
     $("#smartBrightnessSetting").prop("checked", uiSettings.navbuttons[0].brightnessLevel);
@@ -47,10 +37,8 @@ function loadSettings() {
     $("#toggleMuteSetting").prop("checked", uiSettings.navbuttons[0].toggleMute);
 
   } else {
-    sleep(100),
-      function() {
-        loadSettings();
-      }
+    // the settings are still loading
+    setTimeout(loadSettings, 100);
   }
 }
 
@@ -61,25 +49,8 @@ function updateSettings() {
     "webName": $('#webNameSetting').val(),
     "webColor": $('#webColorSetting').val(),
     "notificationLevel": $('#notificationLevelSetting').val(),
-    "pages": [{
-      "page": "home",
-      "values": [
-        $("#homeNavSetting").prop("checked"),
-        $("#homeStatusSetting").prop("checked")
-      ]
-    }, {
-      "page": "playlists",
-      "values": [
-        $("#playlistsNavSetting").prop("checked"),
-        $("#playlistsStatusSetting").prop("checked")
-      ]
-    }, {
-      "page": "settings",
-      "values": [
-        $("#settingsNavSetting").prop("checked"),
-        $("#settingsStatusSetting").prop("checked")
-      ]
-    }],
+    // this page has no controls for these, so keep what is stored
+    "pages": uiSettings.pages,
     "navbuttons": [{
       "random": $("#toggleRandomSetting").prop("checked"),
       "steplooping": $("#repeatStepsSetting").prop("checked"),

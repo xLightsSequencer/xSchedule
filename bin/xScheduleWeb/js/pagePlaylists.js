@@ -21,14 +21,14 @@ function playlistsLoadPlaylists() {
         var activeclass = "";
         var notPlaying =
           `<tr>
-            <td>` + response.playlists[i].name +
+            <td>` + escapeHtml(response.playlists[i].name) +
           `</td>
-            <td class="col-md-2">` + response.playlists[i].length.split(
-            ".")[0] +
+            <td class="col-md-2">` + escapeHtml(response.playlists[i].length.split(
+            ".")[0]) +
           `</td>
             <td class="col-md-2">
               ` + playlistPlayButton(response.playlists[i].id) + `
-              <button type="button" onclick="updatePage('page', 'playlists','` + response.playlists[i].name + `')" class="btn btn-default btn-xs" name="button">View</button>
+              <button type="button" data-view-playlist="` + escapeHtml(response.playlists[i].name) + `" class="btn btn-default btn-xs" name="button">View</button>
             </td>
           </tr>`;
 
@@ -38,40 +38,71 @@ function playlistsLoadPlaylists() {
   });
 }
 
+// The playlist is passed to the server by id: the server can't take a name with "&" in a URL, and "Play playlist
+// starting at step" splits its parameter at commas, which a name can contain
+var playlistsShownId;
+
 function playlistsLoadPlaylistsSteps(playlist, currentStep) {
   $.ajax({
-    url: '/xScheduleQuery?Query=GetPlayListSteps&Parameters=' + playlist,
+    url: '/xScheduleQuery?Query=GetPlayLists',
     dataType: "json",
-    success: function(response) {
-      var controls = `
-      <span style="float:right;">
-      <button type="button" onclick="updatePage('page','playlists')" class="btn btn-info btn-xs" name="button" title="Back to All Playlists">Back</button>
-      </span>`;
-
-      $('#currentPlaylist').html("Playlist: " + playlist + controls);
-
-      $("#playlistStatus tr").remove();
-      for (var i = 0; i < response.steps.length; i++) {
-        var activeclass = "";
-        var notPlaying =
-          `<tr>
-            <td>` + response.steps[i].name +
-          `</td>
-            <td class="col-md-2">` + response.steps[i].length.split(
-            ".")[0] +
-          `</td>
-            <td class="col-md-2">
-              <button type="button" onclick="runCommand('Play playlist starting at step', '` + playlist + `,id:` + response.steps[i].id + `'); updatePage('page', 'home');" class="btn btn-info btn-xs" name="button" title="Play playlist starting at this step">Play</button>
-              <!--<button type="button" onclick="runCommand('Enqueue playlist step', '` + playlist + `,'id:` + response.steps[i].id + `')" class="btn btn-default btn-xs glyphicon glyphicon-plus" name="button" title="Queue song"></button>-->
-            </td>
-          </tr>`;
-
-        $("#playlist").append(notPlaying);
+    success: function(lists) {
+      var found = lists.playlists.find(function(p) {
+        return p.name == playlist;
+      });
+      if (found == undefined) {
+        notification("Playlist '" + playlist + "' not found.", 'danger', '0');
+        return;
       }
-      $('#playlist').dataTable({
-        "ordering": false,
-        "searching": false,
+      playlistsShownId = found.id;
+      $.ajax({
+        url: '/xScheduleQuery?Query=GetPlayListSteps&Parameters=' + encodeURIComponent('id:' + found.id),
+        dataType: "json",
+        success: function(response) {
+          playlistsShowSteps(playlist, response);
+        }
       });
     }
   });
 }
+
+function playlistsShowSteps(playlist, response) {
+  var controls = `
+      <span style="float:right;">
+      <button type="button" onclick="updatePage('page','playlists')" class="btn btn-info btn-xs" name="button" title="Back to All Playlists">Back</button>
+      </span>`;
+
+  $('#currentPlaylist').html("Playlist: " + escapeHtml(playlist) + controls);
+
+  $("#playlistStatus tr").remove();
+  for (var i = 0; i < response.steps.length; i++) {
+    var activeclass = "";
+    var notPlaying =
+      `<tr>
+            <td>` + escapeHtml(response.steps[i].name) +
+      `</td>
+            <td class="col-md-2">` + escapeHtml(response.steps[i].length.split(
+        ".")[0]) +
+      `</td>
+            <td class="col-md-2">
+              <button type="button" data-start-step="` + escapeHtml(response.steps[i].id) + `" class="btn btn-info btn-xs" name="button" title="Play playlist starting at this step">Play</button>
+            </td>
+          </tr>`;
+
+    $("#playlist").append(notPlaying);
+  }
+  $('#playlist').dataTable({
+    "ordering": false,
+    "searching": false,
+  });
+}
+
+// The playlist name is passed in an attribute, so quotes in it can't break the handler
+$('#playlist').on('click', '[data-view-playlist]', function() {
+  updatePage('page', 'playlists', $(this).attr('data-view-playlist'));
+});
+
+$('#playlist').on('click', '[data-start-step]', function() {
+  runCommand('Play playlist starting at step', 'id:' + playlistsShownId + ',id:' + $(this).attr('data-start-step'));
+  updatePage('page', 'home');
+});
