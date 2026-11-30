@@ -85,12 +85,21 @@
 #pragma comment(lib, "ImageHlp.Lib")
 #endif
 
+// On Windows the plugin DLL links its own static copy of wxWidgets, so it runs its own wxApp, started by
+// wxEntryStart() in xSchedule_Start. On Linux the plugin shares xSchedule's wxWidgets shared library: there is
+// one wxTheApp (xSchedule's) and one event loop, so the plugin must not create an app or initialise or clean up
+// wxWidgets; it opens its frame as one more top level window of xSchedule's app. (The plugin is also built with
+// -fvisibility=hidden, so its own copies of the shared code, spdlog's registry etc. aren't replaced by xSchedule's,
+// which the executable exports with -rdynamic.)
+#ifdef __WXMSW__
 IMPLEMENT_APP_NO_MAIN(RemoteFalconApp)
+#endif
 
 static std::string __showDir;
 static std::string __xScheduleURL;
 static bool __started = false;
 static p_xSchedule_Action __action;
+static RemoteFalconFrame* __frame = nullptr;
 
 RemoteFalconApp::RemoteFalconApp() :
     xlBaseApp("RemoteFalcon")
@@ -101,8 +110,19 @@ static void WipeSettings()
 {
     spdlog::warn("------ Wiping RemoteFalcon settings ------");
 
+#ifdef __WXMSW__
     wxConfigBase* config = wxConfigBase::Get();
     config->DeleteAll();
+#else
+    // Hosted in xSchedule's wxWidgets, wxConfigBase::Get() is xSchedule's own config, which holds our settings
+    // and which xSchedule has just wiped itself; DeleteAll() would also remove what xSchedule saved since.
+#endif
+}
+
+static void CreateFrame()
+{
+    __frame = new RemoteFalconFrame(0, __showDir, __xScheduleURL, __action);
+    __frame->Show();
 }
 
 static void InitialiseLogging(bool fromMain)
@@ -110,13 +130,6 @@ static void InitialiseLogging(bool fromMain)
     static bool loggingInitialised = false;
 
     if (!loggingInitialised) {
-        if (!fromMain && spdlog::get("curl") != nullptr) {
-            // Loaded into xSchedule and sharing its spdlog registry (Linux, where the
-            // app is linked -rdynamic): log through xSchedule's loggers rather than
-            // re-registering "curl" (which throws) and replacing its default logger.
-            loggingInitialised = true;
-            return;
-        }
         std::string const logFileName = "RemoteFalcon_spdlog.log";
 #ifdef __WXMSW__
         wxString dir;
@@ -183,7 +196,7 @@ static void InitialiseLogging(bool fromMain)
         std::string c(command);
         std::string p(parameters);
         std::string m;
-        bool rc = ((RemoteFalconFrame*)wxTheApp->GetTopWindow())->SendCommand(c, p, m);
+        bool rc = __frame->SendCommand(c, p, m);
         strncpy(msg, m.c_str(), bufferSize - 1);
         return rc;
     }
@@ -202,10 +215,15 @@ static void InitialiseLogging(bool fromMain)
 
         InitialiseLogging(false);
 
+#ifdef __WXMSW__
         int argc = 0;
         char** argv = NULL;
         if (!wxEntryStart(argc, argv) || !wxTheApp || !wxTheApp->CallOnInit())
             return false;
+#else
+        spdlog::info("******* Starting RemoteFalcon.");
+        CreateFrame();
+#endif
 
         __started = true;
         return true;
@@ -217,7 +235,14 @@ static void InitialiseLogging(bool fromMain)
 
         if (!__started) return;
 
+#ifdef __WXMSW__
         wxEntryCleanup();
+#else
+        // deleted right away, not with Destroy(): xSchedule may unload the library next, and this is never called
+        // from one of the frame's own event handlers ("Stop plugin" is deferred by xSchedule)
+        delete __frame;
+#endif
+        __frame = nullptr;
 
         __started = false;
     }
@@ -232,12 +257,12 @@ static void InitialiseLogging(bool fromMain)
     }
 
     void RemoteFalcon_xSchedule_NotifyStatus(const char* status) {
-        ((RemoteFalconFrame*)wxTheApp->GetTopWindow())->NotifyStatus(status);
+        __frame->NotifyStatus(status);
     }
 
     bool RemoteFalcon_xSchedule_FireEvent(const char* eventType, const char* eventParameters)
     {
-        return ((RemoteFalconFrame*)wxTheApp->GetTopWindow())->FireEvent(eventType, eventParameters);
+        return __frame->FireEvent(eventType, eventParameters);
     }
 
     void RemoteFalcon_xSchedule_ManipulateBuffer(uint8_t* buffer, size_t bufferSize) {
@@ -313,8 +338,7 @@ bool RemoteFalconApp::OnInit()
 #endif
 
     //(*AppInitialize
-    RemoteFalconFrame* Frame = new RemoteFalconFrame(0, __showDir, __xScheduleURL, __action);
-    Frame->Show();
+    CreateFrame();
 
     return true;
 }

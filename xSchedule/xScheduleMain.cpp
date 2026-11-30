@@ -1133,8 +1133,8 @@ void xScheduleFrame::RebuildPluginsMenu()
     }
 
     for (auto it : _pluginManager.GetPlugins()) {
-        wxMenuItem* mi = Menu_Plugins->Append(_pluginManager.GetId(it), _pluginManager.GetMenuLabel(it), nullptr);
-        mi->SetCheckable(true);
+        // created as a check item: on GTK, SetCheckable() on an existing item doesn't turn it into one
+        wxMenuItem* mi = Menu_Plugins->AppendCheckItem(_pluginManager.GetId(it), _pluginManager.GetMenuLabel(it));
         Connect(_pluginManager.GetId(it), wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnPluginMenu);
         if (config->ReadBool(_("Plugin") + it, false)) {
             if (_pluginManager.StartPlugin(it, _showDir, __schedule->GetOptions()->GetOurURL())) {

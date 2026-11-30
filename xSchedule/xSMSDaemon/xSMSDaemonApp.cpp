@@ -84,12 +84,21 @@
 #pragma comment(lib, "ImageHlp.Lib")
 #endif
 
+// On Windows the plugin DLL links its own static copy of wxWidgets, so it runs its own wxApp, started by
+// wxEntryStart() in xSchedule_Start. On Linux the plugin shares xSchedule's wxWidgets shared library: there is
+// one wxTheApp (xSchedule's) and one event loop, so the plugin must not create an app or initialise or clean up
+// wxWidgets; it opens its frame as one more top level window of xSchedule's app. (The plugin is also built with
+// -fvisibility=hidden, so its own copies of the shared code, spdlog's registry etc. aren't replaced by xSchedule's,
+// which the executable exports with -rdynamic.)
+#ifdef __WXMSW__
 IMPLEMENT_APP_NO_MAIN(xSMSDaemonApp)
+#endif
 
 static std::string __showDir;
 static std::string __xScheduleURL;
 static bool __started = false;
 static p_xSchedule_Action __action;
+static xSMSDaemonFrame* __frame = nullptr;
 
 xSMSDaemonApp::xSMSDaemonApp() :
     xlBaseApp("xSMSDaemon")
@@ -105,8 +114,19 @@ static void WipeSettings()
 {
     spdlog::warn("------ Wiping xSMSDaemon settings ------");
 
+#ifdef __WXMSW__
     wxConfigBase* config = wxConfigBase::Get();
     config->DeleteAll();
+#else
+    // Hosted in xSchedule's wxWidgets, wxConfigBase::Get() is xSchedule's own config, which holds our settings
+    // and which xSchedule has just wiped itself; DeleteAll() would also remove what xSchedule saved since.
+#endif
+}
+
+static void CreateFrame()
+{
+    __frame = new xSMSDaemonFrame(0, __showDir, __xScheduleURL, __action);
+    __frame->Show();
 }
 
 static void InitialiseLogging(bool fromMain)
@@ -115,13 +135,6 @@ static void InitialiseLogging(bool fromMain)
 
     if (!loggingInitialised) 
     {
-        if (!fromMain && spdlog::get("curl") != nullptr) {
-            // Loaded into xSchedule and sharing its spdlog registry (Linux, where the
-            // app is linked -rdynamic): log through xSchedule's loggers rather than
-            // re-registering "curl" (which throws) and replacing its default logger.
-            loggingInitialised = true;
-            return;
-        }
         std::string const logFileName = "xSMSDaemon_spdlog.log";
     #ifdef __WXMSW__
         wxString dir;
@@ -184,7 +197,7 @@ static void InitialiseLogging(bool fromMain)
     bool xSMSDaemon_xSchedule_HandleWeb(const char* command, const wchar_t* parameters, const wchar_t* data, const wchar_t* reference, wchar_t* response, size_t responseSize) {
         std::wstring resp;
         memset(response, 0x00, responseSize);
-        bool res = ((xSMSDaemonFrame*)wxTheApp->GetTopWindow())->Action(std::string(command), std::wstring(parameters), std::wstring(data), std::wstring(reference), resp);
+        bool res = __frame->Action(std::string(command), std::wstring(parameters), std::wstring(data), std::wstring(reference), resp);
         wchar_t* pr = (wchar_t*)resp.c_str();
         wcsncpy(response, pr, (responseSize / 2) - 1); // divide by 2 as 2 byte characters
         return res;
@@ -200,10 +213,15 @@ static void InitialiseLogging(bool fromMain)
 
         InitialiseLogging(false);
 
+#ifdef __WXMSW__
         int argc = 0;
         char** argv = NULL;
         if (!wxEntryStart(argc, argv) || !wxTheApp || !wxTheApp->CallOnInit())
             return false;
+#else
+        spdlog::info("******* Starting xSMSDaemon.");
+        CreateFrame();
+#endif
 
         __started = true;
         return true;
@@ -215,7 +233,14 @@ static void InitialiseLogging(bool fromMain)
 
         if (!__started) return;
 
+#ifdef __WXMSW__
         wxEntryCleanup();
+#else
+        // deleted right away, not with Destroy(): xSchedule may unload the library next, and this is never called
+        // from one of the frame's own event handlers ("Stop plugin" is deferred by xSchedule)
+        delete __frame;
+#endif
+        __frame = nullptr;
 
         __started = false;
     }
@@ -330,8 +355,7 @@ bool xSMSDaemonApp::OnInit()
 #endif
 
     //(*AppInitialize
-    xSMSDaemonFrame* Frame = new xSMSDaemonFrame(0, __showDir, __xScheduleURL, __action);
-    Frame->Show();
+    CreateFrame();
 
     return true;
 }

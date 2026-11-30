@@ -99,6 +99,7 @@
 		</Build>
 		<Compiler>
 			<Add option="-fno-strict-aliasing" />
+			<Add option="-fvisibility=hidden" />
 			<Add option="-Wno-unused-local-typedefs" />
 			<Add option="-DwxUSE_UNICODE" />
 		</Compiler>
@@ -143,6 +144,7 @@
 		<Unit filename="../WindowGeometry.cpp" />
 		<Unit filename="../WindowGeometry.h" />
 		<Unit filename="Bandwidth.h" />
+		<Unit filename="RemoteFalcon.cpp" />
 		<Unit filename="RemoteFalconApp.cpp" />
 		<Unit filename="RemoteFalconApp.h" />
 		<Unit filename="RemoteFalconMain.cpp" />
@@ -151,6 +153,7 @@
 		<Unit filename="RemoteFalconOptions.h" />
 		<Unit filename="RemoteFalconSettingsDialog.cpp" />
 		<Unit filename="RemoteFalconSettingsDialog.h" />
+		<Unit filename="xSchedule.cpp" />
 		<Unit filename="xSchedule.h" />
 		<Unit filename="RemoteFalcon.h" />
 		<Unit filename="resource.rc">
