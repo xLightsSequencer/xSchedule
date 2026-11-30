@@ -21,8 +21,12 @@
 #endif // WX_PRECOMP
 
 #include <wx/socket.h>
+#include <wx/timer.h>
 #include <wx/dynarray.h>
 #include <wx/hash.h>
+
+#include <chrono>
+#include <string>
 
 #define SERVER_NAME    "xLights Web Server"
 #define SERVER_VERSION "1.0"
@@ -47,6 +51,20 @@ class HttpConnection;
 class HttpRequest;
 class HttpResponse;
 class WebSocketMessage;
+
+// Result of looking for one whole HTTP request at the start of a receive buffer
+struct HttpRequestScan
+{
+	enum Result { Incomplete, Complete, TooLarge, BadRequest };
+	Result result = Incomplete;
+	// Complete: the request's length. Incomplete: the length once all of it has arrived, or 0 while the
+	// headers are still arriving.
+	size_t length = 0;
+};
+
+// Finds where the first request in data ends (headers plus Content-Length bytes of body). scanFrom remembers how
+// far the search for the end of the headers got, so start it at 0 for each new request and keep it between calls.
+HttpRequestScan HttpScanRequest(const std::string &data, size_t &scanFrom, size_t maxSize);
 
 typedef bool (*RequestHandlerPtr)(HttpConnection &connection, HttpRequest &request);
 typedef void (*MessageHandlerPtr)(HttpConnection &connection, WebSocketMessage &message);
@@ -202,6 +220,14 @@ public:
 	virtual bool SendMessage(WebSocketMessage &message);
 	virtual bool Close();
 
+	// writes what the socket will take now; the rest goes when the socket says it can take more
+	void FlushOutbound();
+	bool HasOutbound() const { return _outboundSent < _outbound.size(); }
+	// asks for output events only while something is waiting to be sent
+	void UpdateNotify();
+	// failed, closed, not reading what we send, or an idle HTTP connection
+	bool IsStale(std::chrono::steady_clock::time_point now) const;
+
 	// properties
 	inline bool IsOpen() { return (_socket && _socket->IsOk()); }
 	inline const HttpServer *Server() const { return _server; }
@@ -210,9 +236,12 @@ public:
 	inline bool IsWebSocket() { return _isWebSocket; }
 
 protected:
-	void ParseRequest(const wxString &content);
-	bool ParseFrame(wxMemoryBuffer &buffer);
+	bool ParseFrames();
+	bool HandleHttpRequest(const wxString &content);
 	bool WebSocketHandshake(HttpRequest &request);
+	bool Queue(const void *data, size_t length);
+	// answers with an error and closes the connection once that has been sent
+	void Refuse(HttpStatus::HttpStatusCode code);
 
 protected:
 	HttpServer       *_server;
@@ -220,6 +249,21 @@ protected:
 	IPaddress         _address;
 	bool              _isWebSocket;
 	WebSocketMessage *_message;
+
+	// received but not yet handled: a request can arrive over several reads
+	std::string       _pending;
+	size_t            _headerScan = 0;
+	size_t            _expected = 0;
+	// websocket bytes that are not yet a whole frame
+	std::string       _frames;
+	// Responses are queued and written without waiting, see FlushOutbound
+	std::string       _outbound;
+	size_t            _outboundSent = 0;
+	bool              _outboundWaiting = false;
+	std::chrono::steady_clock::time_point _outboundSince;
+	std::chrono::steady_clock::time_point _lastActivity;
+	bool              _failed = false;
+	bool              _closing = false;
 };
 
 //WX_DECLARE_EXPORTED_HASH_MAP(wxSocketBase *, HttpConnection *, wxPointerHash, wxPointerEqual, ConnectionMap);
@@ -322,6 +366,7 @@ public:
 
 	bool Start(const HttpContext &context);
 	bool Stop();
+	void DropConnection(wxSocketBase *socket);
 
 	// properties
 
@@ -337,10 +382,12 @@ protected:
 	// event handlers (these functions should _not_ be virtual)
 	void OnServerEvent(wxSocketEvent &event);
 	void OnSocketEvent(wxSocketEvent &event);
+	void OnSweep(wxTimerEvent &event);
     ConnectionMap   _connections;
 
 private:
 	wxSocketServer *_server;
+	wxTimer         _sweep;
 	HttpContext     _context;
 	IPaddress       _address;
 

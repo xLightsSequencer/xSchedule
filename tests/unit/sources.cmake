@@ -33,7 +33,16 @@ set(XS_TEST_SOURCES
     ${XS_SRC}/md5.cpp
 
     # web server
+    ${XS_SRC}/wxHTTPServer/connection.cpp
+    ${XS_SRC}/wxHTTPServer/context.cpp
+    ${XS_SRC}/wxHTTPServer/message.cpp
+    ${XS_SRC}/wxHTTPServer/pages.cpp
     ${XS_SRC}/wxHTTPServer/pathutil.cpp
+    ${XS_SRC}/wxHTTPServer/request.cpp
+    ${XS_SRC}/wxHTTPServer/response.cpp
+    ${XS_SRC}/wxHTTPServer/server.cpp
+    ${XS_SRC}/wxHTTPServer/sha1.cpp
+    ${XS_SRC}/wxHTTPServer/status.cpp
 
     # xSchedule's no-op Discovery (referenced by some output classes)
     ${XS_SRC}/DiscoveryStub.cpp

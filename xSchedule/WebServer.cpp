@@ -647,7 +647,7 @@ void MyMessageHandler(HttpConnection& connection, WebSocketMessage& message)
         wxString text((char*)message.Content().GetData(), message.Content().GetDataLen());
 
         if (!text.empty()) {
-            spdlog::info("Received {}", text.ToStdString());
+            spdlog::debug("Received {}", text.ToStdString());
 
             try {
                 nlohmann::json root = nlohmann::json::parse(text.ToStdString());
@@ -733,7 +733,7 @@ void MyMessageHandler(HttpConnection& connection, WebSocketMessage& message)
         connection.SendMessage(wsm);
     }
     else if (message.Type() == WebSocketMessage::Binary) {
-        spdlog::info("Received <binary>");
+        spdlog::debug("Received <binary>");
         WebSocketMessage wsm("{\"result\":\"failed\",\"message\":\"Binary web sockets not supported.\"}");
         connection.SendMessage(wsm);
     }
