@@ -127,3 +127,46 @@ std::string HttpResolvePath(const std::string& rootDir, const std::string& reque
 
     return filePath.utf8_string();
 }
+
+// Decodes the valid %XX escapes and keeps anything else as it is
+static std::string QueryDecode(const std::string& in)
+{
+    std::string out;
+    out.reserve(in.size());
+    for (size_t i = 0; i < in.size(); ++i) {
+        if (in[i] == '%' && i + 2 < in.size() && HexValue(in[i + 1]) >= 0 && HexValue(in[i + 2]) >= 0) {
+            out += (char)((HexValue(in[i + 1]) << 4) | HexValue(in[i + 2]));
+            i += 2;
+        } else {
+            out += in[i];
+        }
+    }
+    return out;
+}
+
+std::map<std::string, std::string> HttpParseQuery(const std::string& uri)
+{
+    std::map<std::string, std::string> res;
+
+    auto q = uri.find('?');
+    if (q == std::string::npos) {
+        return res;
+    }
+    // browsers never send a fragment, so a "#" is taken as part of a value
+    std::string query = uri.substr(q + 1);
+
+    size_t start = 0;
+    while (start <= query.size()) {
+        size_t end = query.find('&', start);
+        if (end == std::string::npos) {
+            end = query.size();
+        }
+        std::string pair = query.substr(start, end - start);
+        auto eq = pair.find('=');
+        if (eq != std::string::npos) {
+            res[QueryDecode(pair.substr(0, eq))] = QueryDecode(pair.substr(eq + 1));
+        }
+        start = end + 1;
+    }
+    return res;
+}

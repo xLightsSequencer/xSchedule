@@ -12,7 +12,6 @@
 #include <wx/dir.h> // Linux needs this
 #include <wx/stdpaths.h>
 #include <wx/filename.h>
-#include <wx/uri.h>
 
 #include "WebServer.h"
 #include "xScheduleMain.h"
@@ -139,38 +138,27 @@ bool CheckLoggedIn(HttpConnection& connection, const std::string& pass)
     return false;
 }
 
-std::map<wxString, wxString> ParseURI(wxString uri)
+// The query parameters of a request URI, as it arrived (still percent-encoded)
+std::map<wxString, wxString> ParseURI(const wxString& uri)
 {
+    // decoded text that is not valid UTF-8 is taken byte for byte
+    auto toWx = [](const std::string& s) {
+        wxString res = wxString::FromUTF8(s);
+        return (res.empty() && !s.empty()) ? wxString::From8BitData(s.c_str(), s.size()) : res;
+    };
+
     std::map<wxString, wxString> res;
-
-    wxString s(uri);
-    wxString q = s.AfterFirst('?');
-
-    if (q != "") {
-        wxArrayString p = wxSplit(q, '&');
-
-        for (auto it = p.begin(); it != p.end(); ++it) {
-            wxArrayString x = wxSplit(*it, '=');
-            if (x.Count() >= 2) {
-                wxString key = x[0];
-
-                res[key] = "";
-                for (auto it2 = x.begin(); it2 != x.end(); ++it2) {
-                    if (it2 == x.begin()) {
-                        // ignore the key
-                    }
-                    else {
-                        if (res[key] != "") {
-                            res[key] += "=";
-                        }
-                        res[key] += *it2;
-                    }
-                }
-            }
-        }
+    for (const auto& [key, value] : HttpParseQuery(uri.ToStdString(wxConvUTF8))) {
+        res[toWx(key)] = toWx(value);
     }
-
     return res;
+}
+
+// Text from the request or from xSchedule (commands, references, messages naming playlists ...) for use inside a
+// JSON string
+static wxString JSONText(const wxString& s)
+{
+    return wxString::FromUTF8(JSONSafe(s.ToStdString(wxConvUTF8)));
 }
 
 wxString ProcessCommand(HttpConnection& connection, const wxString& command, const wxString& parameters, const wxString& data, const wxString& reference, const std::string& pass)
@@ -179,8 +167,8 @@ wxString ProcessCommand(HttpConnection& connection, const wxString& command, con
 
     if (!CheckLoggedIn(connection, pass)) {
         return "{\"result\":\"not logged in\",\"command\":\"" +
-            command + "\",\"reference\":\"" +
-            reference + "\",\"ip\":\"" +
+            JSONText(command) + "\",\"reference\":\"" +
+            JSONText(reference) + "\",\"ip\":\"" +
             connection.Address().IPAddress() + "\"}";
     }
 
@@ -197,8 +185,8 @@ wxString ProcessCommand(HttpConnection& connection, const wxString& command, con
         wxPostEvent(wxGetApp().GetTopWindow(), event);
 
         result = "{\"result\":\"ok\",\"reference\":\"" +
-            reference + "\",\"command\":\"" +
-            command + "\"}";
+            JSONText(reference) + "\",\"command\":\"" +
+            JSONText(command) + "\"}";
 
 #ifdef DETAILED_LOGGING
         spdlog::info("    Time {}.", sw.Time());
@@ -206,9 +194,9 @@ wxString ProcessCommand(HttpConnection& connection, const wxString& command, con
     }
     else {
         result = "{\"result\":\"failed\",\"command\":\"" +
-            command + "\",\"reference\":\"" +
-            reference + "\",\"message\":\"" +
-            msg + "\"}";
+            JSONText(command) + "\",\"reference\":\"" +
+            JSONText(reference) + "\",\"message\":\"" +
+            JSONText(msg) + "\"}";
         spdlog::info("Command command={} parameters={} result='{}'. Time {}.", command.ToStdString(), parameters.ToStdString(), msg.ToStdString(), sw.Time());
     }
 
@@ -221,7 +209,7 @@ wxString ProcessPluginRequest(HttpConnection& connection, const wxString& plugin
 
     if (!CheckLoggedIn(connection, pass)) {
         return "{\"result\":\"not logged in\",\"command\":\"" +
-            command + "\",\"ip\":\"" +
+            JSONText(command) + "\",\"ip\":\"" +
             connection.Address().IPAddress() + "\"}";
     }
 
@@ -238,8 +226,8 @@ wxString ProcessQuery(HttpConnection& connection, const wxString& query, const w
 
     if (!CheckLoggedIn(connection, pass)) {
         return "{\"result\":\"not logged in\",\"query\":\"" +
-            query + "\",\"reference\":\"" +
-            reference + "\",\"ip\":\"" +
+            JSONText(query) + "\",\"reference\":\"" +
+            JSONText(reference) + "\",\"ip\":\"" +
             connection.Address().IPAddress() + "\"}";
     }
 
@@ -259,9 +247,9 @@ wxString ProcessQuery(HttpConnection& connection, const wxString& query, const w
     }
     else {
         result = "{\"result\":\"failed\",\"query\":\"" +
-            query + "\",\"reference\":\"" +
-            reference + "\",\"message\":\"" +
-            msg + "\"}";
+            JSONText(query) + "\",\"reference\":\"" +
+            JSONText(reference) + "\",\"message\":\"" +
+            JSONText(msg) + "\"}";
         spdlog::info("    data = '' : '{}'. Time = {}.", result.ToStdString(), sw.Time());
     }
 
@@ -282,9 +270,9 @@ wxString ProcessXyzzy(HttpConnection& connection, const wxString& command, const
     }
     else {
         result = "{\"result\":\"failed\",\"xyzzy\":\"" +
-            command + "\",\"reference\":\"" +
-            reference + "\",\"message\":\"" +
-            msg + "\"}";
+            JSONText(command) + "\",\"reference\":\"" +
+            JSONText(reference) + "\",\"message\":\"" +
+            JSONText(msg) + "\"}";
         spdlog::info("xyzzy command={} parameters={} result='{}'. Time {}.", command.ToStdString(), parameters.ToStdString(), msg.ToStdString(), sw.Time());
     }
 
@@ -304,7 +292,7 @@ wxString ProcessLogin(HttpConnection& connection, const wxString& credential, co
         if (hash == credential) {
             // this is a valid login
             AddToValid(connection);
-            result = "{\"result\":\"ok\",\"reference\":\"" + reference + "\",\"command\":\"login\"}";
+            result = "{\"result\":\"ok\",\"reference\":\"" + JSONText(reference) + "\",\"command\":\"login\"}";
 
             // THIS SHOULD BE REMOVED
             //logger_base.debug("Security: Login %s success.", (const char *)credential.c_str());
@@ -318,12 +306,12 @@ wxString ProcessLogin(HttpConnection& connection, const wxString& credential, co
 
             RemoveFromValid(connection);
 
-            result = "{\"result\":\"failed\",\"command\":\"login\",\"message\":\"Login failed.\",\"reference\":\"" + reference + "\",\"ip\":\"" + connection.Address().IPAddress() + "\"}";
+            result = "{\"result\":\"failed\",\"command\":\"login\",\"message\":\"Login failed.\",\"reference\":\"" + JSONText(reference) + "\",\"ip\":\"" + connection.Address().IPAddress() + "\"}";
             spdlog::debug("Security: Login failed. data = '{}'. Time = {}.", result.ToStdString(), sw.Time());
         }
     }
     else {
-        result = "{\"result\":\"ok\",\"command\":\"login\",\"reference\":\"" + reference + "\"}";
+        result = "{\"result\":\"ok\",\"command\":\"login\",\"reference\":\"" + JSONText(reference) + "\"}";
     }
 
     return result;
@@ -335,8 +323,8 @@ wxString ProcessStash(HttpConnection& connection, const wxString& command, const
 
     if (!CheckLoggedIn(connection, pass)) {
         return "{\"result\":\"not logged in\",\"stash\":\"" +
-            command + "\",\"reference\":\"" +
-            reference + "\",\"ip\":\"" +
+            JSONText(command) + "\",\"reference\":\"" +
+            JSONText(reference) + "\",\"ip\":\"" +
             connection.Address().IPAddress() + "\"}";
     }
 
@@ -348,8 +336,8 @@ wxString ProcessStash(HttpConnection& connection, const wxString& command, const
 
         if (key == "GetModels") {
             result = "{\"result\":\"failed\",\"stash\":\"" +
-                command + "\",\"reference\":\"" +
-                reference + "\",\"message\":\"Unable to store under key 'GetModels'. This is a reserved key.\"}";
+                JSONText(command) + "\",\"reference\":\"" +
+                JSONText(reference) + "\",\"message\":\"Unable to store under key 'GetModels'. This is a reserved key.\"}";
             spdlog::info("    data = '{}'. Time = {}.", data.ToStdString(), sw.Time());
         }
         else {
@@ -359,13 +347,13 @@ wxString ProcessStash(HttpConnection& connection, const wxString& command, const
 #ifdef DETAILED_LOGGING
                 spdlog::info("    Time {}.", sw.Time());
 #endif
-                result = "{\"result\":\"ok\",\"reference\":\"" + reference + "\",\"stash\":\"" + command + "\"}";
+                result = "{\"result\":\"ok\",\"reference\":\"" + JSONText(reference) + "\",\"stash\":\"" + JSONText(command) + "\"}";
             }
             else {
                 result = "{\"result\":\"failed\",\"stash\":\"" +
-                    command + "\",\"reference\":\"" +
-                    reference + "\",\"message\":\"" +
-                    msg + "\"}";
+                    JSONText(command) + "\",\"reference\":\"" +
+                    JSONText(reference) + "\",\"message\":\"" +
+                    JSONText(msg) + "\"}";
                 spdlog::info("    data = '{}'. Time = {}.", data.ToStdString(), sw.Time());
             }
         }
@@ -378,9 +366,9 @@ wxString ProcessStash(HttpConnection& connection, const wxString& command, const
         }
         else {
             result = "{\"result\":\"failed\",\"stash\":\"" +
-                command + "\",\"reference\":\"" +
-                reference + "\",\"message\":\"" +
-                msg + "\"}";
+                JSONText(command) + "\",\"reference\":\"" +
+                JSONText(reference) + "\",\"message\":\"" +
+                JSONText(msg) + "\"}";
             spdlog::info("    data = '' : '{}'. Time = {}.", data.ToStdString(), sw.Time());
         }
     }
@@ -388,21 +376,21 @@ wxString ProcessStash(HttpConnection& connection, const wxString& command, const
         wxString msg = "";
         if (xScheduleFrame::GetScheduleManager()->RetrieveData(key, data, msg)) {
             spdlog::debug("    data = '{}'. Time = {}.", data.ToStdString(), sw.Time());
-            result = "{\"reference\":\"" + reference +
-                "\",\"key\":\"" + key + "\",\"value\":[" + data + "]}";
+            result = "{\"reference\":\"" + JSONText(reference) +
+                "\",\"key\":\"" + JSONText(key) + "\",\"value\":[" + data + "]}";
         }
         else {
             result = "{\"result\":\"failed\",\"stash\":\"" +
-                command + "\",\"reference\":\"" +
-                reference + "\",\"message\":\"" +
-                msg + "\"}";
+                JSONText(command) + "\",\"reference\":\"" +
+                JSONText(reference) + "\",\"message\":\"" +
+                JSONText(msg) + "\"}";
             spdlog::info("    data = '' : '{}'. Time = {}.", data.ToStdString(), sw.Time());
         }
     }
     else {
         result = "{\"result\":\"failed\",\"stash\":\"" +
-            command + "\",\"reference\":\"" +
-            reference + "\",\"message\":\"Unknown stash command.\"}";
+            JSONText(command) + "\",\"reference\":\"" +
+            JSONText(reference) + "\",\"message\":\"Unknown stash command.\"}";
         spdlog::info("    '{}'. Time = {}.", data.ToStdString(), sw.Time());
     }
     return result;
@@ -432,9 +420,7 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
 
     wxString wwwroot = xScheduleFrame::GetScheduleManager()->GetOptions()->GetWWWRoot();
     if (request.URI().Lower().StartsWith("/xschedulecommand")) {
-        wxURI url(request.URI());
-
-        std::map<wxString, wxString> parms = ParseURI(url.BuildUnescapedURI());
+        std::map<wxString, wxString> parms = ParseURI(request.URI());
         wxString command = parms["Command"];
         wxString parameters = parms["Parameters"];
         wxString reference = parms["Reference"];
@@ -448,8 +434,7 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
         res = true;
     }
     else if (request.URI().Lower().StartsWith("/xyzzy2")) {
-        wxURI url(request.URI().Lower());
-        std::map<wxString, wxString> parms = ParseURI(url.BuildUnescapedURI());
+        std::map<wxString, wxString> parms = ParseURI(request.URI().Lower());
         wxString command = parms["c"];
         wxString parameters = parms["p"];
         wxString reference = parms["r"];
@@ -463,8 +448,7 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
         res = true;
     }
     else if (request.URI().Lower().StartsWith("/xyzzy")) {
-        wxURI url(request.URI().Lower());
-        std::map<wxString, wxString> parms = ParseURI(url.BuildUnescapedURI());
+        std::map<wxString, wxString> parms = ParseURI(request.URI().Lower());
         wxString command = parms["c"];
         wxString parameters = parms["p"];
         wxString reference = parms["r"];
@@ -478,9 +462,7 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
         res = true;
     }
     else if (request.URI().Lower().StartsWith("/xschedulelogin")) {
-        wxURI url(request.URI());
-
-        std::map<wxString, wxString> parms = ParseURI(url.BuildUnescapedURI());
+        std::map<wxString, wxString> parms = ParseURI(request.URI());
         wxString credential = parms["Credential"];
         wxString reference = parms["Reference"];
 
@@ -493,9 +475,7 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
         res = true;
     }
     else if (request.URI().Lower().StartsWith("/xschedulestash")) {
-        wxURI url(request.URI());
-
-        std::map<wxString, wxString> parms = ParseURI(url.BuildUnescapedURI());
+        std::map<wxString, wxString> parms = ParseURI(request.URI());
         wxString command = parms["Command"];
         wxString key = parms["Key"];
         wxString reference = parms["Reference"];
@@ -515,9 +495,7 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
         res = true;
     }
     else if (request.URI().Lower().StartsWith("/xschedulequery")) {
-        wxURI url(request.URI());
-
-        std::map<wxString, wxString> parms = ParseURI(url.BuildUnescapedURI());
+        std::map<wxString, wxString> parms = ParseURI(request.URI());
         wxString query = parms["Query"];
         wxString parameters = parms["Parameters"];
         wxString reference = parms["Reference"];
@@ -533,8 +511,7 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
     else {
         plugin = GetPluginRequest(request.URI().Lower());
         if (plugin != "") {
-            wxURI url(request.URI());
-            std::map<wxString, wxString> parms = ParseURI(url.BuildUnescapedURI());
+            std::map<wxString, wxString> parms = ParseURI(request.URI());
             wxString command = parms["Command"];
             wxString parameters = parms["Parameters"];
             wxString reference = parms["Reference"];
@@ -703,7 +680,7 @@ void MyMessageHandler(HttpConnection& connection, WebSocketMessage& message)
                         result = ProcessPluginRequest(connection, plugin, c, p, d, r, pass.ToStdString());
                     } else {
                         wxString r = wxString::FromUTF8(root.value("Reference", "").c_str());
-                        WebSocketMessage wsm("{\"result\":\"failed\",\"reference\":\"" + r + "\",\"message\":\"Unknown request type or plugin not running.\"}");
+                        WebSocketMessage wsm("{\"result\":\"failed\",\"reference\":\"" + JSONText(r) + "\",\"message\":\"Unknown request type or plugin not running.\"}");
                         connection.SendMessage(wsm);
                         return;
                     }

@@ -17,6 +17,7 @@
 #include <wx/filename.h>
 #include "xScheduleApp.h"
 #include "ScheduleManager.h"
+#include "../xlights/src-core/utils/UtilFunctions.h"
 #include <log.h>
 
 #include <algorithm>
@@ -492,8 +493,8 @@ bool Action(const char* command, const wchar_t* parameters, const char* data, ch
         else
         {
             msg = "{\"result\":\"failed\",\"command\":\"" +
-                c + "\",\"message\":\"" +
-                msg + "\"}";
+                JSONSafe(c) + "\",\"message\":\"" +
+                JSONSafe(msg.ToStdString()) + "\"}";
         }
         strncpy(buffer, (const char*)msg.c_str(), bufferSize - 1);
         return result;
@@ -508,8 +509,8 @@ bool Action(const char* command, const wchar_t* parameters, const char* data, ch
         else
         {
             msg = "{\"result\":\"failed\",\"command\":\"" +
-                c + "\",\"message\":\"" +
-                msg + "\"}";
+                JSONSafe(c) + "\",\"message\":\"" +
+                JSONSafe(msg.ToStdString()) + "\"}";
         }
         strncpy(buffer, (const char*)msg.c_str(), bufferSize - 1);
         return result;

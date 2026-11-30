@@ -401,7 +401,7 @@ void Xyzzy::GetHighScoreJSON(wxString& result, const wxString& reference)
     std::string highScoreOwner = config->Read(_("XyzzyHighScoreOwner"), "").ToStdString();
     result = "{\"result\":\"ok\",\"message\":\"\",\"highscore\":\"" + highScore +
         "\",\"r\":\"" + reference +
-        "\",\"highscoreplayer\":\"" + highScoreOwner +
+        "\",\"highscoreplayer\":\"" + JSONSafe(highScoreOwner) +
         "\"}";
 }
 
@@ -412,7 +412,7 @@ void Xyzzy2::GetHighScoreJSON(wxString& result, const wxString& reference)
     std::string highScoreOwner = config->Read(_("Xyzzy2HighScoreOwner"), "").ToStdString();
     result = "{\"result\":\"ok\",\"message\":\"\",\"highscore\":\"" + highScore +
         "\",\"r\":\"" + reference +
-        "\",\"highscoreplayer\":\"" + highScoreOwner +
+        "\",\"highscoreplayer\":\"" + JSONSafe(highScoreOwner) +
         "\"}";
 }
 
@@ -431,7 +431,7 @@ void XyzzyBase::DoInitialise(const wxString& parameters, wxString& result, const
     {
         result = "{\"result\":\"failed\",\"message\":\"Two parameters expected ... name of matrix and players name.\",\"highscore\":\""+GetHighScore()+
             "\",\"r\":\"" + reference +
-            "\",\"highscoreplayer\":\"" + GetHighScorePlayer() +
+            "\",\"highscoreplayer\":\"" + JSONSafe(GetHighScorePlayer()) +
                  "\"}";
         return;
     }
@@ -465,9 +465,9 @@ void XyzzyBase::DoInitialise(const wxString& parameters, wxString& result, const
 
     if (_matrixMapper == nullptr)
     {
-        result = "{\"result\":\"failed\",\"message\":\"Matrix '"+p[0]+"' not found.\",\"highscore\":\"" + GetHighScore() +
+        result = "{\"result\":\"failed\",\"message\":\"Matrix '" + JSONSafe(p[0].ToStdString()) + "' not found.\",\"highscore\":\"" + GetHighScore() +
             "\",\"r\":\"" + reference +
-            "\",\"highscoreplayer\":\"" + GetHighScorePlayer() +
+            "\",\"highscoreplayer\":\"" + JSONSafe(GetHighScorePlayer()) +
             "\"}";
         return;
     }
@@ -506,7 +506,7 @@ void XyzzyBase::DoInitialise(const wxString& parameters, wxString& result, const
     _isOk = true;
     result = "{\"result\":\"ok\",\"message\":\"Initialised.\",\"highscore\":\"" + GetHighScore() +
         "\",\"r\":\"" + reference +
-        "\",\"highscoreplayer\":\"" + GetHighScorePlayer() +
+        "\",\"highscoreplayer\":\"" + JSONSafe(GetHighScorePlayer()) +
         "\"}";
 
     wxCommandEvent event(EVT_XYZZY);
@@ -546,7 +546,7 @@ void Xyzzy::Close(wxString& result, const wxString& reference)
     _gameRunning = false;
     result = "{\"result\":\"ok\",\"message\":\"Initialised.\",\"highscore\":\"" + GetHighScore() +
         "\",\"r\":\"" + reference +
-        "\",\"highscoreplayer\":\"" + GetHighScorePlayer() +
+        "\",\"highscoreplayer\":\"" + JSONSafe(GetHighScorePlayer()) +
         "\"}";
 
     wxCommandEvent event(EVT_XYZZY);
@@ -572,7 +572,7 @@ void Xyzzy2::Close(wxString& result, const wxString& reference)
     _gameRunning = false;
     result = "{\"result\":\"ok\",\"message\":\"Initialised.\",\"highscore\":\"" + GetHighScore() +
         "\",\"r\":\"" + reference +
-        "\",\"highscoreplayer\":\"" + GetHighScorePlayer() +
+        "\",\"highscoreplayer\":\"" + JSONSafe(GetHighScorePlayer()) +
         "\"}";
 
     wxCommandEvent event(EVT_XYZZY);
@@ -584,9 +584,9 @@ std::string XyzzyBase::GameNotRunningResult(const std::string& reference)
     if (_isOk)
     {
         return "{\"result\":\"gameover\",\"score\":\"" + GetScore() +
-            "\",\"playername\":\"" + _playerName +
+            "\",\"playername\":\"" + JSONSafe(_playerName) +
             "\",\"highscore\":\"" + GetHighScore() +
-            "\",\"highscoreplayer\":\"" + GetHighScorePlayer() +
+            "\",\"highscoreplayer\":\"" + JSONSafe(GetHighScorePlayer()) +
             "\",\"r\":\"" + reference +
             "\"}";
 
@@ -595,7 +595,7 @@ std::string XyzzyBase::GameNotRunningResult(const std::string& reference)
     {
         return "{\"result\":\"failed\",\"message\":\"Game not initialised.\",\"highscore\":\"" + GetHighScore() +
             "\",\"r\":\"" + reference +
-            "\",\"highscoreplayer\":\"" + GetHighScorePlayer() +
+            "\",\"highscoreplayer\":\"" + JSONSafe(GetHighScorePlayer()) +
             "\"}";
     }
 }
@@ -726,10 +726,10 @@ bool Xyzzy::Action(const wxString& command, const wxString& parameters, wxString
             _gameRunning = false;
             SaveHighScore();
             result = "{\"result\":\"ok\",\"score\":\"" + GetScore() + 
-                "\",\"playername\":\"" + _playerName +
+                "\",\"playername\":\"" + JSONSafe(_playerName) +
                 "\",\"r\":\"" + reference +
                 "\",\"highscore\":\"" + GetHighScore() +
-                "\",\"highscoreplayer\":\"" + GetHighScorePlayer() +
+                "\",\"highscoreplayer\":\"" + JSONSafe(GetHighScorePlayer()) +
                 "\"}";
             wxCommandEvent event(EVT_XYZZYEVENT);
             event.SetString("gamestopped");
@@ -796,7 +796,7 @@ bool Xyzzy::Action(const wxString& command, const wxString& parameters, wxString
     else
     {
         result = "{\"result\":\"failed\",\"r\":\"" +
-            reference + "\",\"message\":\"Unknown command '"+command+"'.\"}";
+            reference + "\",\"message\":\"Unknown command '" + JSONSafe(command.ToStdString()) + "'.\"}";
     }
 
     wxCommandEvent event(EVT_XYZZY);
@@ -968,10 +968,10 @@ bool Xyzzy2::Action(const wxString& command, const wxString& parameters, wxStrin
             _gameRunning = false;
             SaveHighScore();
             result = "{\"result\":\"ok\",\"score\":\"" + GetScore() +
-                "\",\"playername\":\"" + _playerName +
+                "\",\"playername\":\"" + JSONSafe(_playerName) +
                 "\",\"r\":\"" + reference +
                 "\",\"highscore\":\"" + GetHighScore() +
-                "\",\"highscoreplayer\":\"" + GetHighScorePlayer() +
+                "\",\"highscoreplayer\":\"" + JSONSafe(GetHighScorePlayer()) +
                 "\"}";
             wxCommandEvent event(EVT_XYZZYEVENT);
             event.SetString("gamestopped");
@@ -1050,7 +1050,7 @@ bool Xyzzy2::Action(const wxString& command, const wxString& parameters, wxStrin
     else
     {
         result = "{\"result\":\"failed\",\"r\":\"" +
-            reference + "\",\"message\":\"Unknown command '" + command + "'.\"}";
+            reference + "\",\"message\":\"Unknown command '" + JSONSafe(command.ToStdString()) + "'.\"}";
     }
 
     wxCommandEvent event(EVT_XYZZY);

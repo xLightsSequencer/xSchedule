@@ -243,13 +243,36 @@ xSMSDaemonFrame::~xSMSDaemonFrame()
 
 bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& parameters, const std::wstring& data, const std::wstring& reference, std::wstring& response)
 {
+    // text for use inside a JSON string: SMS messages are sent in by anyone and may hold quotes or line breaks
+    auto jsonEscape = [](const std::wstring& s) {
+        std::wstring res;
+        for (wchar_t ch : s) {
+            if (ch == L'"' || ch == L'\\') {
+                res += L'\\';
+                res += ch;
+            } else if (ch == L'\n') {
+                res += L"\\n";
+            } else if (ch == L'\r') {
+                res += L"\\r";
+            } else if (ch == L'\t') {
+                res += L"\\t";
+            } else if ((unsigned)ch < 0x20) {
+                res += wxString::Format("\\u%04x", (unsigned)ch).ToStdWstring();
+            } else {
+                res += ch;
+            }
+        }
+        return res;
+    };
+    const std::wstring ref = jsonEscape(reference);
+
     auto c = wxString(command).Lower();
     // http://127.0.0.1/xScheduleCommand?Command=getsmsqueue&Parameters=
     if (c == "getsmsqueue")
     {
         if (_smsService != nullptr)
         {
-            response = _("{\"result\":\"ok\",\"reference\":\"")+reference+_("\",\"messages\":[");
+            response = _("{\"result\":\"ok\",\"reference\":\"")+ref+_("\",\"messages\":[");
             auto msgs = _smsService->GetMessages();
             for (auto it : msgs)
             {
@@ -257,9 +280,9 @@ bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& par
                 response += it._timestamp.FromTimezone(wxDateTime::TZ::GMT0).FormatTime();
                 response += _("\",\"status\":\"");
                 std::string st = it.GetStatus();
-                response += std::wstring(st.begin(), st.end());
+                response += jsonEscape(std::wstring(st.begin(), st.end()));
                 response += _("\",\"message\":\"");
-                response += it.GetUIMessage();
+                response += jsonEscape(it.GetUIMessage().ToStdWstring());
                 if (it._displayed)
                 {
                     response += _("\",\"displayed\":\"true");
@@ -295,7 +318,7 @@ bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& par
         }
         else
         {
-            response = _("{\"result\":\"failed\",\"reference\":\"")+reference+_("\",\"command\":\"") +
+            response = _("{\"result\":\"failed\",\"reference\":\"")+ref+_("\",\"command\":\"") +
                 command + _("\",\"message\":\"SMS no service.\"}");
             return false;
         }
@@ -308,7 +331,7 @@ bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& par
             if (data.size() < 3)
             {
                 // not valid
-                response = _("{\"result\":\"failed\",\"reference\":\"") + reference + _("\",\"command\":\"") +
+                response = _("{\"result\":\"failed\",\"reference\":\"") + ref + _("\",\"command\":\"") +
                     command + _("\",\"message\":\"Moderation received invalid request.\"}");
                 return false;
             }
@@ -327,13 +350,13 @@ bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& par
                     }
 
                     RefreshList();
-                    response = _("{\"result\":\"ok\",\"reference\":\"") + reference + _("\",\"command\":\"") +
+                    response = _("{\"result\":\"ok\",\"reference\":\"") + ref + _("\",\"command\":\"") +
                         command + _("\"}");
                     return true;
                 }
                 else
                 {
-                    response = _("{\"result\":\"failed\",\"reference\":\"") + reference + _("\",\"command\":\"") +
+                    response = _("{\"result\":\"failed\",\"reference\":\"") + ref + _("\",\"command\":\"") +
                         command + _("\",\"message\":\"Moderation did not change the moderation state.\"}");
                     return false;
                 }
@@ -341,13 +364,13 @@ bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& par
         }
         else
         {
-            response = _("{\"result\":\"failed\",\"reference\":\"") + reference + _("\",\"command\":\"") +
+            response = _("{\"result\":\"failed\",\"reference\":\"") + ref + _("\",\"command\":\"") +
                 command + _("\",\"message\":\"Moderation received but moderation is not enabled.\"}");
             return false;
         }
     }
 
-    response = _("{\"result\":\"failed\",\"reference\":\"") + reference + _("\",\"command\":\"") +
+    response = _("{\"result\":\"failed\",\"reference\":\"") + ref + _("\",\"command\":\"") +
         command + _("\",\"message\":\"SMS no service.\"}");
 
     return false;

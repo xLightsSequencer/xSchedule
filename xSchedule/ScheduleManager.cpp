@@ -4625,8 +4625,10 @@ void ScheduleManager::ImportxLightsSchedule(const std::string& filename) {
     }
 }
 
-bool ScheduleManager::DoXyzzy(const wxString& command, const wxString& parameters, wxString& result, const wxString& reference) {
+bool ScheduleManager::DoXyzzy(const wxString& command, const wxString& parameters, wxString& result, const wxString& referenceIn) {
     _lastXyzzyCommand = wxDateTime::Now();
+    // the reference comes from the request and is returned in the JSON results
+    const wxString reference = wxString::FromUTF8(JSONSafe(referenceIn.ToStdString(wxConvUTF8)));
 
     if (command == "highscore") {
         Xyzzy::GetHighScoreJSON(result, reference);
