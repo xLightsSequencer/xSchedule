@@ -47,8 +47,11 @@ class Schedule
     wxDateTime _lastFired;
 
     void SetTime(wxDateTime& toset, std::string city, wxDateTime time, std::string timeString, int offset) const;
-    bool IsOkDOW(const wxDateTime& date);
-    bool IsOkNthDay(const wxDateTime& date);
+    bool IsOkDOW(const wxDateTime& date) const;
+    bool IsOkNthDay(const wxDateTime& date) const;
+    // the date range (season) that applies at now; for every year schedules the most recent one to have started
+    void GetDateRange(const wxDateTime& now, wxDateTime& start, wxDateTime& end) const;
+    // IsActiveAt that also records the result as the schedule's active state
     bool CheckActiveAt(const wxDateTime& now);
 
     friend struct ScheduleTestAccess; // tests/unit
@@ -116,6 +119,10 @@ class Schedule
 		Schedule* Configure(wxWindow* parent);
         bool IsActive() const { return _active; }
         bool CheckActive();
+        // whether the schedule would be active at now; changes nothing
+        bool IsActiveAt(const wxDateTime& now) const;
+        // the first start time after from, looking up to maxDays ahead; the epoch if there is none
+        wxDateTime GetNextStartAfter(const wxDateTime& from, int maxDays = 400) const;
         std::string GetNextTriggerTime();
         std::string GetNextEndTime();
         void AddMinsToEndTime(int mins);

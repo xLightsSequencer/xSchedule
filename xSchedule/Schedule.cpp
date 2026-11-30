@@ -220,6 +220,7 @@ wxXmlNode* Schedule::Save()
 
 Schedule::Schedule()
 {
+    _lastFired = wxDateTime::Now() - wxTimeSpan(2, 0, 0, 0); // set the last time at least 2 hours ago
     _active = false;
     _enabled = true;
     _id = __scheduleid++;
@@ -271,6 +272,7 @@ std::string Schedule::GetJSON(const std::string& reference)
 
 Schedule::Schedule(const Schedule& schedule, bool newid)
 {
+    _lastFired = schedule._lastFired;
     _active = schedule._active;
     _enabled = schedule._enabled;
     if (newid)
@@ -375,7 +377,7 @@ void Schedule::SetTime(wxDateTime& toset, std::string city, wxDateTime time, std
     }
 }
 
-bool Schedule::IsOkDOW(const wxDateTime& date)
+bool Schedule::IsOkDOW(const wxDateTime& date) const
 {
     return (_dow.find(wxDateTime::GetEnglishWeekDayName(date.GetWeekDay(), wxDateTime::Name_Abbr).ToStdString()) != std::string::npos);
 }
@@ -391,6 +393,8 @@ bool Schedule::ShouldFire() const
     wxDateTime start = GetStartTime();
     wxTimeSpan gap = wxDateTime::Now() - _lastFired;
     wxTimeSpan sinceStart = wxDateTime::Now() - start;
+    // the first fire is at the start time itself; the interval checks below only cover the later ones
+    bool atStart = !sinceStart.IsNegative() && sinceStart < wxTimeSpan(0, 1, 0, 0);
 
     int minute = wxDateTime::Now().GetMinute();
 
@@ -398,7 +402,7 @@ bool Schedule::ShouldFire() const
         fire = false;
         if (minute == start.GetMinute() &&
             gap.IsLongerThan(wxTimeSpan(0, 59, 59, 0)) &&
-            gap.GetMinutes() > 0 && sinceStart.IsLongerThan(wxTimeSpan(0,59,59,0))) {
+            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0,59,59,0)))) {
             fire = true;
         }
     } 
@@ -406,7 +410,7 @@ bool Schedule::ShouldFire() const
         fire = false;
         if ((minute == start.GetMinute() || minute == (start.GetMinute() + 90) % 60) &&
             gap.IsLongerThan(wxTimeSpan(0, 89, 59, 0)) &&
-            gap.GetMinutes() > 0 && sinceStart.IsLongerThan(wxTimeSpan(0, 89, 59, 0))) {
+            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 89, 59, 0)))) {
             fire = true;
         }
     }
@@ -414,7 +418,7 @@ bool Schedule::ShouldFire() const
         fire = false;
         if ((minute == start.GetMinute() || minute == (start.GetMinute() + 30) % 60) &&
             gap.IsLongerThan(wxTimeSpan(0, 29, 59, 0)) &&
-            gap.GetMinutes() > 0 && sinceStart.IsLongerThan(wxTimeSpan(0, 29, 59, 0))) {
+            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 29, 59, 0)))) {
             fire = true;
         }
     }
@@ -423,7 +427,7 @@ bool Schedule::ShouldFire() const
         if ((minute == start.GetMinute() || minute == (start.GetMinute() + 20) % 60 ||
             minute == (start.GetMinute() + 40) % 60) &&
             gap.IsLongerThan(wxTimeSpan(0, 19, 59, 0)) &&
-            gap.GetMinutes() > 0 && sinceStart.IsLongerThan(wxTimeSpan(0, 19, 59, 0))) {
+            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 19, 59, 0)))) {
             fire = true;
         }
     }
@@ -432,7 +436,7 @@ bool Schedule::ShouldFire() const
         if ((minute == start.GetMinute() || minute == (start.GetMinute() + 15) % 60 ||
             minute == (start.GetMinute() + 30) % 60 || minute == (start.GetMinute() + 45) % 60) &&
             gap.IsLongerThan(wxTimeSpan(0, 14, 59, 0)) &&
-            gap.GetMinutes() > 0 && sinceStart.IsLongerThan(wxTimeSpan(0, 14, 59, 0))) {
+            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 14, 59, 0)))) {
             fire = true;
         }
     }
@@ -442,7 +446,7 @@ bool Schedule::ShouldFire() const
             minute == (start.GetMinute() + 20) % 60 || minute == (start.GetMinute() + 30) % 60 ||
             minute == (start.GetMinute() + 40) % 60 || minute == (start.GetMinute() + 50) % 60) &&
             gap.IsLongerThan(wxTimeSpan(0, 9, 59, 0)) &&
-            gap.GetMinutes() > 0 && sinceStart.IsLongerThan(wxTimeSpan(0, 9, 59, 0))) {
+            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 9, 59, 0)))) {
             fire = true;
         }
     }
@@ -455,13 +459,13 @@ bool Schedule::ShouldFire() const
             minute == (start.GetMinute() + 40) % 60 || minute == (start.GetMinute() + 45) % 60 ||
             minute == (start.GetMinute() + 50) % 60 || minute == (start.GetMinute() + 55) % 60) &&
             gap.IsLongerThan(wxTimeSpan(0, 4, 59, 0)) &&
-            gap.GetMinutes() > 0 && sinceStart.IsLongerThan(wxTimeSpan(0, 4, 59, 0))) {
+            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 4, 59, 0)))) {
             fire = true;
         }
     }
     else if (_fireFrequency == "Fire every 2 minutes") {
         fire = false;
-        if (gap.GetMinutes() > 0 && sinceStart.IsLongerThan(wxTimeSpan(0, 1, 59, 0))) {
+        if (gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 1, 59, 0)))) {
             for (int i = 0; i < 60; i += 2) {
                 if (minute == (start.GetMinute() + i) % 60 ||
                     gap.IsLongerThan(wxTimeSpan(0, 1, 59, 0))) {
@@ -487,7 +491,7 @@ void Schedule::DidFire()
 
 //#define LOGCALCNEXTTRIGGERTIME
 
-bool Schedule::IsOkNthDay(const wxDateTime& date)
+bool Schedule::IsOkNthDay(const wxDateTime& date) const
 {
     if (_nthDay < 1) {
         return true; // every day; also guards against a bad value in the file
@@ -539,27 +543,15 @@ void Schedule::SetEndTime(const std::string& end)
     }
 }
 
-bool Schedule::CheckActiveAt(const wxDateTime& now)
+void Schedule::GetDateRange(const wxDateTime& now, wxDateTime& start, wxDateTime& end) const
 {
-#ifdef LOGCALCNEXTTRIGGERTIME
-    spdlog::debug("   Checking {}.", (const char *)now.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-
-    if (!_enabled || !IsOkDOW(now) || !IsOkNthDay(now))
-    {
-#ifdef LOGCALCNEXTTRIGGERTIME
-        spdlog::debug("       Disabled or wrong day of week.");
-#endif
-
-        _active = false;
-        return _active;
-    }
-
-    wxDateTime start = _startDate;
-    wxDateTime end = _endDate;
+    start = _startDate;
+    end = _endDate;
 
     if (_everyYear)
     {
+        // the most recent season that has started (whether or not it is over: the window
+        // check needs it for the hours after midnight of its last night)
         wxDateTime n = now;
         n.SetHour(0);
         n.SetMinute(0);
@@ -579,12 +571,45 @@ bool Schedule::CheckActiveAt(const wxDateTime& now)
             end = end.SetYear(end.GetYear() + 1);
         }
     }
+}
+
+bool Schedule::IsActiveAt(const wxDateTime& now) const
+{
+#ifdef LOGCALCNEXTTRIGGERTIME
+    spdlog::debug("   Checking {}.", (const char *)now.Format("%Y-%m-%d %H:%M").c_str());
+#endif
+
+    if (!_enabled)
+    {
+        return false;
+    }
 
     wxDateTime s = now;
     wxDateTime e = now;
 
     SetTime(s, __city, _startTime, _startTimeString, _onOffsetMins);
     SetTime(e, __city, _endTime, _endTimeString, _offOffsetMins);
+
+    // a window that runs past midnight belongs to the night it started on, for the day of week too: a Friday and
+    // Saturday 17:00-00:30 show runs into early Saturday and early Sunday, not early Friday
+    wxDateTime night = now;
+    if (e < s && now < e)
+    {
+        night -= wxDateSpan::Day();
+    }
+
+    if (!IsOkDOW(night) || !IsOkNthDay(night))
+    {
+#ifdef LOGCALCNEXTTRIGGERTIME
+        spdlog::debug("       Wrong day of week.");
+#endif
+
+        return false;
+    }
+
+    wxDateTime start;
+    wxDateTime end;
+    GetDateRange(now, start, end);
 
     start.SetHour(s.GetHour());
     start.SetMinute(s.GetMinute());
@@ -603,13 +628,13 @@ bool Schedule::CheckActiveAt(const wxDateTime& now)
     // handle the 24 hours a day case
     if (s == e)
     {
-        _active = now >= start && now < end;
+        bool active = now >= start && now < end;
 
 #ifdef LOGCALCNEXTTRIGGERTIME
-        if (!_active) spdlog::debug("       24 hrs a day but not within dates. {}-{}", (const char *)start.Format("%Y-%m-%d %H:%M").c_str(), (const char *)end.Format("%Y-%m-%d %H:%M").c_str());
+        if (!active) spdlog::debug("       24 hrs a day but not within dates. {}-{}", (const char *)start.Format("%Y-%m-%d %H:%M").c_str(), (const char *)end.Format("%Y-%m-%d %H:%M").c_str());
 #endif
 
-        return _active;
+        return active;
     }
 
     if (now >= start && now <= end)
@@ -633,110 +658,68 @@ bool Schedule::CheckActiveAt(const wxDateTime& now)
             end.Add(wxDateSpan::Day());
         }
 
-        _active = now >= start && now < end;
+        bool active = now >= start && now < end;
 
 #ifdef LOGCALCNEXTTRIGGERTIME
-        if (!_active) spdlog::debug("       Valid dates but not at this time {}-{}.", (const char *)start.Format("%Y-%m-%d %H:%M").c_str(), (const char *)end.Format("%Y-%m-%d %H:%M").c_str());
+        if (!active) spdlog::debug("       Valid dates but not at this time {}-{}.", (const char *)start.Format("%Y-%m-%d %H:%M").c_str(), (const char *)end.Format("%Y-%m-%d %H:%M").c_str());
 #endif
-    }
-    else
-    {
-#ifdef LOGCALCNEXTTRIGGERTIME
-        spdlog::debug("       Not valid on this date {}-{}.", (const char *)start.Format("%Y-%m-%d %H:%M").c_str(), (const char *)end.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-        // outside date range
-        _active = false;
-        return _active;
+
+        return active;
     }
 
+#ifdef LOGCALCNEXTTRIGGERTIME
+    spdlog::debug("       Not valid on this date {}-{}.", (const char *)start.Format("%Y-%m-%d %H:%M").c_str(), (const char *)end.Format("%Y-%m-%d %H:%M").c_str());
+#endif
+    // outside date range
+    return false;
+}
+
+bool Schedule::CheckActiveAt(const wxDateTime& now)
+{
+    _active = IsActiveAt(now);
     return _active;
+}
+
+wxDateTime Schedule::GetNextStartAfter(const wxDateTime& from, int maxDays) const
+{
+    const wxDateTime never((time_t)0);
+    if (!_enabled || _dow.empty())
+    {
+        return never;
+    }
+
+    wxDateTime day = from.GetDateOnly();
+    wxDateTime last = day + wxDateSpan::Days(maxDays);
+    if (!_everyYear)
+    {
+        wxDateTime first = _startDate.GetDateOnly();
+        if (first > day) day = first;
+        wxDateTime rangeEnd = _endDate.GetDateOnly();
+        if (rangeEnd < last) last = rangeEnd;
+    }
+
+    for (; day <= last; day += wxDateSpan::Day())
+    {
+        wxDateTime start = day;
+        SetTime(start, __city, _startTime, _startTimeString, _onOffsetMins);
+        start.SetSecond(0);
+        start.SetMillisecond(0);
+        if (start > from && IsActiveAt(start))
+        {
+            return start;
+        }
+    }
+
+    return never;
 }
 
 wxDateTime Schedule::GetNextTriggerDateTime()
 {
     wxDateTime now = wxDateTime::Now();
-    wxDateTime end = _endDate.GetDateOnly();
-    wxDateTime start = _startDate.GetDateOnly();
-
-    if (_everyYear)
-    {
-        start.SetYear(now.GetYear());
-        end.SetYear(now.GetYear());
-        if (end < start)
-        {
-            end.SetYear(end.GetYear() + 1);
-        }
-
-        if (end < now)
-        {
-            // over already this year ... so set to next year
-            start.SetYear(start.GetYear() + 1);
-            end.SetYear(end.GetYear() + 1);
-        }
-    }
-
-    // deal with the simple cases
     if (CheckActive()) return now;
-    if (end < now.GetDateOnly()) return wxDateTime((time_t)0);
 
-    if (start.GetDateOnly() > now.GetDateOnly()) // tomorrow or later
-    {
-        // some time in the future
-        wxDateTime next = start;
-
-        SetTime(next, __city, _startTime, _startTimeString, _onOffsetMins);
-
-#ifdef LOGCALCNEXTTRIGGERTIME
-        spdlog::debug("   Checking {}.", (const char*)next.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-        if (next > now && CheckActiveAt(next))
-        {
-            return next;
-        }
-
-        for (int i = 0; i < 7; i++)
-        {
-            next += wxDateSpan::Day();
-#ifdef LOGCALCNEXTTRIGGERTIME
-            spdlog::debug("   Checking {}.", (const char*)next.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-            if (next > now && CheckActiveAt(next))
-            {
-                return next;
-            }
-        }
-
-        return wxDateTime((time_t)0);
-    }
-
-    // so now is between _startDate and end
-
-    // check if the right answer is the starttime today
-    wxDateTime next = now;
-    SetTime(next, __city, _startTime, _startTimeString, _onOffsetMins);
-    next.SetSecond(0);
-#ifdef LOGCALCNEXTTRIGGERTIME
-    spdlog::debug("   Checking {}.", (const char*)next.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-    if (next > now && CheckActiveAt(next))
-    {
-        return next;
-    }
-
-    for (int i = 0; i < 7; i++)
-    {
-        next += wxDateSpan::Day();
-#ifdef LOGCALCNEXTTRIGGERTIME
-        spdlog::debug("   Checking {}.", (const char*)next.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-        if (next > now && CheckActiveAt(next))
-        {
-            return next;
-        }
-    }
-
-    // I give up
-    return wxDateTime((time_t)0);
+    // looking ahead must not change whether the schedule is active now
+    return GetNextStartAfter(now);
 }
 
 std::string Schedule::GetNextNthDay(int nthDay, int nthDayOffset)
@@ -760,31 +743,6 @@ std::string Schedule::GetNextNthDay(int nthDay, int nthDayOffset)
 
 std::string Schedule::GetNextTriggerTime()
 {
-#ifdef LOGCALCNEXTTRIGGERTIME
-#endif
-
-    wxDateTime end = _endDate;
-
-    wxDateTime end_time = wxDateTime::Now();
-    SetTime(end_time, __city, _endTime, _endTimeString, _offOffsetMins);
-    end_time.SetSecond(0);
-
-    end.SetHour(end_time.GetHour());
-    end.SetMinute(end_time.GetMinute());
-
-#ifdef LOGCALCNEXTTRIGGERTIME
-    spdlog::debug("End date {}.", (const char *)end.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-
-    if (_everyYear)
-    {
-        end.SetYear(wxDateTime::Now().GetYear() + 1);
-#ifdef LOGCALCNEXTTRIGGERTIME
-        spdlog::debug("Adjusted for every year {}.", (const char *)end.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-    }
-
-    // deal with the simple cases
     if (CheckActive())
     {
         if (GetFireFrequency() == "Fire once")
@@ -794,7 +752,7 @@ std::string Schedule::GetNextTriggerTime()
         else
         {
             wxDateTime nextFire = GetNextFireTime();
-            if (!CheckActiveAt(nextFire))
+            if (!IsActiveAt(nextFire))
             {
                 return "Done";
             }
@@ -802,103 +760,12 @@ std::string Schedule::GetNextTriggerTime()
         }
     }
 
-    if (end < wxDateTime::Now())
+    wxDateTime next = GetNextStartAfter(wxDateTime::Now());
+    if (next == wxDateTime((time_t)0))
     {
-#ifdef LOGCALCNEXTTRIGGERTIME
-        spdlog::debug("End if before today ... so Never.");
-#endif
         return "Never";
     }
-
-    if (_startDate > wxDateTime::Now()) // tomorrow or later
-    {
-        // some time in the future
-        wxDateTime next = _startDate;
-
-        SetTime(next, __city, _startTime, _startTimeString, _onOffsetMins);
-
-#ifdef LOGCALCNEXTTRIGGERTIME
-        spdlog::debug("Checking {}.", (const char *)next.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-
-        if (next > wxDateTime::Now() && CheckActiveAt(next))
-        {
-            return next.Format("%Y-%m-%d %H:%M").ToStdString();
-        }
-
-        for (int i = 0; i < 7; i++)
-        {
-            next += wxDateSpan::Day();
-#ifdef LOGCALCNEXTTRIGGERTIME
-            spdlog::debug("Checking {}.", (const char *)next.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-            if (next > wxDateTime::Now() && CheckActiveAt(next))
-            {
-                return next.Format("%Y-%m-%d %H:%M").ToStdString();
-            }
-        }
-
-        return "Never";
-    }
-
-    // so now is between _startDate and end
-
-    // check if the right answer is the starttime today
-    wxDateTime next = wxDateTime::Now();
-    SetTime(next, __city, _startTime, _startTimeString, _onOffsetMins);
-    next.SetSecond(0);
-
-#ifdef LOGCALCNEXTTRIGGERTIME
-    spdlog::debug("Checking {}.", (const char *)next.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-    if (next > wxDateTime::Now() && CheckActiveAt(next))
-    {
-        return next.Format("%Y-%m-%d %H:%M").ToStdString();
-    }
-
-    for (int i = 0; i < 7; i++)
-    {
-        next += wxDateSpan::Day();
-        SetTime(next, __city, _startTime, _startTimeString, _onOffsetMins);
-#ifdef LOGCALCNEXTTRIGGERTIME
-        spdlog::debug("Checking {}.", (const char *)next.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-
-        if (next > wxDateTime::Now() && CheckActiveAt(next))
-        {
-            return next.Format("%Y-%m-%d %H:%M").ToStdString();
-        }
-    }
-
-    if (_everyYear)
-    {
-        next = _startDate;
-        next.SetYear(wxDateTime::Now().GetYear());
-
-        SetTime(next, __city, _startTime, _startTimeString, _onOffsetMins);
-
-        if (next < wxDateTime::Now())
-        {
-            next.SetYear(next.GetYear() + 1);
-        }
-
-#ifdef LOGCALCNEXTTRIGGERTIME
-        spdlog::debug("Checking {}.", (const char *)next.Format("%Y-%m-%d %H:%M").c_str());
-#endif
-
-        if (CheckActiveAt(next))
-        {
-            return next.Format("%Y-%m-%d %H:%M").ToStdString();
-        }
-    }
-
-    // I give up
-    if (_everyYear)
-    {
-        return "A long time from now";
-    }
-
-    return "Never";
+    return next.Format("%Y-%m-%d %H:%M").ToStdString();
 }
 
 void Schedule::AddMinsToEndTime(int mins)

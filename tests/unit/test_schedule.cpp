@@ -307,3 +307,89 @@ TEST_CASE("Adding minutes to the end time", "[schedule]") {
         CHECK_FALSE(A::ActiveAt(s, end + wxTimeSpan(0, 45)));
     }
 }
+
+TEST_CASE("Overnight window uses the night it started on", "[schedule]") {
+    // Friday and Saturday 17:00 - 00:30. 4 Dec 2026 is a Friday.
+    Schedule s;
+    A::Dates(s, D(1, 11, 2026), D(31, 1, 2027));
+    A::Times(s, 17, 0);
+    s.SetEndTime("00:30");
+    A::DOW(s, "FriSat");
+
+    CHECK(A::ActiveAt(s, D(4, 12, 2026, 20, 0)));       // Friday evening
+    CHECK(A::ActiveAt(s, D(5, 12, 2026, 0, 15)));       // early Saturday: Friday night
+    CHECK(A::ActiveAt(s, D(5, 12, 2026, 20, 0)));       // Saturday evening
+    CHECK(A::ActiveAt(s, D(6, 12, 2026, 0, 15)));       // early Sunday: Saturday night
+    CHECK_FALSE(A::ActiveAt(s, D(4, 12, 2026, 0, 15))); // early Friday: Thursday night
+    CHECK_FALSE(A::ActiveAt(s, D(6, 12, 2026, 20, 0))); // Sunday evening
+    CHECK_FALSE(A::ActiveAt(s, D(7, 12, 2026, 0, 15))); // early Monday
+}
+
+TEST_CASE("Overnight window and every Nth day", "[schedule]") {
+    // every 2nd day, 20:00 - 01:00. 3 Jan 2026 is day 3 of the year, 4 Jan day 4.
+    Schedule s;
+    A::Dates(s, D(1, 1, 2026), D(31, 12, 2026));
+    A::Times(s, 20, 1);
+    s.SetNthDay(2);
+
+    CHECK(A::ActiveAt(s, D(4, 1, 2026, 21, 0)));
+    CHECK(A::ActiveAt(s, D(5, 1, 2026, 0, 30)));        // the night of the 4th
+    CHECK_FALSE(A::ActiveAt(s, D(4, 1, 2026, 0, 30)));  // the night of the 3rd
+    CHECK_FALSE(A::ActiveAt(s, D(5, 1, 2026, 21, 0)));
+}
+
+TEST_CASE("Next start looks further than a week ahead", "[schedule]") {
+    Schedule s;
+    A::Dates(s, D(1, 3, 2026), D(31, 3, 2026));
+    A::Times(s, 19, 22);
+
+    wxDateTime from = D(15, 1, 2026, 12, 0);
+    CHECK(s.GetNextStartAfter(from) == D(1, 3, 2026, 19, 0));
+    CHECK(s.GetNextStartAfter(D(1, 3, 2026, 19, 30)) == D(2, 3, 2026, 19, 0));
+    CHECK(s.GetNextStartAfter(D(31, 3, 2026, 20, 0)) == wxDateTime((time_t)0)); // range over
+
+    SECTION("only on Sundays") {
+        A::DOW(s, "Sun");
+        CHECK(s.GetNextStartAfter(from) == D(1, 3, 2026, 19, 0)); // 1 Mar 2026 is a Sunday
+        CHECK(s.GetNextStartAfter(D(1, 3, 2026, 20, 0)) == D(8, 3, 2026, 19, 0));
+    }
+
+    SECTION("every year, next season most of a year away") {
+        s.SetEveryYear(true);
+        CHECK(s.GetNextStartAfter(D(1, 4, 2026, 12, 0)) == D(1, 3, 2027, 19, 0));
+    }
+
+    SECTION("disabled") {
+        s.SetEnabled(false);
+        CHECK(s.GetNextStartAfter(from) == wxDateTime((time_t)0));
+    }
+}
+
+TEST_CASE("Looking ahead doesn't make the schedule active", "[schedule]") {
+    // a season starting next month: it isn't active now
+    wxDateTime start = wxDateTime::Today() + wxDateSpan::Days(30);
+    Schedule s;
+    A::Dates(s, start, start + wxDateSpan::Days(10));
+    A::Times(s, 19, 22);
+
+    wxDateTime next = s.GetNextTriggerDateTime();
+    CHECK(next == D(start.GetDay(), start.GetMonth() + 1, start.GetYear(), 19, 0));
+    CHECK_FALSE(s.IsActive());
+}
+
+TEST_CASE("Fire every N minutes fires at the start time", "[schedule]") {
+    wxDateTime now = wxDateTime::Now();
+    if (now.GetSecond() > 55) {
+        SKIP("too close to the end of a minute");
+    }
+    Schedule s;
+    s.SetStartTime(now.Format("%H:%M").ToStdString());
+    s.SetFireFrequency("Fire every 30 minutes");
+    CHECK(s.ShouldFire());
+
+    s.DidFire();
+    CHECK_FALSE(s.ShouldFire()); // not again straight away
+
+    Schedule copy(s); // a running schedule is a copy and must remember when it last fired
+    CHECK_FALSE(copy.ShouldFire());
+}
