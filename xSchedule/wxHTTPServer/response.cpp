@@ -94,6 +94,24 @@ void HttpResponse::MakeFromText(const wxString &text, const wxString &mimeType /
 	_headers.Add("Connection", "close");
 }
 
+static wxString HtmlEscape(const wxString &text)
+{
+	wxString result;
+	for (const auto c : text)
+	{
+		switch ((wxChar)c)
+		{
+		case '&': result += "&amp;"; break;
+		case '<': result += "&lt;"; break;
+		case '>': result += "&gt;"; break;
+		case '"': result += "&quot;"; break;
+		case '\'': result += "&#39;"; break;
+		default: result += c; break;
+		}
+	}
+	return result;
+}
+
 void HttpResponse::MakeFromCode(HttpStatus::HttpStatusCode code /*= HttpStatus::NotFound*/)
 {
 	_status.SetCode(code);
@@ -116,9 +134,10 @@ void HttpResponse::MakeFromCode(HttpStatus::HttpStatusCode code /*= HttpStatus::
 	{
 		content.Replace("%CODE%", wxString::Format("%d", _status.Code()));
 		content.Replace("%DESCRIPTION%", _status.Description());
-		content.Replace("%METHOD%", _request.Method());
-		content.Replace("%URI%", _request.URI());
-		content.Replace("%VERSION%", _request.Version());
+		// these come straight from the client, so they must not be able to inject markup
+		content.Replace("%METHOD%", HtmlEscape(_request.Method()));
+		content.Replace("%URI%", HtmlEscape(_request.URI()));
+		content.Replace("%VERSION%", HtmlEscape(_request.Version()));
 
 		wxScopedCharBuffer buffer = content.ToUTF8();
 		_content.AppendData(buffer.data(), buffer.length());

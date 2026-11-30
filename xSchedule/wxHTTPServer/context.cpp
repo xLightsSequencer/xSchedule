@@ -14,8 +14,6 @@
 
 #include "wxhttpserver.h"
 
-#include <wx/filename.h>
-
 extern const char *PAGESTD;
 extern const char *PAGE400;
 extern const char *PAGE404;
@@ -26,15 +24,6 @@ HttpContext::HttpContext() :
 {
 	// default HTTP port
 	Port = 80;
-
-	// default directory is cwd
-	DefaultDirectory = wxFileName::GetCwd();
-
-	// default documents
-	DefaultDocuments.Add("index.htm");
-	DefaultDocuments.Add("index.html");
-	DefaultDocuments.Add("default.htm");
-	DefaultDocuments.Add("default.html");
 
 	ErrorPage400 = PAGE400;
 	ErrorPage404 = PAGE404;

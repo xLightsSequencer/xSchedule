@@ -35,6 +35,7 @@
     <ClCompile Include="wxHTTPServer\context.cpp" />
     <ClCompile Include="wxHTTPServer\message.cpp" />
     <ClCompile Include="wxHTTPServer\pages.cpp" />
+    <ClCompile Include="wxHTTPServer\pathutil.cpp" />
     <ClCompile Include="wxHTTPServer\request.cpp" />
     <ClCompile Include="wxHTTPServer\response.cpp" />
     <ClCompile Include="wxHTTPServer\server.cpp" />
@@ -630,6 +631,7 @@
     <ClInclude Include="UserButton.h" />
     <ClInclude Include="WebServer.h" />
     <ClInclude Include="wxHTTPServer\sha1.h" />
+    <ClInclude Include="wxHTTPServer\pathutil.h" />
     <ClInclude Include="wxHTTPServer\wxhttpserver.h" />
     <ClInclude Include="xScheduleApp.h" />
     <ClInclude Include="xScheduleMain.h" />

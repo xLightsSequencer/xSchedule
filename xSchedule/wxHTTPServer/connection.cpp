@@ -78,24 +78,9 @@ bool HttpConnection::HandleRequest()
 						return true;
 				}
 
-				wxString fileName(_server->_context.DefaultDirectory);
-				fileName += wxFILE_SEP_PATH;
-
-				if (request.URI() == "/")
-				{
-					for (size_t i = 0; i < _server->_context.DefaultDocuments.Count(); i++)
-					{
-						if (wxFileName::FileExists(fileName + _server->_context.DefaultDocuments[i]))
-						{
-							fileName += _server->_context.DefaultDocuments[i];
-							break;
-						}
-					}
-				}
-				else
-					fileName += request.URI().Mid(1);
-
-				HttpResponse response(*this, request, fileName);
+				// Nothing is served unless the request handler claims it. This used to fall back to serving any file
+				// below the current directory, without authentication and even in API-only mode.
+				HttpResponse response(*this, request, HttpStatus::NotFound);
 
 				return SendResponse(response);
 			}

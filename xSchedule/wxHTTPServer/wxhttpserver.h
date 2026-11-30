@@ -59,10 +59,6 @@ public:
 
 	// listening port
 	int           Port;
-	// default server directory
-	wxString      DefaultDirectory;
-	// list of predefined documents
-	wxArrayString DefaultDocuments;
 
 	// overridables
 	RequestHandlerPtr RequestHandler;

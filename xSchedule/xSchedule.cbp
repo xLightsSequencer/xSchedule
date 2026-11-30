@@ -602,6 +602,8 @@
 		<Unit filename="wxHTTPServer/context.cpp" />
 		<Unit filename="wxHTTPServer/message.cpp" />
 		<Unit filename="wxHTTPServer/pages.cpp" />
+		<Unit filename="wxHTTPServer/pathutil.cpp" />
+		<Unit filename="wxHTTPServer/pathutil.h" />
 		<Unit filename="wxHTTPServer/request.cpp" />
 		<Unit filename="wxHTTPServer/response.cpp" />
 		<Unit filename="wxHTTPServer/server.cpp" />

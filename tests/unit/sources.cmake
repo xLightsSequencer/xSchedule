@@ -32,6 +32,9 @@ set(XS_TEST_SOURCES
     ${XS_SRC}/Blend.cpp
     ${XS_SRC}/md5.cpp
 
+    # web server
+    ${XS_SRC}/wxHTTPServer/pathutil.cpp
+
     # xSchedule's no-op Discovery (referenced by some output classes)
     ${XS_SRC}/DiscoveryStub.cpp
 

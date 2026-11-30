@@ -22,6 +22,7 @@
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "md5.h"
+#include "wxHTTPServer/pathutil.h"
 
 #include <log.h>
 #include <nlohmann/json.hpp>
@@ -563,9 +564,9 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
             res = true; // disable default processing
         }
         else if (wwwroot != "") {
-            wxString uri = wxURI(request.URI()).BuildUnescapedURI();
-
-            if (!__apiOnly && request.URI().StartsWith("/" + wwwroot)) {
+            // Only the web root folder is served, and only when the web UI is enabled
+            wxString rest;
+            if (!__apiOnly && request.URI().StartsWith("/" + wwwroot, &rest) && (rest.empty() || rest[0] == '/' || rest[0] == '?')) {
 #ifdef __WXMSW__
                 wxString d = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath();
 #elif __LINUX__
@@ -577,26 +578,23 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
                 wxString d = wxStandardPaths::Get().GetResourcesDir();
 #endif
 
-                wxString file = d;
-                if (uri.Contains("?")) {
-                    file += uri.BeforeFirst('?');
-                }
-                else {
-                    file += uri;
-                }
+                // rejects "..", encoded traversal and anything else that would leave the web root
+                std::string resolved = HttpResolvePath((d + "/" + wwwroot).utf8_string(), rest.utf8_string());
+                wxString file = wxString::FromUTF8(resolved);
 
-                spdlog::info("File request received = '{}' : '{}'", file.ToStdString(), uri.ToStdString());
-
-                if (!wxFile::Exists(file)) {
-                    spdlog::error("    404: file not found.");
-                }
+                spdlog::debug("File request received = '{}' : '{}'", file.ToStdString(), request.URI().ToStdString());
 
                 HttpResponse response(connection, request, HttpStatus::OK);
 
                 //response.AddHeader("Cache-Control", "max-age=14400");
 
                 wxFileName fn(file);
-                if (__validPass != "" && (fn.GetExt().Lower().StartsWith("htm") || fn.GetExt().Lower() == "js")) {
+                // wxFileName::FileExists is false for folders, which must not be served either
+                if (resolved.empty() || !wxFileName::FileExists(file)) {
+                    spdlog::debug("    404: file not found.");
+                    response.MakeFromCode(HttpStatus::NotFound);
+                }
+                else if (__validPass != "" && (fn.GetExt().Lower().StartsWith("htm") || fn.GetExt().Lower() == "js")) {
                     // we should replace any tokens with our token values
                     wxFile f;
                     if (f.Open(file, wxFile::OpenMode::read)) {
