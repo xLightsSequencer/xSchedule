@@ -13,6 +13,7 @@
 // Amazon Gift Cards - E-mail Delivery https://www.amazon.it/gp/product/B005VG4G3U/gcrnsts
 
 #include "wxhttpserver.h"
+#include "pathutil.h"
 
 HttpRequest::HttpRequest(HttpConnection &connection) :
 	_connection(connection)
@@ -73,4 +74,10 @@ void HttpRequest::Parse(const wxString &input)
             }
 		}
 	}
+}
+
+bool HttpIsCrossSiteRequest(const HttpRequest &request)
+{
+	return HttpIsCrossSite(request.Host().utf8_string(), request["Origin"].utf8_string(), request["Referer"].utf8_string(),
+		request["Sec-Fetch-Site"].utf8_string());
 }

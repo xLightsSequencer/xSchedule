@@ -10,6 +10,7 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include <chrono>
 #include <map>
 #include <string>
 
@@ -28,3 +29,45 @@ std::string HttpResolvePath(const std::string& rootDir, const std::string& reque
 // percent-decoded, so an encoded "&" or "=" stays part of the value. A "+" is kept as is, a "%" not followed by
 // two hex digits is kept literally, and pairs without "=" are ignored. Keys and values are UTF-8.
 std::map<std::string, std::string> HttpParseQuery(const std::string& uri);
+
+// True when a browser sent the request on behalf of a page from another site, which must not be able to drive
+// xSchedule with the login of the machine it runs on (cross-site request forgery, cross-site websockets).
+//
+// host      the Host header ("192.168.1.5:8080")
+// origin    the Origin header, "" when there is none
+// referer   the Referer header, "" when there is none
+// fetchSite the Sec-Fetch-Site header, "" when there is none
+//
+// Only the host names are compared, not the ports, so a page served from another port of the same machine still
+// works. Requests without any of these headers (scripts, apps, curl) are never cross-site.
+bool HttpIsCrossSite(const std::string& host, const std::string& origin, const std::string& referer, const std::string& fetchSite);
+
+// Compares two strings in a time that does not depend on where they first differ.
+bool HttpSecureEquals(const std::string& a, const std::string& b);
+
+// Counts failed logins per client so a password cannot be guessed at full speed. After maxFailures failures in a
+// row a client is locked out for lockout; each further failure once that has passed locks it out again. A
+// successful login clears the count.
+class HttpLoginThrottle
+{
+public:
+    using Clock = std::chrono::steady_clock;
+
+    HttpLoginThrottle(int maxFailures = 5, Clock::duration lockout = std::chrono::seconds(30)) :
+        _maxFailures(maxFailures), _lockout(lockout) {}
+
+    bool IsLockedOut(const std::string& client, Clock::time_point now) const;
+    void Failed(const std::string& client, Clock::time_point now);
+    void Succeeded(const std::string& client);
+
+private:
+    struct Entry
+    {
+        int failures = 0;
+        Clock::time_point lockedUntil;
+        Clock::time_point last;
+    };
+    std::map<std::string, Entry> _clients;
+    int _maxFailures;
+    Clock::duration _lockout;
+};

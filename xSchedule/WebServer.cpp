@@ -21,10 +21,15 @@
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "md5.h"
+#include "UserButton.h"
 #include "wxHTTPServer/pathutil.h"
 
 #include <log.h>
 #include <nlohmann/json.hpp>
+
+#include <chrono>
+#include <map>
+#include <random>
 
 #undef WXUSINGDLL
 
@@ -33,109 +38,96 @@
 
 bool __apiOnly = false;
 std::string __password = "";
-std::list<std::string> __Loggedin;
 int __loginTimeout = 30;
 std::string __validPass = "";
 std::string __defaultPage = "index.html";
 
+// Logged in clients (by IP address) and when they last used the API
+static std::map<std::string, std::chrono::steady_clock::time_point> __loggedIn;
+static HttpLoginThrottle __loginThrottle;
+
+static std::string ClientIP(HttpConnection& connection)
+{
+    return connection.Address().IPAddress().ToStdString();
+}
+
 void WebServer::GeneratePass()
 {
-    wxString newPass = "";
-    for (int i = 0; i < 16; ++i) {
-        int r = rand01() * 36;
-        if (r < 10) {
-            newPass += char('0' + r);
-        }
-        else {
-            newPass += char('A' + (r - 10));
-        }
+    // The token is handed to every page served, so it must not be guessable either
+    static const char chars[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    std::random_device rd;
+    std::uniform_int_distribution<int> dist(0, 35);
+    std::string newPass;
+    for (int i = 0; i < 32; ++i) {
+        newPass += chars[dist(rd)];
     }
     __validPass = newPass;
 }
 
-void RemoveFromValid(HttpConnection& connection)
-{ 
-    // remove any existing entry for this machine ... one logged in entry per machine
-    for (auto it = __Loggedin.begin(); it != __Loggedin.end(); ++it) {
-        wxArrayString li = wxSplit(*it, '|');
-        if (li[0] == connection.Address().IPAddress()) {
-            spdlog::debug("Security: Removing ip {}.", li[0].ToStdString());
-            __Loggedin.remove(*it);
-            break;
-        }
+static void RemoveFromValid(HttpConnection& connection)
+{
+    // one logged in entry per machine
+    if (__loggedIn.erase(ClientIP(connection)) > 0) {
+        spdlog::debug("Security: Removing ip {}.", ClientIP(connection));
     }
 }
 
-void UpdateValid(HttpConnection& connection)
+static void AddToValid(HttpConnection& connection)
 {
-    if (__password == "") return; // no password ... always logged in
-
-    for (auto it = __Loggedin.begin(); it != __Loggedin.end(); ++it) {
-        wxArrayString li = wxSplit(*it, '|');
-
-        if (li[0] == connection.Address().IPAddress()) {
-            li[1] = wxDateTime::Now().FormatISOCombined();
-            *it = li[0] + "|" + li[1];
-            return;
-        }
-    }
+    spdlog::debug("Security: Adding ip {}.", ClientIP(connection));
+    __loggedIn[ClientIP(connection)] = std::chrono::steady_clock::now();
 }
 
-void AddToValid(HttpConnection& connection)
-{
-    // remove any existing entry for this machine ... one logged in entry per machine
-    for (auto it = __Loggedin.begin(); it != __Loggedin.end(); ++it) {
-        wxArrayString li = wxSplit(*it, '|');
-        if (li[0] == connection.Address().IPAddress()) {
-            spdlog::debug("Security: Removing ip {}.", li[0].ToStdString());
-            __Loggedin.remove(*it);
-            break;
-        }
-    }
-
-    wxString security = connection.Address().IPAddress() + "|" + wxDateTime::Now().FormatISOCombined();
-
-    spdlog::debug("Security: Adding record {}.", security.ToStdString());
-    __Loggedin.push_back(security);
-}
-
-bool IsValidPass(const std::string& pass)
-{
-    return __validPass != "" && pass == __validPass;
-}
-
-bool CheckLoggedIn(HttpConnection& connection, const std::string& pass)
+// Whether the client is logged in, without counting this as use of the login
+static bool IsLoggedIn(const std::string& ip)
 {
     if (__password == "") return true; // no password ... always logged in
 
-    if (IsValidPass(pass)) return true; // pages which have a valid pass can call APIs
-
-    // remove old logins
-    std::list<wxString> toremove;
-    for (const auto& it : __Loggedin) {
-        wxArrayString li = wxSplit(it, '|');
-        wxDateTime lastused;
-        lastused.ParseISOCombined(li[1]);
-        if (wxDateTime::Now() - lastused > __loginTimeout * 60000) {
-            spdlog::debug("Security: Removing ip {} due to timout.", li[0].ToStdString());
-            toremove.push_back(it);
-        }
+    auto it = __loggedIn.find(ip);
+    if (it == __loggedIn.end()) {
+        return false;
     }
-    for (const auto& it : toremove) {
-        __Loggedin.remove(it);
+    if (std::chrono::steady_clock::now() - it->second > std::chrono::minutes(__loginTimeout)) {
+        spdlog::debug("Security: Removing ip {} due to timeout.", ip);
+        __loggedIn.erase(it);
+        return false;
     }
+    return true;
+}
 
-    for (auto it = __Loggedin.begin(); it != __Loggedin.end(); ++it) {
-        wxArrayString li = wxSplit(*it, '|');
+static bool CheckLoggedIn(HttpConnection& connection)
+{
+    if (__password == "") return true; // no password ... always logged in
 
-        if (li[0] == connection.Address().IPAddress()) {
-            li[1] = wxDateTime::Now().FormatISOCombined();
-            *it = li[0] + "|" + li[1];
-            return true;
-        }
+    std::string ip = ClientIP(connection);
+    if (!IsLoggedIn(ip)) {
+        return false;
     }
+    __loggedIn[ip] = std::chrono::steady_clock::now();
+    return true;
+}
 
-    return false;
+// The token "Allow unauthenticated pages" puts into served pages (see guestbuttons.html)
+static bool IsValidPass(const std::string& pass)
+{
+    return __validPass != "" && HttpSecureEquals(pass, __validPass);
+}
+
+// The token only lets a page do what the guest buttons page does: list the buttons and press the ones whose label
+// starts with GB_. It is given to anyone who loads a page, so it must not unlock the rest of the API.
+static bool GuestMayQuery(const std::string& pass, const wxString& query)
+{
+    return IsValidPass(pass) && (query == "GetButtons" || query == "GetPlayingStatus");
+}
+
+static bool GuestMayCommand(const std::string& pass, const wxString& command, const wxString& parameters)
+{
+    if (!IsValidPass(pass) || command != "PressButton") {
+        return false;
+    }
+    auto sm = xScheduleFrame::GetScheduleManager();
+    UserButton* b = sm->GetOptions()->GetButton(sm->DecodeButton(parameters.ToStdString()));
+    return b != nullptr && b->GetLabel().rfind("GB_", 0) == 0;
 }
 
 // The query parameters of a request URI, as it arrived (still percent-encoded)
@@ -165,7 +157,7 @@ wxString ProcessCommand(HttpConnection& connection, const wxString& command, con
 {
     wxStopWatch sw;
 
-    if (!CheckLoggedIn(connection, pass)) {
+    if (!CheckLoggedIn(connection) && !GuestMayCommand(pass, command, parameters)) {
         return "{\"result\":\"not logged in\",\"command\":\"" +
             JSONText(command) + "\",\"reference\":\"" +
             JSONText(reference) + "\",\"ip\":\"" +
@@ -207,7 +199,7 @@ wxString ProcessPluginRequest(HttpConnection& connection, const wxString& plugin
 {
     wxStopWatch sw;
 
-    if (!CheckLoggedIn(connection, pass)) {
+    if (!CheckLoggedIn(connection)) {
         return "{\"result\":\"not logged in\",\"command\":\"" +
             JSONText(command) + "\",\"ip\":\"" +
             connection.Address().IPAddress() + "\"}";
@@ -224,7 +216,7 @@ wxString ProcessQuery(HttpConnection& connection, const wxString& query, const w
 {
     wxStopWatch sw;
 
-    if (!CheckLoggedIn(connection, pass)) {
+    if (!CheckLoggedIn(connection) && !GuestMayQuery(pass, query)) {
         return "{\"result\":\"not logged in\",\"query\":\"" +
             JSONText(query) + "\",\"reference\":\"" +
             JSONText(reference) + "\",\"ip\":\"" +
@@ -260,6 +252,14 @@ wxString ProcessXyzzy(HttpConnection& connection, const wxString& command, const
 {
     wxStopWatch sw;
 
+    // the game takes over a matrix, so it needs a login like everything else
+    if (!CheckLoggedIn(connection)) {
+        return "{\"result\":\"not logged in\",\"xyzzy\":\"" +
+            JSONText(command) + "\",\"reference\":\"" +
+            JSONText(reference) + "\",\"ip\":\"" +
+            connection.Address().IPAddress() + "\"}";
+    }
+
     wxString result;
     wxString msg;
     if (xScheduleFrame::GetScheduleManager()->DoXyzzy(command, parameters, msg, reference)) {
@@ -283,14 +283,19 @@ wxString ProcessLogin(HttpConnection& connection, const wxString& credential, co
 {
     wxStopWatch sw;
     wxString result;
-    if (__password != "") {
+    if (__password != "" && __loginThrottle.IsLockedOut(ClientIP(connection), std::chrono::steady_clock::now())) {
+        result = "{\"result\":\"failed\",\"command\":\"login\",\"message\":\"Too many failed logins. Try again later.\",\"reference\":\"" + JSONText(reference) + "\",\"ip\":\"" + connection.Address().IPAddress() + "\"}";
+        spdlog::info("Security: Login refused for {}: too many failed logins.", ClientIP(connection));
+    }
+    else if (__password != "") {
         wxString cred = connection.Address().IPAddress() + __password;
 
         // calculate md5 hash
         wxString hash = md5(cred);
 
-        if (hash == credential) {
+        if (HttpSecureEquals(hash.ToStdString(), credential.ToStdString())) {
             // this is a valid login
+            __loginThrottle.Succeeded(ClientIP(connection));
             AddToValid(connection);
             result = "{\"result\":\"ok\",\"reference\":\"" + JSONText(reference) + "\",\"command\":\"login\"}";
 
@@ -305,6 +310,7 @@ wxString ProcessLogin(HttpConnection& connection, const wxString& credential, co
             //logger_base.debug("Security: Login failed - credential was %s for %s when it should have been %s.", (const char *)credential.c_str(), (const char *)cred.c_str(), (const char *)hash.c_str());
 
             RemoveFromValid(connection);
+            __loginThrottle.Failed(ClientIP(connection), std::chrono::steady_clock::now());
 
             result = "{\"result\":\"failed\",\"command\":\"login\",\"message\":\"Login failed.\",\"reference\":\"" + JSONText(reference) + "\",\"ip\":\"" + connection.Address().IPAddress() + "\"}";
             spdlog::debug("Security: Login failed. data = '{}'. Time = {}.", result.ToStdString(), sw.Time());
@@ -321,7 +327,7 @@ wxString ProcessStash(HttpConnection& connection, const wxString& command, const
 {
     wxStopWatch sw;
 
-    if (!CheckLoggedIn(connection, pass)) {
+    if (!CheckLoggedIn(connection)) {
         return "{\"result\":\"not logged in\",\"stash\":\"" +
             JSONText(command) + "\",\"reference\":\"" +
             JSONText(reference) + "\",\"ip\":\"" +
@@ -419,6 +425,21 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
     xScheduleFrame::GetScheduleManager()->WebRequestReceived();
 
     wxString wwwroot = xScheduleFrame::GetScheduleManager()->GetOptions()->GetWWWRoot();
+
+    // A page from another site must not be able to use the API with this machine's login (the web UI and apps
+    // are not cross-site; files are still served, so the web UI can be shown in a frame elsewhere)
+    wxString lowerURI = request.URI().Lower();
+    bool api = lowerURI.StartsWith("/xschedulecommand") || lowerURI.StartsWith("/xyzzy") || lowerURI.StartsWith("/xschedulelogin") ||
+               lowerURI.StartsWith("/xschedulestash") || lowerURI.StartsWith("/xschedulequery") || GetPluginRequest(lowerURI) != "";
+    if (api && HttpIsCrossSiteRequest(request)) {
+        spdlog::warn("Web request from a page on another site refused: {} Origin '{}' Referer '{}'.", request.URI().ToStdString(),
+                     request["Origin"].ToStdString(), request["Referer"].ToStdString());
+        HttpResponse response(connection, request, HttpStatus::Forbidden);
+        response.MakeFromText("{\"result\":\"failed\",\"message\":\"Requests from pages on other sites are not allowed.\"}", "application/json");
+        connection.SendResponse(response);
+        return true;
+    }
+
     if (request.URI().Lower().StartsWith("/xschedulecommand")) {
         std::map<wxString, wxString> parms = ParseURI(request.URI());
         wxString command = parms["Command"];
@@ -724,19 +745,20 @@ void WebServer::SendMessageToAllWebSockets(const wxString& message)
     }
     reentry = true;
 
+    // only to clients that are logged in; sending is not use of the login, so it does not keep it alive
     for (const auto& it : _connections) {
-        if (it.second->IsWebSocket()) {
+        if (it.second->IsWebSocket() && IsLoggedIn(ClientIP(*it.second))) {
             WebSocketMessage wsm(message);
-            if (it.second->SendMessage(wsm)) {
-                UpdateValid(*it.second);
-            }
-            else {
-                RemoveFromValid(*it.second);
-            }
+            it.second->SendMessage(wsm);
         }
     }
 
     reentry = false;
+}
+
+bool WebServer::KeepIdleWebSocket(HttpConnection& connection)
+{
+    return IsLoggedIn(ClientIP(connection));
 }
 
 bool WebServer::IsSomeoneListening() const

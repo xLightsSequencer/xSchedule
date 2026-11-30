@@ -27,4 +27,7 @@ public:
         bool IsSomeoneListening() const;
         void SetAllowUnauthenticatedPagesToBypassLogin(bool allowUnauthPages);
         void SetDefaultPage(const std::string& defaultPage);
+
+protected:
+        bool KeepIdleWebSocket(HttpConnection& connection) override;
 };

@@ -12,6 +12,7 @@
 
 #include <wx/filename.h>
 
+#include <cctype>
 #include <vector>
 
 static int HexValue(char c)
@@ -169,4 +170,110 @@ std::map<std::string, std::string> HttpParseQuery(const std::string& uri)
         start = end + 1;
     }
     return res;
+}
+
+// The host name of a Host header ("name:port", "[v6]:port") or of the authority of a URL, lower case, without the port
+static std::string HostName(std::string authority)
+{
+    auto at = authority.rfind('@');
+    if (at != std::string::npos) {
+        authority = authority.substr(at + 1);
+    }
+    std::string res;
+    if (!authority.empty() && authority[0] == '[') {
+        auto close = authority.find(']');
+        res = close == std::string::npos ? authority : authority.substr(0, close + 1);
+    } else {
+        res = authority.substr(0, authority.find(':'));
+    }
+    for (auto& c : res) {
+        c = (char)std::tolower((unsigned char)c);
+    }
+    return res;
+}
+
+// The host name of an absolute URL, "" when it has none
+static std::string UrlHostName(const std::string& url)
+{
+    auto scheme = url.find("://");
+    if (scheme == std::string::npos) {
+        return "";
+    }
+    auto start = scheme + 3;
+    auto end = url.find_first_of("/?#", start);
+    return HostName(url.substr(start, end == std::string::npos ? std::string::npos : end - start));
+}
+
+static std::string Lower(std::string s)
+{
+    for (auto& c : s) {
+        c = (char)std::tolower((unsigned char)c);
+    }
+    return s;
+}
+
+bool HttpIsCrossSite(const std::string& host, const std::string& origin, const std::string& referer, const std::string& fetchSite)
+{
+    // browsers only send this over https, so it is rarely there
+    if (Lower(fetchSite) == "cross-site") {
+        return true;
+    }
+
+    std::string page;
+    if (!origin.empty()) {
+        // "null" comes from sandboxed frames, local files and redirects: no page of ours sends it
+        page = Lower(origin) == "null" ? "" : UrlHostName(origin);
+    } else if (!referer.empty()) {
+        page = UrlHostName(referer);
+    } else {
+        return false;
+    }
+
+    std::string ours = HostName(host);
+    return page.empty() || ours.empty() || page != ours;
+}
+
+bool HttpSecureEquals(const std::string& a, const std::string& b)
+{
+    // the length is not the secret (credentials are fixed length hashes)
+    if (a.size() != b.size()) {
+        return false;
+    }
+    unsigned char diff = 0;
+    for (size_t i = 0; i < a.size(); ++i) {
+        diff |= (unsigned char)(a[i] ^ b[i]);
+    }
+    return diff == 0;
+}
+
+bool HttpLoginThrottle::IsLockedOut(const std::string& client, Clock::time_point now) const
+{
+    auto it = _clients.find(client);
+    return it != _clients.end() && now < it->second.lockedUntil;
+}
+
+void HttpLoginThrottle::Failed(const std::string& client, Clock::time_point now)
+{
+    // forget clients that have not tried for a while, so the table cannot grow without limit
+    if (_clients.size() > 1000) {
+        for (auto it = _clients.begin(); it != _clients.end();) {
+            if (now - it->second.last > std::chrono::hours(1)) {
+                it = _clients.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+
+    auto& e = _clients[client];
+    e.last = now;
+    if (++e.failures >= _maxFailures) {
+        e.failures = _maxFailures;
+        e.lockedUntil = now + _lockout;
+    }
+}
+
+void HttpLoginThrottle::Succeeded(const std::string& client)
+{
+    _clients.erase(client);
 }

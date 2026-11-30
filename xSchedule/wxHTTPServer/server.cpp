@@ -24,6 +24,8 @@
 
 // more than this many open connections and new ones are refused
 #define MAX_CONNECTIONS 200
+// so one client cannot take every connection
+#define MAX_CONNECTIONS_PER_CLIENT 32
 
 #include <wx/arrimpl.cpp>
 //WX_DEFINE_EXPORTED_OBJARRAY(HeadersCollection);
@@ -143,7 +145,9 @@ void HttpServer::OnSweep(wxTimerEvent &event)
     std::vector<wxSocketBase *> stale;
     for (auto it = _connections.begin(); it != _connections.end(); ++it)
     {
-        if (it->second->IsStale(now))
+        HttpConnection *connection = it->second;
+        if (connection->IsStale(now) ||
+            (connection->IsWebSocket() && connection->IsIdle(now) && !KeepIdleWebSocket(*connection)))
             stale.push_back(it->first);
     }
     for (auto socket : stale)
@@ -154,6 +158,18 @@ void HttpServer::OnSweep(wxTimerEvent &event)
 }
 
 // Added for xLights
+void HttpServer::HandleQueued(wxSocketBase *socket)
+{
+    auto found = _connections.find(socket);
+    if (found == _connections.end())
+        return; // dropped in the meantime
+    HttpConnection *connection = found->second;
+    connection->HandleQueuedRequests();
+    connection->UpdateNotify();
+    if (connection->HasQueuedRequests())
+        CallAfter([this, socket]() { HandleQueued(socket); });
+}
+
 bool HttpServer::IsConnectionValid(HttpConnection* connection) const
 {
     for (const auto& it : _connections) {
@@ -201,6 +217,23 @@ void HttpServer::OnServerEvent(wxSocketEvent& event)
             spdlog::warn("Web server has too many connections; refusing a new one.");
             socket->Destroy();
             return;
+        }
+
+        IPaddress peer;
+        if (socket->GetPeer(peer))
+        {
+            int fromPeer = 0;
+            for (auto it = _connections.begin(); it != _connections.end(); ++it)
+            {
+                if (it->second->Address().IPAddress() == peer.IPAddress())
+                    ++fromPeer;
+            }
+            if (fromPeer >= MAX_CONNECTIONS_PER_CLIENT)
+            {
+                spdlog::warn("Web server has too many connections from {}; refusing a new one.", peer.IPAddress().ToStdString());
+                socket->Destroy();
+                return;
+            }
         }
 
         _connections[socket] = new HttpConnection(this, socket);
@@ -267,6 +300,8 @@ void HttpServer::OnSocketEvent(wxSocketEvent& event)
 
 			// Enable input events again (and output events while a reply is still going out).
 			connection->UpdateNotify();
+			if (connection->HasQueuedRequests())
+				CallAfter([this, socket]() { HandleQueued(socket); });
 			break;
 		}
 	case wxSOCKET_OUTPUT:

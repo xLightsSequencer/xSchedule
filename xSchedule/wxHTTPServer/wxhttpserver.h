@@ -196,10 +196,11 @@ public:
 
 	wxString operator[](const wxString &key) const
 	{
+		// header names are not case sensitive
 		for (size_t i = 0; i < Count(); i++)
 		{
 			HttpHeader &header = Item(i);
-			if (header._key == key)
+			if (header._key.CmpNoCase(key) == 0)
 				return header._value;
 		}
 
@@ -225,8 +226,14 @@ public:
 	bool HasOutbound() const { return _outboundSent < _outbound.size(); }
 	// asks for output events only while something is waiting to be sent
 	void UpdateNotify();
-	// failed, closed, not reading what we send, or an idle HTTP connection
+	// failed, closed, not reading what we send, an idle HTTP connection, or a request that is taking too long to arrive
 	bool IsStale(std::chrono::steady_clock::time_point now) const;
+	// nothing has been received for a while (websockets are not stale when idle; the server decides)
+	bool IsIdle(std::chrono::steady_clock::time_point now) const;
+	// whole requests are waiting that were left for later so one client cannot hold up the main thread
+	bool HasQueuedRequests() const { return _queuedRequests; }
+	// handles requests already received, without reading more
+	bool HandleQueuedRequests();
 
 	// properties
 	inline bool IsOpen() { return (_socket && _socket->IsOk()); }
@@ -237,6 +244,7 @@ public:
 
 protected:
 	bool ParseFrames();
+	bool HandlePending();
 	bool HandleHttpRequest(const wxString &content);
 	bool WebSocketHandshake(HttpRequest &request);
 	bool Queue(const void *data, size_t length);
@@ -254,6 +262,10 @@ protected:
 	std::string       _pending;
 	size_t            _headerScan = 0;
 	size_t            _expected = 0;
+	bool              _queuedRequests = false;
+	// when the request (or websocket frame) that is still arriving started to arrive
+	std::chrono::steady_clock::time_point _partialSince;
+	bool              _partial = false;
 	// websocket bytes that are not yet a whole frame
 	std::string       _frames;
 	// Responses are queued and written without waiting, see FlushOutbound
@@ -268,6 +280,10 @@ protected:
 
 //WX_DECLARE_EXPORTED_HASH_MAP(wxSocketBase *, HttpConnection *, wxPointerHash, wxPointerEqual, ConnectionMap);
 WX_DECLARE_HASH_MAP(wxSocketBase *, HttpConnection *, wxPointerHash, wxPointerEqual, ConnectionMap);
+
+class HttpRequest;
+// True when a browser sent the request for a page from another site (see HttpIsCrossSite in pathutil.h)
+bool HttpIsCrossSiteRequest(const HttpRequest &request);
 
 // HTTP request
 class /* WXDLLIMPEXP_BASE */ HttpRequest
@@ -379,6 +395,11 @@ public:
     bool IsConnectionValid(HttpConnection* connection) const;
 
 protected:
+	// An idle websocket is dropped unless this says to keep it (e.g. its client is logged in)
+	virtual bool KeepIdleWebSocket(HttpConnection &connection) { return true; }
+	// handles requests a connection left for later, if it is still open
+	void HandleQueued(wxSocketBase *socket);
+
 	// event handlers (these functions should _not_ be virtual)
 	void OnServerEvent(wxSocketEvent &event);
 	void OnSocketEvent(wxSocketEvent &event);

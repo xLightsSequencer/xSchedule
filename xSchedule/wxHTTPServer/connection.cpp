@@ -32,6 +32,10 @@
 #define OUTBOUND_TIMEOUT std::chrono::seconds(20)
 // browsers keep idle connections open; they open a new one when they need it
 #define IDLE_TIMEOUT std::chrono::minutes(2)
+// a request (or websocket frame) still arriving after this is from a client trickling bytes to hold the connection
+#define REQUEST_TIMEOUT std::chrono::seconds(30)
+// requests handled per socket event; the rest wait for the next pass of the event loop so the show keeps running
+#define MAX_REQUESTS_PER_EVENT 16
 
 static bool StartsWithNoCase(const std::string &s, size_t pos, const char *prefix)
 {
@@ -204,7 +208,14 @@ bool HttpConnection::IsStale(std::chrono::steady_clock::time_point now) const
         return true;
     if (HasOutbound() && now - _outboundSince > OUTBOUND_TIMEOUT)
         return true;
-    return !_isWebSocket && !HasOutbound() && now - _lastActivity > IDLE_TIMEOUT;
+    if (_partial && now - _partialSince > REQUEST_TIMEOUT)
+        return true;
+    return !_isWebSocket && !HasOutbound() && IsIdle(now);
+}
+
+bool HttpConnection::IsIdle(std::chrono::steady_clock::time_point now) const
+{
+    return now - _lastActivity > IDLE_TIMEOUT;
 }
 
 void HttpConnection::Refuse(HttpStatus::HttpStatusCode code)
@@ -225,10 +236,13 @@ bool HttpConnection::HandleRequest()
     // read what has arrived; a request (or websocket frame) can be split over several reads
     std::string &input = _isWebSocket ? _frames : _pending;
     char buffer[16 * 1024];
-    do {
+    // while requests are queued from earlier, more is only read up to the cap
+    while (input.size() <= 2 * MAX_REQUEST_SIZE) {
         _socket->Read(buffer, sizeof(buffer));
+        if (_socket->LastReadCount() == 0)
+            break;
         input.append(buffer, _socket->LastReadCount());
-    } while (_socket->LastReadCount() > 0 && input.size() <= 2 * MAX_REQUEST_SIZE);
+    }
 
     if (_closing || _failed)
     {
@@ -238,13 +252,41 @@ bool HttpConnection::HandleRequest()
         return false;
     }
 
-    if (_isWebSocket)
-        return ParseFrames();
+    if (_isWebSocket) {
+        bool res = ParseFrames();
+        _partial = _partial && !_frames.empty();
+        if (!_frames.empty() && !_partial) {
+            _partial = true;
+            _partialSince = _lastActivity;
+        }
+        return res;
+    }
 
+    return HandlePending();
+}
+
+bool HttpConnection::HandleQueuedRequests()
+{
+    if (_closing || _failed || _socket == nullptr)
+    {
+        _queuedRequests = false;
+        return false;
+    }
+    return HandlePending();
+}
+
+bool HttpConnection::HandlePending()
+{
     bool result = false;
+    int handled = 0;
+    _queuedRequests = false;
     while (!_pending.empty() && !_isWebSocket && !_closing && !_failed) {
         if (_expected != 0 && _pending.size() < _expected)
             break; // still waiting for the body
+        if (handled >= MAX_REQUESTS_PER_EVENT) {
+            _queuedRequests = true;
+            break;
+        }
 
         HttpRequestScan scan = HttpScanRequest(_pending, _headerScan, MAX_REQUEST_SIZE);
         if (scan.result == HttpRequestScan::Incomplete) {
@@ -267,6 +309,7 @@ bool HttpConnection::HandleRequest()
         _expected = 0;
 
         result = HandleHttpRequest(content);
+        ++handled;
     }
 
     if (_isWebSocket && !_pending.empty()) {
@@ -274,6 +317,15 @@ bool HttpConnection::HandleRequest()
         _frames.append(_pending);
         _pending.clear();
         result = ParseFrames();
+    }
+
+    // a request that is only partly here starts the clock on how long it may take to arrive
+    bool waiting = !_queuedRequests && !_closing && !_failed && (!_pending.empty() || !_frames.empty());
+    if (waiting && !_partial) {
+        _partial = true;
+        _partialSince = std::chrono::steady_clock::now();
+    } else if (!waiting) {
+        _partial = false;
     }
 
     return result;
@@ -422,13 +474,17 @@ bool HttpConnection::ParseFrames()
             break;
         }
 
-        wxUint8 mask[4] = { 0 };
-        if ((data[1] & 0x80) != 0) {
-            if (available < start + 4)
-                break;
-            memcpy(mask, data + start, 4);
-            start += 4;
+        // clients must mask every frame (RFC 6455 5.1)
+        if ((data[1] & 0x80) == 0) {
+            wxLogWarning("websocket frame from the client is not masked");
+            _failed = true;
+            break;
         }
+        wxUint8 mask[4] = { 0 };
+        if (available < start + 4)
+            break;
+        memcpy(mask, data + start, 4);
+        start += 4;
         if (available < start + length)
             break;
 
@@ -445,6 +501,11 @@ bool HttpConnection::ParseFrames()
                     break;
                 }
                 _message = new WebSocketMessage(type);
+            } else if (type != WebSocketMessage::Continuation) {
+                // a new message cannot start before the fragmented one ends (RFC 6455 5.4)
+                wxLogWarning("websocket message started inside a fragmented message");
+                _failed = true;
+                break;
             }
             message = _message;
         }
@@ -486,6 +547,14 @@ bool HttpConnection::ParseFrames()
 bool HttpConnection::WebSocketHandshake(HttpRequest &request)
 {
 	static const char *magic = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+
+	// a page from another site must not get a websocket that runs with this machine's login
+	if (HttpIsCrossSiteRequest(request))
+	{
+		wxLogWarning("cross-site websocket refused");
+		HttpResponse hr(*this, request, HttpStatus::Forbidden);
+		return SendResponse(hr);
+	}
 
 	if (request["Sec-WebSocket-Version"] != "13")
     {
