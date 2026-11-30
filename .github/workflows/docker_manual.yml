@@ -5,7 +5,11 @@ on:
 jobs:
   build-linux:
 
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ ubuntu-24.04, ubuntu-24.04-arm ]  # x86_64 and aarch64 AppImages
+    runs-on: ${{ matrix.runner }}
     container:
       image: ghcr.io/xlightssequencer/xlights-build-docker:master
     steps:
@@ -16,22 +20,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: xSchedule_AppImage
-          path: 'AppImage/*.AppImage'
-
-  build-linux-arm64:
-
-    # The build image is x86_64 only, so this builds on the runner itself (make builds wxWidgets)
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: 'recursive'
-      - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y g++ gcc build-essential libgtk-3-dev libunwind-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev freeglut3-dev libegl-dev libwayland-dev libavcodec-dev libavformat-dev libavfilter-dev libswscale-dev libswresample-dev libsdl2-dev libavutil-dev libportmidi-dev libzstd-dev libwebp-dev libcurl4-openssl-dev libsecret-1-dev libsecret-common libltc-dev librsvg2-dev cbp2make wget file
-      - run: build_scripts/linux/build_appimage.sh "${{ github.ref_name }}-$(git rev-parse --short HEAD)"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xSchedule_AppImage_arm64
+          name: xSchedule_AppImage_${{ matrix.runner }}
           path: 'AppImage/*.AppImage'

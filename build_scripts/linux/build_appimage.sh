@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the xSchedule AppImage from this checkout (whatever commit or tag is checked out) for the machine's
-# architecture (x86_64 or aarch64), in the ghcr.io/xlightssequencer/xlights-build-docker image (x86_64 only) or
-# on any machine with the packages Ubuntu_CI.yml installs (wxWidgets is then built by make).
+# architecture (x86_64 or aarch64), in the ghcr.io/xlightssequencer/xlights-build-docker image (amd64 and arm64)
+# or on any machine with the packages Ubuntu_CI.yml installs (wxWidgets is then built by make).
 #
 #   build_scripts/linux/build_appimage.sh [version]
 #
