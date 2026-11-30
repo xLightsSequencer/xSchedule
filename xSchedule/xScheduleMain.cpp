@@ -2388,6 +2388,19 @@ void xScheduleFrame::ManipulateBuffer(uint8_t* buffer, size_t bufferSize)
     _pluginManager.ManipulateBuffer(buffer, bufferSize);
 }
 
+void xScheduleFrame::TurnOffPlugin(const std::string& label)
+{
+    std::string plugin = _pluginManager.GetPluginFromLabel(label);
+    if (plugin.empty()) {
+        spdlog::warn("Request to turn off unknown plugin '{}'.", label);
+        return;
+    }
+    spdlog::debug("Plugin '{}' asked to be turned off.", plugin);
+    _pluginManager.StopPlugin(plugin);
+    wxConfigBase::Get()->Write(_("Plugin") + plugin, false);
+    PluginStateChanged();
+}
+
 void xScheduleFrame::PluginStateChanged()
 {
     auto menuItems = Menu_Plugins->GetMenuItems();

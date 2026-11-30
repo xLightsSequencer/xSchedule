@@ -924,6 +924,17 @@ void RemoteFalconFrame::OnClose(wxCloseEvent& event)
     spdlog::debug("RemoteFalconFrame::OnClose");
     if (event.CanVeto()) {
         event.Veto();
+        // turning the plugin off by accident would stop taking requests mid-show, so ask first; xSchedule stops
+        // the plugin once this handler has returned
+        wxMessageDialog dlg(this, "Remote Falcon will stop taking requests until you turn it on again in xSchedule's Plugins menu.",
+                            "Turn off Remote Falcon?", wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION);
+        dlg.SetYesNoLabels("Turn off", "Keep running");
+        if (dlg.ShowModal() == wxID_YES) {
+            Hide();
+            xSchedule::TurnOffPlugin("Remote Falcon");
+        } else {
+            Iconize(true);
+        }
     } else{
         event.Skip();
     }

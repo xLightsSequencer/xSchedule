@@ -162,6 +162,8 @@ public:
     wxString ProcessPluginRequest(const wxString& plugin, const wxString& command, const wxString& parameters, const wxString& data, const wxString& reference);
     void ManipulateBuffer(uint8_t* buffer, size_t bufferSize);
     void PluginStateChanged();
+    // turns a plugin off and remembers it as off, as unticking it in the Plugins menu does
+    void TurnOffPlugin(const std::string& label);
     std::string GetShowDir() const {
         return _showDir;
     }

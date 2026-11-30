@@ -460,6 +460,22 @@ bool Action(const char* command, const wchar_t* parameters, const char* data, ch
     memset(buffer, 0x00, bufferSize);
     std::string c(command);
     std::wstring p(parameters);
+
+    if (c == "Stop plugin") {
+        // A plugin asks to be turned off, e.g. from its window's close button; the parameter is its menu label.
+        // Stopping it shuts down its copy of wxWidgets, which can't happen while the plugin's own handler is still
+        // on the stack, so it is done once control is back in our event loop.
+        std::string label = wxString(p).ToStdString();
+        wxTheApp->CallAfter([label]() {
+            auto frame = dynamic_cast<xScheduleFrame*>(wxTheApp->GetTopWindow());
+            if (frame != nullptr) {
+                frame->TurnOffPlugin(label);
+            }
+        });
+        strncpy(buffer, "{\"result\":\"ok\"}", bufferSize - 1);
+        return true;
+    }
+
     std::string d(data);
     wxString dd(data);
     size_t rate = 0;
