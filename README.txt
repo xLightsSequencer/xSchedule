@@ -21,12 +21,25 @@ XSCHEDULE RELEASE NOTES
     -enh (jbd/dkulp)           Closing a plugin window can turn the plugin off
     -enh (jbd/dkulp)           Remote Falcon and SMS plugins follow Windows dark mode
     -enh (jbd/dkulp)           Controller list keeps its size across restarts
+    -enh (jbd/dkulp)           Options: other location by latitude and longitude for sun based schedule times
+    -enh (jbd/dkulp)           Schedule on and off times can be dawn or dusk (civil twilight) as well as
+                               sunrise and sunset
+    -enh (jbd/dkulp)           New commands to play a playlist next (when the current step ends) or now and
+                               then resume or restart what it interrupted; also in the web interface playlist
+                               menus
+    -enh (jbd/dkulp)           Branch playlist item: picks the next step by time of day or every nth loop, or
+                               plays another playlist and carries on
+    -enh (jbd/dkulp)           Options > Log file: normal, errors and warnings only, or off
+    -enh (jbd/dkulp)           The log is written on a background thread so a slow disk can't hold up the
+                               show; repeated lines are folded
     -enh (rdkbob)              FPP sync: send media sync for steps without an fseq (eg audio only)
     -change (dkulp)            Built against xLights 2026.21; controller definitions resynced with it; Linux
                                requires Ubuntu 24.04 or newer
     -change (jbd/dkulp)        Web interface: update jQuery, Bootstrap and DataTables
     -change (jbd/dkulp)        Overnight schedules check day of week and every Nth day against the night they
                                started on
+    -change (jbd/dkulp)        Web and API requests are only logged at debug level; the log keeps 3 old files
+                               instead of 10
     -bug (DPattee)             Fix "Ignore this version" on the update available dialog
     -bug (dkulp)               Web server could serve files from outside the web folder
     -bug (jbd/dkulp)           Web server: a slow or disconnected client no longer stalls the show; requests
@@ -60,6 +73,8 @@ XSCHEDULE RELEASE NOTES
     -bug (jbd/dkulp)           Remote Falcon plugin could hang xSchedule
     -bug (jbd/dkulp)           Test item name never shown; FSEQ & Video tab label; missing dialog titles
     -bug (jbd/dkulp)           Linux: make install didn't install the controller definitions
+    -bug (dkulp)               Linux: xSchedule crashed at startup when the Remote Falcon or SMS plugin was
+                               turned on
 
 2026.06  Aug 25, 2026
     -bug (derwin)              Fix standalone installer missing the controllers folder, causing "Controllers folder not found" errors and controllers not being recognised
