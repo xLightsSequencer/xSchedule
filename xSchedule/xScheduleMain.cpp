@@ -4151,7 +4151,13 @@ void xScheduleFrame::OnMenuItem_CrashSelected(wxCommandEvent& event)
 
 void xScheduleFrame::OnMenuItem_UsexLightsFolderSelected(wxCommandEvent& event)
 {
-    _showDir = ScheduleManager::xLightsShowDir();
+    // xLights may not be installed or its show folder may have gone (e.g. a removed drive)
+    std::string xlightsDir = ScheduleManager::xLightsShowDir();
+    if (xlightsDir.empty() || !wxDir::Exists(xlightsDir)) {
+        wxMessageBox("xLights' show folder could not be found.", "Use xLights Folder", wxOK | wxICON_WARNING, this);
+        return;
+    }
+    _showDir = xlightsDir;
     SaveShowDir();
     _timerSchedule.Stop();
     _timer.Stop();

@@ -10,6 +10,7 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,12 @@ typedef enum { BOTTOM_LEFT,
                TOP_RIGHT } MMSTARTLOCATION;
 
 class MatrixMapper {
+    friend struct MatrixMapperTestAccess;
+
+    // limits on custom model data so damaged data can't ask for an enormous grid
+    static constexpr long MAX_CUSTOM_DIMENSION = 100000;
+    static constexpr uint64_t MAX_CUSTOM_CELLS = 16 * 1024 * 1024;
+
     OutputManager* _outputManager;
     int _changeCount;
     int _lastSavedChangeCount;

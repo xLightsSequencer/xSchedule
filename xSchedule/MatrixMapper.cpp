@@ -135,11 +135,8 @@ std::vector<std::vector<std::vector<int>>> MatrixMapper::ParseCustomModel(const 
                     value = value.substr(1);
                 }
                 if (!value.empty()) {
-                    try {
-                        locations[layer][row][col] = std::stoi(value);
-                    } catch (...) {
-                        // not a number, treat as 0
-                    }
+                    // not a number reads as 0
+                    locations[layer][row][col] = (int)std::strtol(value.c_str(), nullptr, 10);
                 }
                 col++;
             }
@@ -181,10 +178,18 @@ std::vector<std::vector<std::vector<int>>> MatrixMapper::ParseCompressed(const s
     for (const auto& n : nodeStrings) {
         std::vector<std::string> nodeData;
         Split(n, ',', nodeData);
-        if (nodeData.size() == 3) {
-            nodes.emplace_back(std::make_tuple(std::stoi(nodeData[0]), std::stoi(nodeData[1]), std::stoi(nodeData[2]), 0));
-        } else if (nodeData.size() == 4) {
-            nodes.emplace_back(std::make_tuple(std::stoi(nodeData[0]), std::stoi(nodeData[1]), std::stoi(nodeData[2]), std::stoi(nodeData[3])));
+        if (nodeData.size() == 3 || nodeData.size() == 4) {
+            auto num = [](const std::string& v) { return std::strtol(v.c_str(), nullptr, 10); };
+            long node = num(nodeData[0]);
+            long row = num(nodeData[1]);
+            long col = num(nodeData[2]);
+            long layer = nodeData.size() == 4 ? num(nodeData[3]) : 0;
+            // damaged data must not index outside (or size) the grid
+            if (row < 0 || col < 0 || layer < 0 || row > MAX_CUSTOM_DIMENSION || col > MAX_CUSTOM_DIMENSION || layer > MAX_CUSTOM_DIMENSION) {
+                spdlog::warn("Ignoring custom model node {} at row {} col {} layer {}: out of range.", node, row, col, layer);
+                continue;
+            }
+            nodes.emplace_back(std::make_tuple((int)node, (int)row, (int)col, (int)layer));
         }
     }
 
@@ -196,6 +201,10 @@ std::vector<std::vector<std::vector<int>>> MatrixMapper::ParseCompressed(const s
         layers = std::max(layers, std::get<3>(n));
         rows = std::max(rows, std::get<1>(n));
         cols = std::max(cols, std::get<2>(n));
+    }
+    if ((uint64_t)(layers + 1) * (rows + 1) * (cols + 1) > MAX_CUSTOM_CELLS) {
+        spdlog::warn("Custom model is too large to map: {} x {} x {}.", cols + 1, rows + 1, layers + 1);
+        return locations;
     }
 
     // create enough space
@@ -253,16 +262,10 @@ bool MatrixMapper::LoadModel() {
         }
         _startChannel = node->GetAttribute("StartChannel", "1");
     } else {
-        _strings = wxAtoi(node->GetAttribute("parm1", "0"));
-        _strandsPerString = wxAtoi(node->GetAttribute("parm3", "1"));
-        _stringLength = wxAtoi(node->GetAttribute("parm2", "0"));
-        // Legacy: orientation encoded in DisplayAs. New format: Vertical="true/false" attribute.
-        if (_displayAs == "Horiz Matrix" ||
-            (_displayAs == "Matrix" && node->GetAttribute("Vertical", "false") != "true")) {
-            _orientation = MMORIENTATION::HORIZONTAL;
-        } else {
-            _orientation = MMORIENTATION::VERTICAL;
-        }
+        _strings = (int)RGBEffects::GetStrings(node);
+        _strandsPerString = (int)RGBEffects::GetStrandsPerString(node);
+        _stringLength = (int)RGBEffects::GetNodesPerString(node);
+        _orientation = RGBEffects::IsVertical(node) ? MMORIENTATION::VERTICAL : MMORIENTATION::HORIZONTAL;
         std::string startSide = node->GetAttribute("StartSide", "B");
         std::string dir = node->GetAttribute("Dir", "L");
         if (startSide == "B" && dir == "L") {
@@ -284,9 +287,11 @@ bool MatrixMapper::LoadModel() {
 size_t MatrixMapper::MapCustom(int x, int y) const {
     size_t res = GetStartChannelAsNumber();
 
-    if ((int)_customModelData[0].size() < y)
+    if (_customModelData.empty() || y < 0 || x < 0)
         return res;
-    if ((int)_customModelData[0][y].size() < x)
+    if ((int)_customModelData[0].size() <= y)
+        return res;
+    if ((int)_customModelData[0][y].size() <= x)
         return res;
 
     if (_customModelData[0][y][x] < 0)

@@ -292,12 +292,21 @@ wxImage CachedVideoReader::GetNextFrame(long ms) {
 }
 
 wxImage CachedVideoReader::CreateImageFromFrame(VideoFrame* frame, const wxSize& size) {
-    if (frame != nullptr && frame->data != nullptr) {
+    // the reader is created for packed RGB frames; anything else would be misread as RGB (or overrun the buffer)
+    if (frame != nullptr && frame->data != nullptr && frame->format != VideoPixelFormat::RGB24) {
+        spdlog::warn("Video frame in an unsupported pixel format {}.", (int)frame->format);
+        return wxImage(size.x, size.y, true);
+    }
+    if (frame != nullptr && frame->data != nullptr && frame->width > 0 && frame->height > 0) {
         const int rowBytes = frame->width * 3;
         if (frame->linesize == rowBytes) {
             wxImage img(frame->width, frame->height, frame->data, true);
             img.SetType(wxBitmapType::wxBITMAP_TYPE_BMP);
             return img;
+        }
+        if (frame->linesize < rowBytes) {
+            spdlog::warn("Video frame row length {} is shorter than its width {}.", frame->linesize, frame->width);
+            return wxImage(size.x, size.y, true);
         }
         // rows are padded - copy them into a tightly packed image
         wxImage img(frame->width, frame->height, false);

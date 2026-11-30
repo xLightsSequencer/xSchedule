@@ -1,0 +1,227 @@
+// Matrices built from xLights models: reading model sizes from xlights_rgbeffects.xml
+// (old parm1/2/3 and the named attributes xLights 2026 writes) and parsing custom model data.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "MatrixMapper.h"
+#include "RGBEffects.h"
+#include "xScheduleConfig.h"
+
+#include "outputs/OutputManager.h"
+
+#include <wx/sstream.h>
+#include <wx/xml/xml.h>
+
+#include <memory>
+#include <string>
+
+// RGBEffects normally loads the show folder's xlights_rgbeffects.xml, found through the running app. The tests
+// don't link RGBEffects.cpp; instead these definitions serve the layout from g_layout.
+namespace {
+std::string g_layout;
+}
+
+RGBEffects::RGBEffects() {
+    _rgbEffects = new wxXmlDocument();
+    if (!g_layout.empty()) {
+        wxStringInputStream in(wxString::FromUTF8(g_layout));
+        _rgbEffects->Load(in);
+    }
+}
+
+wxXmlNode* RGBEffects::GetModel(const std::string& model) {
+    wxXmlNode* root = _rgbEffects->GetRoot();
+    if (root == nullptr) return nullptr;
+    for (wxXmlNode* n = root->GetChildren(); n != nullptr; n = n->GetNext()) {
+        if (n->GetName() == "models") {
+            for (wxXmlNode* nn = n->GetChildren(); nn != nullptr; nn = nn->GetNext()) {
+                if (nn->GetName() == "model" && nn->GetAttribute("name") == model) {
+                    return nn;
+                }
+            }
+        }
+    }
+    return nullptr;
+}
+
+struct MatrixMapperTestAccess {
+    using Grid = std::vector<std::vector<std::vector<int>>>;
+    static Grid ParseCompressed(const std::string& s) { return MatrixMapper::ParseCompressed(s); }
+    static Grid ParseCustomModel(const std::string& s) { return MatrixMapper::ParseCustomModel(s); }
+    static size_t MapCustom(const MatrixMapper& mm, int x, int y) { return mm.MapCustom(x, y); }
+};
+
+namespace {
+OutputManager& OM() {
+    static OutputManager om;
+    return om;
+}
+
+void SetLayout(const std::string& models) {
+    g_layout = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><xrgb><models>" + models + "</models></xrgb>";
+}
+
+std::unique_ptr<MatrixMapper> FromModel(const std::string& model) {
+    wxXmlNode n(nullptr, wxXML_ELEMENT_NODE, "Matrix");
+    n.AddAttribute("Name", "test");
+    n.AddAttribute("FromModel", model);
+    return std::make_unique<MatrixMapper>(&OM(), &n);
+}
+
+std::unique_ptr<wxXmlNode> Model(std::initializer_list<std::pair<const char*, const char*>> attrs) {
+    auto n = std::make_unique<wxXmlNode>(nullptr, wxXML_ELEMENT_NODE, "model");
+    for (const auto& [k, v] : attrs) {
+        n->AddAttribute(k, v);
+    }
+    return n;
+}
+} // namespace
+
+TEST_CASE("RGBEffects reads the named model size attributes, falling back to parm", "[rgbeffects]") {
+    SECTION("xLights 2026 names") {
+        auto m = Model({ { "NumStrings", "4" }, { "NodesPerString", "50" }, { "StrandsPerString", "2" }, { "parm1", "9" } });
+        CHECK(RGBEffects::GetStrings(m.get()) == 4);
+        CHECK(RGBEffects::GetNodesPerString(m.get()) == 50);
+        CHECK(RGBEffects::GetStrandsPerString(m.get()) == 2);
+    }
+    SECTION("older layouts") {
+        auto m = Model({ { "parm1", "3" }, { "parm2", "100" }, { "parm3", "4" } });
+        CHECK(RGBEffects::GetStrings(m.get()) == 3);
+        CHECK(RGBEffects::GetNodesPerString(m.get()) == 100);
+        CHECK(RGBEffects::GetStrandsPerString(m.get()) == 4);
+    }
+    SECTION("custom model size") {
+        auto m = Model({ { "CustomWidth", "20" }, { "CustomHeight", "10" } });
+        CHECK(RGBEffects::GetCustomWidth(m.get()) == 20);
+        CHECK(RGBEffects::GetCustomHeight(m.get()) == 10);
+        auto old = Model({ { "parm1", "7" }, { "parm2", "8" } });
+        CHECK(RGBEffects::GetCustomWidth(old.get()) == 7);
+        CHECK(RGBEffects::GetCustomHeight(old.get()) == 8);
+    }
+    SECTION("defaults") {
+        auto m = Model({});
+        CHECK(RGBEffects::GetStrings(m.get()) == 0);
+        CHECK(RGBEffects::GetNodesPerString(m.get()) == 0);
+        CHECK(RGBEffects::GetStrandsPerString(m.get()) == 1);
+    }
+    SECTION("not a number reads as 0") {
+        auto m = Model({ { "NumStrings", "abc" } });
+        CHECK(RGBEffects::GetStrings(m.get()) == 0);
+    }
+}
+
+TEST_CASE("RGBEffects works out the string direction", "[rgbeffects]") {
+    CHECK_FALSE(RGBEffects::IsVertical(Model({ { "DisplayAs", "Horiz Matrix" } }).get()));
+    CHECK(RGBEffects::IsVertical(Model({ { "DisplayAs", "Vert Matrix" } }).get()));
+    CHECK_FALSE(RGBEffects::IsVertical(Model({ { "DisplayAs", "Matrix" } }).get()));
+    CHECK_FALSE(RGBEffects::IsVertical(Model({ { "DisplayAs", "Matrix" }, { "Vertical", "false" } }).get()));
+    CHECK(RGBEffects::IsVertical(Model({ { "DisplayAs", "Matrix" }, { "Vertical", "true" } }).get()));
+    CHECK(RGBEffects::IsVertical(Model({ { "DisplayAs", "Tree 360" } }).get()));
+    CHECK(RGBEffects::IsVertical(Model({ { "DisplayAs", "Tree" }, { "StrandDir", "Vertical" } }).get()));
+    CHECK_FALSE(RGBEffects::IsVertical(Model({ { "DisplayAs", "Tree" }, { "StrandDir", "Horizontal" } }).get()));
+    CHECK(RGBEffects::IsVertical(Model({ { "DisplayAs", "Sphere" } }).get()));
+}
+
+TEST_CASE("Matrix from a model saved by xLights 2026", "[matrixmapper]") {
+    SetLayout(R"(<model name="Mega" DisplayAs="Matrix" NumStrings="8" NodesPerString="100" StrandsPerString="4" Vertical="true" StartSide="T" Dir="L" StartChannel="1"/>)");
+    auto mm = FromModel("Mega");
+    CHECK(mm->IsValid());
+    CHECK(mm->GetStrings() == 8);
+    CHECK(mm->GetStringLength() == 100);
+    CHECK(mm->GetStrandsPerString() == 4);
+    CHECK(mm->GetOrientation() == "Vertical");
+    CHECK(mm->GetStartLocation() == "Top Left");
+    CHECK(mm->GetWidth() == 32);
+    CHECK(mm->GetHeight() == 25);
+}
+
+TEST_CASE("Matrix from a model in an older layout", "[matrixmapper]") {
+    SetLayout(R"(<model name="Old" DisplayAs="Horiz Matrix" parm1="10" parm2="60" parm3="2" StartSide="B" Dir="R" StartChannel="1"/>)");
+    auto mm = FromModel("Old");
+    CHECK(mm->IsValid());
+    CHECK(mm->GetStrings() == 10);
+    CHECK(mm->GetStringLength() == 60);
+    CHECK(mm->GetStrandsPerString() == 2);
+    CHECK(mm->GetOrientation() == "Horizontal");
+    CHECK(mm->GetStartLocation() == "Bottom Right");
+}
+
+TEST_CASE("Matrix from a horizontal tree", "[matrixmapper]") {
+    SetLayout(R"(<model name="Tree" DisplayAs="Tree" NumStrings="16" NodesPerString="50" StrandsPerString="1" StrandDir="Horizontal" StartChannel="1"/>)");
+    auto mm = FromModel("Tree");
+    CHECK(mm->IsValid());
+    CHECK(mm->GetOrientation() == "Horizontal");
+}
+
+TEST_CASE("Matrix whose model is missing", "[matrixmapper]") {
+    SECTION("renamed or deleted in xLights") {
+        SetLayout(R"(<model name="Other" DisplayAs="Matrix" NumStrings="1" NodesPerString="1"/>)");
+        CHECK_FALSE(FromModel("Gone")->IsValid());
+    }
+    SECTION("no layout at all") {
+        g_layout.clear();
+        CHECK_FALSE(FromModel("Gone")->IsValid());
+    }
+}
+
+TEST_CASE("Matrix with a strands per string of 0 does not divide by zero", "[matrixmapper]") {
+    SetLayout(R"(<model name="Zero" DisplayAs="Matrix" NumStrings="2" NodesPerString="10" StrandsPerString="0" StartChannel="1"/>)");
+    auto mm = FromModel("Zero");
+    CHECK(mm->GetStrandsPerString() == 1);
+    CHECK(mm->GetWidth() == 10);
+}
+
+TEST_CASE("Custom model data", "[matrixmapper][custom]") {
+    SECTION("uncompressed, with blanks and junk") {
+        auto g = MatrixMapperTestAccess::ParseCustomModel("1,,2;x, 3");
+        REQUIRE(g.size() == 1);
+        REQUIRE(g[0].size() == 2);
+        CHECK(g[0][0] == std::vector<int>{ 1, -1, 2 });
+        CHECK(g[0][1] == std::vector<int>{ 0, 3, -1 });
+    }
+    SECTION("compressed") {
+        auto g = MatrixMapperTestAccess::ParseCompressed("1,0,0;2,0,2;3,1,1");
+        REQUIRE(g.size() == 1);
+        REQUIRE(g[0].size() == 2);
+        CHECK(g[0][0] == std::vector<int>{ 1, -1, 2 });
+        CHECK(g[0][1] == std::vector<int>{ -1, 3, -1 });
+    }
+    SECTION("compressed with layers") {
+        auto g = MatrixMapperTestAccess::ParseCompressed("1,0,0,0;2,0,0,1");
+        REQUIRE(g.size() == 2);
+        CHECK(g[1][0][0] == 2);
+    }
+    SECTION("damaged compressed data is skipped rather than indexing outside the grid") {
+        auto g = MatrixMapperTestAccess::ParseCompressed("1,0,0;2,-1,0;3,0,-5;4,0,0,-1;junk;5,a,b");
+        REQUIRE(g.size() == 1);
+        REQUIRE(g[0].size() == 1);
+        CHECK(g[0][0] == std::vector<int>{ 5 });  // "a,b" read as row 0, col 0
+    }
+    SECTION("an absurd size is refused") {
+        auto g = MatrixMapperTestAccess::ParseCompressed("1,0,0;2,90000,90000");
+        CHECK(g.empty());
+    }
+}
+
+TEST_CASE("Custom model mapping outside the grid gives the start channel", "[matrixmapper][custom]") {
+    SetLayout(R"(<model name="C" DisplayAs="Custom" CustomWidth="2" CustomHeight="2" CustomModelCompressed="1,0,0;2,1,1" StartChannel="10"/>)");
+    auto mm = FromModel("C");
+    REQUIRE(mm->IsValid());
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 0, 0) == 10 + 1 * 3);
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 1, 1) == 10 + 2 * 3);
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 1, 0) == 10);  // no node there
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 0, 2) == 10);  // one row past the end
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 2, 0) == 10);  // one column past the end
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, -1, 0) == 10);
+}
+
+TEST_CASE("Show folders compare as folders", "[xlights]") {
+    CHECK(IsSameFolder("/home/show", "/home/show"));
+    CHECK(IsSameFolder("/home/show", "/home/show/"));
+    CHECK_FALSE(IsSameFolder("/home/show", "/home/other"));
+    CHECK_FALSE(IsSameFolder("", "/home/show"));
+    CHECK(IsSameFolder("", ""));
+#ifdef __WXMSW__
+    CHECK(IsSameFolder("C:\\Show", "c:/show/"));
+#endif
+}

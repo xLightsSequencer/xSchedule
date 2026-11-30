@@ -77,6 +77,8 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
 
     // prime fix file with our show directory for any filename fixups
     SetFixFileShowDir(showDir);
+    // and the media folders set up in xLights, so media a moved show no longer finds at its saved path is found
+    FileUtils::SetFixFileDirectories(GetXLightsMediaDirs());
 
     _syncManager = std::make_unique<SyncManager>(this);
     _testMode = false;
@@ -3649,7 +3651,7 @@ bool ScheduleManager::ShowDirectoriesMatch() const {
     std::string xlsd = xLightsShowDir();
     std::string xssd = xScheduleShowDir();
 
-    if (xlsd != "" && xssd != "" && xlsd != xssd) {
+    if (xlsd != "" && xssd != "" && !IsSameFolder(xlsd, xssd)) {
         return false;
     }
 
@@ -3739,7 +3741,7 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
     std::string xlsd = xLightsShowDir();
     std::string xssd = xScheduleShowDir();
 
-    if (xlsd != "" && xssd != "" && xlsd != xssd) {
+    if (xlsd != "" && xssd != "" && !IsSameFolder(xlsd, xssd)) {
         wxString msg = wxString::Format("    ERR: xLights show directory %s does not match xSchedule show directory %s.", xlsd.c_str(), xssd.c_str());
         LogAndWrite(f, msg.ToStdString());
         errcount++;

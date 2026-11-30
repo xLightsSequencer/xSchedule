@@ -17,10 +17,13 @@
 #include "xScheduleConfig.h"
 
 #include "settings/XLightsConfigAdapter.h"
+#include "utils/ExternalHooks.h"
 
 #include <wx/config.h>
+#include <wx/filename.h>
 #include <wx/string.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -78,8 +81,7 @@ std::filesystem::path GetLogFilePath() {
 
 std::string ReadXLightsSetting(const std::string& key, const std::string& def) {
     const auto path = GetSettingsFilePath();
-    std::error_code ec;
-    if (std::filesystem::exists(path, ec)) {
+    if (FileExists(path.string())) {
         try {
             std::ifstream in(path);
             auto data = nlohmann::json::parse(in, nullptr, false);
@@ -106,6 +108,24 @@ std::string ReadXLightsSetting(const std::string& key, const std::string& def) {
         return val.ToStdString();
     }
     return def;
+}
+
+std::list<std::string> GetXLightsMediaDirs() {
+    std::list<std::string> dirs;
+    wxArrayString entries = wxSplit(wxString(ReadXLightsSetting("MediaDir")), '|', '\0');
+    for (const auto& e : entries) {
+        std::string dir = e.ToStdString();
+        if (!dir.empty() && std::find(dirs.begin(), dirs.end(), dir) == dirs.end()) {
+            dirs.push_back(dir);
+        }
+    }
+    return dirs;
+}
+
+bool IsSameFolder(const std::string& a, const std::string& b) {
+    if (a == b) return true;
+    if (a.empty() || b.empty()) return false;
+    return wxFileName::DirName(wxString(a)).SameAs(wxFileName::DirName(wxString(b)));
 }
 
 // ---------------------------------------------------------------------------

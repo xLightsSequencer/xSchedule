@@ -1,17 +1,31 @@
 #include "RGBEffects.h"
+
+#include "../xlights/src-core/utils/ExternalHooks.h"
 #include "xScheduleApp.h"
 #include "xScheduleMain.h"
+
+#include <log.h>
+#include <wx/log.h>
 
 RGBEffects::RGBEffects() {
     std::string showDir = wxGetApp().GetFrame()->GetShowDir();
 
     _rgbEffects = new wxXmlDocument();
-    _rgbEffects->Load(showDir + "/xlights_rgbeffects.xml");
+    std::string file = showDir + "/xlights_rgbeffects.xml";
+    // a show folder without an xLights layout leaves the document empty (no root)
+    if (FileExists(file)) {
+        // report a damaged layout in the log rather than a message box every time a matrix is set up
+        wxLogNull noLog;
+        if (!_rgbEffects->Load(file)) {
+            spdlog::warn("Unable to load {}.", file);
+        }
+    }
 }
 
 std::list<std::string> RGBEffects::GetModels(const std::string& ofType) {
     std::list<std::string> models;
     wxXmlNode* root = _rgbEffects->GetRoot();
+    if (root == nullptr) return {};
     for (wxXmlNode* n = root->GetChildren(); n != nullptr; n = n->GetNext()) {
         if (n->GetName() == "models") {
             for (wxXmlNode* nn = n->GetChildren(); nn != nullptr; nn = nn->GetNext()) {
@@ -35,6 +49,7 @@ std::list<std::string> RGBEffects::GetModels(const std::string& ofType) {
 
 wxXmlNode* RGBEffects::GetModel(const std::string& model) {
     wxXmlNode* root = _rgbEffects->GetRoot();
+    if (root == nullptr) return {};
     for (wxXmlNode* n = root->GetChildren(); n != nullptr; n = n->GetNext()) {
         if (n->GetName() == "models") {
             for (wxXmlNode* nn = n->GetChildren(); nn != nullptr; nn = nn->GetNext()) {
