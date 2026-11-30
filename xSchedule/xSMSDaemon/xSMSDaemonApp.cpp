@@ -115,6 +115,13 @@ static void InitialiseLogging(bool fromMain)
 
     if (!loggingInitialised) 
     {
+        if (!fromMain && spdlog::get("curl") != nullptr) {
+            // Loaded into xSchedule and sharing its spdlog registry (Linux, where the
+            // app is linked -rdynamic): log through xSchedule's loggers rather than
+            // re-registering "curl" (which throws) and replacing its default logger.
+            loggingInitialised = true;
+            return;
+        }
         std::string const logFileName = "xSMSDaemon_spdlog.log";
     #ifdef __WXMSW__
         wxString dir;
