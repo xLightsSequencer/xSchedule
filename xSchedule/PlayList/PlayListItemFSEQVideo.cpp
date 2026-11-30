@@ -351,7 +351,8 @@ size_t PlayListItemFSEQVideo::GetStartChannelAsNumber() {
 }
 
 void PlayListItemFSEQVideo::Configure(wxNotebook* notebook) {
-    notebook->AddPage(new PlayListItemFSEQVideoPanel(notebook, _outputManager, this), GetTitle(), true);
+    // "FSEQ & Video": escape the & so the tab label doesn't treat it as a mnemonic
+    notebook->AddPage(new PlayListItemFSEQVideoPanel(notebook, _outputManager, this), wxControl::EscapeMnemonics(GetTitle()), true);
 }
 
 std::string PlayListItemFSEQVideo::GetNameNoTime() const {
