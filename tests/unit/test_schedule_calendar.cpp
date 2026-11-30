@@ -243,6 +243,16 @@ TEST_CASE("Play-by-play of a night", "[calendar]") {
         CHECK(HM(plays[2].start) == "20:00");
         CHECK(plays[2].note.find("Fires again") != std::string::npos);
     }
+    SECTION("firing again plays the schedule's loops, as the first firing does") {
+        int s = t.Add(t.Playlist("Show", { { "Song", 10 } }), { { "StartTime", "19:00" }, { "EndTime", "21:00" }, { "FireFrequency", "Fire every hour" }, { "Loop", "TRUE" }, { "Loops", "2" } });
+        auto plays = PlayByPlay(t.show, night);
+        std::vector<std::string> starts;
+        for (const auto& p : plays) {
+            if (p.entry == s) starts.push_back(HM(p.start) + "-" + HM(p.end));
+        }
+        // CheckSchedule starts the playlist with the schedule's Loop/Random/Loops each time it fires
+        CHECK(starts == std::vector<std::string>{ "19:00-19:10", "19:10-19:20", "20:00-20:10", "20:10-20:20" });
+    }
     SECTION("a repeating higher priority that interrupts gracefully") {
         int low = t.Add(t.Playlist("Loop", { { "Long", 7 } }), { { "Name", "Low" }, { "StartTime", "18:00" }, { "EndTime", "21:00" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
         int high = t.Add(t.Playlist("Countdown", { { "Count", 10 } }), { { "Name", "High" }, { "StartTime", "19:00" }, { "EndTime", "21:00" }, { "Priority", "8" }, { "FireFrequency", "Fire every hour" }, { "GracefullyInterrupt", "TRUE" } });

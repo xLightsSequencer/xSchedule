@@ -1482,14 +1482,14 @@ int ScheduleManager::CheckSchedule() {
                             if (!it->GetPlayList()->IsRunning() &&
                                 it->GetSchedule()->GetFireFrequency() != "Fire once" &&
                                 it->GetSchedule()->ShouldFire()) {
-                                it->GetPlayList()->StartSuspended();
+                                it->GetPlayList()->StartSuspended(it->GetSchedule()->GetLoop(), it->GetSchedule()->GetRandom(), it->GetSchedule()->GetLoops());
                                 it->GetSchedule()->DidFire(); // it fired now, though it plays when the step ends
                             }
                         } else {
                             if (!it->GetPlayList()->IsRunning() &&
                                 it->GetSchedule()->GetFireFrequency() != "Fire once" &&
                                 it->GetSchedule()->ShouldFire()) {
-                                it->GetPlayList()->StartSuspended();
+                                it->GetPlayList()->StartSuspended(it->GetSchedule()->GetLoop(), it->GetSchedule()->GetRandom(), it->GetSchedule()->GetLoops());
                                 it->GetSchedule()->DidFire();
                                 toUnsuspend = it;
                             } else if (it->GetPlayList()->IsSuspended()) {
