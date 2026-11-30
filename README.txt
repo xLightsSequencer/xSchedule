@@ -8,7 +8,7 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 
 XSCHEDULE RELEASE NOTES
 ---------------------------------
-2026.07  ??? ??, 2026
+2026.07  Nov 30, 2026
     -enh (jbd/dkulp)           Schedules: start and end dates can follow a holiday plus an offset, with a
                                holiday country option
     -enh (jbd/dkulp)           Schedules: skip dates, a "stop at end of loop" off time option and a preview of

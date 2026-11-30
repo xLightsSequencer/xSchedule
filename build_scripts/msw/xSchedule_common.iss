@@ -3,5 +3,5 @@
 
 #define MyTitleName "xSchedule"
 #define Year 2026
-#define Version "06"
+#define Version "07"
 #define Other ""

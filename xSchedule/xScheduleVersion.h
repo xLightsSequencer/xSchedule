@@ -3,7 +3,7 @@
 #include <string>
 #include "../xlights/src-core/xLightsVersion.h"
 
-static const std::string xschedule_version_string = "2026.06";
+static const std::string xschedule_version_string = "2026.07";
 static const std::string xschedule_build_date     = __DATE__;
 
 inline const std::string& GetBitness() {
