@@ -115,6 +115,14 @@ XSCHEDULE RELEASE NOTES
                                during a show); plugin web replies could return garbage
     -bug (dkulp)               SMS plugin: a message containing \u stopped messages arriving; the profanity
                                filter could be bypassed; voip.ms sending fixed and its password not logged
+    -bug (dkulp)               Repeating ("fire every ...") schedules skipped their next firing after waiting
+                               behind a graceful interruption or a higher priority schedule, and ignored their
+                               loop, shuffle and max loops settings after the first firing
+    -bug (dkulp)               Schedule dialog: a fire frequency not in the list was saved back as "Fire once"
+    -bug (dkulp)               Playlist items and other show entries made by a newer xSchedule are no longer
+                               lost when the show is saved (they are kept but not played)
+    -bug (dkulp)               Possible crash on timecode sync while the playing playlist was open in the
+                               editor with "every step" steps
 
 2026.06  Aug 25, 2026
     -bug (derwin)              Fix standalone installer missing the controllers folder, causing "Controllers folder not found" errors and controllers not being recognised
