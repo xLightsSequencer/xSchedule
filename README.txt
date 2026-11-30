@@ -67,7 +67,9 @@ XSCHEDULE RELEASE NOTES
                                replies (and could run script), including SMS messages; pages redrew every
                                100ms, plugin page timers kept running, Back button and Enter on login
     -bug (jbd/dkulp)           Main window, playlist editor and plugin windows opened at the wrong size after
-                               a display scaling change and could be smaller than their contents
+                               a display scaling change and could be smaller than their contents; the main
+                               window could be dragged narrower than its toolbar and the playlist pane
+                               narrower than its buttons; running playlist headings cut off at high DPI
     -bug (jbd)                 Main window status colours unreadable in dark mode
     -bug (dkulp)               Output processing: Reverse did nothing, Dim White gave garbage until restart,
                                Dim exclusions dimmed the wrong channels, Three to four colours wrong

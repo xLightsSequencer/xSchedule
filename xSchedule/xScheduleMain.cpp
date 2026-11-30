@@ -830,6 +830,11 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     icons.AddIcon(wxIcon(xlights_xpm));
     SetIcons(icons);
 
+    // The window can't be made narrower than its toolbar, nor the playlist/schedule pane narrower than the
+    // tree and its buttons (the splitter only honours an explicit minimum on its panes).
+    Panel3->SetMinSize(wxSize(Panel6->GetSizer()->GetMinSize().x, -1));
+    GetSizer()->SetSizeHints(this);
+
     // sizes are saved in DIPs (older versions saved physical pixels under the legacy keys)
     LoadWindowGeometry(this, "xsMainWindow", "xsWindowPos", wxSize(800, 600));
     if (!LoadSashPosition(SplitterWindow1, "xsSashPositionVDIP", "xsSashPositionV")) {
@@ -840,7 +845,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     // restored once the window has its final size.
     if (!LoadSashPosition(SplitterWindow2, "xsControllerPaneHeightDIP", "xsControllerPaneHeight", true) &&
         !LoadSashPosition(SplitterWindow2, "", "xsSashPositionH")) {
-        SplitterWindow2->SetSashPosition(FromDIP(150));
+        SplitterWindow2->SetSashPosition(-FromDIP(150));
     }
 
     ListView_Running->AppendColumn("Step");
@@ -2916,20 +2921,20 @@ void xScheduleFrame::UpdateStatus(bool force)
 
         if (recolour) {
             ListView_Running->SetColumnWidth(0, wxLIST_AUTOSIZE);
-            if (ListView_Running->GetColumnWidth(0) < 50)
-                ListView_Running->SetColumnWidth(0, 50);
+            if (ListView_Running->GetColumnWidth(0) < ListView_Running->FromDIP(50))
+                ListView_Running->SetColumnWidth(0, ListView_Running->FromDIP(50));
             ListView_Running->SetColumnWidth(1, wxLIST_AUTOSIZE);
-            if (ListView_Running->GetColumnWidth(1) < 80)
-                ListView_Running->SetColumnWidth(1, 80);
+            if (ListView_Running->GetColumnWidth(1) < ListView_Running->FromDIP(80))
+                ListView_Running->SetColumnWidth(1, ListView_Running->FromDIP(80));
             ListView_Running->SetColumnWidth(2, wxLIST_AUTOSIZE);
-            if (ListView_Running->GetColumnWidth(2) < 80)
-                ListView_Running->SetColumnWidth(2, 80);
+            if (ListView_Running->GetColumnWidth(2) < ListView_Running->FromDIP(80))
+                ListView_Running->SetColumnWidth(2, ListView_Running->FromDIP(80));
             ListView_Running->SetColumnWidth(3, wxLIST_AUTOSIZE);
-            if (ListView_Running->GetColumnWidth(3) < 80)
-                ListView_Running->SetColumnWidth(3, 80);
+            if (ListView_Running->GetColumnWidth(3) < ListView_Running->FromDIP(80))
+                ListView_Running->SetColumnWidth(3, ListView_Running->FromDIP(80));
             ListView_Running->SetColumnWidth(4, wxLIST_AUTOSIZE);
-            if (ListView_Running->GetColumnWidth(4) < 250)
-                ListView_Running->SetColumnWidth(4, 250);
+            if (ListView_Running->GetColumnWidth(4) < ListView_Running->FromDIP(250))
+                ListView_Running->SetColumnWidth(4, ListView_Running->FromDIP(250));
         }
     }
 
