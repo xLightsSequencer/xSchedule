@@ -1398,6 +1398,8 @@ int ScheduleManager::CheckSchedule() {
                     }
                     _activeSchedules.push_back(rs);
                     rs->GetPlayList()->StartSuspended(rs->GetSchedule()->GetLoop(), rs->GetSchedule()->GetRandom(), rs->GetSchedule()->GetLoops());
+                    // the next firing is timed from now, even if the playlist has to wait for the lights
+                    rs->GetSchedule()->DidFire();
 
                     if (_scheduleOptions->IsLateStartingScheduleUsesTime()) {
                         long late = rs->GetSchedule()->GetTimeSinceStartTime().GetSeconds().ToLong();
@@ -1481,12 +1483,14 @@ int ScheduleManager::CheckSchedule() {
                                 it->GetSchedule()->GetFireFrequency() != "Fire once" &&
                                 it->GetSchedule()->ShouldFire()) {
                                 it->GetPlayList()->StartSuspended();
+                                it->GetSchedule()->DidFire(); // it fired now, though it plays when the step ends
                             }
                         } else {
                             if (!it->GetPlayList()->IsRunning() &&
                                 it->GetSchedule()->GetFireFrequency() != "Fire once" &&
                                 it->GetSchedule()->ShouldFire()) {
                                 it->GetPlayList()->StartSuspended();
+                                it->GetSchedule()->DidFire();
                                 toUnsuspend = it;
                             } else if (it->GetPlayList()->IsSuspended()) {
                                 toUnsuspend = it;
@@ -1503,7 +1507,6 @@ int ScheduleManager::CheckSchedule() {
             if (toUnsuspend != nullptr) {
                 spdlog::info("   Unsuspending playlist {} due to schedule {}.", toUnsuspend->GetPlayList()->GetNameNoTime(), toUnsuspend->GetSchedule()->GetName());
                 framems = toUnsuspend->GetPlayList()->Suspend(false);
-                toUnsuspend->GetSchedule()->DidFire();
             }
         } else {
             // we should be playing our queued song

@@ -27,6 +27,7 @@ struct ScheduleTestAccess {
     }
     static void DOW(Schedule& s, const std::string& dow) { s._dow = dow; }
     static void Season(Schedule& s, const wxDateTime& today, wxDateTime& start, wxDateTime& end) { s.GetCurrentOrNextSeason(today, start, end); }
+    static wxDateTime LastFired(const Schedule& s) { return s._lastFired; }
 };
 using A = ScheduleTestAccess;
 
@@ -393,6 +394,30 @@ TEST_CASE("Fire every N minutes fires at the start time", "[schedule]") {
 
     Schedule copy(s); // a running schedule is a copy and must remember when it last fired
     CHECK_FALSE(copy.ShouldFire());
+}
+
+TEST_CASE("Repeating schedules time the next firing from when they fired", "[schedule]") {
+    // CheckSchedule calls DidFire when the schedule fires and starts its playlist, even if the playlist then has to
+    // wait (a graceful interruption letting the playing step finish, or a higher priority schedule playing). It
+    // used to call it when the playlist got the lights, so one that waited skipped its next firing.
+    Schedule s;
+    A::Times(s, 19, 21);
+    s.SetFireFrequency("Fire every hour");
+
+    REQUIRE(s.ShouldFireAt(D(4, 12, 2026, 19, 0), A::LastFired(s)));
+    s.DidFire(D(4, 12, 2026, 19, 0));
+    CHECK(A::LastFired(s) == D(4, 12, 2026, 19, 0));
+    CHECK_FALSE(s.ShouldFireAt(D(4, 12, 2026, 19, 3), A::LastFired(s)));
+    CHECK(s.ShouldFireAt(D(4, 12, 2026, 20, 0), A::LastFired(s)));
+    // timed from when it got the lights (19:03) it wouldn't fire at 20:00
+    CHECK_FALSE(s.ShouldFireAt(D(4, 12, 2026, 20, 0), D(4, 12, 2026, 19, 3)));
+
+    SECTION("every 15 minutes") {
+        s.SetFireFrequency("Fire every 15 minutes");
+        s.DidFire(D(4, 12, 2026, 19, 15));
+        CHECK_FALSE(s.ShouldFireAt(D(4, 12, 2026, 19, 25), A::LastFired(s)));
+        CHECK(s.ShouldFireAt(D(4, 12, 2026, 19, 30), A::LastFired(s)));
+    }
 }
 
 namespace {

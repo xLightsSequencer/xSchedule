@@ -581,10 +581,10 @@ bool Schedule::ShouldFireAt(const wxDateTime& now, const wxDateTime& lastFired) 
     return fire;
 }
 
-void Schedule::DidFire()
+void Schedule::DidFire(const wxDateTime& now)
 {
     spdlog::debug("Schedule {} did fire.", (const char*)_name.c_str());
-    _lastFired = wxDateTime::Now();
+    _lastFired = now;
 }
 
 //#define LOGCALCNEXTTRIGGERTIME

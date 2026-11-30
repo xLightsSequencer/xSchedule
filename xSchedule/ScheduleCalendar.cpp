@@ -117,8 +117,7 @@ struct Run {
     size_t index = 0;
     long long offset = 0; // how far into the step
     bool lastStep = false;
-    long long lastFired = 0;   // Schedule::DidFire: when the playlist last got the lights after starting
-    bool firePending = false;  // started (suspended) but not had the lights yet
+    long long lastFired = 0;   // Schedule::DidFire: when the schedule last fired (started its playlist)
     std::string pendingNote; // for the next row this run opens
 
     bool FireOnce() const { return schedule->GetFireFrequency() == "Fire once"; }
@@ -142,9 +141,11 @@ struct Run {
         }
     }
 
-    void Start() {
+    // the schedule fires at when: its playlist starts (suspended until it gets the lights) and the next firing is
+    // timed from then, as CheckSchedule does
+    void Start(long long when) {
         running = true;
-        firePending = true;
+        lastFired = when;
         pass = 0;
         offset = 0;
         lastStep = false;
@@ -259,7 +260,7 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
                 continue;
             }
             r.state = Run::State::Active;
-            if (r.schedule->ShouldFireAt(At(t), At(r.lastFired))) r.Start();
+            if (r.schedule->ShouldFireAt(At(t), At(r.lastFired))) r.Start(t);
         }
         // and closing: as CheckSchedule treats a schedule that is no longer active but whose playlist is running
         for (int i = 0; i < (int)runs.size(); ++i) {
@@ -303,7 +304,7 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
         int chosen = candidates.empty() ? -1 : candidates.front();
         // one firing again starts its playlist suspended, even if it then waits for a graceful interruption
         if (chosen >= 0 && !runs[chosen].running) {
-            runs[chosen].Start();
+            runs[chosen].Start(t);
             runs[chosen].pendingNote = "Fires again";
             if (!runs[chosen].running) chosen = -1; // an empty playlist
         }
@@ -311,11 +312,6 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
         if (chosen >= 0 && current >= 0 && chosen != current && runs[chosen].schedule->GetGracefullyInterrupt() && runs[current].running &&
             runs[current].offset > 0 && std::find(candidates.begin(), candidates.end(), current) != candidates.end()) {
             chosen = current;
-        }
-        // DidFire happens when the playlist is unsuspended, which is what the next firing is timed from
-        if (chosen >= 0 && runs[chosen].firePending) {
-            runs[chosen].firePending = false;
-            runs[chosen].lastFired = t;
         }
 
         if (chosen != current) {

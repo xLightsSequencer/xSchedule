@@ -251,13 +251,26 @@ TEST_CASE("Play-by-play of a night", "[calendar]") {
         for (const auto& p : plays) {
             if (p.entry == high) highStarts.push_back(HM(p.start));
         }
-        // Low's step ends at 19:03, so High plays then. The scheduler times the next firing from when the
-        // playlist got the lights (Schedule::DidFire), so at 20:00 less than an hour has passed and it doesn't
-        // fire again: the calendar shows what the scheduler does, quirks and all.
-        REQUIRE(highStarts.size() == 1);
+        // High fires at 19:00 but waits for Low's step to end at 19:03. The next firing is timed from when it
+        // fired, not from when it got the lights, so it fires again at 20:00 and plays when Low's step ends at 20:02.
+        REQUIRE(highStarts.size() == 2);
         CHECK(highStarts[0] == "19:03");
+        CHECK(highStarts[1] == "20:02");
         CHECK(plays.back().entry == low);
         CHECK(HM(plays.back().end) == "21:00");
+    }
+    SECTION("a repeating schedule held off by a higher priority one still fires on the hour") {
+        t.Add(t.Playlist("Early", { { "E", 10 } }), { { "Name", "High" }, { "StartTime", "19:00" }, { "EndTime", "19:30" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" }, { "Priority", "8" } });
+        int low = t.Add(t.Playlist("Show", { { "Song", 10 } }), { { "Name", "Low" }, { "StartTime", "19:00" }, { "EndTime", "21:00" }, { "FireFrequency", "Fire every hour" } });
+        auto plays = PlayByPlay(t.show, night);
+        std::vector<std::string> lowStarts;
+        for (const auto& p : plays) {
+            if (p.entry == low) lowStarts.push_back(HM(p.start));
+        }
+        // fired at 19:00 but only got the lights at 19:30: the next firing is still at 20:00
+        REQUIRE(lowStarts.size() == 2);
+        CHECK(lowStarts[0] == "19:30");
+        CHECK(lowStarts[1] == "20:00");
     }
     SECTION("the night before's window past midnight isn't this night's") {
         t.Add(t.Playlist("Show", { { "Song", 30 } }), { { "StartTime", "23:00" }, { "EndTime", "01:00" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
