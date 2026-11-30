@@ -385,9 +385,9 @@ TEST_CASE("Remap handles overlapping ranges", "[outputprocess]") {
 TEST_CASE("Sustain follows a change in buffer size", "[outputprocess]") {
     OutputProcessSustain op(&OM(), "1", 6, "");
 
-    Buf small{ 5, 6 };
-    Run(op, small);
-    CHECK(small == Buf{ 5, 6 });
+    Buf few{ 5, 6 };
+    Run(op, few);
+    CHECK(few == Buf{ 5, 6 });
 
     // more channels now (e.g. an output was added): the saved copy has to grow with it
     Guarded big({ 0, 0, 7, 8, 0, 0 });
