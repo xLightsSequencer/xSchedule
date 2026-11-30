@@ -243,6 +243,19 @@ function logout() {
   }
 }
 
+// A playlist's Play button, with a menu of the other ways to play it
+function playlistPlayButton(id) {
+  return `<div class="btn-group">
+                <button type="button" onclick="runCommand('Play specified playlist', 'id:` + id + `')" class="btn btn-info btn-xs" name="button">Play</button>
+                <button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="More ways to play"><span class="caret"></span><span class="sr-only">More ways to play</span></button>
+                <ul class="dropdown-menu dropdown-menu-right">
+                  <li><a href="#" onclick="runCommand('Play specified playlist next', 'id:` + id + `'); return false;" title="Play when the current step finishes, then carry on">Play next</a></li>
+                  <li><a href="#" onclick="runCommand('Play specified playlist now then resume', 'id:` + id + `'); return false;" title="Interrupt what is playing, and carry on with it afterwards">Play now, then resume</a></li>
+                  <li><a href="#" onclick="runCommand('Play specified playlist now then restart interrupted step', 'id:` + id + `'); return false;" title="Interrupt what is playing, and start its step again afterwards">Play now, then restart the interrupted step</a></li>
+                </ul>
+              </div>`;
+}
+
 function runCommand(name, param, reference) {
 
   //if websocket if open use that

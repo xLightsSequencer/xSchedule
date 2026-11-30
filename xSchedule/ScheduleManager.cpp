@@ -474,6 +474,7 @@ ScheduleManager::~ScheduleManager() {
         delete _immediatePlay;
         _immediatePlay = nullptr;
     }
+    ClearInterruptedPlays();
 
     if (_queuedSongs != nullptr) {
         delete _queuedSongs;
@@ -609,6 +610,9 @@ void ScheduleManager::ClearDirty() {
 
 void ScheduleManager::RemovePlayList(PlayList* playlist) {
     spdlog::info("Deleting playlist {}.", playlist->GetNameNoTime());
+    if (_playNext == playlist->GetId()) {
+        CancelPlayNext();
+    }
     _playLists.remove(playlist);
     _changeCount++;
 }
@@ -648,6 +652,8 @@ void ScheduleManager::StopAll(bool sustain) {
 
     _syncManager->SendStop();
 
+    CancelPlayNext();
+    ClearInterruptedPlays();
     if (_immediatePlay != nullptr) {
         _immediatePlay->Stop();
         delete _immediatePlay;
@@ -962,7 +968,8 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
 
                     // playlist is done
                     if (!running->IsSuspended()) {
-                        StopPlayList(running, false);
+                        // it ended by itself: a waiting "play next" or interrupted playlist still plays after it
+                        StopRunningPlayList(running, false);
                     }
                 }
 
@@ -1119,6 +1126,101 @@ void ScheduleManager::CreateBrightnessArray() {
 }
 
 bool ScheduleManager::PlayPlayList(PlayList* playlist, size_t& rate, bool loop, const std::string& step, bool forcelast, int plloops, bool random, int steploops) {
+    CancelPlayNext();
+    ClearInterruptedPlays();
+    return StartManualPlayList(playlist, rate, loop, step, forcelast, plloops, random, steploops);
+}
+
+void ScheduleManager::ClearInterruptedPlays() {
+    for (auto it : _interruptedPlays) {
+        it->Stop();
+        delete it;
+    }
+    _interruptedPlays.clear();
+}
+
+// Forget a waiting "play next", and let the playlist that was to pause for it carry on into its next step.
+void ScheduleManager::CancelPlayNext() {
+    if (!_playNext.has_value()) {
+        return;
+    }
+    spdlog::info("Cancelling the playlist waiting to play next.");
+    _playNext.reset();
+    PlayList* running = GetRunningPlayList();
+    if (running != nullptr && !running->IsSuspended()) {
+        running->ClearSuspendAtEndOfCurrentStep();
+    }
+}
+
+bool ScheduleManager::PlayPlayListThenResume(PlayList* playlist, size_t& rate, bool restartInterruptedStep) {
+    if (playlist == nullptr) {
+        return false;
+    }
+
+    if (_immediatePlay != nullptr && _immediatePlay->IsRunning()) {
+        spdlog::info("Manual playlist {} interrupted by {}.", _immediatePlay->GetNameNoTime(), playlist->GetNameNoTime());
+        if (restartInterruptedStep) {
+            _immediatePlay->SetRestartStepOnResume(true);
+        }
+        if (!_immediatePlay->IsSuspended()) {
+            _immediatePlay->Suspend(true);
+        }
+        _interruptedPlays.push_back(_immediatePlay);
+        _immediatePlay = nullptr;
+        if (_interruptedPlays.size() > 10) {
+            spdlog::info("Too many interrupted playlists, dropping {}.", _interruptedPlays.front()->GetNameNoTime());
+            _interruptedPlays.front()->Stop();
+            delete _interruptedPlays.front();
+            _interruptedPlays.pop_front();
+        }
+    } else if (restartInterruptedStep) {
+        // a scheduled or queued playlist is suspended, and later resumed, by StartManualPlayList
+        PlayList* running = GetRunningPlayList();
+        if (running != nullptr) {
+            running->SetRestartStepOnResume(true);
+        }
+    }
+    return StartManualPlayList(playlist, rate);
+}
+
+bool ScheduleManager::PlayPlayListNext(PlayList* playlist, size_t& rate) {
+    if (playlist == nullptr) {
+        return false;
+    }
+
+    PlayList* running = GetRunningPlayList();
+    if (running == nullptr || running->IsSuspended()) {
+        _playNext.reset();
+        return PlayPlayListThenResume(playlist, rate, false);
+    }
+    spdlog::info("Playlist {} will play when {} finishes its current step.", playlist->GetNameNoTime(), running->GetNameNoTime());
+    _playNext = playlist->GetId();
+    running->SetSuspendAtEndOfCurrentStep();
+    return true;
+}
+
+// Start a waiting "play next" once the playlist it waits for has paused at the end of its step (or ended). This
+// has to happen before anything else is resumed, as that would resume the playlist that just paused for it.
+bool ScheduleManager::StartPlayNextIfReady() {
+    if (!_playNext.has_value()) {
+        return false;
+    }
+    PlayList* running = GetRunningPlayList();
+    if (running != nullptr && !running->IsSuspended()) {
+        return false;
+    }
+
+    PlayList* p = GetPlayList((int)*_playNext);
+    _playNext.reset();
+    if (p == nullptr) {
+        return false;
+    }
+    spdlog::info("Playing playlist {} next.", p->GetNameNoTime());
+    size_t rate = 50;
+    return PlayPlayListThenResume(p, rate, false);
+}
+
+bool ScheduleManager::StartManualPlayList(PlayList* playlist, size_t& rate, bool loop, const std::string& step, bool forcelast, int plloops, bool random, int steploops) {
     bool result = true;
 
     if (playlist == nullptr) {
@@ -1168,14 +1270,25 @@ bool ScheduleManager::PlayPlayList(PlayList* playlist, size_t& rate, bool loop, 
 
 // A manual playlist can end without going through StopPlayList (next step on the last step, a jump to a step that
 // doesn't exist, a timecode stop, an empty playlist). Left in place, it keeps every schedule suspended.
+// It also starts a waiting "play next", or resumes a manual playlist that "play now then resume" interrupted.
 bool ScheduleManager::ReleaseFinishedImmediatePlay() {
+    bool changed = false;
     if (_immediatePlay != nullptr && !_immediatePlay->IsRunning()) {
         spdlog::info("Manual playlist {} has ended.", _immediatePlay->GetNameNoTime());
         delete _immediatePlay;
         _immediatePlay = nullptr;
-        return true;
+        changed = true;
     }
-    return false;
+    if (StartPlayNextIfReady()) {
+        changed = true;
+    } else if (_immediatePlay == nullptr && !_interruptedPlays.empty()) {
+        _immediatePlay = _interruptedPlays.back();
+        _interruptedPlays.pop_back();
+        spdlog::info("Resuming manual playlist {}.", _immediatePlay->GetNameNoTime());
+        _immediatePlay->Suspend(false);
+        changed = true;
+    }
+    return changed;
 }
 
 bool compare_runningschedules(const RunningSchedule* first, const RunningSchedule* second) {
@@ -1586,6 +1699,20 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             result = false;
                             msg = "Unable to start playlist.";
                         }
+                    }
+                    scheduleChanged = true;
+                } else if (command == "Play specified playlist next") {
+                    PlayList* p = GetPlayList(DecodePlayList(parameters));
+                    if (p == nullptr || !PlayPlayListNext(p, rate)) {
+                        result = false;
+                        msg = "Unable to start playlist.";
+                    }
+                    scheduleChanged = true;
+                } else if (command == "Play specified playlist now then resume" || command == "Play specified playlist now then restart interrupted step") {
+                    PlayList* p = GetPlayList(DecodePlayList(parameters));
+                    if (p == nullptr || !PlayPlayListThenResume(p, rate, command == "Play specified playlist now then restart interrupted step")) {
+                        result = false;
+                        msg = "Unable to start playlist.";
                     }
                     scheduleChanged = true;
                 } else if (command == "Play specified playlist if not running") {
@@ -2851,6 +2978,30 @@ bool ScheduleManager::Action(const wxString& label, PlayList* selplaylist, PlayL
 }
 
 void ScheduleManager::StopPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
+    if (!atendofcurrentstep && _playNext.has_value()) {
+        // stopping the playlist waiting to play next, or the one it waits for, means it shouldn't start later
+        PlayList* running = GetRunningPlayList();
+        if (*_playNext == playlist->GetId() || (running != nullptr && running->GetId() == playlist->GetId())) {
+            CancelPlayNext();
+        }
+    }
+    for (auto it = _interruptedPlays.begin(); it != _interruptedPlays.end();) {
+        if ((*it)->GetId() == playlist->GetId()) {
+            if (atendofcurrentstep) {
+                (*it)->StopAtEndOfCurrentStep();
+            } else {
+                (*it)->Stop();
+                delete *it;
+                it = _interruptedPlays.erase(it);
+                continue;
+            }
+        }
+        ++it;
+    }
+    StopRunningPlayList(playlist, atendofcurrentstep, sustain, stopSchedules);
+}
+
+void ScheduleManager::StopRunningPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
     if (_immediatePlay != nullptr && _immediatePlay->GetId() == playlist->GetId()) {
         if (atendofcurrentstep) {
             _immediatePlay->StopAtEndOfCurrentStep();

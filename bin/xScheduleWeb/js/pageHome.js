@@ -160,7 +160,7 @@ function populateTableIdle(status, query) {
                 <td class="col-md-3">` + response.playlists[i].nextscheduled + `</td>
                 <td class="col-md-1">` + response.playlists[i].length.split(".")[0] + `</td>
                 <td class="col-md-2">
-                  <button type="button" onclick="runCommand('Play specified playlist', 'id:` + response.playlists[i].id + `')" class="btn btn-info btn-xs" name="button">Play</button>
+                  ` + playlistPlayButton(response.playlists[i].id) + `
                   <button type="button" onclick="updatePage('page', 'playlists','` + response.playlists[i].name + `')" class="btn btn-default btn-xs" title='More info' name="button">View</button>
                 </td>
              </tr>`;

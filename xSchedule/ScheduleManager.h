@@ -21,6 +21,7 @@
 #include <chrono>
 #include <list>
 #include <mutex>
+#include <optional>
 #include <string>
 
 class PlayListItemText;
@@ -94,6 +95,12 @@ class ScheduleManager {
     uint8_t* _buffer = nullptr;
     int64_t _startTime = 0; // steady clock ms
     PlayList* _immediatePlay = nullptr;
+    // manual playlists put aside by "play now then resume", most recent last; each resumes when the one that
+    // interrupted it ends
+    std::list<PlayList*> _interruptedPlays;
+    // the playlist "play next" starts once the running playlist finishes its step; held by id and looked up, as the
+    // playlist can be deleted while it waits
+    std::optional<wxUint32> _playNext;
     PlayList* _backgroundPlayList = nullptr;
     std::list<PlayList*> _eventPlayLists;
     int _overrideMS = 0;
@@ -265,7 +272,12 @@ public:
     std::string GetShowDir() const {
         return _showDir;
     }
+    // plays a playlist, replacing any manual playlist (including ones waiting to resume or to play next)
     bool PlayPlayList(PlayList* playlist, size_t& rate, bool loop = false, const std::string& step = "", bool forcelast = false, int loops = -1, bool random = false, int steploops = -1);
+    // plays a playlist now and afterwards resumes whatever it interrupted, including another manual playlist
+    bool PlayPlayListThenResume(PlayList* playlist, size_t& rate, bool restartInterruptedStep);
+    // plays a playlist once the running playlist finishes its current step, then carries on with that playlist
+    bool PlayPlayListNext(PlayList* playlist, size_t& rate);
     bool IsSomethingPlaying() const {
         return GetRunningPlayList() != nullptr;
     }
@@ -282,6 +294,14 @@ public:
     PlayList* GetPlayList(const std::string& playlist) const;
     void StopPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain = false, bool stopSchedules = false);
     bool ReleaseFinishedImmediatePlay();
+private:
+    bool StartManualPlayList(PlayList* playlist, size_t& rate, bool loop = false, const std::string& step = "", bool forcelast = false, int loops = -1, bool random = false, int steploops = -1);
+    void ClearInterruptedPlays();
+    void CancelPlayNext();
+    // StopPlayList without forgetting a "play next" or interrupted playlist waiting on it
+    void StopRunningPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain = false, bool stopSchedules = false);
+    bool StartPlayNextIfReady();
+public:
     bool StoreData(const wxString& key, const wxString& data, wxString& msg) const;
     bool RetrieveData(const wxString& key, wxString& data, wxString& msg) const;
     bool ToggleOutputToLights(xScheduleFrame* frame, wxString& msg, bool interactive);

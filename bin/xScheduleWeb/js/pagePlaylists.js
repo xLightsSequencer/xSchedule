@@ -27,7 +27,7 @@ function playlistsLoadPlaylists() {
             ".")[0] +
           `</td>
             <td class="col-md-2">
-              <button type="button" onclick="runCommand('Play specified playlist', 'id:` + response.playlists[i].id + `')" class="btn btn-info btn-xs" name="button">Play</button>
+              ` + playlistPlayButton(response.playlists[i].id) + `
               <button type="button" onclick="updatePage('page', 'playlists','` + response.playlists[i].name + `')" class="btn btn-default btn-xs" name="button">View</button>
             </td>
           </tr>`;

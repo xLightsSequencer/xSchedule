@@ -616,6 +616,7 @@ void PlayListStep::Start(int loops)
     spdlog::info("         ######## Playlist step {} starting.", (const char*)GetNameNoTime().c_str());
 
     _loops = loops;
+    _suspend = 0; // a step stopped while suspended starts again unsuspended
     _startTime = NowMS();
     {
         ReentrancyCounter rec(_reentrancyCounter);
