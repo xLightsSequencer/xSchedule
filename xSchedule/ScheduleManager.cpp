@@ -127,7 +127,18 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
     std::string backgroundPlayList = "";
 
     if (doc.IsOk()) {
+        size_t known = 0;
         for (wxXmlNode* n = doc.GetRoot()->GetChildren(); n != nullptr; n = n->GetNext()) {
+            if (n->GetType() != wxXML_ELEMENT_NODE) {
+                continue;
+            }
+            if (n->GetName() != "PlayList" && n->GetName() != "Options" && n->GetName() != "OutputProcesses" && n->GetName() != "Background") {
+                // most likely added by a newer xSchedule: keep it so saving doesn't lose it
+                spdlog::warn("The schedule has an entry of unknown type {}, which is kept but not used.", n->GetName().ToStdString());
+                _unknownNodes.Add(known, n);
+                continue;
+            }
+            ++known;
             if (n->GetName() == "PlayList") {
                 _playLists.push_back(new PlayList(_outputManager, n));
             } else if (n->GetName() == "Options") {
@@ -611,6 +622,8 @@ bool ScheduleManager::Save() {
         background->AddAttribute("PlayList", _backgroundPlayList->GetNameNoTime());
         root->AddChild(background);
     }
+
+    _unknownNodes.AddTo(root);
 
     // write to a temporary file that replaces the show file only once it is complete,
     // so a failed save (disk full, folder not writable) cannot damage the existing schedule

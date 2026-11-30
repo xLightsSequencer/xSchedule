@@ -16,6 +16,7 @@
 #include "Schedule.h"
 #include "ScheduleCalendar.h"
 #include "SyncManager.h"
+#include "UnknownXmlNodes.h"
 #include "wxMIDI/src/wxMidi.h"
 #include <wx/socket.h>
 #include <wx/thread.h>
@@ -119,6 +120,7 @@ class ScheduleManager {
     wxDatagramSocket* _artNetSyncMaster = nullptr;
     wxDatagramSocket* _fppSyncMasterUnicast = nullptr;
     std::list<OutputProcess*> _outputProcessing;
+    UnknownXmlNodes _unknownNodes; // show file entries of a type this version doesn't know, saved as they were
     ListenerManager* _listenerManager = nullptr;
     XyzzyBase* _xyzzy = nullptr;
     wxDateTime _lastXyzzyCommand;

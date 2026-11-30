@@ -760,6 +760,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="SyncOSC.h" />
     <ClInclude Include="SyncSMPTE.h" />
     <ClInclude Include="ThreeToFourDialog.h" />
+    <ClInclude Include="UnknownXmlNodes.h" />
     <ClInclude Include="UserButton.h" />
     <ClInclude Include="VideoCache.h" />
     <ClInclude Include="VirtualMatricesDialog.h" />

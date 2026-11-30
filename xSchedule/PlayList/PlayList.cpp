@@ -146,6 +146,7 @@ PlayList::PlayList(PlayList& playlist, bool newid, const PlayListStep* onlyStep)
     _lastOnlyOnce = playlist._lastOnlyOnce;
     _name = playlist._name;
     _loops = playlist._loops;
+    _unknownNodes = playlist._unknownNodes;
     if (newid) {
         _id = __playlistid++;
     } else {
@@ -267,6 +268,7 @@ wxXmlNode* PlayList::Save() {
             res->AddChild((*it)->Save());
         }
     }
+    _unknownNodes.AddTo(res);
 
     return res;
 }
@@ -289,6 +291,7 @@ void PlayList::Load(OutputManager* outputManager, wxXmlNode* node) {
     _lastOnlyOnce = (node->GetAttribute("LastOnce", "FALSE") == "TRUE");
     _alwaysShuffle = (node->GetAttribute("AlwaysShuffle", "FALSE") == "TRUE");
     _name = node->GetAttribute("Name", "");
+    _unknownNodes.Clear();
 
     for (wxXmlNode* n = node->GetChildren(); n != nullptr; n = n->GetNext()) {
         if (n->GetName() == "PlayListStep") {
@@ -301,6 +304,10 @@ void PlayList::Load(OutputManager* outputManager, wxXmlNode* node) {
             }
         } else if (n->GetName() == "Schedule") {
             _schedules.push_back(new Schedule(n));
+        } else if (n->GetType() == wxXML_ELEMENT_NODE) {
+            // most likely added by a newer xSchedule: keep it so saving doesn't lose it
+            spdlog::warn("Playlist {} has an entry of unknown type {}, which is kept but not used.", _name, n->GetName().ToStdString());
+            _unknownNodes.Add(_steps.size() + _everySteps.size() + _schedules.size(), n);
         }
     }
 

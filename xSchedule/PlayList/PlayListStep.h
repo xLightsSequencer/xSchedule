@@ -15,6 +15,8 @@
 #include <wx/wx.h>
 #include <mutex>
 
+#include "../UnknownXmlNodes.h"
+
 class OutputManager;
 class PlayListItemText;
 class wxXmlNode;
@@ -48,6 +50,7 @@ protected:
     bool _everyStep = false;
     bool _everyStepExcludeFirst = false;
     bool _everyStepExcludeLast = false;
+    UnknownXmlNodes _unknownItems; // items of a type this version doesn't know: never played, saved as they were
 #pragma endregion Member Variables
 
     std::string FormatTime(size_t timems, bool ms = false) const;

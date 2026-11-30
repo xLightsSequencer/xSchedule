@@ -123,6 +123,7 @@ PlayListStep::PlayListStep(const PlayListStep& step)
     _everyStepExcludeLast = step._everyStepExcludeLast;
     _id = step._id;
     _baseTimeCodeTime = step._baseTimeCodeTime;
+    _unknownItems = step._unknownItems;
     {
         ReentrancyCounter rec(_reentrancyCounter);
         for (auto it = step._items.begin(); it != step._items.end(); ++it)
@@ -146,6 +147,7 @@ PlayListStep* PlayListStep::Clone() const
     pls->_everyStepExcludeFirst = _everyStepExcludeFirst;
     pls->_everyStepExcludeLast = _everyStepExcludeLast;
     pls->_baseTimeCodeTime = _baseTimeCodeTime;
+    pls->_unknownItems = _unknownItems;
     // Note: We are intentially NOT copying "_lastSavedChangeCount" and "_id" here.
 
     {
@@ -222,6 +224,7 @@ wxXmlNode* PlayListStep::Save()
             res->AddChild((*it)->Save());
         }
     }
+    _unknownItems.AddTo(res);
 
     return res;
 }
@@ -234,6 +237,7 @@ void PlayListStep::Load(OutputManager* outputManager, wxXmlNode* node)
     _everyStepExcludeFirst = node->GetAttribute("EveryStepExcludeFirst", "FALSE") == "TRUE";
     _everyStepExcludeLast = node->GetAttribute("EveryStepExcludeLast", "FALSE") == "TRUE";
     _baseTimeCodeTime = wxAtoi(node->GetAttribute("BaseTimeCodeTime", "-1"));
+    _unknownItems.Clear();
 
     for (wxXmlNode* n = node->GetChildren(); n != nullptr; n = n->GetNext())
     {
@@ -368,8 +372,9 @@ void PlayListStep::Load(OutputManager* outputManager, wxXmlNode* node)
         }
         else if (n->GetType() == wxXML_ELEMENT_NODE)
         {
-            // most likely an item added by a newer xSchedule: leave it out rather than fail to load the show
-            spdlog::warn("Playlist step {} has an item of unknown type {}, which has been left out.", _name, n->GetName().ToStdString());
+            // most likely an item added by a newer xSchedule: it can't play here, but keep it so saving doesn't lose it
+            spdlog::warn("Playlist step {} has an item of unknown type {}: it will not play but is kept in the show.", _name, n->GetName().ToStdString());
+            _unknownItems.Add(_items.size(), n);
         }
     }
 

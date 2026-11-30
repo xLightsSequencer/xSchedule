@@ -17,6 +17,7 @@
 #include <optional>
 
 #include "BranchCondition.h"
+#include "../UnknownXmlNodes.h"
 
 class OutputManager;
 class PlayListItemText;
@@ -35,6 +36,7 @@ protected:
     std::list<PlayListStep*> _steps;
     std::list<PlayListStep*> _everySteps;
     std::list<Schedule*> _schedules;
+    UnknownXmlNodes _unknownNodes; // children of a type this version doesn't know, saved as they were
     int _lastSavedChangeCount;
     int _changeCount;
     std::string _name;

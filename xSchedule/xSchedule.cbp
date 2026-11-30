@@ -545,6 +545,7 @@
 		<Unit filename="ThreeToFourDialog.cpp" />
 		<Unit filename="ThreeToFourDialog.h" />
 		<Unit filename="UserButton.cpp" />
+		<Unit filename="UnknownXmlNodes.h" />
 		<Unit filename="UserButton.h" />
 		<Unit filename="VideoCache.cpp" />
 		<Unit filename="VideoCache.h" />

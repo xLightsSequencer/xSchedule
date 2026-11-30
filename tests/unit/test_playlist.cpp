@@ -1,12 +1,81 @@
-// Playlists: step start times.
+// Playlists: entries a newer xSchedule wrote are kept when the show is saved, and step start times.
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "UnknownXmlNodes.h"
 #include "PlayList/PlayList.h"
 
+#include <wx/sstream.h>
+#include <wx/xml/xml.h>
+
+#include <memory>
+#include <set>
+#include <string>
 #include <vector>
 
 namespace {
+
+// a playlist step as a newer xSchedule could write it: PLIHologram is not an item this version knows
+const char* STEP_XML =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+    "<PlayListStep Name=\"Song\">"
+    "<PLIFSEQ Name=\"a\" Delay=\"0\"/>"
+    "<PLIHologram Name=\"h\" Depth=\"3\"><Layer Colour=\"#FF0000\">text</Layer></PLIHologram>"
+    "<PLIAudio Name=\"b\"/>"
+    "<PLIFuture Name=\"f\"/>"
+    "</PlayListStep>";
+
+const std::set<std::string> KNOWN = { "PLIFSEQ", "PLIAudio" };
+
+std::unique_ptr<wxXmlDocument> Parse(const char* xml) {
+    auto doc = std::make_unique<wxXmlDocument>();
+    wxStringInputStream in(xml);
+    REQUIRE(doc->Load(in));
+    return doc;
+}
+
+// load the way PlayListStep::Load does: known children become items, the others are kept
+std::vector<std::string> Load(const wxXmlNode* parent, UnknownXmlNodes& unknown) {
+    std::vector<std::string> items;
+    for (wxXmlNode* n = parent->GetChildren(); n != nullptr; n = n->GetNext()) {
+        if (n->GetType() != wxXML_ELEMENT_NODE) {
+            continue;
+        }
+        if (KNOWN.count(n->GetName().ToStdString()) != 0) {
+            items.push_back(n->GetName().ToStdString());
+        } else {
+            unknown.Add(items.size(), n);
+        }
+    }
+    return items;
+}
+
+// save the way PlayListStep::Save does: the items, then the kept nodes
+std::unique_ptr<wxXmlNode> Save(const std::vector<std::string>& items, const UnknownXmlNodes& unknown) {
+    auto res = std::make_unique<wxXmlNode>(nullptr, wxXML_ELEMENT_NODE, "PlayListStep");
+    for (const auto& it : items) {
+        res->AddChild(new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, it));
+    }
+    unknown.AddTo(res.get());
+    return res;
+}
+
+std::vector<std::string> Names(const wxXmlNode* parent) {
+    std::vector<std::string> names;
+    for (wxXmlNode* n = parent->GetChildren(); n != nullptr; n = n->GetNext()) {
+        names.push_back(n->GetName().ToStdString());
+    }
+    return names;
+}
+
+const wxXmlNode* Child(const wxXmlNode* parent, const std::string& name) {
+    for (wxXmlNode* n = parent->GetChildren(); n != nullptr; n = n->GetNext()) {
+        if (n->GetName() == name) {
+            return n;
+        }
+    }
+    return nullptr;
+}
 
 struct FakeStep {
     size_t length;
@@ -16,6 +85,63 @@ struct FakeStep {
 };
 
 } // namespace
+
+TEST_CASE("Unknown playlist items are saved back where they were", "[playlist][xml]") {
+    auto doc = Parse(STEP_XML);
+    UnknownXmlNodes unknown;
+    auto items = Load(doc->GetRoot(), unknown);
+
+    REQUIRE(items == std::vector<std::string>{ "PLIFSEQ", "PLIAudio" });
+    REQUIRE(unknown.Count() == 2);
+
+    auto saved = Save(items, unknown);
+    CHECK(Names(saved.get()) == std::vector<std::string>{ "PLIFSEQ", "PLIHologram", "PLIAudio", "PLIFuture" });
+
+    // the whole node comes back, attributes and children included
+    const wxXmlNode* h = Child(saved.get(), "PLIHologram");
+    REQUIRE(h != nullptr);
+    CHECK(h->GetAttribute("Name") == "h");
+    CHECK(h->GetAttribute("Depth") == "3");
+    REQUIRE(h->GetChildren() != nullptr);
+    CHECK(h->GetChildren()->GetName() == "Layer");
+    CHECK(h->GetChildren()->GetAttribute("Colour") == "#FF0000");
+    CHECK(h->GetChildren()->GetNodeContent() == "text");
+
+    // saving twice gives the same result: the kept nodes are copied, not handed over
+    auto again = Save(items, unknown);
+    CHECK(Names(again.get()) == Names(saved.get()));
+}
+
+TEST_CASE("Unknown playlist items outlive the document they were loaded from", "[playlist][xml]") {
+    UnknownXmlNodes copy;
+    {
+        auto doc = Parse(STEP_XML);
+        UnknownXmlNodes unknown;
+        Load(doc->GetRoot(), unknown);
+        copy = unknown; // what copying or cloning a step does
+        UnknownXmlNodes constructed(unknown);
+        CHECK(constructed.Count() == 2);
+    }
+    REQUIRE(copy.Count() == 2);
+    CHECK(copy.Get(0)->GetName() == "PLIHologram");
+    CHECK(copy.Get(0)->GetParent() == nullptr);
+    CHECK(copy.Get(1)->GetName() == "PLIFuture");
+}
+
+TEST_CASE("Unknown playlist items are kept when known items were removed", "[playlist][xml]") {
+    auto doc = Parse(STEP_XML);
+    UnknownXmlNodes unknown;
+    Load(doc->GetRoot(), unknown);
+
+    // the user deleted both known items in the editor
+    auto saved = Save({}, unknown);
+    CHECK(Names(saved.get()) == std::vector<std::string>{ "PLIHologram", "PLIFuture" });
+
+    unknown.Clear();
+    CHECK(unknown.IsEmpty());
+    auto none = Save({ "PLIFSEQ" }, unknown);
+    CHECK(Names(none.get()) == std::vector<std::string>{ "PLIFSEQ" });
+}
 
 TEST_CASE("Step start times skip every step steps", "[playlist]") {
     // while a playlist is being edited its "every step" steps sit amongst the normal ones
