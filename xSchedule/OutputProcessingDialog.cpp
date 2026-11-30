@@ -34,8 +34,23 @@
 
 //(*InternalHeaders(OutputProcessingDialog)
 #include <wx/intl.h>
+#include <wx/settings.h>
 #include <wx/string.h>
 //*)
+
+// The enabled state of each row is kept in its item data (non-zero = disabled, so rows
+// inserted by the Add buttons start enabled); disabled rows are drawn in the system's
+// greyed text colour.
+static bool IsRowEnabled(wxListView* list, long row)
+{
+    return list->GetItemData(row) == 0;
+}
+
+static void SetRowEnabled(wxListView* list, long row, bool enabled)
+{
+    list->SetItemData(row, enabled ? 0 : 1);
+    list->SetItemTextColour(row, wxSystemSettings::GetColour(enabled ? wxSYS_COLOUR_LISTBOXTEXT : wxSYS_COLOUR_GRAYTEXT));
+}
 
 //(*IdInit(OutputProcessingDialog)
 const long OutputProcessingDialog::ID_LISTVIEW1 = wxNewId();
@@ -177,10 +192,7 @@ OutputProcessingDialog::OutputProcessingDialog(wxWindow* parent, OutputManager* 
             ListView_Processes->SetItem(i, 3, wxString::Format(wxT("%ld"), (long)it->GetP2()));
         }
         ListView_Processes->SetItem(i, 4, it->GetDescription());
-        if (!it->IsEnabled())
-        {
-            ListView_Processes->SetItemTextColour(i, *wxLIGHT_GREY);
-        }
+        SetRowEnabled(ListView_Processes, i, it->IsEnabled());
         i++;
     }
 
@@ -259,7 +271,7 @@ void OutputProcessingDialog::OnDragEnd(wxMouseEvent& event)
                 std::string p1 = ListView_Processes->GetItemText(dragitem, 2).ToStdString();
                 std::string p2 = ListView_Processes->GetItemText(dragitem, 3).ToStdString();
                 std::string d = ListView_Processes->GetItemText(dragitem, 4).ToStdString();
-                bool e = ListView_Processes->GetItemTextColour(dragitem) != *wxLIGHT_GREY;
+                bool e = IsRowEnabled(ListView_Processes, dragitem);
 
                 ListView_Processes->DeleteItem(dragitem);
 
@@ -268,14 +280,10 @@ void OutputProcessingDialog::OnDragEnd(wxMouseEvent& event)
                 ListView_Processes->InsertItem(dropitem, type);
                 ListView_Processes->SetItem(dropitem, 1, sc);
                 ListView_Processes->SetItem(dropitem, 2, p1);
-                ListView_Processes->SetItem(dropitem, 3, p1);
+                ListView_Processes->SetItem(dropitem, 3, p2);
                 ListView_Processes->SetItem(dropitem, 4, d);
-                if (!e) {
-                    ListView_Processes->SetItemTextColour(dropitem, *wxLIGHT_GREY);
-                }
-                else {
-                    ListView_Processes->SetItemTextColour(dropitem, *wxBLACK);
-                }
+                SetRowEnabled(ListView_Processes, dropitem, e);
+                ListView_Processes->Select(dropitem);
 
                 ListView_Processes->EnsureVisible(dropitem);
 
@@ -406,7 +414,7 @@ void OutputProcessingDialog::OnButton_OkClick(wxCommandEvent& event)
         }
 
         if (op != nullptr) {
-            op->Enable(ListView_Processes->GetItemTextColour(i) != *wxLIGHT_GREY);
+            op->Enable(IsRowEnabled(ListView_Processes, i));
             _op->push_back(op);
         }
     }
@@ -438,7 +446,7 @@ void OutputProcessingDialog::ValidateWindow()
 
 void OutputProcessingDialog::DeleteSelectedItem()
 {
-    if (ListView_Processes->GetSelectedItemCount() >= 0) {
+    if (ListView_Processes->GetSelectedItemCount() > 0) {
         ListView_Processes->DeleteItem(ListView_Processes->GetFirstSelected());
     }
 }
@@ -447,7 +455,7 @@ bool OutputProcessingDialog::EditSelectedItem()
 {
     bool result = false;
 
-    if (ListView_Processes->GetSelectedItemCount() >= 0) {
+    if (ListView_Processes->GetSelectedItemCount() > 0) {
         int row = ListView_Processes->GetFirstSelected();
 
         std::string type = ListView_Processes->GetItemText(row, 0).ToStdString();
@@ -457,7 +465,7 @@ bool OutputProcessingDialog::EditSelectedItem()
         size_t p2 = wxAtol(ListView_Processes->GetItemText(row, 3));
         std::string p2s = ListView_Processes->GetItemText(row, 3).ToStdString();
         std::string d = ListView_Processes->GetItemText(row, 4).ToStdString();
-        bool e = ListView_Processes->GetItemTextColour(row) != *wxLIGHT_GREY;
+        bool e = IsRowEnabled(ListView_Processes, row);
 
         float gamma = 1.0;
         float gammaR = 1.0;
@@ -542,12 +550,7 @@ bool OutputProcessingDialog::EditSelectedItem()
                 ListView_Processes->SetItem(row, 3, wxString::Format(wxT("%ld"), (long)p2));
             }
             ListView_Processes->SetItem(row, 4, d);
-            if (!e) {
-                ListView_Processes->SetItemTextColour(row, *wxLIGHT_GREY);
-            }
-            else {
-                ListView_Processes->SetItemTextColour(row, *wxBLACK);
-            }
+            SetRowEnabled(ListView_Processes, row, e);
             result = true;
         }
     }
