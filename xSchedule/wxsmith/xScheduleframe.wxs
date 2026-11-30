@@ -162,6 +162,7 @@
 							<growablerows>0</growablerows>
 							<object class="sizeritem">
 								<object class="wxSplitterWindow" name="ID_SPLITTERWINDOW2" variable="SplitterWindow2" member="yes">
+									<sashgravity>1.000000</sashgravity>
 									<minsize>10</minsize>
 									<object class="wxPanel" name="ID_PANEL6" variable="Panel6" member="yes">
 										<object class="wxFlexGridSizer" variable="FlexGridSizer7" member="no">

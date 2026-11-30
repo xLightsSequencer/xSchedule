@@ -466,7 +466,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     FlexGridSizer2->AddGrowableRow(0);
     SplitterWindow2 = new wxSplitterWindow(Panel3, ID_SPLITTERWINDOW2, wxDefaultPosition, wxDefaultSize, wxSP_3D, _T("ID_SPLITTERWINDOW2"));
     SplitterWindow2->SetMinimumPaneSize(10);
-    SplitterWindow2->SetSashGravity(0.5);
+    SplitterWindow2->SetSashGravity(1);
     Panel6 = new wxPanel(SplitterWindow2, ID_PANEL6, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("ID_PANEL6"));
     FlexGridSizer7 = new wxFlexGridSizer(0, 1, 0, 0);
     FlexGridSizer7->AddGrowableCol(0);
@@ -799,7 +799,15 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     SetPosition(wxPoint(x, y));
     SetSize(w, h);
     SplitterWindow1->SetSashPosition(config->ReadLong("xsSashPositionV", 500));
-    SplitterWindow2->SetSashPosition(config->ReadLong("xsSashPositionH", 150));
+    // The controller (ping) list keeps its height: the splitter's gravity gives all size changes to the
+    // tree above it, and a negative sash position is measured from the bottom, so the saved height is
+    // restored once the window has its final size.
+    long controllerPaneHeight = config->ReadLong("xsControllerPaneHeight", 0);
+    if (controllerPaneHeight > 0) {
+        SplitterWindow2->SetSashPosition(-controllerPaneHeight);
+    } else {
+        SplitterWindow2->SetSashPosition(config->ReadLong("xsSashPositionH", 150));
+    }
     EnsureWindowHeaderIsOnScreen(this);
 
     spdlog::debug("xSchedule UI {},{} {}x{}.", x, y, w, h);
@@ -856,13 +864,13 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
 
     BitmapButton_BrightnessUp->SetToolTip("Increase Brightness");
     BitmapButton_BrightnessDown->SetToolTip("Decrease Brightness");
-    Brightness->SetToolTip("Brightness");
+    Brightness->SetToolTip("Brightness. Click to switch the lights off, click again to restore");
     BitmapButton_BrightnessDown->SetBitmap(_brightnessdown);
     BitmapButton_BrightnessUp->SetBitmap(_brightnessup);
 
     BitmapButton_VolumeUp->SetToolTip("Increase Volume");
     BitmapButton_VolumeDown->SetToolTip("Decrease Volume");
-    Custom_Volume->SetToolTip("Volume");
+    Custom_Volume->SetToolTip("Volume. Click to mute, click again to unmute");
     BitmapButton_VolumeDown->SetBitmap(_volumedown);
     BitmapButton_VolumeUp->SetBitmap(_volumeup);
 
@@ -1095,6 +1103,10 @@ void xScheduleFrame::RebuildPluginsMenu()
             }
         }
     }
+
+    if (Menu_Plugins->GetMenuItemCount() == 0) {
+        Menu_Plugins->Append(wxID_ANY, "No plugins found")->Enable(false);
+    }
 }
 
 void xScheduleFrame::AddIPs()
@@ -1167,6 +1179,7 @@ xScheduleFrame::~xScheduleFrame()
         config->Write(_("xsWindowPosH"), h);
         config->Write("xsSashPositionV", SplitterWindow1->GetSashPosition());
         config->Write("xsSashPositionH", SplitterWindow2->GetSashPosition());
+        config->Write("xsControllerPaneHeight", SplitterWindow2->GetSize().y - SplitterWindow2->GetSashPosition());
         config->Flush();
     }
 
@@ -2445,6 +2458,7 @@ void xScheduleFrame::PluginStateChanged()
     auto menuItems = Menu_Plugins->GetMenuItems();
 
     for (const auto& it : menuItems) {
+        if (!it->IsCheckable()) continue;
         auto label = it->GetItemLabelText();
         auto plugin = _pluginManager.GetPluginFromLabel(label);
 
@@ -4288,6 +4302,7 @@ void xScheduleFrame::OnMenuItem_ResetWindowLocationsSelected(wxCommandEvent& eve
     config->DeleteEntry(_("xsWindowPosW"));
     config->DeleteEntry(_("xsWindowPosH"));
     config->DeleteEntry("xsSashPositionH");
+    config->DeleteEntry("xsControllerPaneHeight");
     config->DeleteEntry("xsSashPositionV");
 }
 
