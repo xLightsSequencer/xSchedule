@@ -11,7 +11,9 @@
  **************************************************************/
 
 #include "ListenerSerial.h"
+#include <mutex>
 #include <string>
+#include <vector>
 #include <wx/wx.h>
 
 class SerialPort;
@@ -31,6 +33,8 @@ class ListenerLor : public ListenerSerial
     wxStopWatch sw;
     wxStopWatch sw2;
 	enum ReceiveState rcv_state;
+	// new_unit_ids and new_ids_ready are filled on the main thread and taken by the listener thread
+	std::mutex _unitIdLock;
 	std::vector<int> new_unit_ids;
 	std::vector<int> cur_unit_ids;
 	bool new_ids_ready;

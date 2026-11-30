@@ -21,10 +21,10 @@ class ListenerThread;
 class ListenerBase
 {
     protected:
-	    bool _stop;
+        std::atomic<bool> _stop;
         ListenerManager* _listenerManager;
         ListenerThread* _thread;
-        bool _isOk;
+        std::atomic<bool> _isOk;
         std::atomic<int> _frameMS;
         std::string _localIP;
 
@@ -37,6 +37,9 @@ class ListenerBase
         virtual void StartProcess(const std::string& localIP) = 0;
         virtual void StopProcess() = 0;
         bool IsOk() const { return _isOk; }
+        // A listener that reconnects by itself (MQTT) is polled even while it is not ok. Any other listener that is
+        // not ok is restarted by its thread every 30 seconds.
+        virtual bool PollsWhenNotOk() const { return false; }
         virtual void Poll() {};
         void SetFrameMS(int frameMS) {
             _frameMS = frameMS;
@@ -71,7 +74,7 @@ class ListenerBase
 
 class ListenerThread : public wxThread
 {
-    bool _stop = false;
+    std::atomic<bool> _stop = false;
     ListenerBase* _listener = nullptr;
     bool _running = false;
     std::string _localIP;

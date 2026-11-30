@@ -128,9 +128,9 @@ void ListenerARTNet::Poll() {
                     int mode = buffer[18];
                     _lastMode = mode;
 
-                    long stepoffset = _listenerManager->GetStepMMSSOfset(hours, _listenerManager->GetScheduleManager()->GetOptions()->GetMIDITimecodeOffset() / 3600000);
+                    long stepIndex = _listenerManager->GetStepMMSSIndex(hours, _listenerManager->GetScheduleManager()->GetOptions()->GetMIDITimecodeOffset() / 3600000);
 
-                    long ms = ((hours * 60 + mins) * 60 + secs) * 1000 + stepoffset;
+                    long ms = ((hours * 60 + mins) * 60 + secs) * 1000;
                     switch (mode) {
                     case 0:
                         // 24 fps
@@ -154,11 +154,11 @@ void ListenerARTNet::Poll() {
 
                     // logger_base.debug("Timecode packet mode %d %d:%d:%d.%d => %ldms", mode, hours, mins, secs, frames, ms);
 
-                    if (ms == 0) {
+                    if (ms == 0 && (stepIndex == ListenerManager::NO_STEP || stepIndex == 0)) {
                         // This is a stop
                         _listenerManager->Sync("", 0xFFFFFFFF, GetType());
                     } else {
-                        _listenerManager->Sync("", ms, GetType());
+                        _listenerManager->Sync("", ms, GetType(), stepIndex);
                     }
                 }
                 // logger_base.debug("Processing packet done.");

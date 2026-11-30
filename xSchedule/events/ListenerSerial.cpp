@@ -103,10 +103,32 @@ void ListenerSerial::StopProcess()
 
 void ListenerSerial::Poll()
 {
-    if (_serial == nullptr) return;
+    if (_serial == nullptr) {
+        wxMilliSleep(50);
+        return;
+    }
 
-    _valid += _serial->Read((char*)(_buffer + _valid), sizeof(_buffer) - _valid);
+    if (_valid >= (int)sizeof(_buffer)) {
+        // a full buffer that never made a packet is noise; start again
+        _valid = 0;
+    }
+
+    int read = _serial->Read((char*)(_buffer + _valid), sizeof(_buffer) - _valid);
     if (_stop) return;
+    if (read < 0) {
+        // the port has gone (a USB adapter unplugged). Adding -1 to _valid used to walk it backwards past the
+        // start of the buffer. Close it; the listener thread reopens it every 30 seconds until it is back.
+        spdlog::warn("Serial port {} stopped responding; trying to reopen it every 30 seconds.", _commPort);
+        StopProcess();
+        _valid = 0;
+        return;
+    }
+    if (read == 0) {
+        // the port read returns straight away when nothing has arrived; without a pause this loop used a whole core.
+        // Carry on below anyway in case an earlier read left more than one packet in the buffer.
+        wxMilliSleep(2);
+    }
+    _valid += read;
 
     if (_protocol == "DMX")
     {
@@ -124,6 +146,13 @@ void ListenerSerial::Poll()
         if (_valid < 5) return;
 
         int len = (_buffer[2] << 8) + _buffer[3];
+
+        if (len + 5 + 1 > (int)sizeof(_buffer)) {
+            // can't be a packet we can hold; drop this start byte and look for the next one
+            memmove(_buffer, _buffer + 1, sizeof(_buffer) - 1);
+            _valid -= 1;
+            return;
+        }
 
         if (_valid < len + 5 + 1) return;
 

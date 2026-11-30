@@ -18,7 +18,9 @@
 #include <wx/socket.h>
 #include <wx/thread.h>
 #include <wx/wx.h>
+#include <chrono>
 #include <list>
+#include <mutex>
 #include <string>
 
 class PlayListItemText;
@@ -67,6 +69,15 @@ public:
     std::string _command;
     std::string _parameters;
     std::string _data;
+};
+
+// Where the running playlist is, for threads that must not touch playlists (see GetPlaybackSnapshot)
+struct PlaybackState {
+    bool playing = false;
+    size_t playlistMS = 0;
+    size_t stepMS = 0;
+    uint32_t stepNo = 0;
+    int baseTimeCodeSecs = -1;
 };
 
 class ScheduleManager {
@@ -119,6 +130,13 @@ class ScheduleManager {
     void StartTiming(const std::string timgingName);
     PlayListItem* FindRunProcessNamed(const std::string& item) const;
     void TestFrame(uint8_t* buffer, long totalChannels, long msec);
+
+    // taken on the main thread every frame for the timecode master threads
+    mutable std::mutex _playbackSnapshotLock;
+    PlaybackState _playbackSnapshot;
+    bool _playbackSnapshotAdvancing = false;
+    std::chrono::steady_clock::time_point _playbackSnapshotTaken;
+    void UpdatePlaybackSnapshot();
 
 public:
     void SetPinger(Pinger* pinger) {
@@ -205,6 +223,10 @@ public:
     bool IsQueuedPlaylistRunning() const;
     void RemovePlayList(PlayList* playlist);
     PlayList* GetRunningPlayList() const;
+    // The running playlist's position, safe to call from any thread. The Art-Net and MIDI timecode master threads
+    // use it instead of GetRunningPlayList(): the main thread stops and deletes playlists while they run. Taken
+    // every frame and moved on by the time since.
+    PlaybackState GetPlaybackSnapshot() const;
     PlayList* GetRunningPlayList(int id) const;
     std::list<PlayList*> GetPlayLists();
     std::list<Command*> GetCommands() const {

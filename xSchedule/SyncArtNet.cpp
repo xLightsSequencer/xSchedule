@@ -21,6 +21,9 @@
 #include "../xlights/src-core/outputs/ArtNetOutput.h"
 #include <log.h>
 
+#include <chrono>
+#include <thread>
+
 class ArtNetTimecodeThread : public wxThread {
     std::atomic<bool> _stop;
     SyncArtNet* _syncArtNet = nullptr;
@@ -60,39 +63,37 @@ public:
     }
 
     void* Entry() {
-        wxLongLong last = 0;
-        double interval = _syncArtNet->GetInterval() * 1000.0;
+        auto interval = std::chrono::microseconds((long long)(_syncArtNet->GetInterval() * 1000.0));
         _running = true;
-        while (!_stop) {
-            if (!_suspend) {
-                long long sleepfor = 0;
-
-                if (wxGetUTCTimeUSec() - last > interval) {
-                    // get our absolute position
-                    PlayList* pl = _scheduleManager->GetRunningPlayList();
-                    if (pl != nullptr) {
-                        // sent a sync
-                        auto ms = pl->GetPosition();
-                        auto stepno = pl->GetRunningStepIndex();
-                        auto stepms = pl->GetRunningStep() == nullptr ? 0 : pl->GetRunningStep()->GetPosition();
-                        auto basesecs = pl->GetRunningStep() == nullptr ? -1 : pl->GetRunningStep()->GetBaseTimeCodeTime();
-                        _syncArtNet->SendSync(0, 0, stepms, ms, "", "", "", "", stepno, basesecs);
-                        _toSendStop = true;
-                    } else {
-                        if (_toSendStop) {
-                            _syncArtNet->SendStop();
-                            _toSendStop = false;
-                        }
-                    }
-
-                    sleepfor = (int64_t)((last.GetValue()) + interval - wxGetUTCTimeUSec().GetValue());
-                    last = wxGetUTCTimeUSec().GetValue();
-                }
-
-                if (sleepfor > 0) {
-                    wxMicroSleep(sleepfor);
-                }
+        // when the next sync is due: the thread sleeps until then rather than spinning
+        auto next = std::chrono::steady_clock::now();
+        while (!_stop && !TestDestroy()) {
+            if (_suspend) {
+                wxMilliSleep(10);
+                continue;
             }
+
+            auto now = std::chrono::steady_clock::now();
+            if (now >= next) {
+                // get our absolute position
+                PlaybackState playing = _scheduleManager->GetPlaybackSnapshot();
+                if (playing.playing) {
+                    // sent a sync
+                    _syncArtNet->SendSync(0, 0, playing.stepMS, playing.playlistMS, "", "", "", "", playing.stepNo, playing.baseTimeCodeSecs);
+                    _toSendStop = true;
+                } else {
+                    if (_toSendStop) {
+                        _syncArtNet->SendStop();
+                        _toSendStop = false;
+                    }
+                }
+                // a long way behind (a stall) starts again from now rather than catching up in a burst
+                next = (now - next > interval) ? now + interval : next + interval;
+            }
+
+            // sleep in short slices so a stop is noticed promptly
+            auto wake = std::min(next, std::chrono::steady_clock::now() + std::chrono::milliseconds(20));
+            std::this_thread::sleep_until(wake);
         }
         _running = false;
         spdlog::info("ArtNet Timecode thread stopped.");

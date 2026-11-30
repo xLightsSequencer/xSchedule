@@ -358,6 +358,39 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
     return 50;
 }
 
+void ScheduleManager::UpdatePlaybackSnapshot() {
+    PlaybackState state;
+    bool advancing = false;
+    PlayList* pl = GetRunningPlayList();
+    if (pl != nullptr) {
+        PlayListStep* step = pl->GetRunningStep();
+        state.playing = true;
+        state.playlistMS = pl->GetPosition();
+        state.stepNo = pl->GetRunningStepIndex();
+        state.stepMS = step == nullptr ? 0 : step->GetPosition();
+        state.baseTimeCodeSecs = step == nullptr ? -1 : step->GetBaseTimeCodeTime();
+        advancing = !pl->IsPaused() && !pl->IsSuspended();
+    }
+
+    std::lock_guard<std::mutex> lock(_playbackSnapshotLock);
+    _playbackSnapshot = state;
+    _playbackSnapshotAdvancing = advancing;
+    _playbackSnapshotTaken = std::chrono::steady_clock::now();
+}
+
+PlaybackState ScheduleManager::GetPlaybackSnapshot() const {
+    std::lock_guard<std::mutex> lock(_playbackSnapshotLock);
+    PlaybackState state = _playbackSnapshot;
+    if (state.playing && _playbackSnapshotAdvancing) {
+        auto since = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - _playbackSnapshotTaken).count();
+        if (since > 0) {
+            state.playlistMS += since;
+            state.stepMS += since;
+        }
+    }
+    return state;
+}
+
 ScheduleManager::~ScheduleManager() {
     spdlog::debug("ScheduleManager destructor starting.");
     AllOff();
@@ -1039,6 +1072,8 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
             }
         }
     }
+
+    UpdatePlaybackSnapshot();
 
     reentry = false;
     if (rate == 0)

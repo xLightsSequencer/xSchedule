@@ -12,7 +12,13 @@
 
 #include "ListenerBase.h"
 #include <wx/wx.h>
+#include <atomic>
+#include <climits>
+#include <functional>
 #include <list>
+#include <map>
+#include <mutex>
+#include <set>
 #include <string>
 
 wxDECLARE_EVENT(EVT_MIDI, wxCommandEvent);
@@ -23,12 +29,30 @@ class ListenerManager {
 protected:
     std::list<ListenerBase*> _listeners;
     int _sync;
-    bool _stop;
-    bool _pause;
+    std::atomic<bool> _stop;
+    std::atomic<bool> _pause;
     ScheduleManager* _scheduleManager;
-    wxWindow* _notifyScan;
+    std::atomic<wxWindow*> _notifyScan; // set and used on the main thread; listener threads only test it for null
     long _lastSyncMS = -1;
-    int _lastFrameMS = 50;
+    std::atomic<int> _lastFrameMS = 50;
+
+    // Listener threads (and the pinger) never touch the events, playlists or schedule themselves: what they receive
+    // is copied and handed to the main thread, which looks the events up again when it runs, so an event edited or
+    // deleted in the meantime is never used. Pending calls are dropped when this handler is destroyed.
+    wxEvtHandler _mainThreadHandler;
+    void RunOnMainThread(std::function<void()>&& fn);
+
+    // What the events want, so listener threads don't post packets nobody will look at (an Art-Net sync listener sees
+    // every DMX packet). Rebuilt on the main thread in StartListeners, which runs whenever the events change.
+    mutable std::mutex _eventFilterLock;
+    std::set<std::string> _eventSources;
+    std::map<std::string, std::set<int>> _eventUniverses; // only for events that check a universe
+    void UpdateEventFilter();
+    bool IsWanted(const std::string& source) const;
+    bool IsWanted(const std::string& source, int universe) const;
+
+    void DoProcessPacket(const std::string& source, int deviceId, uint8_t status, uint8_t channel, uint8_t data1, uint8_t data2);
+    void DoSync(const std::string& filename, long ms, const std::string& type, long stepIndex);
 
 public:
     ListenerManager(ScheduleManager* scheduleManager);
@@ -54,11 +78,16 @@ public:
     void SetRemoteNone();
     void SetRemoteArtNet();
     void MidiRedirect(wxWindow* notify, int deviceId);
-    int Sync(const std::string filename, long ms, const std::string& type);
+    static constexpr long NO_STEP = LONG_MIN;
+    // Called from listener threads; the sync itself happens on the main thread. stepIndex is from GetStepMMSSIndex:
+    // the start time of that step in the running playlist is added to ms.
+    int Sync(const std::string& filename, long ms, const std::string& type, long stepIndex = NO_STEP);
     ScheduleManager* GetScheduleManager() const {
         return _scheduleManager;
     }
     void SetFrameMS(int frameMS);
-    long GetStepMMSSOfset(int& hours, long hradj);
+    // For step/MM:SS timecode: the step number the hours give (NO_STEP if that format is off), and hours set to 0.
+    // Pass the result to Sync, which adds that step's start time on the main thread.
+    long GetStepMMSSIndex(int& hours, long hradj) const;
     ListenerBase* GetListener(const std::string listener) const;
 };

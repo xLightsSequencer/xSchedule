@@ -125,42 +125,90 @@ void ListenerMQTT::StartProcess(const std::string& localIP)
     }
 }
 
-bool ListenerMQTT::Subscribe(const std::string& topic)
+void ListenerMQTT::Subscribe(const std::string& topic)
 {
-    static int __msgid = 1;
+    // Only queued here: this runs on the main thread and the listener thread owns the socket. Poll sends it.
+    std::unique_lock<std::mutex> lock(_topicLock);
 
-    if (!_isOk)
-    {
-        spdlog::warn("MQTT trying to subscribe to topic {} but listener not in a good state.", topic);
+    if (std::find(begin(_subscribed), end(_subscribed), topic) == end(_subscribed)) {
+        _subscribed.push_back(topic);
+    }
+    if (std::find(begin(_toSubscribe), end(_toSubscribe), topic) == end(_toSubscribe)) {
+        _toSubscribe.push_back(topic);
+    }
+}
 
-        std::unique_lock<std::mutex> lock(_topicLock);
-
-        if (std::find(begin(_toSubscribe), end(_toSubscribe), topic) == end(_toSubscribe))
-        {
-            _toSubscribe.push_back(topic);
-        }
-        return false;
+bool ListenerMQTT::SendSubscribe(const std::string& topic)
+{
+    uint8_t buffer[1444];
+    if (topic.length() + 16 > sizeof(buffer)) {
+        spdlog::error("MQTT topic too long to subscribe to: {}.", topic);
+        return true; // drop it rather than retrying forever
     }
 
-    uint8_t buffer[1444];
     memset(buffer, 0x00, sizeof(buffer));
     int index = 0;
 
-    // now i need to subscribe
-    memset(buffer, 0x00, sizeof(buffer));
     buffer[index++] = 0x82; // subscribe
     index += PlayListItemMQTT::EncodeInt(&buffer[index], 5 + topic.length());
-    buffer[index++] = (__msgid & 0xFF00) >> 8;
-    buffer[index++] = (__msgid & 0xFF);
-    __msgid++;
+    buffer[index++] = (_msgId & 0xFF00) >> 8;
+    buffer[index++] = (_msgId & 0xFF);
+    _msgId = (_msgId % 0xFFFF) + 1; // packet identifiers are 1-65535
     index += PlayListItemMQTT::EncodeString(&buffer[index], topic);
     buffer[index++] = 0x00;
 
     spdlog::info("MQTT subscribing to topic {}.", topic);
     _client.Write(buffer, index);
-    wxASSERT((int)_client.LastWriteCount() == index);
+    return !_client.Error() && (int)_client.LastWriteCount() == index;
+}
 
-    return true;
+void ListenerMQTT::SendPendingSubscribes()
+{
+    std::list<std::string> pending;
+    {
+        std::unique_lock<std::mutex> lock(_topicLock);
+        pending.swap(_toSubscribe);
+    }
+
+    std::list<std::string> failed;
+    for (const auto& topic : pending) {
+        if (!_isOk || !SendSubscribe(topic)) {
+            spdlog::debug("MQTT Failed to subscribe to {}", topic);
+            failed.push_back(topic);
+        }
+    }
+
+    if (!failed.empty()) {
+        std::unique_lock<std::mutex> lock(_topicLock);
+        for (const auto& topic : failed) {
+            if (std::find(begin(_toSubscribe), end(_toSubscribe), topic) == end(_toSubscribe)) {
+                _toSubscribe.push_back(topic);
+            }
+        }
+    }
+}
+
+void ListenerMQTT::Reconnect()
+{
+    if (std::chrono::steady_clock::now() < _nextRetry) {
+        // returning straight away would spin the listener thread
+        wxMilliSleep(100);
+        return;
+    }
+
+    spdlog::info("MQTT listener connecting to {}:{}.", _ip, _port);
+    StopProcess();
+    StartProcess(_localIP);
+
+    if (_isOk) {
+        _retryDelay = std::chrono::seconds(1);
+        // the broker forgets our subscriptions when the connection drops
+        std::unique_lock<std::mutex> lock(_topicLock);
+        _toSubscribe = _subscribed;
+    } else {
+        _retryDelay = std::min(_retryDelay * 2, std::chrono::milliseconds(std::chrono::minutes(1)));
+    }
+    _nextRetry = std::chrono::steady_clock::now() + _retryDelay;
 }
 
 void ListenerMQTT::StopProcess()
@@ -175,12 +223,23 @@ void ListenerMQTT::StopProcess()
 
 void ListenerMQTT::Poll()
 {
-    if (_isOk)
+    if (!_isOk) {
+        if (!_stop) {
+            Reconnect();
+        }
+        return;
+    }
+
     {
-        if (!_client.IsConnected()) {
-            spdlog::error("MQTT client has disconnected.");
+        // IsConnected() stays true when the broker closes the connection; a read of 0 bytes sets IsClosed()
+        if (!_client.IsConnected() || _client.IsClosed()) {
+            spdlog::error("MQTT client has disconnected; reconnecting.");
             _isOk = false;
+            _retryDelay = std::chrono::seconds(1);
+            _nextRetry = std::chrono::steady_clock::now() + _retryDelay;
         } else {
+            SendPendingSubscribes();
+
             unsigned char buffer[1500];
             memset(buffer, 0x00, sizeof(buffer));
 
@@ -199,7 +258,8 @@ void ListenerMQTT::Poll()
                 if (_stop)
                     return;
 
-                if (_client.GetLastIOReadSize() != 0) {
+                int readSize = (int)_client.GetLastIOReadSize();
+                if (readSize != 0) {
                     if ((buffer[0] & 0xF0) >> 4 == 3) {
                         int index = 1;
                         int pktsize = PlayListItemMQTT::DecodeInt(&buffer[index], index);
@@ -208,7 +268,7 @@ void ListenerMQTT::Poll()
                         spdlog::debug("MQTT Topic: {}.", (const char*)topic.c_str());
 
                         std::string data = "";
-                        for (int i = 0; i < pktsize - (int)topic.length() - 2; i++) {
+                        for (int i = 0; i < pktsize - (int)topic.length() - 2 && index < readSize; i++) {
                             data += buffer[index++];
                         }
                         _listenerManager->ProcessPacket(GetType(), topic, data);
@@ -217,20 +277,6 @@ void ListenerMQTT::Poll()
                     }
                 } else {
                     spdlog::error("Invalid MQTT Packet.");
-                }
-            }
-
-            {
-                std::unique_lock<std::mutex> lock(_topicLock);
-
-                int lastSize = 0;
-                while (_toSubscribe.size() != 0 && (int)_toSubscribe.size() != lastSize) {
-                    lastSize = _toSubscribe.size();
-                    if (Subscribe(_toSubscribe.front())) {
-                        _toSubscribe.pop_front();
-                    } else {
-                        spdlog::debug("MQTT Failed to subscribe to {}", (const char*)_toSubscribe.front().c_str());
-                    }
                 }
             }
         }

@@ -14,7 +14,7 @@
 #include <log.h>
 
 ListenerLor::ListenerLor(ListenerManager* listenerManager, std::string commPort, std::string serialConfig, int baudRate, std::string protocol, std::string unit_id_str) :
-    ListenerSerial(listenerManager, commPort, serialConfig, baudRate, protocol), rcv_state(IDLE), new_ids_ready(true) {
+    ListenerSerial(listenerManager, commPort, serialConfig, baudRate, protocol), rcv_state(IDLE), new_ids_ready(false) {
     sw.Start(0);
     sw2.Start(0);
     int unit_id = std::strtol(unit_id_str.c_str(), nullptr, 16);
@@ -27,10 +27,12 @@ ListenerLor::~ListenerLor() {
 }
 
 void ListenerLor::EndUnitIdList() {
+    std::lock_guard<std::mutex> lock(_unitIdLock);
     new_ids_ready = true;
 }
 
 void ListenerLor::AddNewUnitId(int unit_id) {
+    std::lock_guard<std::mutex> lock(_unitIdLock);
     for (auto it = new_unit_ids.begin(); it != new_unit_ids.end(); ++it) {
         if ((*it) == unit_id) {
             return;
@@ -46,18 +48,17 @@ void ListenerLor::Poll() {
     int inputs2 = 0;
     size_t idx = 0;
     uint8_t d[8];
-    bool done = false;
 
     if (_serial == nullptr)
         return;
 
-    if (new_ids_ready) {
-        new_ids_ready = false;
-        cur_unit_ids.clear();
-        for (auto it = new_unit_ids.begin(); it != new_unit_ids.end(); ++it) {
-            cur_unit_ids.push_back(*it);
+    {
+        std::lock_guard<std::mutex> lock(_unitIdLock);
+        if (new_ids_ready) {
+            new_ids_ready = false;
+            cur_unit_ids = new_unit_ids;
+            new_unit_ids.clear();
         }
-        new_unit_ids.clear();
     }
 
     if (sw.Time() >= 500) {
@@ -89,8 +90,14 @@ void ListenerLor::Poll() {
             rcv_state = WAITING_FOR_FE;
 
             sw3.Start(0);
-            while (!done && !_stop && (sw3.Time() < 50)) {
+            // Read() returns straight away when nothing has arrived: stop once the reply is complete and pause
+            // while nothing is there, rather than spinning for the whole 50ms
+            while (rcv_state != PROCESS_DATA && !_stop && (sw3.Time() < 50)) {
                 int bytes_read = _serial->Read((char*)(_buffer), 128);
+                if (bytes_read <= 0) {
+                    wxMilliSleep(1);
+                    continue;
+                }
 
                 int i = 0;
                 while (i < bytes_read) {

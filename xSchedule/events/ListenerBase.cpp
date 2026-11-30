@@ -13,6 +13,8 @@
 #include <log.h>
 #include <wx/wx.h>
 
+#include <chrono>
+
 ListenerBase::ListenerBase(ListenerManager* listenerManager, const std::string& localIP) {
     _listenerManager = listenerManager;
     _stop = false;
@@ -47,10 +49,24 @@ void* ListenerThread::Entry() {
 
     _listener->StartProcess(_localIP);
 
-    if (_listener->IsOk()) {
-        while (!_stop) {
+    while (!_stop) {
+        if (_listener->IsOk() || _listener->PollsWhenNotOk()) {
             _listener->Poll();
+            continue;
         }
+
+        // A listener that could not start (an address not up yet at boot, a port in use, a USB adapter unplugged)
+        // or that lost its device tries again every 30 seconds instead of staying off until xSchedule restarts.
+        auto retryAt = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (!_stop && std::chrono::steady_clock::now() < retryAt) {
+            wxMilliSleep(100);
+        }
+        if (_stop) {
+            break;
+        }
+        spdlog::info("Listener {} trying to start again.", _listener->GetType());
+        _listener->StopProcess();
+        _listener->StartProcess(_localIP);
     }
 
     _listener->StopProcess();

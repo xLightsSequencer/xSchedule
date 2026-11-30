@@ -29,7 +29,11 @@
 #include "EventMIDI.h"
 #include "EventMQTT.h"
 #include "EventE131.h"
+#include "EventARTNet.h"
 #include "../PlayList/PlayList.h"
+
+#include <algorithm>
+#include <vector>
 
 wxDEFINE_EVENT(EVT_MIDI, wxCommandEvent);
 
@@ -67,6 +71,8 @@ ListenerBase* ListenerManager::GetSyncListener() const
 
 void ListenerManager::StartListeners(const std::string& localIP)
 {
+    UpdateEventFilter();
+
     auto it = _listeners.begin();
     while (it != _listeners.end())
     {
@@ -267,7 +273,7 @@ void ListenerManager::StartListeners(const std::string& localIP)
                 bool found = false;
                 for (auto it2 : *_scheduleManager->GetOptions()->GetEvents())
                 {
-                    if (it2->GetType() == "FPP" || (*it)->GetType() == "FPPCommandPreset")
+                    if (it2->GetType() == "FPP" || it2->GetType() == "FPPCommandPreset")
                     {
                         found = true;
                     }
@@ -345,6 +351,9 @@ void ListenerManager::StartListeners(const std::string& localIP)
     }
 
     bool update_lor_unit_ids = false;
+    // the FPP listeners are recreated once per call, not once per FPP event
+    bool fppRecreated = false;
+    bool fppCSVRecreated = false;
 
     for (auto it3 : *_scheduleManager->GetOptions()->GetEvents())
     {
@@ -412,12 +421,15 @@ void ListenerManager::StartListeners(const std::string& localIP)
             {
                 _listeners.push_back(new ListenerFPP(this, localIP));
                 _listeners.back()->Start();
+                fppRecreated = true;
             }
-            else
+            else if (!fppRecreated)
             {
+                fppRecreated = true;
                 // because FPP binds to the type of sync packet it sees (broadcast/multicast/unicast) we need to delete and recreate to ensure it can pick up anything new
                 current->Stop();
                 _listeners.erase(std::find(_listeners.begin(), _listeners.end(), current));
+                delete current;
                 _listeners.push_back(new ListenerFPP(this, localIP));
                 _listeners.back()->Start();
             }
@@ -440,12 +452,15 @@ void ListenerManager::StartListeners(const std::string& localIP)
             {
                 _listeners.push_back(new ListenerCSVFPP(this, localIP));
                 _listeners.back()->Start();
+                fppCSVRecreated = true;
             }
-            else
+            else if (!fppCSVRecreated)
             {
+                fppCSVRecreated = true;
                 // because FPP binds to the type of sync packet it sees (broadcast/multicast/unicast) we need to delete and recreate to ensure it can pick up anything new
                 current->Stop();
                 _listeners.erase(std::find(_listeners.begin(), _listeners.end(), current));
+                delete current;
                 _listeners.push_back(new ListenerCSVFPP(this, localIP));
                 _listeners.back()->Start();
             }
@@ -775,8 +790,28 @@ void ListenerManager::MidiRedirect(wxWindow* notify, int deviceId)
 
 #define MIN_SYNC_INTERVAL_MS 500
 
-int ListenerManager::Sync(const std::string filename, long ms, const std::string& type)
+int ListenerManager::Sync(const std::string& filename, long ms, const std::string& type, long stepIndex)
 {
+    if (!_stop) {
+        RunOnMainThread([this, filename, ms, type, stepIndex]() {
+            DoSync(filename, ms, type, stepIndex);
+        });
+    }
+    return _lastFrameMS;
+}
+
+void ListenerManager::DoSync(const std::string& filename, long ms, const std::string& type, long stepIndex)
+{
+    if (_stop) return;
+
+    if (stepIndex != NO_STEP) {
+        // the step's start time comes from the running playlist, which only the main thread may read
+        auto pl = _scheduleManager->GetRunningPlayList();
+        if (pl != nullptr) {
+            ms += pl->GetStepStartTimeMS((size_t)stepIndex);
+        }
+    }
+
     if ((_sync == 1 && type == "FPP") || (_sync == 6 && type == "FPP CSV"))
     {
         _lastFrameMS = _scheduleManager->Sync(_scheduleManager->FindStepForFSEQ(filename), ms);
@@ -796,26 +831,18 @@ int ListenerManager::Sync(const std::string filename, long ms, const std::string
     {
         _lastFrameMS = 50;
     }
-	return _lastFrameMS;
 }
 
-long ListenerManager::GetStepMMSSOfset(int& hours, long hradj)
+long ListenerManager::GetStepMMSSIndex(int& hours, long hradj) const
 {
-    long res = 0;
-    if (_scheduleManager->GetOptions()->IsUseStepMMSSTimecodeFormat()) {
-
-        // we need to interpret the hours as a step number and get the time up to that step and add it
-        auto pl = _scheduleManager->GetRunningPlayList();
-
-        if (pl != nullptr) {
-            res = pl->GetStepStartTimeMS((long)hours - hradj);
-        }
-
-        // we set hours to zero so it does not impact the time
-        hours = 0;
+    if (!_scheduleManager->GetOptions()->IsUseStepMMSSTimecodeFormat()) {
+        return NO_STEP;
     }
 
-    return res;
+    // the hours are a step number; the step's start time is added in DoSync and the hours must not count as time
+    long step = (long)hours - hradj;
+    hours = 0;
+    return step;
 }
 
 ListenerBase* ListenerManager::GetListener(const std::string listener) const
@@ -845,13 +872,66 @@ ListenerManager::~ListenerManager()
     }
 }
 
+void ListenerManager::RunOnMainThread(std::function<void()>&& fn)
+{
+    if (wxIsMainThread()) {
+        fn();
+    } else {
+        _mainThreadHandler.CallAfter(std::move(fn));
+    }
+}
+
+void ListenerManager::UpdateEventFilter()
+{
+    std::set<std::string> sources;
+    std::map<std::string, std::set<int>> universes;
+    for (const auto& it : *_scheduleManager->GetOptions()->GetEvents()) {
+        sources.insert(it->GetType());
+        if (it->IsUniverseProcess()) {
+            if (auto e = dynamic_cast<EventE131*>(it); e != nullptr) {
+                universes[it->GetType()].insert(e->GetUniverse());
+            } else if (auto a = dynamic_cast<EventARTNet*>(it); a != nullptr) {
+                universes[it->GetType()].insert(a->GetUniverse());
+            } else {
+                // a universe event we can't filter on: let everything for it through
+                universes.erase(it->GetType());
+            }
+        }
+    }
+
+    std::lock_guard<std::mutex> lock(_eventFilterLock);
+    _eventSources = std::move(sources);
+    _eventUniverses = std::move(universes);
+}
+
+bool ListenerManager::IsWanted(const std::string& source) const
+{
+    if (_pause || _stop) return false;
+    std::lock_guard<std::mutex> lock(_eventFilterLock);
+    return _eventSources.find(source) != _eventSources.end();
+}
+
+bool ListenerManager::IsWanted(const std::string& source, int universe) const
+{
+    if (_pause || _stop) return false;
+    std::lock_guard<std::mutex> lock(_eventFilterLock);
+    if (_eventSources.find(source) == _eventSources.end()) return false;
+    auto it = _eventUniverses.find(source);
+    return it == _eventUniverses.end() || it->second.find(universe) != it->second.end();
+}
+
+// Pausing (while the Events dialog is open) drops whatever arrives, including calls already queued for the main
+// thread: they check again when they run.
 void ListenerManager::Pause(bool pause)
 {
+    wxASSERT(wxIsMainThread());
     _pause = pause;
 }
 
 void ListenerManager::ProcessFrame(uint8_t* buffer, long buffsize)
 {
+    // called from the frame loop, on the main thread
+    wxASSERT(wxIsMainThread());
     if (_pause || _stop) return;
 
     // handle any data events
@@ -866,32 +946,48 @@ void ListenerManager::ProcessFrame(uint8_t* buffer, long buffsize)
 
 void ListenerManager::ProcessPacket(const std::string& source, int universe, uint8_t* buffer, long buffsize)
 {
-    if (_pause || _stop) return;
+    if (!wxIsMainThread() && !IsWanted(source, universe)) return;
 
-    for (auto& it : *_scheduleManager->GetOptions()->GetEvents())
-    {
-        if (it->GetType() == source)
-        {
-            it->Process(universe, buffer, buffsize, _scheduleManager);
+    std::vector<uint8_t> data(buffer, buffer + std::max(0L, buffsize));
+    RunOnMainThread([this, source, universe, data = std::move(data)]() mutable {
+        if (_pause || _stop) return;
+        for (auto& it : *_scheduleManager->GetOptions()->GetEvents()) {
+            if (it->GetType() == source) {
+                it->Process(universe, data.data(), (long)data.size(), _scheduleManager);
+            }
         }
-    }
+    });
 }
 
 void ListenerManager::ProcessPacket(const std::string& source, const std::string& state, long buffsize)
 {
-    if (_pause || _stop) return;
+    if (!wxIsMainThread() && !IsWanted(source)) return;
 
-    for (auto& it : *_scheduleManager->GetOptions()->GetEvents())
-    {
-        if (it->GetType() == source)
-        {
-            it->Process(state, _scheduleManager);
+    RunOnMainThread([this, source, state]() {
+        if (_pause || _stop) return;
+        for (auto& it : *_scheduleManager->GetOptions()->GetEvents()) {
+            if (it->GetType() == source) {
+                it->Process(state, _scheduleManager);
+            }
         }
-    }
+    });
 }
 
 void ListenerManager::ProcessPacket(const std::string& source, int deviceId, uint8_t status, uint8_t channel, uint8_t data1, uint8_t data2)
 {
+    // a MIDI event panel scanning for a message (see MidiRedirect) wants everything
+    if (!wxIsMainThread() && _notifyScan == nullptr && !IsWanted(source)) return;
+    if (_stop) return;
+
+    RunOnMainThread([this, source, deviceId, status, channel, data1, data2]() {
+        DoProcessPacket(source, deviceId, status, channel, data1, data2);
+    });
+}
+
+void ListenerManager::DoProcessPacket(const std::string& source, int deviceId, uint8_t status, uint8_t channel, uint8_t data1, uint8_t data2)
+{
+    if (_stop) return;
+
     if (_notifyScan != nullptr && source == "MIDI")
     {
         wxCommandEvent event(EVT_MIDI);
@@ -900,11 +996,11 @@ void ListenerManager::ProcessPacket(const std::string& source, int deviceId, uin
             ((int)data1 << 8) +
             (int)data2;
         event.SetInt(value);
-        wxPostEvent(_notifyScan, event);
+        wxPostEvent(_notifyScan.load(), event);
         return;
     }
 
-    if (_pause || _stop) return;
+    if (_pause) return;
 
     for (auto& it : *_scheduleManager->GetOptions()->GetEvents())
     {
@@ -927,67 +1023,73 @@ void ListenerManager::ProcessPacket(const std::string& source, int deviceId, uin
 
 void ListenerManager::ProcessPacket(const std::string& source, const std::string& commPort, uint8_t* buffer, long buffsize, int subtype)
 {
-    if (_pause || _stop) return;
+    if (!wxIsMainThread() && !IsWanted(source)) return;
 
-    for (auto& it : *_scheduleManager->GetOptions()->GetEvents())
-    {
-        if ((it->GetType() == source) && (subtype == it->GetSubType()))
-        {
-            it->Process(commPort, buffer, buffsize, _scheduleManager);
+    std::vector<uint8_t> data(buffer, buffer + std::max(0L, buffsize));
+    RunOnMainThread([this, source, commPort, subtype, data = std::move(data)]() mutable {
+        if (_pause || _stop) return;
+        for (auto& it : *_scheduleManager->GetOptions()->GetEvents()) {
+            if ((it->GetType() == source) && (subtype == it->GetSubType())) {
+                it->Process(commPort, data.data(), (long)data.size(), _scheduleManager);
+            }
         }
-    }
+    });
 }
 
 void ListenerManager::ProcessPacket(const std::string& source, const std::string& id)
 {
-    if (_pause || _stop) return;
+    if (!wxIsMainThread() && !IsWanted(source)) return;
 
-    for (auto& it : *_scheduleManager->GetOptions()->GetEvents())
-    {
-        if (it->GetType() == source)
-        {
-            it->Process(id, _scheduleManager);
+    RunOnMainThread([this, source, id]() {
+        if (_pause || _stop) return;
+        for (auto& it : *_scheduleManager->GetOptions()->GetEvents()) {
+            if (it->GetType() == source) {
+                it->Process(id, _scheduleManager);
+            }
         }
-    }
+    });
 }
 
 void ListenerManager::ProcessPacket(const std::string& source, const std::string& path, const std::string& p1, const std::string& p2, const std::string& p3)
 {
-    if (_pause || _stop) return;
+    if (!wxIsMainThread() && !IsWanted(source)) return;
 
-    for (auto& it : *_scheduleManager->GetOptions()->GetEvents())
-    {
-        if (it->GetType() == source)
-        {
-            it->Process(path, p1, p2, p3, _scheduleManager);
+    RunOnMainThread([this, source, path, p1, p2, p3]() {
+        if (_pause || _stop) return;
+        for (auto& it : *_scheduleManager->GetOptions()->GetEvents()) {
+            if (it->GetType() == source) {
+                it->Process(path, p1, p2, p3, _scheduleManager);
+            }
         }
-    }
+    });
 }
 
 void ListenerManager::ProcessPacket(const std::string& source, bool result, const std::string& ip)
 {
-    if (_pause || _stop) return;
+    if (!wxIsMainThread() && !IsWanted(source)) return;
 
-    for (auto& it : *_scheduleManager->GetOptions()->GetEvents())
-    {
-        if (it->GetType() == source)
-        {
-            it->Process(result, ip, _scheduleManager);
+    RunOnMainThread([this, source, result, ip]() {
+        if (_pause || _stop) return;
+        for (auto& it : *_scheduleManager->GetOptions()->GetEvents()) {
+            if (it->GetType() == source) {
+                it->Process(result, ip, _scheduleManager);
+            }
         }
-    }
+    });
 }
 
 void ListenerManager::ProcessPacket(const std::string& source, const std::string& topic, const std::string& data)
 {
-    if (_pause || _stop) return;
+    if (!wxIsMainThread() && !IsWanted(source)) return;
 
-    for (auto& it : *_scheduleManager->GetOptions()->GetEvents())
-    {
-        if (it->GetType() == source)
-        {
-            it->Process(topic, data, _scheduleManager);
+    RunOnMainThread([this, source, topic, data]() {
+        if (_pause || _stop) return;
+        for (auto& it : *_scheduleManager->GetOptions()->GetEvents()) {
+            if (it->GetType() == source) {
+                it->Process(topic, data, _scheduleManager);
+            }
         }
-    }
+    });
 }
 
 void ListenerManager::Stop()
