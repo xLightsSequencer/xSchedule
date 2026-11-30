@@ -8,6 +8,7 @@ set(XS_TEST_SOURCES
     ${XS_SRC}/ScheduleDialog.cpp
     ${XS_SRC}/City.cpp
     ${XS_SRC}/Holidays.cpp
+    ${XS_SRC}/ScheduleCalendar.cpp
 
     # playlist branch step conditions
     ${XS_SRC}/PlayList/BranchCondition.cpp

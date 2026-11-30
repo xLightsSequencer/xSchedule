@@ -14,6 +14,7 @@
 #include "PlayList/BranchCondition.h"
 #include "CommandManager.h"
 #include "Schedule.h"
+#include "ScheduleCalendar.h"
 #include "SyncManager.h"
 #include "wxMIDI/src/wxMidi.h"
 #include <wx/socket.h>
@@ -237,6 +238,10 @@ public:
     PlaybackState GetPlaybackSnapshot() const;
     PlayList* GetRunningPlayList(int id) const;
     std::list<PlayList*> GetPlayLists();
+    // a snapshot of the playlists and schedules for ScheduleCalendar; main thread
+    ScheduleCalendar::Show GetCalendarShow();
+    // a schedule by its id, or nullptr
+    Schedule* GetScheduleById(wxUint32 id);
     std::list<Command*> GetCommands() const {
         return _commandManager.GetCommands();
     }

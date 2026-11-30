@@ -444,14 +444,24 @@ bool Schedule::CheckActive()
 
 bool Schedule::ShouldFire() const
 {
+    bool fire = ShouldFireAt(wxDateTime::Now(), _lastFired);
+    if (fire) {
+        spdlog::debug("Schedule {} should fire now.", (const char*)_name.c_str());
+    }
+    return fire;
+}
+
+bool Schedule::ShouldFireAt(const wxDateTime& now, const wxDateTime& lastFired) const
+{
     bool fire = true;
-    wxDateTime start = GetStartTime();
-    wxTimeSpan gap = wxDateTime::Now() - _lastFired;
-    wxTimeSpan sinceStart = wxDateTime::Now() - start;
+    wxDateTime start = now;
+    SetTime(start, _startTime, _startTimeString, _onOffsetMins);
+    wxTimeSpan gap = now - lastFired;
+    wxTimeSpan sinceStart = now - start;
     // the first fire is at the start time itself; the interval checks below only cover the later ones
     bool atStart = !sinceStart.IsNegative() && sinceStart < wxTimeSpan(0, 1, 0, 0);
 
-    int minute = wxDateTime::Now().GetMinute();
+    int minute = now.GetMinute();
 
     if (_fireFrequency == "Fire every hour") {
         fire = false;
@@ -529,10 +539,6 @@ bool Schedule::ShouldFire() const
                 }
             }
         }
-    }
-
-    if (fire) {
-        spdlog::debug("Schedule {} should fire now.", (const char*)_name.c_str());
     }
 
     return fire;
@@ -755,11 +761,16 @@ void Schedule::GetDateRange(const wxDateTime& now, wxDateTime& start, wxDateTime
 
 bool Schedule::IsActiveAt(const wxDateTime& now) const
 {
+    return ActiveAt(now, true);
+}
+
+bool Schedule::ActiveAt(const wxDateTime& now, bool honourEnabledAndSkips) const
+{
 #ifdef LOGCALCNEXTTRIGGERTIME
     spdlog::debug("   Checking {}.", (const char *)now.Format("%Y-%m-%d %H:%M").c_str());
 #endif
 
-    if (!_enabled)
+    if (honourEnabledAndSkips && !_enabled)
     {
         return false;
     }
@@ -779,7 +790,7 @@ bool Schedule::IsActiveAt(const wxDateTime& now) const
     }
 
     // a skipped night includes its hours after midnight
-    if (!IsOkDOW(night) || !IsOkNthDay(night) || IsSkipDate(night))
+    if (!IsOkDOW(night) || !IsOkNthDay(night) || (honourEnabledAndSkips && IsSkipDate(night)))
     {
 #ifdef LOGCALCNEXTTRIGGERTIME
         spdlog::debug("       Wrong day of week or a skipped night.");
@@ -892,6 +903,37 @@ wxDateTime Schedule::GetNextStartAfter(const wxDateTime& from, int maxDays) cons
     }
 
     return never;
+}
+
+bool Schedule::GetWindowStartingOn(const wxDateTime& night, wxDateTime& start, wxDateTime& end, bool& skipped) const
+{
+    if (_dow.empty()) return false;
+
+    const wxDateTime day = night.GetDateOnly();
+    start = day;
+    SetTime(start, _startTime, _startTimeString, _onOffsetMins);
+    start.SetSecond(0);
+    start.SetMillisecond(0);
+    // the same test GetNextStartAfter (and so the scheduler) uses for "does it start here"
+    if (!ActiveAt(start, false)) return false;
+
+    // IsActiveAt works the end time out on the date it is asked about, so a window that runs past midnight ends at
+    // the next day's time (which matters for sun based times); the same start and end time means all day
+    end = day;
+    SetTime(end, _endTime, _endTimeString, _offOffsetMins);
+    end.SetSecond(0);
+    end.SetMillisecond(0);
+    if (end == start) {
+        end = start + wxDateSpan::Day();
+    } else if (end < start) {
+        end = day + wxDateSpan::Day();
+        SetTime(end, _endTime, _endTimeString, _offOffsetMins);
+        end.SetSecond(0);
+        end.SetMillisecond(0);
+        if (end <= start) end = start + wxDateSpan::Day();
+    }
+    skipped = IsSkipDate(day);
+    return true;
 }
 
 wxDateTime Schedule::GetNextTriggerDateTime()

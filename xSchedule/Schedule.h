@@ -70,6 +70,9 @@ class Schedule
     void GetCurrentOrNextSeason(const wxDateTime& today, wxDateTime& start, wxDateTime& end) const;
     // IsActiveAt that also records the result as the schedule's active state
     bool CheckActiveAt(const wxDateTime& now);
+    // IsActiveAt, optionally ignoring whether the schedule is enabled and its skip dates (so a calendar can still
+    // show where an inactive or skipped window would be)
+    bool ActiveAt(const wxDateTime& now, bool honourEnabledAndSkips) const;
 
     friend struct ScheduleTestAccess; // tests/unit
 
@@ -85,6 +88,9 @@ class Schedule
         static bool IsSunTime(const std::string& time);
         wxUint32 GetId() const { return _id; }
         bool operator<(const Schedule& rhs) const { return _priority < rhs._priority; }
+        // the order the scheduler ranks active schedules in: a higher priority plays first. Between equal priorities
+        // ScheduleManager keeps the order they became active (a stable sort), so the one that started first plays.
+        static bool PlaysBefore(const Schedule& a, const Schedule& b) { return a._priority > b._priority; }
         bool operator==(const Schedule& rhs) const { return _id == rhs._id; }
         int GetPriority() const { return _priority; }
         void SetPriority(int priority) { if (_priority != priority) { _priority = priority; _changeCount++; } }
@@ -163,11 +169,17 @@ class Schedule
         bool IsActiveAt(const wxDateTime& now) const;
         // the first start time after from, looking up to maxDays ahead; the epoch if there is none
         wxDateTime GetNextStartAfter(const wxDateTime& from, int maxDays = 400) const;
+        // the window (start, end) that starts on the given night, if there is one, worked out by IsActiveAt. An
+        // inactive schedule or a skip date still gets its window (skipped is set for a skip date) so a calendar can
+        // show it; check GetEnabled() and skipped before treating it as one that runs.
+        bool GetWindowStartingOn(const wxDateTime& night, wxDateTime& start, wxDateTime& end, bool& skipped) const;
         std::string GetNextTriggerTime();
         std::string GetNextEndTime();
         void AddMinsToEndTime(int mins);
         wxDateTime GetNextTriggerDateTime();
         static std::string GetNextNthDay(int nthDay, int nthDayOffset);
         bool ShouldFire() const;
+        // whether a schedule that is active at now should (re)start its playlist, given when it last did
+        bool ShouldFireAt(const wxDateTime& now, const wxDateTime& lastFired) const;
         void DidFire();
 };

@@ -226,6 +226,35 @@ std::list<PlayList*> ScheduleManager::GetPlayLists() {
     return _playLists;
 }
 
+ScheduleCalendar::Show ScheduleManager::GetCalendarShow() {
+    ScheduleCalendar::Show show;
+    for (const auto& pl : _playLists) {
+        ScheduleCalendar::PlayListInfo info;
+        info.name = pl->GetNameNoTime();
+        info.firstOnce = pl->GetFirstOnce();
+        info.lastOnce = pl->GetLastOnce();
+        for (const auto& step : pl->GetSteps()) {
+            if (step->GetEveryStep()) continue; // plays alongside the others, as PlayList::GetLengthMS counts it
+            info.steps.push_back({ step->GetNameNoTime(), (long long)step->GetLengthMS() });
+        }
+        const int index = (int)show.playlists.size();
+        show.playlists.push_back(std::move(info));
+        for (const auto& s : pl->GetSchedules()) {
+            show.schedules.push_back({ s, index });
+        }
+    }
+    return show;
+}
+
+Schedule* ScheduleManager::GetScheduleById(wxUint32 id) {
+    for (const auto& pl : _playLists) {
+        for (const auto& s : pl->GetSchedules()) {
+            if (s->GetId() == id) return s;
+        }
+    }
+    return nullptr;
+}
+
 int ScheduleManager::GetPPS() const {
     if (_outputManager != nullptr) {
         return _outputManager->GetPacketsPerSecond();
@@ -1321,7 +1350,8 @@ bool ScheduleManager::ReleaseFinishedImmediatePlay() {
 }
 
 bool compare_runningschedules(const RunningSchedule* first, const RunningSchedule* second) {
-    return first->GetSchedule()->GetPriority() > second->GetSchedule()->GetPriority();
+    // the calendar (ScheduleCalendar) ranks the schedules it predicts with the same rule
+    return Schedule::PlaysBefore(*first->GetSchedule(), *second->GetSchedule());
 }
 
 int ScheduleManager::CheckSchedule() {

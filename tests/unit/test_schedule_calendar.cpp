@@ -1,0 +1,273 @@
+// ScheduleCalendar: the calendar's nights and play-by-play, which must agree with the scheduler's own rules.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "City.h"
+#include "Schedule.h"
+#include "ScheduleCalendar.h"
+
+#include <wx/xml/xml.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace ScheduleCalendar;
+
+namespace {
+
+wxDateTime D(int day, int month, int year, int hour = 0, int minute = 0) {
+    return wxDateTime(day, (wxDateTime::Month)(month - 1), year, hour, minute);
+}
+
+std::unique_ptr<Schedule> MakeSchedule(std::initializer_list<std::pair<const char*, const char*>> attrs) {
+    wxXmlNode n(nullptr, wxXML_ELEMENT_NODE, "Schedule");
+    n.AddAttribute("Enabled", "TRUE");
+    n.AddAttribute("StartDate", "2026-11-01");
+    n.AddAttribute("EndDate", "2027-01-31");
+    for (const auto& [k, v] : attrs) {
+        if (std::string(k) == "Enabled" || std::string(k) == "StartDate" || std::string(k) == "EndDate") n.DeleteAttribute(k);
+        n.AddAttribute(k, v);
+    }
+    return std::make_unique<Schedule>(&n);
+}
+
+// a show built up a schedule at a time; each schedule gets its own playlist unless one is given
+struct TestShow {
+    std::vector<std::unique_ptr<Schedule>> owned;
+    Show show;
+
+    int Playlist(const std::string& name, std::vector<std::pair<std::string, int>> stepsMinutes, bool firstOnce = false, bool lastOnce = false) {
+        PlayListInfo p;
+        p.name = name;
+        p.firstOnce = firstOnce;
+        p.lastOnce = lastOnce;
+        for (const auto& [n, m] : stepsMinutes) p.steps.push_back({ n, m * 60000LL });
+        show.playlists.push_back(p);
+        return (int)show.playlists.size() - 1;
+    }
+    int Add(int playlist, std::initializer_list<std::pair<const char*, const char*>> attrs) {
+        owned.push_back(MakeSchedule(attrs));
+        show.schedules.push_back({ owned.back().get(), playlist });
+        return (int)show.schedules.size() - 1;
+    }
+};
+
+// every minute in [from, to): is the schedule active by IsActiveAt exactly when it's inside a window the calendar
+// gives it (from that night or the one before)?
+void CheckAgreesWithIsActiveAt(const Schedule& s, const wxDateTime& from, const wxDateTime& to) {
+    Show show;
+    show.schedules.push_back({ &s, -1 });
+    for (wxDateTime m = from; m < to; m += wxTimeSpan::Minutes(1)) {
+        bool inWindow = false;
+        for (int back : { 0, 1 }) {
+            for (const auto& w : WindowsOn(show, m.GetDateOnly() - wxDateSpan::Days(back), false)) {
+                if (w.Competes() && m >= w.start && m < w.end) inWindow = true;
+            }
+        }
+        INFO(m.FormatISOCombined(' ').ToStdString());
+        REQUIRE(s.IsActiveAt(m) == inWindow);
+    }
+}
+
+std::string HM(const wxDateTime& t) {
+    return t.Format("%H:%M").ToStdString();
+}
+
+} // namespace
+
+TEST_CASE("Calendar windows agree with IsActiveAt", "[calendar]") {
+    SECTION("past midnight on Fridays and Saturdays") {
+        auto s = MakeSchedule({ { "StartTime", "17:00" }, { "EndTime", "00:30" }, { "DOW", "FriSat" } });
+        CheckAgreesWithIsActiveAt(*s, D(3, 12, 2026), D(8, 12, 2026));
+    }
+    SECTION("all day") {
+        auto s = MakeSchedule({ { "StartTime", "18:00" }, { "EndTime", "18:00" }, { "DOW", "MonTueWedThuFriSatSun" }, { "StartDate", "2026-12-24" }, { "EndDate", "2026-12-26" } });
+        CHECK(s->IsActiveAt(D(25, 12, 2026, 10, 0)));
+        CheckAgreesWithIsActiveAt(*s, D(23, 12, 2026), D(28, 12, 2026));
+    }
+    SECTION("every other day, with a skip date") {
+        auto s = MakeSchedule({ { "StartTime", "19:00" }, { "EndTime", "22:00" }, { "NthDay", "2" }, { "SkipDates", "2026-12-10" } });
+        CheckAgreesWithIsActiveAt(*s, D(5, 12, 2026), D(15, 12, 2026));
+    }
+    SECTION("dusk to dawn, past midnight") {
+        ShowLocation london;
+        london.city = "London";
+        Schedule::SetLocation(london);
+        auto s = MakeSchedule({ { "StartTime", "sunset" }, { "StartTwilight", "TRUE" }, { "EndTime", "sunrise" }, { "EndTwilight", "TRUE" } });
+        CheckAgreesWithIsActiveAt(*s, D(1, 12, 2026), D(4, 12, 2026));
+        Schedule::SetLocation(ShowLocation());
+    }
+    SECTION("the season's last night runs past midnight") {
+        auto s = MakeSchedule({ { "StartTime", "20:00" }, { "EndTime", "01:00" }, { "EndDate", "2026-12-31" } });
+        CheckAgreesWithIsActiveAt(*s, D(30, 12, 2026), D(2, 1, 2027));
+    }
+}
+
+TEST_CASE("Calendar nights", "[calendar]") {
+    TestShow t;
+    int pl = t.Playlist("Show", { { "Song", 5 } });
+    int main = t.Add(pl, { { "Name", "Main" }, { "StartTime", "18:00" }, { "EndTime", "22:00" }, { "SkipDates", "2026-12-24" } });
+    int off = t.Add(pl, { { "Name", "Off" }, { "StartTime", "17:00" }, { "EndTime", "18:00" }, { "Enabled", "FALSE" } });
+    int same = t.Add(pl, { { "Name", "Same" }, { "StartTime", "21:00" }, { "EndTime", "23:00" }, { "DOW", "Fri" } });
+    int high = t.Add(pl, { { "Name", "High" }, { "StartTime", "20:00" }, { "EndTime", "21:00" }, { "Priority", "5" }, { "DOW", "Fri" } });
+
+    SECTION("windows in start order, inactive only on request") {
+        auto n = NightOf(t.show, D(4, 12, 2026), false); // a Friday
+        REQUIRE(n.windows.size() == 3);
+        CHECK(n.windows[0].entry == main);
+        CHECK(n.windows[1].entry == high);
+        CHECK(n.windows[2].entry == same);
+        CHECK(HM(n.windows[0].start) == "18:00");
+        CHECK(HM(n.windows[0].end) == "22:00");
+
+        auto all = NightOf(t.show, D(4, 12, 2026), true);
+        REQUIRE(all.windows.size() == 4);
+        CHECK(all.windows[0].entry == off);
+        CHECK_FALSE(all.windows[0].Competes());
+    }
+    SECTION("same priority overlaps; a higher priority is not one") {
+        auto n = NightOf(t.show, D(4, 12, 2026), false);
+        REQUIRE(n.samePriority.size() == 1);
+        CHECK(n.windows[n.samePriority[0].first].entry == main);
+        CHECK(n.windows[n.samePriority[0].second].entry == same);
+        CHECK(NightOf(t.show, D(3, 12, 2026), false).samePriority.empty());
+    }
+    SECTION("a skip date keeps its window, marked") {
+        auto n = NightOf(t.show, D(24, 12, 2026), false);
+        REQUIRE(n.windows.size() == 1);
+        CHECK(n.windows[0].skipped);
+        CHECK_FALSE(n.windows[0].Competes());
+        CHECK(PlayByPlay(t.show, D(24, 12, 2026)).empty());
+    }
+    SECTION("holidays") {
+        CHECK(NightOf(t.show, D(25, 12, 2026), false).holidays.find("Christmas Day") != std::string::npos);
+        CHECK(NightOf(t.show, D(2, 12, 2026), false).holidays.empty());
+        CHECK(NightsFrom(t.show, D(30, 11, 2026), 42, false).size() == 42);
+    }
+}
+
+TEST_CASE("Calendar follows a schedule that starts on a holiday", "[calendar]") {
+    TestShow t;
+    int pl = t.Playlist("Show", { { "Song", 5 } });
+    t.Add(pl, { { "StartTime", "18:00" }, { "EndTime", "22:00" }, { "StartHoliday", "thanksgiving_us" }, { "EveryYear", "TRUE" }, { "StartDate", "2026-11-26" }, { "EndDate", "2027-01-01" } });
+    CHECK(NightOf(t.show, D(25, 11, 2026), false).windows.empty());
+    CHECK(NightOf(t.show, D(26, 11, 2026), false).windows.size() == 1);
+    // the next year's season starts on that year's Thanksgiving
+    CHECK(NightOf(t.show, D(24, 11, 2027), false).windows.empty());
+    CHECK(NightOf(t.show, D(25, 11, 2027), false).windows.size() == 1);
+}
+
+TEST_CASE("Play-by-play of a night", "[calendar]") {
+    TestShow t;
+    const wxDateTime night = D(4, 12, 2026);
+
+    SECTION("a playlist played once ends when it is done") {
+        int pl = t.Playlist("Show", { { "One", 10 }, { "Two", 10 }, { "Three", 10 } });
+        int s = t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "20:00" } });
+        auto plays = PlayByPlay(t.show, night);
+        REQUIRE(plays.size() == 3);
+        CHECK(plays[0].entry == s);
+        CHECK(plays[0].step == "One");
+        CHECK(HM(plays[0].start) == "19:00");
+        CHECK(plays[2].step == "Three");
+        CHECK(HM(plays[2].end) == "19:30");
+    }
+    SECTION("a higher priority suspends a lower one, which resumes") {
+        int low = t.Add(t.Playlist("Loop", { { "Long", 25 } }), { { "Name", "Low" }, { "StartTime", "18:00" }, { "EndTime", "21:00" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
+        int high = t.Add(t.Playlist("Special", { { "A", 10 }, { "B", 10 } }), { { "Name", "High" }, { "StartTime", "19:00" }, { "EndTime", "19:30" }, { "Priority", "5" } });
+        auto plays = PlayByPlay(t.show, night);
+        // Low: 18:00, 18:25, 18:50 (cut at 19:00), High A 19:00 B 19:10, Low resumes 19:20
+        REQUIRE(plays.size() >= 6);
+        CHECK(plays[2].entry == low);
+        CHECK(HM(plays[2].start) == "18:50");
+        CHECK(HM(plays[2].end) == "19:00");
+        CHECK(plays[2].note.find("Interrupted by High") != std::string::npos);
+        CHECK(plays[3].entry == high);
+        CHECK(plays[4].entry == high);
+        CHECK(plays[5].entry == low);
+        CHECK(HM(plays[5].start) == "19:20");
+        CHECK(HM(plays[5].end) == "19:35"); // the 15 minutes left of the step
+        CHECK(plays[5].note.find("Resumes") != std::string::npos);
+        // hard stopped at 21:00
+        CHECK(HM(plays.back().end) == "21:00");
+        CHECK(plays.back().note.find("Stopped at the end time") != std::string::npos);
+    }
+    SECTION("a graceful interruption waits for the step") {
+        t.Add(t.Playlist("Loop", { { "Long", 25 } }), { { "Name", "Low" }, { "StartTime", "18:00" }, { "EndTime", "19:30" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
+        int high = t.Add(t.Playlist("Special", { { "A", 10 } }), { { "Name", "High" }, { "StartTime", "18:30" }, { "EndTime", "19:30" }, { "Priority", "5" }, { "GracefullyInterrupt", "TRUE" } });
+        auto plays = PlayByPlay(t.show, night);
+        REQUIRE(plays.size() >= 3);
+        CHECK(HM(plays[1].start) == "18:25");
+        CHECK(HM(plays[1].end) == "18:50");
+        CHECK(plays[2].entry == high);
+        CHECK(HM(plays[2].start) == "18:50");
+    }
+    SECTION("equal priorities: the one that started first plays, the other after it") {
+        int first = t.Add(t.Playlist("First", { { "F", 30 } }), { { "Name", "First" }, { "StartTime", "18:00" }, { "EndTime", "20:00" } });
+        int second = t.Add(t.Playlist("Second", { { "S", 30 } }), { { "Name", "Second" }, { "StartTime", "18:15" }, { "EndTime", "20:00" } });
+        auto plays = PlayByPlay(t.show, night);
+        REQUIRE(plays.size() == 2);
+        CHECK(plays[0].entry == first);
+        CHECK(plays[1].entry == second);
+        CHECK(HM(plays[1].start) == "18:30");
+    }
+    SECTION("stop at the end of the loop, then the last step") {
+        int pl = t.Playlist("Show", { { "Intro", 5 }, { "Song", 10 }, { "Goodnight", 5 } }, true, true);
+        t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "19:20" }, { "Loop", "TRUE" }, { "StopAtEndOfLoop", "TRUE" } });
+        auto plays = PlayByPlay(t.show, night);
+        // Intro 19:00, Song 19:05, Song 19:15 (second pass, no intro) finishes the loop at 19:25, Goodnight to 19:30
+        REQUIRE(plays.size() == 4);
+        CHECK(plays[0].step == "Intro");
+        CHECK(plays[1].step == "Song");
+        CHECK(plays[2].step == "Song");
+        CHECK(HM(plays[2].start) == "19:15");
+        CHECK(plays[3].step == "Goodnight");
+        CHECK(HM(plays[3].end) == "19:30");
+    }
+    SECTION("at the end time the step finishes") {
+        t.Add(t.Playlist("Show", { { "Song", 25 } }), { { "StartTime", "19:00" }, { "EndTime", "19:30" }, { "Loop", "TRUE" } });
+        auto plays = PlayByPlay(t.show, night);
+        REQUIRE(plays.size() == 2);
+        CHECK(HM(plays[1].end) == "19:50");
+        CHECK(plays[1].note.find("Runs past the end time") != std::string::npos);
+    }
+    SECTION("fired every hour, dark in between") {
+        int s = t.Add(t.Playlist("Show", { { "Song", 10 } }), { { "StartTime", "19:00" }, { "EndTime", "21:00" }, { "FireFrequency", "Fire every hour" } });
+        auto plays = PlayByPlay(t.show, night);
+        REQUIRE(plays.size() == 3);
+        CHECK(plays[0].entry == s);
+        CHECK(plays[1].kind == Play::Kind::Dark);
+        CHECK(HM(plays[1].start) == "19:10");
+        CHECK(HM(plays[1].end) == "20:00");
+        CHECK(HM(plays[2].start) == "20:00");
+        CHECK(plays[2].note.find("Fires again") != std::string::npos);
+    }
+    SECTION("a repeating higher priority that interrupts gracefully") {
+        int low = t.Add(t.Playlist("Loop", { { "Long", 7 } }), { { "Name", "Low" }, { "StartTime", "18:00" }, { "EndTime", "21:00" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
+        int high = t.Add(t.Playlist("Countdown", { { "Count", 10 } }), { { "Name", "High" }, { "StartTime", "19:00" }, { "EndTime", "21:00" }, { "Priority", "8" }, { "FireFrequency", "Fire every hour" }, { "GracefullyInterrupt", "TRUE" } });
+        auto plays = PlayByPlay(t.show, night);
+        std::vector<std::string> highStarts;
+        for (const auto& p : plays) {
+            if (p.entry == high) highStarts.push_back(HM(p.start));
+        }
+        // Low's step ends at 19:03, so High plays then. The scheduler times the next firing from when the
+        // playlist got the lights (Schedule::DidFire), so at 20:00 less than an hour has passed and it doesn't
+        // fire again: the calendar shows what the scheduler does, quirks and all.
+        REQUIRE(highStarts.size() == 1);
+        CHECK(highStarts[0] == "19:03");
+        CHECK(plays.back().entry == low);
+        CHECK(HM(plays.back().end) == "21:00");
+    }
+    SECTION("the night before's window past midnight isn't this night's") {
+        t.Add(t.Playlist("Show", { { "Song", 30 } }), { { "StartTime", "23:00" }, { "EndTime", "01:00" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
+        auto plays = PlayByPlay(t.show, night);
+        REQUIRE(plays.size() == 4);
+        CHECK(plays.front().start == D(4, 12, 2026, 23, 0));
+        CHECK(plays.back().end == D(5, 12, 2026, 1, 0));
+    }
+    SECTION("bounded") {
+        t.Add(t.Playlist("Show", { { "Song", 1 } }), { { "StartTime", "18:00" }, { "EndTime", "18:00" }, { "Loop", "TRUE" } });
+        CHECK(PlayByPlay(t.show, night, 100).size() <= 100);
+    }
+}

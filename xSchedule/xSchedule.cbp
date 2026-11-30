@@ -511,6 +511,8 @@
 		<Unit filename="RunningSchedule.h" />
 		<Unit filename="Schedule.cpp" />
 		<Unit filename="Schedule.h" />
+		<Unit filename="ScheduleCalendar.cpp" />
+		<Unit filename="ScheduleCalendar.h" />
 		<Unit filename="ScheduleDialog.cpp" />
 		<Unit filename="ScheduleDialog.h" />
 		<Unit filename="ScheduleManager.cpp" />
