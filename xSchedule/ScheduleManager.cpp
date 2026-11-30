@@ -1585,7 +1585,7 @@ int ScheduleManager::CheckSchedule() {
 }
 
 std::string ScheduleManager::FormatTime(size_t timems) {
-    return wxString::Format(wxT("%i:%02i.%03i"), (long)(timems / 60000), (long)((timems % 60000) / 1000), (long)(timems % 1000)).ToStdString();
+    return wxString::Format(wxT("%ld:%02ld.%03ld"), (long)(timems / 60000), (long)((timems % 60000) / 1000), (long)(timems % 1000)).ToStdString();
 }
 
 std::string ScheduleManager::GetStatus() const {

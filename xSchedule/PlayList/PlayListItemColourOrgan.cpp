@@ -105,9 +105,9 @@ wxXmlNode* PlayListItemColourOrgan::Save() {
 
     node->AddAttribute("Mode", _mode);
     node->AddAttribute("StartChannel", _startChannel);
-    node->AddAttribute("Pixels", wxString::Format(wxT("%i"), (long)_pixels));
+    node->AddAttribute("Pixels", wxString::Format(wxT("%ld"), (long)_pixels));
     node->AddAttribute("Colour", _colour.GetAsString());
-    node->AddAttribute("Duration", wxString::Format(wxT("%i"), (long)_duration));
+    node->AddAttribute("Duration", wxString::Format(wxT("%ld"), (long)_duration));
     node->AddAttribute("ApplyMethod", wxString::Format(wxT("%i"), (int)_blendMode));
     node->AddAttribute("StartNote", wxString::Format(wxT("%i"), (int)_startNote));
     node->AddAttribute("EndNote", wxString::Format(wxT("%i"), (int)_endNote));

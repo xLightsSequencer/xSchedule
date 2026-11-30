@@ -73,7 +73,7 @@ wxXmlNode* PlayListItemFade::Save()
 {
     wxXmlNode * node = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, GetType());
 
-    node->AddAttribute("Duration", wxString::Format(wxT("%i"), (long)_duration));
+    node->AddAttribute("Duration", wxString::Format(wxT("%ld"), (long)_duration));
     node->AddAttribute("StartChannel", _startChannel);
     node->AddAttribute("Channels", wxString::Format(wxT("%ld"), (long)_channels));
     node->AddAttribute("FadeMode", wxString::Format(wxT("%d"), (int)_fadeDirection));

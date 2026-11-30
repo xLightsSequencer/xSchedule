@@ -312,7 +312,7 @@ void PlayListItemFSEQPanel::ValidateWindow() {
         CheckBox_FastStartAudio->Enable();
         CheckBox_OverrideVolume->Enable();
     }
-    StaticText_StartChannel->SetLabel(wxString::Format("%ld", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
+    StaticText_StartChannel->SetLabel(wxString::Format("%d", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
 }
 
 void PlayListItemFSEQPanel::OnCheckBox_OverrideVolumeClick(wxCommandEvent& event) {

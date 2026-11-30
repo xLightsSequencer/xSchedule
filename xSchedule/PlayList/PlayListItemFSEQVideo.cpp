@@ -300,8 +300,8 @@ wxXmlNode* PlayListItemFSEQVideo::Save() {
     node->AddAttribute("Y", wxString::Format(wxT("%i"), _origin.y));
     node->AddAttribute("W", wxString::Format(wxT("%i"), _size.GetWidth()));
     node->AddAttribute("H", wxString::Format(wxT("%i"), _size.GetHeight()));
-    node->AddAttribute("FadeInMS", wxString::Format(wxT("%i"), _fadeInMS));
-    node->AddAttribute("FadeOutMS", wxString::Format(wxT("%i"), _fadeOutMS));
+    node->AddAttribute("FadeInMS", wxString::Format(wxT("%ld"), _fadeInMS));
+    node->AddAttribute("FadeOutMS", wxString::Format(wxT("%ld"), _fadeOutMS));
     node->AddAttribute("Channels", wxString::Format(wxT("%ld"), (long)_channels));
     node->AddAttribute("StartChannel", _startChannel);
 

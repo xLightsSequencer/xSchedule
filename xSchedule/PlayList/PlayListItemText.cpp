@@ -158,7 +158,7 @@ wxXmlNode* PlayListItemText::Save()
 
     node->AddAttribute("ApplyMethod", wxString::Format(wxT("%i"), (int)_blendMode));
     node->AddAttribute("Colour", _colour.GetAsString());
-    node->AddAttribute("Duration", wxString::Format(wxT("%i"), (long)_durationMS));
+    node->AddAttribute("Duration", wxString::Format(wxT("%ld"), (long)_durationMS));
     node->AddAttribute("Font", _font->GetNativeFontInfoDesc());
     node->AddAttribute("Format", _format);
     node->AddAttribute("Text", _text);
@@ -402,9 +402,9 @@ wxString PlayListItemText::GetText(size_t ms)
     working.Replace("%CDD_DAYS%", wxString::Format(wxT("%i"), countdown.GetDays()));
     working.Replace("%CDD_HOURS%", wxString::Format(wxT("%02i"), abs(countdown.GetHours()) % 24));
     working.Replace("%CDD_MINS%", wxString::Format(wxT("%02i"), abs(countdown.GetMinutes()) % 60));
-    working.Replace("%CDD_SECS%", wxString::Format(wxT("%02i"), abs((countdown.GetSeconds() % 60).ToLong())));
-    working.Replace("%CDD_TSECS%", wxString::Format(wxT("%i"), abs((countdown.GetMilliseconds() / 1000).ToLong())));
-    working.Replace("%CDD_MS%", wxString::Format(wxT("%03i"), abs((countdown.GetMilliseconds() % 1000).ToLong())));
+    working.Replace("%CDD_SECS%", wxString::Format(wxT("%02ld"), abs((countdown.GetSeconds() % 60).ToLong())));
+    working.Replace("%CDD_TSECS%", wxString::Format(wxT("%ld"), abs((countdown.GetMilliseconds() / 1000).ToLong())));
+    working.Replace("%CDD_MS%", wxString::Format(wxT("%03ld"), abs((countdown.GetMilliseconds() % 1000).ToLong())));
 
     // countdown seconds
     working.Replace("%CDS_TSECS%", wxString::Format(wxT("%i"), cds));
@@ -415,17 +415,17 @@ wxString PlayListItemText::GetText(size_t ms)
     working.Replace("%CD_DAYS%", wxString::Format(wxT("%i"), plicountdown.GetDays()));
     working.Replace("%CD_HOURS%", wxString::Format(wxT("%02i"), plicountdown.GetHours() % 24));
     working.Replace("%CD_MINS%", wxString::Format(wxT("%02i"), plicountdown.GetMinutes() % 60));
-    working.Replace("%CD_SECS%", wxString::Format(wxT("%02i"), (plicountdown.GetSeconds() % 60).ToLong()));
-    working.Replace("%CD_TSECS%", wxString::Format(wxT("%i"), (plicountdown.GetMilliseconds() / 1000).ToLong()));
-    working.Replace("%CD_MS%", wxString::Format(wxT("%03i"), (plicountdown.GetMilliseconds() % 1000).ToLong()));
+    working.Replace("%CD_SECS%", wxString::Format(wxT("%02ld"), (plicountdown.GetSeconds() % 60).ToLong()));
+    working.Replace("%CD_TSECS%", wxString::Format(wxT("%ld"), (plicountdown.GetMilliseconds() / 1000).ToLong()));
+    working.Replace("%CD_MS%", wxString::Format(wxT("%03ld"), (plicountdown.GetMilliseconds() % 1000).ToLong()));
 
     // countup from item start
     working.Replace("%CU_DAYS%", wxString::Format(wxT("%i"), plicountup.GetDays()));
     working.Replace("%CU_HOURS%", wxString::Format(wxT("%02i"), plicountup.GetHours() % 24));
     working.Replace("%CU_MINS%", wxString::Format(wxT("%02i"), plicountup.GetMinutes() % 60));
-    working.Replace("%CU_SECS%", wxString::Format(wxT("%02i"), (plicountup.GetSeconds() % 60).ToLong()));
-    working.Replace("%CU_TSECS%", wxString::Format(wxT("%i"), (plicountup.GetMilliseconds() / 1000).ToLong()));
-    working.Replace("%CU_MS%", wxString::Format(wxT("%03i"), (plicountup.GetMilliseconds() % 1000).ToLong()));
+    working.Replace("%CU_SECS%", wxString::Format(wxT("%02ld"), (plicountup.GetSeconds() % 60).ToLong()));
+    working.Replace("%CU_TSECS%", wxString::Format(wxT("%ld"), (plicountup.GetMilliseconds() / 1000).ToLong()));
+    working.Replace("%CU_MS%", wxString::Format(wxT("%03ld"), (plicountup.GetMilliseconds() % 1000).ToLong()));
 
     // current date time
     working.Replace("%DAY%", wxString::Format(wxT("%02i"), now.GetDay()));

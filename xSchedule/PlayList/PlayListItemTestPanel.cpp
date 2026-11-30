@@ -178,7 +178,7 @@ void PlayListItemTestPanel::ValidateWindow()
         SpinCtrl_Value1->Enable(false);
         SpinCtrl_Value2->Enable(false);
     }
-    StaticText_StartChannel->SetLabel(wxString::Format("%ld", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
+    StaticText_StartChannel->SetLabel(wxString::Format("%d", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
 }
 
 void PlayListItemTestPanel::OnTextCtrl_StartChannelText(wxCommandEvent& event)

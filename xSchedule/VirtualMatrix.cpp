@@ -113,8 +113,8 @@ wxXmlNode* VirtualMatrix::Save() {
     wxXmlNode* res = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, "VMatrix");
 
     res->AddAttribute("Name", _name);
-    res->AddAttribute("Width", wxString::Format(wxT("%i"), (long)_width));
-    res->AddAttribute("Height", wxString::Format(wxT("%i"), (long)_height));
+    res->AddAttribute("Width", wxString::Format(wxT("%ld"), (long)_width));
+    res->AddAttribute("Height", wxString::Format(wxT("%ld"), (long)_height));
     if (!_topMost) {
         res->AddAttribute("TopMost", "FALSE");
     }
@@ -124,10 +124,10 @@ wxXmlNode* VirtualMatrix::Save() {
     res->AddAttribute("Rotation", DecodeRotation(_rotation));
     res->AddAttribute("PixelChannels", DecodePixelChannels(_pixelChannels));
     res->AddAttribute("Quality", DecodeScalingQuality(_quality, _swsQuality));
-    res->AddAttribute("WW", wxString::Format(wxT("%i"), (long)_size.GetWidth()));
-    res->AddAttribute("WH", wxString::Format(wxT("%i"), (long)_size.GetHeight()));
-    res->AddAttribute("X", wxString::Format(wxT("%i"), (long)_location.x));
-    res->AddAttribute("Y", wxString::Format(wxT("%i"), (long)_location.y));
+    res->AddAttribute("WW", wxString::Format(wxT("%ld"), (long)_size.GetWidth()));
+    res->AddAttribute("WH", wxString::Format(wxT("%ld"), (long)_size.GetHeight()));
+    res->AddAttribute("X", wxString::Format(wxT("%ld"), (long)_location.x));
+    res->AddAttribute("Y", wxString::Format(wxT("%ld"), (long)_location.y));
     res->AddAttribute("MatrixMultiplier", wxString::Format(wxT("%d"), _matrixMultiplier));
     res->AddAttribute("StartChannel", _startChannel);
     res->AddAttribute("FromModel", _fromModel);

@@ -174,7 +174,7 @@ void PlayListItemSetColourPanel::ValidateWindow()
         TextCtrl_StartChannel->Enable(false);
         SpinCtrl_Nodes->Enable(false);
     }
-    StaticText_StartChannel->SetLabel(wxString::Format("%ld", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
+    StaticText_StartChannel->SetLabel(wxString::Format("%d", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
 }
 void PlayListItemSetColourPanel::OnCheckBox_LimitChannelsClick(wxCommandEvent& event)
 {

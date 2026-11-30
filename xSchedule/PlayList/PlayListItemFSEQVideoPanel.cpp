@@ -420,7 +420,7 @@ void PlayListItemFSEQVideoPanel::ValidateWindow() {
         SpinCtrl_FadeOut->Enable();
     }
 
-    StaticText_StartChannel->SetLabel(wxString::Format("%ld", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
+    StaticText_StartChannel->SetLabel(wxString::Format("%d", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
 }
 
 void PlayListItemFSEQVideoPanel::OnCheckBox_OverrideVolumeClick(wxCommandEvent& event) {

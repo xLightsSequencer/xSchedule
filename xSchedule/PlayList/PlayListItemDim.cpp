@@ -69,9 +69,9 @@ wxXmlNode* PlayListItemDim::Save()
     wxXmlNode * node = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, GetType());
 
     node->AddAttribute("StartChannel", _startChannel);
-    node->AddAttribute("Channels", wxString::Format(wxT("%i"), (long)_channels));
+    node->AddAttribute("Channels", wxString::Format(wxT("%ld"), (long)_channels));
     node->AddAttribute("Dim", wxString::Format(wxT("%i"), _dim));
-    node->AddAttribute("Duration", wxString::Format(wxT("%i"), (long)_duration));
+    node->AddAttribute("Duration", wxString::Format(wxT("%ld"), (long)_duration));
 
     PlayListItem::Save(node);
 

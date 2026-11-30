@@ -202,7 +202,7 @@ void PlayListItemColourOrganPanel::OnChoice_ModeSelect(wxCommandEvent& event) {
 void PlayListItemColourOrganPanel::ValidateWindow() {
     std::string mode = Choice_Mode->GetStringSelection().ToStdString();
 
-    StaticText_StartChannel->SetLabel(wxString::Format("%ld", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
+    StaticText_StartChannel->SetLabel(wxString::Format("%d", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
 }
 
 void PlayListItemColourOrganPanel::OnTextCtrl_StartChannelText(wxCommandEvent& event) {

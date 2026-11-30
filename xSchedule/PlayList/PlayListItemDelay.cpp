@@ -44,7 +44,7 @@ wxXmlNode* PlayListItemDelay::Save()
 {
     wxXmlNode * node = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, GetType());
 
-    node->AddAttribute("Duration", wxString::Format(wxT("%i"), (long)_duration));
+    node->AddAttribute("Duration", wxString::Format(wxT("%ld"), (long)_duration));
    
     PlayListItem::Save(node);
 

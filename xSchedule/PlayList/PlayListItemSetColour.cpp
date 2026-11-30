@@ -83,7 +83,7 @@ wxXmlNode* PlayListItemSetColour::Save()
 {
     wxXmlNode * node = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, GetType());
 
-    node->AddAttribute("Duration", wxString::Format(wxT("%i"), (long)_duration));
+    node->AddAttribute("Duration", wxString::Format(wxT("%ld"), (long)_duration));
     node->AddAttribute("Value", _value.GetAsString());
     node->AddAttribute("ApplyMethod", wxString::Format(wxT("%i"), (int)_applyMethod));
     node->AddAttribute("StartChannel", _startChannel);

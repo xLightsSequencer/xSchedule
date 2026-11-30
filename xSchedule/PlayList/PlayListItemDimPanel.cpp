@@ -132,7 +132,7 @@ void PlayListItemDimPanel::OnChoice_ModeSelect(wxCommandEvent& event)
 
 void PlayListItemDimPanel::ValidateWindow()
 {
-    StaticText_StartChannel->SetLabel(wxString::Format("%ld", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
+    StaticText_StartChannel->SetLabel(wxString::Format("%d", _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString())));
 }
 
 void PlayListItemDimPanel::OnTextCtrl_StartChannelText(wxCommandEvent& event)

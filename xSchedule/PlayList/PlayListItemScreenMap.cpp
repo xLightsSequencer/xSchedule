@@ -89,7 +89,7 @@ wxXmlNode* PlayListItemScreenMap::Save()
     wxXmlNode * node = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, GetType());
 
     node->AddAttribute("ApplyMethod", wxString::Format(wxT("%i"), (int)_blendMode));
-    node->AddAttribute("Duration", wxString::Format(wxT("%i"), (long)_durationMS));
+    node->AddAttribute("Duration", wxString::Format(wxT("%ld"), (long)_durationMS));
     node->AddAttribute("Matrix", _matrix);
     node->AddAttribute("X", wxString::Format(wxT("%i"), _x));
     node->AddAttribute("Y", wxString::Format(wxT("%i"), _y));

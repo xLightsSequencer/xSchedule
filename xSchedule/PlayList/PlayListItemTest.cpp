@@ -83,11 +83,11 @@ wxXmlNode* PlayListItemTest::Save()
 
     node->AddAttribute("Mode", _mode);
     node->AddAttribute("StartChannel", _startChannel);
-    node->AddAttribute("Channels", wxString::Format(wxT("%i"), (long)_channels));
+    node->AddAttribute("Channels", wxString::Format(wxT("%ld"), (long)_channels));
     node->AddAttribute("Value1", wxString::Format(wxT("%i"), _value1));
     node->AddAttribute("Value2", wxString::Format(wxT("%i"), _value2));
-    node->AddAttribute("Duration", wxString::Format(wxT("%i"), (long)_duration));
-    node->AddAttribute("FrameDuration", wxString::Format(wxT("%i"), (long)_frameDuration));
+    node->AddAttribute("Duration", wxString::Format(wxT("%ld"), (long)_duration));
+    node->AddAttribute("FrameDuration", wxString::Format(wxT("%ld"), (long)_frameDuration));
 
     PlayListItem::Save(node);
 
