@@ -5,6 +5,7 @@
 #include "ShowBackups.h"
 
 #include <wx/datetime.h>
+#include <wx/utils.h>
 
 #include <filesystem>
 #include <fstream>
@@ -35,7 +36,11 @@ wxDateTime At(int day, int hour, int min, int sec) {
 struct TempShow {
     fs::path dir;
     TempShow() {
-        dir = fs::temp_directory_path() / ("xschedule_backups_" + std::to_string(wxDateTime::UNow().GetValue().GetValue()));
+        // ctest runs test cases in parallel as separate processes, often in the same millisecond: the process id
+        // and a counter keep each folder to itself
+        static int count = 0;
+        dir = fs::temp_directory_path() / ("xschedule_backups_" + std::to_string(wxGetProcessId()) + "_" + std::to_string(++count) + "_" +
+                                           std::to_string(wxDateTime::UNow().GetValue().GetValue()));
         std::error_code ec;
         fs::remove_all(dir, ec);
         fs::create_directories(dir);
