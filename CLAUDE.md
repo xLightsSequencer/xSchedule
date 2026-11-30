@@ -148,7 +148,7 @@ Pushing the tag runs `.github/workflows/Ubuntu_Window_Release.yml`, which builds
 - **Windows:** `build_xSchedule_x64.cmd` plus Inno Setup (`xSchedule_64bit.iss`) produce `xSchedule_2026_07.exe`.
 - **Linux:** `build_scripts/linux/build_appimage.sh` runs in `ghcr.io/xlightssequencer/xlights-build-docker:master` on `ubuntu-24.04` and `ubuntu-24.04-arm`, producing `xSchedule-2026.07-x86_64.AppImage` and `xSchedule-2026.07-aarch64.AppImage`. The image is multi-arch and maintained in `xLightsSequencer/xlights-build-docker`. Its `Recipe.xSchedule*` scripts clone the default branch, so the release doesn't use them.
 
-To try the AppImages before tagging, run the "Linux Docker Manual" workflow (`docker_manual.yml`), which uploads both as artifacts. The `nightly` prerelease is rebuilt from `main` by `win_nightly.yml` (Windows only).
+To try the AppImages before tagging, run the "Linux Docker Manual" workflow (`docker_manual.yml`), which uploads both as artifacts. The `nightly` prerelease is rebuilt from `main` each night there were commits by `win_nightly.yml`: the Windows installer plus `xSchedule-nightly-<sha>-x86_64/aarch64.AppImage`. It is still published if only the Windows build succeeds.
 
 **Update check** (`xScheduleFrame::CheckForUpdate`): reads the latest few releases from the GitHub API and skips drafts, prereleases and `nightly`. It offers the newest release whose assets include a file ending in `.exe` on Windows, or `-x86_64.AppImage` / `-aarch64.AppImage` on Linux, when that release's tag is newer than `xschedule_version_string`. So keep those asset name endings, and keep tags and the version string identical.
 

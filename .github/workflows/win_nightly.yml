@@ -1,4 +1,6 @@
-name: Windows Nightly
+name: Nightly
+
+# Windows installer and Linux x86_64/aarch64 AppImages from main, published as the "nightly" prerelease
 
 on:
   schedule:
@@ -55,20 +57,39 @@ jobs:
         with:
           name: xSchedule_Installer
           path: 'build_scripts\msw\output\**'
-      - name: Generate WhatToTest changelog
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          # Fetch full history and tags for changelog generation
-          git fetch --tags --force --deepen 400 origin ${{ github.sha }}
-          # Generate changelog from last commit to HEAD
-          git log HEAD..origin/main --format="%s (%aN)" 2>/dev/null | head -n 50 > WhatToTest.txt || \
-          git log -50 --format="%s (%aN)" > WhatToTest.txt
-          # Display the changelog
-          echo "Generated changelog:"
-          cat WhatToTest.txt
+
+  build-linux:
+    needs: check_for_commits
+    if: ${{ needs.check_for_commits.outputs.should_run == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ ubuntu-24.04, ubuntu-24.04-arm ]  # x86_64 and aarch64 AppImages
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ghcr.io/xlightssequencer/xlights-build-docker:master
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+      - run: build_scripts/linux/build_appimage.sh "nightly-$(git -c safe.directory='*' rev-parse --short HEAD)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xSchedule_AppImage_${{ matrix.runner }}
+          path: 'AppImage/*.AppImage'
+
+  # Publishes whatever built: a failed Linux build doesn't hold back the Windows nightly
+  publish:
+    needs: [ build, build-linux ]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: ls -lh dist
       - name: Create prerelease
-        if: github.ref == 'refs/heads/main'
         uses: marvinpinto/action-automatic-releases@latest
         with:
           repo_token: "${{ secrets.GITHUB_TOKEN }}"
@@ -76,4 +97,4 @@ jobs:
           automatic_release_tag: "nightly"
           title: "xSchedule Nightly"
           files: |
-            ./build_scripts/msw/output/*.exe
+            dist/*
