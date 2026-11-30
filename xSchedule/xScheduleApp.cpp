@@ -368,6 +368,8 @@ bool xScheduleApp::OnInit()
         xlCrashHandler::SetupCrashHandlerForNonWxThread();
     });
     AppCallbacks::SetDisplayMessageCallback([](AppCallbacks::DisplayMessageLevel level, const std::string& msg) {
+        // an output that won't open is skipped and logged; see ScheduleManager::StartOutputToLights
+        if (ScheduleManager::IsStartingOutputToLights()) return;
         // Always shown after the caller returns: a box opened inside a frame tick stops output until someone clicks
         // OK, and an unattended machine collects boxes inside boxes. Only one at a time, and the same message not
         // again for 10 minutes; the core has already logged them all.

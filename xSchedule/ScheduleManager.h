@@ -130,6 +130,7 @@ class ScheduleManager {
     std::unique_ptr<SyncManager> _syncManager = nullptr;
 
     void DisableRemoteOutputs();
+    bool StartOutputToLights();
     std::string GetPingStatus();
     std::string FormatTime(size_t timems);
     void CreateBrightnessArray();
@@ -150,6 +151,8 @@ class ScheduleManager {
     void UpdatePlaybackSnapshot();
 
 public:
+    // true while output to lights is starting; the core's error boxes are only logged then
+    static bool IsStartingOutputToLights();
     void SetPinger(Pinger* pinger) {
         _pinger = pinger;
     }

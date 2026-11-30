@@ -75,8 +75,11 @@ XSCHEDULE RELEASE NOTES
                                settings
     -bug (jbd/dkulp)           One failed command made later commands report failure; Cancel in the schedule
                                dialog still applied changes
-    -bug (jbd/dkulp)           Playlist stop and resume, "play n times" step loops, Max Loops 1 looping
-                               forever, event steps starting on step 1
+    -bug (jbd/dkulp)           Playlist stop and resume, "play n times" step loops, the "Play specified
+                               playlist n times" command playing only once, Max Loops 1 looping forever,
+                               event steps starting on step 1
+    -bug (jbd/dkulp)           One output that wouldn't open (e.g. an unplugged USB DMX adapter) stopped all
+                               output to lights; it is now skipped and logged
     -bug (jbd/dkulp)           Fire every N minutes fired one interval late; next scheduled run only looked 7
                                days ahead
     -bug (jbd/dkulp)           Output stopped for an hour when daylight saving ended; leaks and clock wraps in
