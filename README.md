@@ -17,14 +17,22 @@ xSchedule is part of the [xLights](https://github.com/xLightsSequencer/xLights) 
 
 ## Building
 
+Clone with the submodules, or initialize them after cloning; the build takes the xLights code and the matching
+library versions from them:
+```bash
+git clone --recursive https://github.com/xLightsSequencer/xSchedule.git
+# or, in an existing clone
+git submodule update --init --recursive
+```
+
 ### Linux
 
 ```bash
-# Install dependencies (Ubuntu/Debian)
-sudo apt-get install g++ build-essential libgtk-3-dev libgstreamer1.0-dev \
+# Install dependencies (Ubuntu 24.04 or newer; FFmpeg 6+ is required, so Debian 12 is not supported)
+sudo apt-get install g++ build-essential pkg-config libgtk-3-dev libgstreamer1.0-dev \
     libgstreamer-plugins-base1.0-dev freeglut3-dev libegl-dev libwayland-dev libavcodec-dev \
-    libavformat-dev libavfilter-dev libswscale-dev libsdl2-dev libavutil-dev \
-    libportmidi-dev libzstd-dev libwebp-dev libcurl4-openssl-dev \
+    libavformat-dev libavfilter-dev libswscale-dev libswresample-dev libsdl2-dev libavutil-dev \
+    libportmidi-dev libzstd-dev libwebp-dev libcurl4-openssl-dev libexpat1-dev \
     libsecret-1-dev libltc-dev cbp2make
 
 # Build (downloads wxWidgets automatically if not installed)
@@ -42,10 +50,13 @@ Prebuilt dependencies (wxWidgets, FFmpeg, curl, SDL2, zstd, zlib) come from the 
 `xlights/ci_scripts/fetch_dependencies.ps1`) into `xlights/dependencies-bundle` before compiling. To build against
 a local wxWidgets build instead, set the `WXWIDGETS_ROOT` environment variable.
 
-1. Open `xSchedule/xSchedule.sln` in Visual Studio 2022
+The bundle is built with Visual Studio 2026, so the build needs the VS 2026 (v145) toolset; any edition works,
+including the free Build Tools.
+
+1. Open `xSchedule/xSchedule.sln` in Visual Studio 2026
 2. Build Release x64
 
-Or use the build script:
+Or use the build script, which also fetches the VC++ redistributable for the installer and builds both plugins:
 ```cmd
 cd build_scripts\msw
 call build_xSchedule_x64.cmd
@@ -64,11 +75,6 @@ See `tests/unit/CMakeLists.txt` for details (Windows needs the xLights dependenc
 ## Repository Structure
 
 xSchedule's own source code lives in `xSchedule/`. Shared code from the xLights project (outputs, controllers, utilities, audio/video support) is provided via the `xlights/` git submodule.
-
-After cloning, initialize submodules:
-```bash
-git submodule update --init --recursive
-```
 
 ## License
 

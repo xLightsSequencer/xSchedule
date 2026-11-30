@@ -8,9 +8,11 @@ xSchedule is a show scheduler and player for lighting control. It plays FSEQ seq
 
 Built on wxWidgets 3.3 (custom fork).
 
-**Supported platforms:** Linux (Debian 12 / Ubuntu 24.04), Windows 10+.
+**Supported platforms:** Linux (Ubuntu 24.04 or newer; FFmpeg 6+ is required, so Debian 12 is not supported), Windows 10+.
 
 ## Build Commands
+
+Initialize the submodules first (`git submodule update --init --recursive`): the build takes the xLights code and the pinned dependency versions from them.
 
 ### Linux
 ```bash
@@ -18,12 +20,13 @@ make                          # Full build (wxWidgets + xSchedule + plugins)
 make debug                    # Debug build
 make clean                    # Clean all
 # Output binaries go to bin/
+# `make install` puts the web UI and controllers/ under $(PREFIX)/share/xSchedule
 ```
 
 Build uses Code::Blocks .cbp project files converted to makefiles via cbp2make. Object files go to `.objs_debug/` or `.objs_release/`.
 
 ### Windows
-Open `xSchedule/xSchedule.sln` in Visual Studio 2022 and build Release x64. Prebuilt dependencies (wxWidgets, FFmpeg, curl, SDL2, zstd, zlib) come from the xLights-dependencies bundle: each project runs `xlights/ci_scripts/fetch_dependencies.ps1 -Only Dependencies` before compiling, staging headers/libs into `xlights/dependencies-bundle/` and DLLs into `xlights/bin64/`. Set `WXWIDGETS_ROOT` to build against a local wxWidgets instead.
+Open `xSchedule/xSchedule.sln` in Visual Studio 2026 (v145 toolset, which the dependency bundle is built with) and build Release x64. Prebuilt dependencies (wxWidgets, FFmpeg, curl, SDL2, zstd, zlib) come from the xLights-dependencies bundle: each project runs `xlights/ci_scripts/fetch_dependencies.ps1 -Only Dependencies` before compiling, staging headers/libs into `xlights/dependencies-bundle/` and DLLs into `xlights/bin64/`. Set `WXWIDGETS_ROOT` to build against a local wxWidgets instead.
 
 Or use the build script:
 ```cmd
@@ -62,7 +65,6 @@ When adding new `.cpp`/`.h` files, the following project files must be updated m
   - `xSMSDaemon/` — SMS notification plugin (builds as DLL/SO)
   - `wxHTTPServer/` — embedded HTTP server for web UI
   - `wxMIDI/` — wxWidgets MIDI wrapper
-  - `wxJSON/` — JSON parsing library
   - `libltc/` — libltc 1.3.2 (SMPTE timecode). Linux links the system `libltc`; Windows compiles these sources into xSchedule (the xLights dependency bundle does not provide it). Same code as the `xLightsSequencer/libltc` fork used previously, which only added Windows build files.
   - `portmidi/` — PortMidi 217 (used by `wxMIDI/`). Linux links the system `libportmidi`; Windows compiles the `pm*`/`pt*` sources into xSchedule with `UNICODE` undefined (217 uses the ANSI MMSystem structs).
   - `Xyzzy/` — configuration/sample data
@@ -111,4 +113,4 @@ wxWidgets 3.3 (custom fork `xLightsSequencer/wxWidgets`; tag pinned by `xlights/
 
 ## Maintenance Notes
 
-- **`controllers/` is a hand-maintained duplicate of `xlights/resources/controllers/`.** It was added (2026-08) to fix a standalone-install bug (xSchedule issue #13: installer never packaged a `controllers` folder, so `ControllerCaps::LoadControllers()` logged "Controllers folder not found" and every controller showed disconnected). Deliberately NOT sourced from the `xlights` submodule at install/build time, to avoid depending on upstream xLights changes/PRs for an xSchedule-only bug fix. Consequence: when upstream xLights adds a new controller vendor or edits an existing `.xcontroller` file, this copy will NOT pick it up automatically — periodically diff `controllers/` against `xlights/resources/controllers/` and re-copy as needed, especially before cutting an xSchedule release.
+- **`controllers/` is a hand-maintained duplicate of `xlights/resources/controllers/`.** It was added (2026-08) to fix a standalone-install bug (xSchedule issue #13: installer never packaged a `controllers` folder, so `ControllerCaps::LoadControllers()` logged "Controllers folder not found" and every controller showed disconnected). Deliberately NOT sourced from the `xlights` submodule at install/build time, to avoid depending on upstream xLights changes/PRs for an xSchedule-only bug fix. Consequence: when upstream xLights adds a new controller vendor or edits an existing `.xcontroller` file, this copy will NOT pick it up automatically — periodically diff `controllers/` against `xlights/resources/controllers/` and re-copy as needed, especially before cutting an xSchedule release (last resynced with xLights 2026.21). The Windows installer and Linux `make install` both ship this folder.
