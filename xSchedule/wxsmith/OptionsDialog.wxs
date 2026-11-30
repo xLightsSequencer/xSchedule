@@ -153,6 +153,16 @@
 						<border>5</border>
 						<option>1</option>
 					</object>
+					<object class="sizeritem">
+						<object class="wxCheckBox" name="ID_CHECKBOX19" variable="CheckBox_CheckForUpdates" member="yes">
+							<label>Check for updates at startup</label>
+							<checked>1</checked>
+							<tooltip>On this computer. Help &gt; Check for Updates still works when this is off.</tooltip>
+						</object>
+						<flag>wxALL|wxEXPAND</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
 				<border>5</border>

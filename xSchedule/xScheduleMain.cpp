@@ -1071,7 +1071,11 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     spdlog::debug("Plugins loaded.");
 
 #if !defined(_DEBUG)
-    CheckForUpdate(false);
+    if (IsCheckForUpdatesAtStartup()) {
+        CheckForUpdate(false);
+    } else {
+        spdlog::info("Update check at startup is turned off.");
+    }
 #endif
 }
 
@@ -1346,6 +1350,21 @@ void xScheduleFrame::OnMenuItem_UpdateSelected(wxCommandEvent& event)
     }
 }
 
+bool xScheduleFrame::IsCheckForUpdatesAtStartup()
+{
+    wxConfigBase* config = wxConfigBase::Get();
+    return config == nullptr || config->ReadBool("xsCheckForUpdates", true);
+}
+
+void xScheduleFrame::SetCheckForUpdatesAtStartup(bool check)
+{
+    wxConfigBase* config = wxConfigBase::Get();
+    if (config != nullptr) {
+        config->Write("xsCheckForUpdates", check);
+        config->Flush();
+    }
+}
+
 bool xScheduleFrame::CheckForUpdate(bool showMessageBoxes)
 {
     bool found_update = false;
@@ -1466,9 +1485,9 @@ bool xScheduleFrame::CheckForUpdate(bool showMessageBoxes)
             }
         }
     } else {
-        spdlog::info("xSchedule version update check failed. Unable to read available versions.");
+        spdlog::info("xSchedule version update check: no release has a '{}' download.", ASSET_EXT);
         if (showMessageBoxes) {
-            wxMessageBox("Unable to read available versions.", "xSchedule version update check failed");
+            wxMessageBox("No release has a download for this computer yet.", "xSchedule version update check");
         }
     }
     return found_update;

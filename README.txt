@@ -48,6 +48,8 @@ XSCHEDULE RELEASE NOTES
                                for half a second or more, saying what it was busy with; a listener that
                                can't start is reported once instead of every 30 seconds
     -enh (rdkbob)              FPP sync: send media sync for steps without an fseq (eg audio only)
+    -enh (dkulp)               Options: "Check for updates at startup" can be turned off, so an unattended show
+                               PC isn't stopped by the update prompt (issue #15)
     -enh (dkulp)               Linux: an arm64 (aarch64) AppImage, e.g. for a Raspberry Pi 5; update checks
                                offer the AppImage for the machine's architecture
     -change (jbd/dkulp)        Event editor: Trigger and Action headings with OK/Cancel at the bottom; the

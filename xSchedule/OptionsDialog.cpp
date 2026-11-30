@@ -51,6 +51,7 @@ const long OptionsDialog::ID_CHECKBOX15 = wxNewId();
 const long OptionsDialog::ID_CHECKBOX16 = wxNewId();
 const long OptionsDialog::ID_CHECKBOX17 = wxNewId();
 const long OptionsDialog::ID_CHECKBOX18 = wxNewId();
+const long OptionsDialog::ID_CHECKBOX19 = wxNewId();
 const long OptionsDialog::ID_STATICTEXT_LOGLEVEL = wxNewId();
 const long OptionsDialog::ID_CHOICE_LOGLEVEL = wxNewId();
 const long OptionsDialog::ID_STATICTEXT2 = wxNewId();
@@ -178,6 +179,10 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
     CheckBoxSuppressDarkMode = new wxCheckBox(this, ID_CHECKBOX18, _("Suppress Dark Mode"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX18"));
     CheckBoxSuppressDarkMode->SetValue(false);
     FlexGridSizer7->Add(CheckBoxSuppressDarkMode, 1, wxALL | wxEXPAND, 5);
+    CheckBox_CheckForUpdates = new wxCheckBox(this, ID_CHECKBOX19, _("Check for updates at startup"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX19"));
+    CheckBox_CheckForUpdates->SetValue(true);
+    CheckBox_CheckForUpdates->SetToolTip(_("On this computer. Help > Check for Updates still works when this is off."));
+    FlexGridSizer7->Add(CheckBox_CheckForUpdates, 1, wxALL | wxEXPAND, 5);
     FlexGridSizer1->Add(FlexGridSizer7, 1, wxALL | wxEXPAND, 5);
     BoxSizer2 = new wxBoxSizer(wxHORIZONTAL);
     StaticText_LogLevel = new wxStaticText(this, ID_STATICTEXT_LOGLEVEL, _("Log file:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_LOGLEVEL"));
@@ -392,6 +397,7 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
 #else
     CheckBoxSuppressDarkMode->Enable(false);
 #endif
+    CheckBox_CheckForUpdates->SetValue(xScheduleFrame::IsCheckForUpdatesAtStartup());
 
     SpinCtrl_WebServerPort->SetValue(options->GetWebServerPort());
     SpinCtrl_PasswordTimeout->SetValue(options->GetPasswordTimeout());
@@ -513,6 +519,7 @@ void OptionsDialog::OnButton_OkClick(wxCommandEvent& event) {
 #ifdef __WXMSW__
     SetSuppressDarkMode(CheckBoxSuppressDarkMode->GetValue());
 #endif
+    xScheduleFrame::SetCheckForUpdatesAtStartup(CheckBox_CheckForUpdates->GetValue());
 
     _options->SetSync(CheckBox_Sync->GetValue());
     _options->SetSendOffWhenNotRunning(CheckBox_SendOffWhenNotRunning->GetValue());

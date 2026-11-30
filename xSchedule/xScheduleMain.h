@@ -163,6 +163,9 @@ class xScheduleFrame : public xlFrame {
     void SendStatus();
 
 public:
+    // Options > "Check for updates at startup", kept per computer rather than in the show
+    static bool IsCheckForUpdatesAtStartup();
+    static void SetCheckForUpdatesAtStartup(bool check);
     static ScheduleManager* GetScheduleManager() {
         return __schedule;
     }

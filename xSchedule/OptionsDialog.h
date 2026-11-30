@@ -59,6 +59,7 @@ class OptionsDialog: public wxDialog
 		wxButton* Button_Import;
 		wxButton* Button_Ok;
 		wxCheckBox* CheckBoxSuppressDarkMode;
+		wxCheckBox* CheckBox_CheckForUpdates;
 		wxCheckBox* CheckBox_APIOnly;
 		wxCheckBox* CheckBox_AlllowPageBypass;
 		wxCheckBox* CheckBox_DisableOutputOnPingFailure;
@@ -137,6 +138,7 @@ class OptionsDialog: public wxDialog
 		static const long ID_CHECKBOX16;
 		static const long ID_CHECKBOX17;
 		static const long ID_CHECKBOX18;
+		static const long ID_CHECKBOX19;
 		static const long ID_STATICTEXT_LOGLEVEL;
 		static const long ID_CHOICE_LOGLEVEL;
 		static const long ID_STATICTEXT2;
