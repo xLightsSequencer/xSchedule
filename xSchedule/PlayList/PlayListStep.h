@@ -19,6 +19,7 @@ class OutputManager;
 class PlayListItemText;
 class wxXmlNode;
 class PlayListItem;
+class PlayListItemBranch;
 class wxWindow;
 class AudioManager;
 class PlayList;
@@ -77,6 +78,8 @@ public:
     void SetDirty() { ++_changeCount; }
     std::string GetStatus(bool ms = false);
     bool GetExcludeFromRandom() const { return _excludeFromRandom; }
+    // the branch item when this is a branch step (one that never plays but picks the step that does), else nullptr
+    PlayListItemBranch* GetBranch() const;
     void SetExcludeFromRandom(bool efr) { if (_excludeFromRandom != efr) { _excludeFromRandom = efr; ++_changeCount; } }
     std::string GetStartTime(PlayList* pl);
     std::string GetRemoteStartTime(PlayList* pl);

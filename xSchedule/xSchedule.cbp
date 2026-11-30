@@ -351,6 +351,8 @@
 		<Unit filename="PlayList/AudioPreload.cpp" />
 		<Unit filename="PlayList/AudioPreload.h" />
 		<Unit filename="PlayList/FrameClock.h" />
+		<Unit filename="PlayList/BranchCondition.cpp" />
+		<Unit filename="PlayList/BranchCondition.h" />
 		<Unit filename="PlayList/PlayList.cpp" />
 		<Unit filename="PlayList/PlayList.h" />
 		<Unit filename="PlayList/PlayListDialog.cpp" />
@@ -369,6 +371,10 @@
 		<Unit filename="PlayList/PlayListItemAudio.h" />
 		<Unit filename="PlayList/PlayListItemAudioPanel.cpp" />
 		<Unit filename="PlayList/PlayListItemAudioPanel.h" />
+		<Unit filename="PlayList/PlayListItemBranch.cpp" />
+		<Unit filename="PlayList/PlayListItemBranch.h" />
+		<Unit filename="PlayList/PlayListItemBranchPanel.cpp" />
+		<Unit filename="PlayList/PlayListItemBranchPanel.h" />
 		<Unit filename="PlayList/PlayListItemCURL.cpp" />
 		<Unit filename="PlayList/PlayListItemCURL.h" />
 		<Unit filename="PlayList/PlayListItemCURLPanel.cpp" />
@@ -659,6 +665,7 @@
 		<Unit filename="wxsmith/PlayListItemARTNetTriggerPanel.wxs" />
 		<Unit filename="wxsmith/PlayListItemAllOffPanel.wxs" />
 		<Unit filename="wxsmith/PlayListItemAudioPanel.wxs" />
+		<Unit filename="wxsmith/PlayListItemBranchPanel.wxs" />
 		<Unit filename="wxsmith/PlayListItemCURLPanel.wxs" />
 		<Unit filename="wxsmith/PlayListItemColourOrganPanel.wxs" />
 		<Unit filename="wxsmith/PlayListItemDelayPanel.wxs" />
@@ -740,6 +747,7 @@
 					<wxPanel wxs="wxsmith/PlayListItemFSEQPanel.wxs" src="PlayList/PlayListItemFSEQPanel.cpp" hdr="PlayList/PlayListItemFSEQPanel.h" fwddecl="0" i18n="1" name="PlayListItemFSEQPanel" language="CPP" />
 					<wxPanel wxs="wxsmith/PlayListItemFSEQVideoPanel.wxs" src="PlayList/PlayListItemFSEQVideoPanel.cpp" hdr="PlayList/PlayListItemFSEQVideoPanel.h" fwddecl="0" i18n="1" name="PlayListItemFSEQVideoPanel" language="CPP" />
 					<wxPanel wxs="wxsmith/PlayListItemAudioPanel.wxs" src="PlayList/PlayListItemAudioPanel.cpp" hdr="PlayList/PlayListItemAudioPanel.h" fwddecl="0" i18n="1" name="PlayListItemAudioPanel" language="CPP" />
+					<wxPanel wxs="wxsmith/PlayListItemBranchPanel.wxs" src="PlayList/PlayListItemBranchPanel.cpp" hdr="PlayList/PlayListItemBranchPanel.h" fwddecl="0" i18n="1" name="PlayListItemBranchPanel" language="CPP" />
 					<wxPanel wxs="wxsmith/PlayListItemVideoPanel.wxs" src="PlayList/PlayListItemVideoPanel.cpp" hdr="PlayList/PlayListItemVideoPanel.h" fwddecl="0" i18n="1" name="PlayListItemVideoPanel" language="CPP" />
 					<wxPanel wxs="wxsmith/PlayListItemMQTTPanel.wxs" src="PlayList/PlayListItemMQTTPanel.cpp" hdr="PlayList/PlayListItemMQTTPanel.h" fwddecl="0" i18n="1" name="PlayListItemMQTTPanel" language="CPP" />
 					<wxPanel wxs="wxsmith/PlayListItemOSCPanel.wxs" src="PlayList/PlayListItemOSCPanel.cpp" hdr="PlayList/PlayListItemOSCPanel.h" fwddecl="0" i18n="1" name="PlayListItemOSCPanel" language="CPP" />

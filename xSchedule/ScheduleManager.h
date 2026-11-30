@@ -11,6 +11,7 @@
  **************************************************************/
 
 #include "Blend.h"
+#include "PlayList/BranchCondition.h"
 #include "CommandManager.h"
 #include "Schedule.h"
 #include "SyncManager.h"
@@ -301,6 +302,7 @@ private:
     // StopPlayList without forgetting a "play next" or interrupted playlist waiting on it
     void StopRunningPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain = false, bool stopSchedules = false);
     bool StartPlayNextIfReady();
+    void PlayBranchPlayList(PlayList* running, const BranchTarget& target, bool done);
 public:
     bool StoreData(const wxString& key, const wxString& data, wxString& msg) const;
     bool RetrieveData(const wxString& key, wxString& data, wxString& msg) const;

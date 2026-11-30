@@ -9,6 +9,9 @@ set(XS_TEST_SOURCES
     ${XS_SRC}/City.cpp
     ${XS_SRC}/Holidays.cpp
 
+    # playlist branch step conditions
+    ${XS_SRC}/PlayList/BranchCondition.cpp
+
     # output processing (frame data manipulation)
     ${XS_SRC}/OutputProcess.cpp
     ${XS_SRC}/OutputProcessColourOrder.cpp

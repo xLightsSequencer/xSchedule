@@ -400,6 +400,9 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClCompile Include="PlayList\PlayListItemAllOffPanel.cpp" />
     <ClCompile Include="PlayList\PlayListItemAudio.cpp" />
     <ClCompile Include="PlayList\PlayListItemAudioPanel.cpp" />
+    <ClCompile Include="PlayList\BranchCondition.cpp" />
+    <ClCompile Include="PlayList\PlayListItemBranch.cpp" />
+    <ClCompile Include="PlayList\PlayListItemBranchPanel.cpp" />
     <ClCompile Include="PlayList\PlayListItemCURL.cpp" />
     <ClCompile Include="PlayList\PlayListItemCURLPanel.cpp" />
     <ClCompile Include="PlayList\PlayListItemDelay.cpp" />
@@ -695,6 +698,9 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="PlayList\PlayListItemAllOffPanel.h" />
     <ClInclude Include="PlayList\PlayListItemAudio.h" />
     <ClInclude Include="PlayList\PlayListItemAudioPanel.h" />
+    <ClInclude Include="PlayList\BranchCondition.h" />
+    <ClInclude Include="PlayList\PlayListItemBranch.h" />
+    <ClInclude Include="PlayList\PlayListItemBranchPanel.h" />
     <ClInclude Include="PlayList\PlayListItemCURL.h" />
     <ClInclude Include="PlayList\PlayListItemCURLPanel.h" />
     <ClInclude Include="PlayList\PlayListItemDelay.h" />

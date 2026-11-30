@@ -258,6 +258,15 @@
     <ClCompile Include="PlayList\PlayListItemAudioPanel.cpp">
       <Filter>PlayList</Filter>
     </ClCompile>
+    <ClCompile Include="PlayList\BranchCondition.cpp">
+      <Filter>PlayList</Filter>
+    </ClCompile>
+    <ClCompile Include="PlayList\PlayListItemBranch.cpp">
+      <Filter>PlayList</Filter>
+    </ClCompile>
+    <ClCompile Include="PlayList\PlayListItemBranchPanel.cpp">
+      <Filter>PlayList</Filter>
+    </ClCompile>
     <ClCompile Include="PlayList\PlayListItemCURL.cpp">
       <Filter>PlayList</Filter>
     </ClCompile>
@@ -855,6 +864,15 @@
       <Filter>PlayList</Filter>
     </ClInclude>
     <ClInclude Include="PlayList\PlayListItemAudioPanel.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
+    <ClInclude Include="PlayList\BranchCondition.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
+    <ClInclude Include="PlayList\PlayListItemBranch.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
+    <ClInclude Include="PlayList\PlayListItemBranchPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
     <ClInclude Include="PlayList\PlayListItemCURL.h">

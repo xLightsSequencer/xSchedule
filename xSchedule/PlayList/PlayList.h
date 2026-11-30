@@ -14,6 +14,9 @@
 #include <list>
 #include <map>
 #include <mutex>
+#include <optional>
+
+#include "BranchCondition.h"
 
 class OutputManager;
 class PlayListItemText;
@@ -51,6 +54,8 @@ protected:
     bool _random;
     bool _suspendAtEndOfStep;
     bool _restartStepOnResume = false;
+    int _loopNumber = 1; // the pass through the playlist, counting from 1
+    std::optional<BranchTarget> _pendingBranchPlayList; // a playlist a branch asked to play before this one carries on
     bool _jumpToEndStepsAtEndOfCurrentStep;
     std::string _forceNextStep;
     std::list<wxUint32> _played;
@@ -68,6 +73,10 @@ protected:
     static bool IsTimecodeNoAdvance();
     bool JumpToStep(PlayListStep* pls);
     PlayListStep* NextStep(bool& didloop, bool peek);
+    PlayListStep* NextStepIgnoringBranches(bool& didloop, bool peek);
+    PlayListStep* StepAfter(PlayListStep* from, bool& didloop, bool peek);
+    PlayListStep* FollowBranches(PlayListStep* step, bool& didloop, bool peek);
+    PlayListStep* FindBranchStep(const BranchTarget& target);
     // copies all steps, or only onlyStep when it is not null
     PlayList(PlayList& playlist, bool newid, const PlayListStep* onlyStep);
 
@@ -123,6 +132,15 @@ public:
     PlayListStep* GetRunningStep() const {
         return _currentStep;
     }
+    // the playlist a branch step asked to play before this one carries on, if any; taking it clears it
+    std::optional<BranchTarget> TakePendingBranchPlayList() {
+        auto pending = _pendingBranchPlayList;
+        _pendingBranchPlayList.reset();
+        return pending;
+    }
+    // Match the steps and playlists branch steps refer to by id, so they follow renames, and refresh the names kept
+    // in the show file from those ids
+    void ResolveBranchTargets(const std::list<PlayList*>& playlists);
     uint32_t GetRunningStepIndex() {
         return GetPos(_currentStep);
     }
@@ -168,6 +186,7 @@ public:
         return _loops;
     }
     void DoLoop() {
+        ++_loopNumber;
         if (_loops <= 0) {
             return; // no limit
         }

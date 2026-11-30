@@ -151,6 +151,11 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
         spdlog::error("Problem loading xml file {}.", (showDir + "/" + GetScheduleFile()));
     }
 
+    // branch steps name the steps and playlists they go to: match them up now everything is loaded
+    for (const auto& it : _playLists) {
+        it->ResolveBranchTargets(_playLists);
+    }
+
     if (backgroundPlayList != "" && GetPlayList(backgroundPlayList) != nullptr) {
         _backgroundPlayList = new PlayList(*GetPlayList(backgroundPlayList));
         spdlog::debug("Background playlist loaded. {}.", _backgroundPlayList->GetNameNoTime());
@@ -555,6 +560,7 @@ bool ScheduleManager::Save() {
     root->AddChild(_scheduleOptions->Save());
 
     for (const auto& it : _playLists) {
+        it->ResolveBranchTargets(_playLists); // save the current names of the steps and playlists branches go to
         root->AddChild(it->Save());
     }
 
@@ -858,6 +864,10 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                 spdlog::debug("Frame: About to run step frame {}ms", sw.Time());
                 done = running->Frame(_buffer, totalChannels, outputframe);
                 spdlog::debug("Frame: step frame done {}ms", sw.Time());
+
+                if (auto call = running->TakePendingBranchPlayList(); call.has_value() && !IsSlave()) {
+                    PlayBranchPlayList(running, *call, done);
+                }
 
                 if (running->GetRunningStep() != nullptr) {
                     size_t fms;
@@ -1197,6 +1207,25 @@ bool ScheduleManager::PlayPlayListNext(PlayList* playlist, size_t& rate) {
     _playNext = playlist->GetId();
     running->SetSuspendAtEndOfCurrentStep();
     return true;
+}
+
+// A branch step in the running playlist asked for another playlist to play before it carries on: hand it to "play
+// next", which starts it on the next frame and resumes the running playlist afterwards.
+void ScheduleManager::PlayBranchPlayList(PlayList* running, const BranchTarget& target, bool done) {
+    PlayList* p = target.id.has_value() ? GetPlayList((int)*target.id) : nullptr;
+    if (p == nullptr && !target.name.empty()) {
+        p = GetPlayList(target.name);
+    }
+    if (p == nullptr || p->GetId() == running->GetId()) {
+        spdlog::warn("A branch in playlist {} can't play playlist '{}'.", running->GetNameNoTime(), target.name);
+        return;
+    }
+    _playNext = p->GetId();
+    if (!done) {
+        // the step after the branch has just started: pause it, and start it again once the other playlist ends
+        running->SetRestartStepOnResume(true);
+        running->Suspend(true);
+    }
 }
 
 // Start a waiting "play next" once the playlist it waits for has paused at the end of its step (or ended). This

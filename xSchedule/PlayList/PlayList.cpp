@@ -11,6 +11,7 @@
 #include "PlayList.h"
 #include "PlayListDialog.h"
 #include "PlayListItem.h"
+#include "PlayListItemBranch.h"
 #include "PlayListStep.h"
 #include "../Schedule.h"
 
@@ -595,6 +596,11 @@ void PlayList::PreloadNextStep() {
         }
     }
 
+    if (next != nullptr && next->GetBranch() != nullptr) {
+        bool didloop = false;
+        next = FollowBranches(next, didloop, true);
+    }
+
     if (next != nullptr && next != _currentStep) {
         next->PreloadAudio();
     }
@@ -619,6 +625,8 @@ void PlayList::Start(bool loop, bool random, int loops, const std::string& step)
         ReentrancyCounter rec(_reentrancyCounter);
 
         _played.clear();
+        _loopNumber = 1;
+        _pendingBranchPlayList.reset();
         _loops = loops;
         _looping = loop;
         _random = random;
@@ -660,6 +668,14 @@ void PlayList::Start(bool loop, bool random, int loops, const std::string& step)
             }
         }
 
+        if (_currentStep != nullptr && _currentStep->GetBranch() != nullptr) {
+            bool didloop = false;
+            _currentStep = FollowBranches(_currentStep, didloop, false);
+            if (didloop) {
+                DoLoop();
+            }
+        }
+
         if (_currentStep == nullptr) {
             spdlog::warn("Playlist {} has no steps.", (const char*)GetName().c_str());
         } else {
@@ -684,7 +700,7 @@ void PlayList::Stop() {
     }
 }
 
-PlayListStep* PlayList::NextStep(bool& didloop, bool peek) {
+PlayListStep* PlayList::NextStepIgnoringBranches(bool& didloop, bool peek) {
     didloop = false;
     if (_stopAtEndOfCurrentStep) {
         spdlog::debug("Get next step returning nothing because we have been asked to stop at the end of the current step.");
@@ -730,6 +746,25 @@ PlayListStep* PlayList::NextStep(bool& didloop, bool peek) {
             return _currentStep;
         }
 
+        return StepAfter(_currentStep, didloop, peek);
+    }
+}
+
+// The step that follows `from` in the playlist's order (or a random one when shuffling), ignoring step loops, a forced
+// step and branches. Changes nothing when peek is set.
+PlayListStep* PlayList::StepAfter(PlayListStep* from, bool& didloop, bool peek) {
+    didloop = false;
+    if (from == nullptr || _steps.empty()) {
+        return nullptr;
+    }
+
+    {
+        ReentrancyCounter rec(_reentrancyCounter);
+
+        if (_lastOnlyOnce && _steps.back() == from) {
+            return nullptr;
+        }
+
         // get the last step in the playlist
         PlayListStep* last = _steps.back();
 
@@ -745,7 +780,7 @@ PlayListStep* PlayList::NextStep(bool& didloop, bool peek) {
         }
 
         for (auto it = _steps.begin(); it != _steps.end(); ++it) {
-            if ((*it)->GetId() == _currentStep->GetId()) {
+            if ((*it)->GetId() == from->GetId()) {
                 ++it;
                 if (_jumpToEndStepsAtEndOfCurrentStep) {
                     spdlog::debug("Jumping to end because step finished.");
@@ -788,6 +823,73 @@ PlayListStep* PlayList::NextStep(bool& didloop, bool peek) {
     return nullptr;
 }
 
+PlayListStep* PlayList::NextStep(bool& didloop, bool peek) {
+    PlayListStep* next = NextStepIgnoringBranches(didloop, peek);
+    return FollowBranches(next, didloop, peek);
+}
+
+PlayListStep* PlayList::FindBranchStep(const BranchTarget& target) {
+    PlayListStep* step = nullptr;
+    if (target.id.has_value()) {
+        step = GetStep((wxUint32)*target.id);
+    }
+    if (step == nullptr && !target.name.empty()) {
+        step = GetStep(target.name);
+    }
+    return step;
+}
+
+// Branch steps never play: each one is replaced by the step it picks. Following a branch can lead to another branch,
+// so a chain is cut short to stop branches that point at each other hanging the show. With peek set nothing is
+// changed (no random history, no playlist to play), so it is safe for showing the next step.
+PlayListStep* PlayList::FollowBranches(PlayListStep* step, bool& didloop, bool peek) {
+    static const int MAX_BRANCH_HOPS = 16;
+
+    int minuteOfDay = wxDateTime::Now().GetHour() * 60 + wxDateTime::Now().GetMinute();
+    for (int hops = 0; step != nullptr && step->GetBranch() != nullptr; ++hops) {
+        if (hops >= MAX_BRANCH_HOPS) {
+            if (!peek) {
+                spdlog::warn("Playlist {} stopped after following {} branch steps in a row.", GetNameNoTime(), hops);
+            }
+            return nullptr;
+        }
+
+        PlayListItemBranch* branch = step->GetBranch();
+        // a branch reached by wrapping round to the start of the playlist belongs to the loop about to start
+        bool result = branch->IsTrue(minuteOfDay, _loopNumber + (didloop ? 1 : 0));
+        PlayListStep* target = nullptr;
+        if (result && branch->PlaysPlayList()) {
+            if (!peek) {
+                spdlog::info("Branch step {} in playlist {} is true, playing playlist {} then carrying on.", step->GetNameNoTime(), GetNameNoTime(), branch->GetTruePlayList().name);
+                if (!_pendingBranchPlayList.has_value()) {
+                    _pendingBranchPlayList = branch->GetTruePlayList();
+                }
+            }
+        } else {
+            const BranchTarget& t = result ? branch->GetTrueStep() : branch->GetFalseStep();
+            if (t.IsSet()) {
+                target = FindBranchStep(t);
+                if (target == nullptr && !peek) {
+                    spdlog::warn("Branch step {} in playlist {} can't find step '{}', carrying on.", step->GetNameNoTime(), GetNameNoTime(), t.name);
+                }
+            }
+            if (!peek) {
+                spdlog::info("Branch step {} in playlist {} is {}{}.", step->GetNameNoTime(), GetNameNoTime(), result ? "true" : "false",
+                             target == nullptr ? std::string(", carrying on") : ", going to " + target->GetNameNoTime());
+            }
+        }
+
+        if (target == nullptr) {
+            // carry on with the step after the branch
+            bool looped = false;
+            target = StepAfter(step, looped, peek);
+            didloop = didloop || looped;
+        }
+        step = target;
+    }
+    return step;
+}
+
 PlayListStep* PlayList::GetPriorStep() {
     if (_stopAtEndOfCurrentStep)
         return nullptr;
@@ -796,13 +898,19 @@ PlayListStep* PlayList::GetPriorStep() {
 
     {
         ReentrancyCounter rec(_reentrancyCounter);
-        PlayListStep* last = _steps.back();
-        for (auto it = _steps.begin(); it != _steps.end(); ++it) {
-            if ((*it)->GetId() == _currentStep->GetId()) {
-                return last;
-            }
-            last = *it;
+        auto current = std::find(_steps.begin(), _steps.end(), _currentStep);
+        if (current == _steps.end()) {
+            return nullptr;
         }
+        // the step before, wrapping round to the last, passing over branch steps as they never play
+        auto it = current;
+        do {
+            if (it == _steps.begin()) {
+                it = _steps.end();
+            }
+            --it;
+        } while (it != current && (*it)->GetBranch() != nullptr);
+        return *it;
     }
 
     return nullptr;
@@ -1045,6 +1153,14 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
     _loopStep = false;
     _forceNextStep = "";
 
+    if (pls != nullptr && pls->GetBranch() != nullptr) {
+        bool didloop = false;
+        pls = FollowBranches(pls, didloop, false);
+        if (didloop) {
+            DoLoop();
+        }
+    }
+
     if (_currentStep != nullptr && _currentStep == pls) {
         _currentStep->Restart();
         RestartEveryStep();
@@ -1136,7 +1252,7 @@ bool PlayList::SupportsRandom() {
             } else if (_steps.back()->GetId() == it->GetId() && _lastOnlyOnce) {
                 --count;
             } else {
-                if (it->GetExcludeFromRandom()) {
+                if (it->GetExcludeFromRandom() || it->GetBranch() != nullptr) {
                     --count;
                 }
             }
@@ -1172,7 +1288,7 @@ PlayListStep* PlayList::GetRandomStep() {
         if (_lastOnlyOnce)
             --actualsteps;
         for (const auto& it : _steps) {
-            if (it->GetExcludeFromRandom()) {
+            if (it->GetExcludeFromRandom() || it->GetBranch() != nullptr) {
                 --actualsteps;
             }
         }
@@ -1194,7 +1310,7 @@ PlayListStep* PlayList::GetRandomStep() {
             int i = -1;
 
             do {
-                bool eligible = !(*it)->GetExcludeFromRandom() &&
+                bool eligible = !(*it)->GetExcludeFromRandom() && (*it)->GetBranch() == nullptr &&
                                 !(_firstOnlyOnce && (*it)->GetId() == _steps.front()->GetId()) &&
                                 !(_lastOnlyOnce && (*it)->GetId() == _steps.back()->GetId()) &&
                                 std::find(_played.begin(), _played.end(), (*it)->GetId()) == _played.end();
@@ -1614,4 +1730,48 @@ PlayListItem* PlayList::GetItem(wxUint32 id) {
     }
 
     return nullptr;
+}
+
+void PlayList::ResolveBranchTargets(const std::list<PlayList*>& playlists) {
+    auto resolveStep = [this](const BranchTarget& t) {
+        BranchTarget res = t;
+        if (PlayListStep* s = FindBranchStep(t); s != nullptr) {
+            res.id = s->GetId();
+            res.name = s->GetNameNoTime();
+        }
+        return res;
+    };
+    auto resolvePlayList = [&playlists](const BranchTarget& t) {
+        BranchTarget res = t;
+        PlayList* found = nullptr;
+        for (auto it : playlists) {
+            if (t.id.has_value() && it->GetId() == *t.id) {
+                found = it;
+                break;
+            }
+        }
+        if (found == nullptr && !t.name.empty()) {
+            for (auto it : playlists) {
+                if (wxString(it->GetNameNoTime()).Lower() == wxString(t.name).Lower()) {
+                    found = it;
+                    break;
+                }
+            }
+        }
+        if (found != nullptr) {
+            res.id = found->GetId();
+            res.name = found->GetNameNoTime();
+        }
+        return res;
+    };
+
+    ReentrancyCounter rec(_reentrancyCounter);
+    for (auto step : _steps) {
+        PlayListItemBranch* branch = step->GetBranch();
+        if (branch != nullptr) {
+            branch->UpdateTrueStep(resolveStep(branch->GetTrueStep()));
+            branch->UpdateFalseStep(resolveStep(branch->GetFalseStep()));
+            branch->UpdateTruePlayList(resolvePlayList(branch->GetTruePlayList()));
+        }
+    }
 }
