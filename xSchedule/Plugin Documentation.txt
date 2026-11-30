@@ -7,6 +7,10 @@ Only the xSchedule_Load API must exist otherwise the DLL will not be recognised 
 
 All Apis are StdCall or extern "C" calling convention ... see the DemoPlugin and xSMSDaemon for examples.
 
+On Windows a plugin with a window and its own copy of wxWidgets does not get xSchedule's dark mode. To match xSchedule,
+call MSWEnableDarkMode() in your app's OnInit (it follows the Windows setting) unless xSchedule's "Suppress Dark Mode"
+option is ticked: read the SuppressDarkMode boolean from wxConfig("xSchedule"). The Remote Falcon and SMS plugins do this.
+
 bool xSchedule_Load(char* showDir);
 
 	This is called when the DLL is first loaded but the plugin is not active at this point and should take no action.
@@ -70,6 +74,13 @@ xSchedule supports one function which you may call if you want to to take any co
 
 	Where command is any of the supported commands or queries documented in the API.
 	Data is anything that would have been passed in the body of a post request.
+
+	It also accepts one plugin-only command, "Stop plugin", with your menu label (the text you return from
+	xSchedule_GetMenuLabel) as the parameter. xSchedule then turns your plugin off once the current call has returned,
+	calling xSchedule_Stop and remembering the plugin as off, as unticking it in the Plugins menu does. Use it to let your
+	window's close button turn the plugin off: veto the close event, hide the window and send "Stop plugin". Asking first
+	is a good idea, since a plugin turned off by accident stays off; the Remote Falcon and SMS plugins ask, and minimize
+	the window if the answer is no.
 
 To setup a plugin web UI you will need to create a folder under xScheduleWeb/Plugins/<yourname>
 	Create a <yourname>.html document which will be the body of your plugin webpage.

@@ -1,1 +1,18 @@
 Add your plugins here!
+
+Each web plugin is a folder here holding a page with the same name as the folder: Plugins/My Plugin/My Plugin.html
+(the names must match exactly, including case, on Linux). Every folder appears in the web UI's Plugins menu, and
+choosing one loads the page into the web UI (index.html?plugin=My%20Plugin), so the page can use:
+
+- jQuery, Bootstrap 3, bootstrap-notify, bootstrap-colorpicker, bootstrap-slider and DataTables, which the web UI loads
+- socket (the web socket to xSchedule), playingStatus (the latest status) and uiSettings
+- runCommand(name, parameters, reference), notification(message, color, level), registerStatusFunction(fn)
+  (fn is called with each status update), getQueryVariable(name), updatePage(type, name, args),
+  storeKey(key, value) and retrieveKey(key, callback)
+- a #help modal of its own, which the web UI's help button opens
+
+Because the page is loaded into index.html, paths in it are relative to the web UI's root, not to the plugin folder:
+load a script as Plugins/My Plugin/js/myplugin.js.
+
+Anything after &args= in the address is available as getQueryVariable("args"). The Buttons and SMS plugins hide the
+web UI's top bar and footer ($('#nav'), $('#header') and $('#footer')) when it is "noheader".
