@@ -150,6 +150,9 @@ class xScheduleFrame : public xlFrame {
     wxBitmap _random;
     wxBitmap _notrandom;
     wxBitmap _volumeup;
+    wxBitmapBundle _transportPlay;
+    wxBitmapBundle _transportPause;
+    int _transportState = -1;
     wxBitmap _volumedown;
     wxBitmap _brightnessup;
     wxBitmap _brightnessdown;
@@ -169,6 +172,7 @@ public:
     PluginManager& GetPluginManager() {
         return _pluginManager;
     }
+    void RunCommand(const std::string& command);
     std::string GetWebPluginRequest(const std::string& request);
     wxString ProcessPluginRequest(const wxString& plugin, const wxString& command, const wxString& parameters, const wxString& data, const wxString& reference);
     void ManipulateBuffer(uint8_t* buffer, size_t bufferSize);
@@ -198,6 +202,10 @@ private:
     void OnResize(wxSizeEvent& event);
     void OnListView_RunningItemActivated(wxListEvent& event);
     void OnBitmapButton_OutputToLightsClick(wxCommandEvent& event);
+    void OnBitmapButton_PriorClick(wxCommandEvent& event);
+    void OnBitmapButton_PlayPauseClick(wxCommandEvent& event);
+    void OnBitmapButton_StopClick(wxCommandEvent& event);
+    void OnBitmapButton_NextClick(wxCommandEvent& event);
     void OnBitmapButton_RandomClick(wxCommandEvent& event);
     void OnBitmapButton_PlayingClick(wxCommandEvent& event);
     void OnBitmapButton_PLLoopClick(wxCommandEvent& event);
@@ -287,6 +295,10 @@ private:
     void CorrectTimer(int rate);
 
     //(*Identifiers(xScheduleFrame)
+    static const wxWindowID ID_BITMAPBUTTON12;
+    static const wxWindowID ID_BITMAPBUTTON13;
+    static const wxWindowID ID_BITMAPBUTTON14;
+    static const wxWindowID ID_BITMAPBUTTON15;
     static const wxWindowID ID_BITMAPBUTTON1;
     static const wxWindowID ID_BITMAPBUTTON3;
     static const wxWindowID ID_BITMAPBUTTON6;
@@ -405,6 +417,10 @@ private:
     wxBitmapButton* BitmapButton_BrightnessUp;
     wxBitmapButton* BitmapButton_IsScheduled;
     wxBitmapButton* BitmapButton_OutputToLights;
+    wxBitmapButton* BitmapButton_Prior;
+    wxBitmapButton* BitmapButton_PlayPause;
+    wxBitmapButton* BitmapButton_Stop;
+    wxBitmapButton* BitmapButton_Next;
     wxBitmapButton* BitmapButton_PLLoop;
     wxBitmapButton* BitmapButton_Playing;
     wxBitmapButton* BitmapButton_Random;

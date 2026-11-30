@@ -31,6 +31,9 @@
 #include <wx/numdlg.h>
 
 #include "xScheduleMain.h"
+
+#include <wx/dcmemory.h>
+#include <wx/graphics.h>
 #include "xScheduleConfig.h"
 #include "WindowGeometry.h"
 #include "xScheduleApp.h"
@@ -106,6 +109,21 @@
 #include "../xlights/include/xs_notrandom.xpm"
 #include "../xlights/include/xs_volume_down.xpm"
 #include "../xlights/include/xs_volume_up.xpm"
+#include "../xlights/include/toolbar/backward-32.xpm"
+#include "../xlights/include/toolbar/backward-48.xpm"
+#include "../xlights/include/toolbar/backward-64.xpm"
+#include "../xlights/include/toolbar/play-32.xpm"
+#include "../xlights/include/toolbar/play-48.xpm"
+#include "../xlights/include/toolbar/play-64.xpm"
+#include "../xlights/include/toolbar/pause-32.xpm"
+#include "../xlights/include/toolbar/pause-48.xpm"
+#include "../xlights/include/toolbar/pause-64.xpm"
+#include "../xlights/include/toolbar/stop-32.xpm"
+#include "../xlights/include/toolbar/stop-48.xpm"
+#include "../xlights/include/toolbar/stop-64.xpm"
+#include "../xlights/include/toolbar/forward-32.xpm"
+#include "../xlights/include/toolbar/forward-48.xpm"
+#include "../xlights/include/toolbar/forward-64.xpm"
 #include "../xlights/include/xs_brightness_down.xpm"
 #include "../xlights/include/xs_brightness_up.xpm"
 #include "../xlights/include/xs_falcon.xpm"
@@ -162,6 +180,10 @@ wxString wxbuildinfo(wxbuildinfoformat format)
 }
 
 //(*IdInit(xScheduleFrame)
+const wxWindowID xScheduleFrame::ID_BITMAPBUTTON12 = wxNewId();
+const wxWindowID xScheduleFrame::ID_BITMAPBUTTON13 = wxNewId();
+const wxWindowID xScheduleFrame::ID_BITMAPBUTTON14 = wxNewId();
+const wxWindowID xScheduleFrame::ID_BITMAPBUTTON15 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BITMAPBUTTON1 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BITMAPBUTTON3 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BITMAPBUTTON6 = wxNewId();
@@ -444,7 +466,19 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     FlexGridSizer1->AddGrowableCol(0);
     FlexGridSizer1->AddGrowableRow(1);
     Panel2 = new wxPanel(this, ID_PANEL2, wxDefaultPosition, wxDefaultSize, wxBORDER_RAISED|wxTAB_TRAVERSAL, _T("ID_PANEL2"));
-    FlexGridSizer5 = new wxFlexGridSizer(0, 13, 0, 0);
+    FlexGridSizer5 = new wxFlexGridSizer(0, 17, 0, 0);
+    BitmapButton_Prior = new wxBitmapButton(Panel2, ID_BITMAPBUTTON12, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON12"));
+    BitmapButton_Prior->SetToolTip(_("Prior step"));
+    FlexGridSizer5->Add(BitmapButton_Prior, 1, wxLEFT|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 10);
+    BitmapButton_PlayPause = new wxBitmapButton(Panel2, ID_BITMAPBUTTON13, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON13"));
+    BitmapButton_PlayPause->SetToolTip(_("Play selected playlist"));
+    FlexGridSizer5->Add(BitmapButton_PlayPause, 1, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 10);
+    BitmapButton_Stop = new wxBitmapButton(Panel2, ID_BITMAPBUTTON14, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON14"));
+    BitmapButton_Stop->SetToolTip(_("Stop"));
+    FlexGridSizer5->Add(BitmapButton_Stop, 1, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 10);
+    BitmapButton_Next = new wxBitmapButton(Panel2, ID_BITMAPBUTTON15, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON15"));
+    BitmapButton_Next->SetToolTip(_("Next step"));
+    FlexGridSizer5->Add(BitmapButton_Next, 1, wxRIGHT|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 10);
     BitmapButton_OutputToLights = new wxBitmapButton(Panel2, ID_BITMAPBUTTON1, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON1"));
     FlexGridSizer5->Add(BitmapButton_OutputToLights, 1, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     BitmapButton_Playing = new wxBitmapButton(Panel2, ID_BITMAPBUTTON3, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON3"));
@@ -705,6 +739,10 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     FileDialog1 = new wxFileDialog(this, _("Select file"), wxEmptyString, _("xlights_schedule.xml"), _("xlights_schedule.xml"), wxFD_DEFAULT_STYLE|wxFD_OPEN|wxFD_FILE_MUST_EXIST, wxDefaultPosition, wxDefaultSize, _T("wxFileDialog"));
     Layout();
 
+    Connect(ID_BITMAPBUTTON12, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_PriorClick);
+    Connect(ID_BITMAPBUTTON13, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_PlayPauseClick);
+    Connect(ID_BITMAPBUTTON14, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_StopClick);
+    Connect(ID_BITMAPBUTTON15, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_NextClick);
     Connect(ID_BITMAPBUTTON1, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_OutputToLightsClick);
     Connect(ID_BITMAPBUTTON3, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_PlayingClick);
     Connect(ID_BITMAPBUTTON6, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_IsScheduledClick);
@@ -906,6 +944,20 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     _random = wxBitmap(xs_random);
     _notrandom = wxBitmap(xs_notrandom);
     _volumeup = wxBitmap(xs_volume_up);
+    // the playback buttons use the xLights toolbar icons, with larger versions for high DPI displays
+    auto bundle = [](const char* const* b32, const char* const* b48, const char* const* b64) {
+        wxVector<wxBitmap> bitmaps;
+        bitmaps.push_back(wxBitmap(b32));
+        bitmaps.push_back(wxBitmap(b48));
+        bitmaps.push_back(wxBitmap(b64));
+        return wxBitmapBundle::FromBitmaps(bitmaps);
+    };
+    _transportPlay = bundle(play_32_xpm, play_48_xpm, play_64_xpm);
+    _transportPause = bundle(pause_32_xpm, pause_48_xpm, pause_64_xpm);
+    BitmapButton_Prior->SetBitmap(bundle(backward_32_xpm, backward_48_xpm, backward_64_xpm));
+    BitmapButton_PlayPause->SetBitmap(_transportPlay);
+    BitmapButton_Stop->SetBitmap(bundle(stop_32_xpm, stop_48_xpm, stop_64_xpm));
+    BitmapButton_Next->SetBitmap(bundle(forward_32_xpm, forward_48_xpm, forward_64_xpm));
     _volumedown = wxBitmap(xs_volume_down);
     _brightnessup = wxBitmap(xs_brightness_up);
     _brightnessdown = wxBitmap(xs_brightness_down);
@@ -2205,10 +2257,26 @@ void xScheduleFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
 void xScheduleFrame::CreateButton(const std::string& label, const wxColor& c)
 {
     wxButton* b = new wxButton(Panel1, ID_BUTTON_USER, label);
-    //if (c != *wxBLACK)
-    //{
-    //    b->SetBackgroundColour(c);
-    //}
+    // The colour chosen in Options shows as a swatch beside the label: a native button can't be recoloured
+    // on every platform. Black is the default, meaning no colour.
+    if (c.IsOk() && c != *wxBLACK) {
+        const wxSize size = b->FromDIP(wxSize(6, 16));
+        wxBitmap swatch(size, 32);
+        swatch.UseAlpha();
+        {
+            wxMemoryDC dc(swatch);
+            dc.SetBackground(*wxTRANSPARENT_BRUSH);
+            dc.Clear();
+            std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+            if (gc != nullptr) {
+                gc->SetPen(*wxTRANSPARENT_PEN);
+                gc->SetBrush(wxBrush(c));
+                gc->DrawRoundedRectangle(0, 0, size.x, size.y, size.x / 2.0);
+            }
+        }
+        b->SetBitmap(swatch);
+        b->SetBitmapMargins(b->FromDIP(4), 0);
+    }
     FlexGridSizer4->Add(b, 1, wxALL | wxALIGN_CENTER_HORIZONTAL | wxALIGN_CENTER_VERTICAL, 5);
     Connect(ID_BUTTON_USER, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnButton_UserClick);
 }
@@ -2582,6 +2650,46 @@ void xScheduleFrame::OnButton_UserClick(wxCommandEvent& event)
 
     UpdateSchedule();
     UpdateUI();
+}
+
+void xScheduleFrame::RunCommand(const std::string& command)
+{
+    PlayList* playlist = nullptr;
+    PlayListStep* step = nullptr;
+    Schedule* schedule = nullptr;
+    GetActionSelection(playlist, step, schedule);
+
+    size_t rate = _timer.GetInterval();
+    wxString msg = "";
+    if (!__schedule->Action(command, "", "", playlist, step, schedule, rate, msg) && msg != "") {
+        SetTempMessage(msg.ToStdString());
+    }
+
+    CorrectTimer(rate);
+
+    UpdateSchedule();
+    UpdateUI();
+}
+
+void xScheduleFrame::OnBitmapButton_PriorClick(wxCommandEvent& event)
+{
+    RunCommand("Prior step in current playlist");
+}
+
+void xScheduleFrame::OnBitmapButton_PlayPauseClick(wxCommandEvent& event)
+{
+    PlayList* p = __schedule->GetRunningPlayList();
+    RunCommand(p != nullptr && p->IsRunning() ? "Pause" : "Play selected playlist");
+}
+
+void xScheduleFrame::OnBitmapButton_StopClick(wxCommandEvent& event)
+{
+    RunCommand("Stop");
+}
+
+void xScheduleFrame::OnBitmapButton_NextClick(wxCommandEvent& event)
+{
+    RunCommand("Next step in current playlist");
 }
 
 void xScheduleFrame::SetTempMessage(const std::string& msg)
@@ -2990,6 +3098,17 @@ void xScheduleFrame::UpdateStatus(bool force)
         if (saved != 0)
             BitmapButton_Unsaved->SetBitmap(_inactive);
         saved = 0;
+    }
+
+    // playback buttons: play/pause shows what a click does; prior, stop and next need a running playlist
+    const int transport = (p == nullptr || !p->IsRunning()) ? 0 : (p->IsPaused() ? 2 : 1);
+    if (transport != _transportState) {
+        BitmapButton_PlayPause->SetBitmap(transport == 1 ? _transportPause : _transportPlay);
+        BitmapButton_PlayPause->SetToolTip(transport == 0 ? "Play selected playlist" : (transport == 1 ? "Pause" : "Resume"));
+        BitmapButton_Prior->Enable(transport != 0);
+        BitmapButton_Stop->Enable(transport != 0);
+        BitmapButton_Next->Enable(transport != 0);
+        _transportState = transport;
     }
 
     if (p == nullptr || !p->IsRunning()) {
