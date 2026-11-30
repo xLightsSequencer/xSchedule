@@ -95,6 +95,9 @@ class OptionsDialog: public wxDialog
 		wxStaticText* StaticText7;
 		wxStaticText* StaticText8;
 		wxStaticText* StaticText9;
+		wxStaticText* StaticText_SectionAudio;
+		wxStaticText* StaticText_SectionGeneral;
+		wxStaticText* StaticText_SectionWeb;
 		wxTextCtrl* TextCtrl_DefaultPage;
 		wxTextCtrl* TextCtrl_Password;
 		wxTextCtrl* TextCtrl_wwwRoot;
@@ -103,6 +106,7 @@ class OptionsDialog: public wxDialog
 	protected:
 
 		//(*Identifiers(OptionsDialog)
+		static const long ID_STATICTEXT_SECTIONGENERAL;
 		static const long ID_CHECKBOX4;
 		static const long ID_CHECKBOX3;
 		static const long ID_CHECKBOX5;
@@ -126,6 +130,7 @@ class OptionsDialog: public wxDialog
 		static const long ID_BUTTON7;
 		static const long ID_BUTTON10;
 		static const long ID_BUTTON9;
+		static const long ID_STATICTEXT_SECTIONWEB;
 		static const long ID_STATICTEXT3;
 		static const long ID_SPINCTRL1;
 		static const long ID_STATICTEXT4;
@@ -138,6 +143,7 @@ class OptionsDialog: public wxDialog
 		static const long ID_TEXTCTRL2;
 		static const long ID_STATICTEXT6;
 		static const long ID_SPINCTRL2;
+		static const long ID_STATICTEXT_SECTIONAUDIO;
 		static const long ID_STATICTEXT7;
 		static const long ID_CHOICE1;
 		static const long ID_STATICTEXT12;
