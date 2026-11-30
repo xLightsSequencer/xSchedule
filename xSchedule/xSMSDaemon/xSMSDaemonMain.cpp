@@ -265,6 +265,7 @@ bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& par
         return res;
     };
     const std::wstring ref = jsonEscape(reference);
+    const std::wstring cmd = jsonEscape(wxString::FromUTF8(command).ToStdWstring());
 
     auto c = wxString(command).Lower();
     // http://127.0.0.1/xScheduleCommand?Command=getsmsqueue&Parameters=
@@ -319,20 +320,20 @@ bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& par
         else
         {
             response = _("{\"result\":\"failed\",\"reference\":\"")+ref+_("\",\"command\":\"") +
-                command + _("\",\"message\":\"SMS no service.\"}");
+                cmd + _("\",\"message\":\"SMS no service.\"}");
             return false;
         }
     }
     // http://127.0.0.1/xScheduleCommand?Command=moderatesms&Parameters=
     else if (c == "moderatesms")
     {
-        if (_options.GetManualModeration())
+        if (_options.GetManualModeration() && _smsService != nullptr)
         {
             if (data.size() < 3)
             {
                 // not valid
                 response = _("{\"result\":\"failed\",\"reference\":\"") + ref + _("\",\"command\":\"") +
-                    command + _("\",\"message\":\"Moderation received invalid request.\"}");
+                    cmd + _("\",\"message\":\"Moderation received invalid request.\"}");
                 return false;
             }
             else
@@ -351,13 +352,13 @@ bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& par
 
                     RefreshList();
                     response = _("{\"result\":\"ok\",\"reference\":\"") + ref + _("\",\"command\":\"") +
-                        command + _("\"}");
+                        cmd + _("\"}");
                     return true;
                 }
                 else
                 {
                     response = _("{\"result\":\"failed\",\"reference\":\"") + ref + _("\",\"command\":\"") +
-                        command + _("\",\"message\":\"Moderation did not change the moderation state.\"}");
+                        cmd + _("\",\"message\":\"Moderation did not change the moderation state.\"}");
                     return false;
                 }
             }
@@ -365,13 +366,13 @@ bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& par
         else
         {
             response = _("{\"result\":\"failed\",\"reference\":\"") + ref + _("\",\"command\":\"") +
-                command + _("\",\"message\":\"Moderation received but moderation is not enabled.\"}");
+                cmd + _("\",\"message\":\"Moderation received but moderation is not enabled.\"}");
             return false;
         }
     }
 
     response = _("{\"result\":\"failed\",\"reference\":\"") + ref + _("\",\"command\":\"") +
-        command + _("\",\"message\":\"SMS no service.\"}");
+        cmd + _("\",\"message\":\"SMS no service.\"}");
 
     return false;
 }
@@ -617,6 +618,12 @@ void xSMSDaemonFrame::LoadOptions()
         else if (_options.GetSMSService() == "Test")
         {
             _smsService = std::make_unique<TestService>(&_options);
+        }
+
+        // starts the retrieve thread, which can't be done while the service is being constructed
+        if (_smsService != nullptr)
+        {
+            _smsService->Start();
         }
     }
 
@@ -902,8 +909,10 @@ void xSMSDaemonFrame::OnGrid1CellSelect(wxGridEvent& event)
 
 void xSMSDaemonFrame::UpdateModeration()
 {
+    if (_smsService == nullptr) return;
+
     bool changed = false;
-    for (int i = 0; i < (int)Grid1->GetNumberRows(); ++i)
+    for (int i = 0; i < (int)Grid1->GetNumberRows() && i < (int)_rowIds.size(); ++i)
     {
         int id = _rowIds[i];
         bool c = _smsService->Moderate(id, Grid1->GetCellValue(i, 3) == "1");

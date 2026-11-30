@@ -16,6 +16,23 @@
 #include <wx/tokenzr.h>
 #include <wx/filename.h>
 
+// percent-encodes text (as UTF-8) for use as a URL query value
+inline std::string SMSUrlEncode(const std::string& value)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    std::string res;
+    for (unsigned char c : value) {
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~') {
+            res += (char)c;
+        } else {
+            res += '%';
+            res += hex[c >> 4];
+            res += hex[c & 0x0F];
+        }
+    }
+    return res;
+}
+
 class SMSMessage
 {
     static std::set<std::string> _phoneBlacklist;
@@ -60,8 +77,9 @@ class SMSMessage
     {
         if (reject)
         {
-            wxURI url("https://www.purgomalum.com/service/containsprofanity?text=" + _rawMessage);
-            auto msg = CurlManager::HTTPSGet(url.BuildURI().ToStdString());
+            // the text must be encoded: unencoded, a message starting with '#' or holding '&' would send PurgoMalum
+            // only part of it (or nothing), get "false" back and be accepted unchecked
+            auto msg = CurlManager::HTTPSGet("https://www.purgomalum.com/service/containsprofanity?text=" + SMSUrlEncode(_rawMessage));
             if (msg == "false")
             {
                 _message = _rawMessage;
@@ -73,8 +91,7 @@ class SMSMessage
         }
         else
         {
-            wxURI url("https://www.purgomalum.com/service/xml?text=" + _rawMessage);
-            auto msg = CurlManager::HTTPSGet(url.BuildURI().ToStdString());
+            auto msg = CurlManager::HTTPSGet("https://www.purgomalum.com/service/xml?text=" + SMSUrlEncode(_rawMessage));
 
             wxRegEx regex("result>([^<]*)<\\/result");
             regex.Matches(msg);

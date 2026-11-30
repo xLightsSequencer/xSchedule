@@ -5,7 +5,6 @@
 #include <vector>
 #include <atomic>
 #include <mutex>
-#include <codecvt>
 
 #include <wx/uri.h>
 
@@ -32,7 +31,11 @@ public:
 
 class SMSService
 {
+    // _threadLock guards _messages and _lastRetrieved, which the UI and web handlers read; it is never held across
+    // a network call. _addLock serialises AddMessage (which filters, censors and replies over the network) and
+    // guards _rejectedMessages and _msgsReceivedFromPhone, which only AddMessage uses. Order: _addLock first.
     std::recursive_mutex _threadLock;
+    std::recursive_mutex _addLock;
     RetrieveThread* _thread = nullptr;
     std::vector<SMSMessage> _messages;
     std::vector<SMSMessage> _rejectedMessages;
@@ -67,13 +70,41 @@ class SMSService
 
     public:
 
+        // The retrieve thread calls virtual functions, so it is started by Start() once the derived service is
+        // fully built, and each derived service stops it in its own destructor.
         SMSService(SMSDaemonOptions* options) : _options(options)
         {
-            StartThread(_options->GetRetrieveInterval() * 1000);
         }
         virtual ~SMSService()
         {
             StopThread();
+        }
+        void Start()
+        {
+            StartThread(_options->GetRetrieveInterval() * 1000);
+        }
+
+        // nlohmann decodes \uXXXX escapes to UTF-8, which the message handling here can't take, so the escapes are
+        // kept as text ("!!u!!XXXX") and turned into wide characters later. Only a real escape is protected: in
+        // "\\u" the backslash is itself escaped, and rewriting it would make the JSON invalid.
+        static void ProtectUnicodeEscapes(std::string& json)
+        {
+            std::string res;
+            res.reserve(json.size());
+            for (size_t i = 0; i < json.size(); ++i) {
+                if (json[i] == '\\' && i + 1 < json.size()) {
+                    if (json[i + 1] == 'u') {
+                        res += "!!u!!";
+                    } else {
+                        res += json[i];
+                        res += json[i + 1];
+                    }
+                    ++i;
+                } else {
+                    res += json[i];
+                }
+            }
+            json = res;
         }
         std::string GetLastRetrieved()
         {
@@ -190,30 +221,32 @@ class SMSService
         }
         bool Moderate(int id, bool moderate)
         {
-            for (auto& it : _messages)
+            SMSMessage accepted;
+            bool reply = false;
             {
-                if (it == id)
-                {
-                    if (it.IsModeratedOk() != moderate)
-                    {
-                        it.SetModeratedOk(moderate);
-                        if (it.IsFirstModeratedOk())
-                        {
-                            spdlog::info("Moderated Accepted Msg: {}",it.GetLog().ToStdString());
-                            if (it._from != GetPhone())
-                            {
-                                SendSuccessMessage(it, _options->GetSuccessMessage());
-                            }
-                        }
-                        return true;
-                    }
+                std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                auto it = std::find_if(_messages.begin(), _messages.end(), [id](const SMSMessage& m) { return m == id; });
+                if (it == _messages.end() || it->IsModeratedOk() == moderate) {
                     return false;
                 }
+                it->SetModeratedOk(moderate);
+                if (it->IsFirstModeratedOk()) {
+                    spdlog::info("Moderated Accepted Msg: {}", it->GetLog().ToStdString());
+                    if (it->_from != GetPhone()) {
+                        accepted = *it;
+                        reply = true;
+                    }
+                }
             }
-            return false;
+            // the reply goes out without the lock held
+            if (reply) {
+                SendSuccessMessage(accepted, _options->GetSuccessMessage());
+            }
+            return true;
         }
         bool IsDisplayed(int id)
         {
+            std::lock_guard<std::recursive_mutex> lock(_threadLock);
             for (auto& it : _messages)
             {
                 if (it == id)
@@ -233,7 +266,7 @@ class SMSService
         }
         bool AddMessage(SMSMessage& msg)
         {
-            std::lock_guard<std::recursive_mutex> lock(_threadLock);
+            std::lock_guard<std::recursive_mutex> addLock(_addLock);
             bool added = false;
 
             Replace(msg._rawMessage, ",", ""); // remove commas from messages as these cause issues
@@ -253,12 +286,15 @@ class SMSService
             {
                 // Only add if not already there
                 bool found = false;
-                for (const auto& it : _messages)
                 {
-                    if (it == msg)
+                    std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                    for (const auto& it : _messages)
                     {
-                        found = true;
-                        break;
+                        if (it == msg)
+                        {
+                            found = true;
+                            break;
+                        }
                     }
                 }
                 for (const auto& it : _rejectedMessages)
@@ -312,15 +348,6 @@ class SMSService
                                                     auto s = msg._message;
                                                     Replace(s, "!!u!!", "\\u");
                                                     Replace(s, "!!U!!", "\\u");
-                                                    std::wstring wide;
-                                                    // This code at least on windows is not deprecated but I am not including at this time as I have not had a chance to test it
-                                                    //#ifdef __WXMSW__
-                                                    //wide.resize(s.size());
-                                                    //::MultiByteToWideChar(CP_UTF8, 0, s.c_str(), s.size(), &wide[0], wide.size());
-                                                    //#else
-                                                    std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> converter;
-                                                    wide = converter.from_bytes(s);
-                                                    //#endif
                                                     std::wstring w;
                                                     std::string utf;
                                                     int state = 0;
@@ -343,7 +370,7 @@ class SMSService
                                                             utf += c;
                                                             if (utf.size() == 4)
                                                             {
-                                                                int u;
+                                                                unsigned int u = 0;
                                                                 sscanf(utf.c_str(), "%x", &u);
                                                                 w += wchar_t(u);
                                                                 state = 0;
@@ -377,7 +404,10 @@ class SMSService
                                                 }
 
                                                 if (!magic) {
-                                                    _messages.push_back(msg);
+                                                    {
+                                                        std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                                                        _messages.push_back(msg);
+                                                    }
                                                     added = true;
                                                     spdlog::info("Accepted Msg: {}", msg.GetLog().ToStdString());
 
@@ -514,7 +544,14 @@ inline void* RetrieveThread::Entry()
 
         if (!_stop)
         {
-            _service->RetrieveMessages();
+            // an exception escaping a thread ends the process, and this runs on whatever the SMS service sends
+            try {
+                _service->RetrieveMessages();
+            } catch (const std::exception& e) {
+                spdlog::error("Retrieving SMS messages failed: {}", e.what());
+            } catch (...) {
+                spdlog::error("Retrieving SMS messages failed.");
+            }
         }
     }
 
@@ -527,6 +564,7 @@ class TestService : public SMSService
 public:
 
     TestService(SMSDaemonOptions* options) : SMSService(options) {}
+    virtual ~TestService() { StopThread(); }
     virtual bool SendSMS(const std::string& number, const std::string& message) override { return true; }
     virtual std::string GetServiceName() const override { return "Test"; }
     virtual bool RetrieveMessages() override { return true; }

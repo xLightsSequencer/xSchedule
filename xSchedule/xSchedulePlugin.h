@@ -32,6 +32,8 @@ extern "C" {
     void WXIMPORT xSchedule_GetMenuLabel(char* buffer, size_t bufferSize);
     typedef void (*p_xSchedule_GetMenuLabel)(char* buffer, size_t bufferSize);
 
+    // responseSize is the number of wchar_t elements in response (not bytes; wchar_t is 4 bytes on Linux). Write at
+    // most responseSize - 1 characters and always terminate the string.
     bool WXIMPORT xSchedule_HandleWeb(const char* action, const wchar_t* parms, const wchar_t* data, const wchar_t* reference, wchar_t* response, size_t responseSize);
     typedef bool (*p_xSchedule_HandleWeb)(const char* action, const wchar_t* parms, const wchar_t* data, const wchar_t* reference, wchar_t* response, size_t responseSize);
 

@@ -120,26 +120,27 @@ void RemoteFalconFrame::SendPlaylists()
     if (!_running) return;
 
     if (!_sendPlaylistFuture.valid() || _sendPlaylistFuture.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        _sendPlaylistFuture = std::async(std::launch::async, [this]() { DoSendPlaylists(); });
+        // ask xSchedule for the steps here on the main thread: the caller may wait for the upload (on start), and a
+        // worker thread's request to xSchedule is run on the main thread, so it would wait for the caller
+        std::string playlist = _playlist;
+        std::string plsteps = xSchedule::GetPlayListSteps(playlist);
+        if (plsteps.find("' not found.") != std::string::npos) { // playlist not found, must have been removed
+            return;
+        }
+        _sendPlaylistFuture = std::async(std::launch::async, [this, playlist, plsteps]() { DoSendPlaylists(playlist, plsteps); });
     }
 }
 
-void RemoteFalconFrame::DoSendPlaylists() {
+void RemoteFalconFrame::DoSendPlaylists(const std::string& playlist, const std::string& plsteps) {
     if (_remoteFalcon == nullptr)
         return;
-
-    auto plsteps = xSchedule::GetPlayListSteps(_playlist);
-
-    if (plsteps.find("' not found.") != std::string::npos) { // playlist not found, must have been removed
-        return;
-    }
 
     if (plsteps == _oldSteps) {
         // no need to send
     } else {
         AddMessage(MESSAGE_LEVEL::ML_INFO, "Uploading playlist to Remote Falcon.");
         int responseCode = 0;
-        auto const res = _remoteFalcon->SyncPlayLists(_playlist, plsteps, &responseCode);
+        auto const res = _remoteFalcon->SyncPlayLists(playlist, plsteps, &responseCode);
         AddMessage(MESSAGE_LEVEL::ML_INFO, "    " + res);
 
         if (IsHttpErrorCode(responseCode)) {

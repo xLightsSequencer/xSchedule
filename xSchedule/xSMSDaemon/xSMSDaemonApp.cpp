@@ -31,6 +31,8 @@
 #include "spdlog/spdlog.h"
 #include "spdlog/common.h"
 #include "spdlog/sinks/rotating_file_sink.h"
+#include <algorithm>
+#include <cwchar>
 #include <wx/file.h>
 #include <wx/msgdlg.h>
 
@@ -195,11 +197,15 @@ static void InitialiseLogging(bool fromMain)
     }
 
     bool xSMSDaemon_xSchedule_HandleWeb(const char* command, const wchar_t* parameters, const wchar_t* data, const wchar_t* reference, wchar_t* response, size_t responseSize) {
+        // responseSize counts wchar_t elements, not bytes (wchar_t is 4 bytes on Linux)
+        if (response == nullptr || responseSize == 0) return false;
+        response[0] = 0;
+        if (__frame == nullptr) return false;
         std::wstring resp;
-        memset(response, 0x00, responseSize);
         bool res = __frame->Action(std::string(command), std::wstring(parameters), std::wstring(data), std::wstring(reference), resp);
-        wchar_t* pr = (wchar_t*)resp.c_str();
-        wcsncpy(response, pr, (responseSize / 2) - 1); // divide by 2 as 2 byte characters
+        const size_t n = std::min(resp.size(), responseSize - 1);
+        wmemcpy(response, resp.c_str(), n);
+        response[n] = 0;
         return res;
     }
 

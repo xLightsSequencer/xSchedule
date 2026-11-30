@@ -3,6 +3,8 @@ The xSchedule plugin architecture has been designed to support plugins written i
 
 To build a plugin it must export the following functions which xSchedule will call:
 
+xSchedule looks for plugins (.dll on Windows, .so on Linux) in the folder xSchedule is installed in and directly in the show folder. Subfolders are not searched. If both hold a plugin with the same name, the installed one is used.
+
 Only the xSchedule_Load API must exist otherwise the DLL will not be recognised as a plugin. If others are not found it will just be ignored. In practice xSchedule_Start and xSchedule_Stop are also critical.
 
 All Apis are StdCall or extern "C" calling convention ... see the DemoPlugin and xSMSDaemon for examples.
@@ -28,6 +30,8 @@ void xSchedule_GetMenuLabel(char* buffer, size_t bufferSize);
 bool xSchedule_HandleWeb(const char* command, const wchar_t* parameters, const wchar_t* data, const wchar_t* reference, wchar_t* response, size_t responseSize);
 
 	This is the function that will be called when a web request is received. You should return true if you handle the request and place the response in the response buffer.
+
+	responseSize is the number of wchar_t characters the response buffer holds, not its size in bytes (wchar_t is 2 bytes on Windows and 4 on Linux). Write at most responseSize - 1 characters and always terminate the string.
 	
 	Note if you want your web to work as a plugin in the xSchedule web ui ensure you return the reference and use the same fortmat as the sms example.
 	

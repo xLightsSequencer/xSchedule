@@ -20,6 +20,7 @@ class Twilio : public SMSService
     public:
 
         Twilio(SMSDaemonOptions* options) : SMSService(options) {}
+        virtual ~Twilio() { StopThread(); }
 
         virtual bool SendSMS(const std::string& number, const std::string& message) override
 		{
@@ -69,8 +70,8 @@ class Twilio : public SMSService
             // now read the JSON text and store it in the 'root' structure
             // check for errors before retreiving values...
 
-            // strip out unicode characters as they cause a crash
-            Replace(res, "\\u", "!!u!!");
+            // keep \uXXXX escapes as text (see ProtectUnicodeEscapes)
+            ProtectUnicodeEscapes(res);
 
             try {
                 // construct the JSON root object

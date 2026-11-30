@@ -20,6 +20,7 @@ class Bandwidth : public SMSService
     public:
 
         Bandwidth(SMSDaemonOptions* options) : SMSService(options) {}
+        virtual ~Bandwidth() { StopThread(); }
 
         virtual bool SendSMS(const std::string& number, const std::string& message) override
 		{
@@ -65,8 +66,8 @@ class Bandwidth : public SMSService
             std::string res = CurlManager::HTTPSGet(url, sid, token);
             spdlog::debug("{}", res);
 
-            // strip out unicode characters as they cause a crash
-            Replace(res, "\\u", "!!u!!");
+            // keep \uXXXX escapes as text (see ProtectUnicodeEscapes)
+            ProtectUnicodeEscapes(res);
 
             try
             {
@@ -103,6 +104,11 @@ class Bandwidth : public SMSService
             catch (const nlohmann::json::parse_error& e)
             {
                 spdlog::error("The JSON document is not well-formed: {}. Error: {}", res, e.what());
+                return false;
+            }
+            catch (const std::exception& e)
+            {
+                spdlog::error("Parse error: {}", e.what());
                 return false;
             }
             return added;

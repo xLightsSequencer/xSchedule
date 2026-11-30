@@ -21,6 +21,33 @@
 #include <log.h>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <memory>
+#include <mutex>
+
+namespace {
+// A plugin call made on one of the plugin's own threads, handed to the main thread. Shared by both sides so that a
+// caller that gives up waiting never leaves the main thread writing into memory the caller has released.
+struct MarshalledPluginAction {
+    std::mutex lock;
+    std::condition_variable cv;
+    bool done = false;
+    bool abandoned = false;
+    bool result = false;
+    std::string response;
+};
+
+// set while xSchedule is stopping or unloading plugins: the main thread may then be waiting for a plugin's threads,
+// so those threads must not wait for the main thread
+std::atomic<int> __pluginsStopping{ 0 };
+
+struct PluginsStoppingGuard {
+    PluginsStoppingGuard() { ++__pluginsStopping; }
+    ~PluginsStoppingGuard() { --__pluginsStopping; }
+};
+}
 
 uint32_t __nextId = 1;
 
@@ -84,8 +111,13 @@ void PluginManager::ScanFolder(const std::string& folder)
 #else
     std::string filespec = "*.so";
 #endif
+    // Only the folder itself, not its subfolders: loading a library runs its initialisation code before we can tell
+    // whether it is a plugin, so libraries that merely sit somewhere in a (possibly shared or downloaded) show
+    // folder tree must not be loaded.
     wxArrayString files;
-    wxDir::GetAllFiles(folder, &files, filespec);
+    if (wxDir::Exists(folder)) {
+        wxDir::GetAllFiles(folder, &files, filespec, wxDIR_FILES);
+    }
 
     // Libraries shipped beside xSchedule are not plugins (loading avfilter causes problems). Windows file names are
     // case insensitive, and FFmpeg's include the library version (avcodec-62 ...), so those are matched by prefix
@@ -117,12 +149,16 @@ void PluginManager::ScanFolder(const std::string& folder)
 
             // if found add to list
             if (fn != nullptr) {
-                PluginState* pis = new PluginState(dl, f);
+                const std::string pluginName = filen.GetName().ToStdString();
+                if (_plugins.find(pluginName) != _plugins.end()) {
+                    // the copy installed with xSchedule (scanned first) wins over one with the same name in the show folder
+                    spdlog::warn("       Plugin {} already loaded from {}, ignoring {}.", pluginName, _plugins[pluginName]->_filename, f.ToStdString());
+                    delete dl;
+                    continue;
+                }
+                _plugins[pluginName] = new PluginState(dl, f.ToStdString());
 
-                wxFileName fn(f);
-                _plugins[fn.GetName()] = pis;
-
-                spdlog::debug("       Plugin found {} : {}", fn.GetName().ToStdString(), f.ToStdString());
+                spdlog::debug("       Plugin found {} : {}", pluginName, f.ToStdString());
             } else {
                 spdlog::debug("       xSchedule_Load entry point not found.");
                 delete dl;
@@ -154,6 +190,7 @@ void PluginManager::DoUnload(const std::string& plugin)
     p_xSchedule_Unload fn = _plugins.at(plugin)->_unloadFn;
     if (fn != nullptr) {
         spdlog::debug("Unloading plugin {}", plugin);
+        PluginsStoppingGuard stopping;
         fn();
         spdlog::debug("Unloaded plugin {}", plugin);
     }
@@ -180,9 +217,14 @@ bool PluginManager::HandleWeb(const std::string& plugin, const std::string& acti
 
     p_xSchedule_HandleWeb fn = _plugins.at(plugin)->_handleWebFn;
     if (fn != nullptr) {
-        wchar_t resp[4096];
-        bool res = fn((const char*)action.c_str(), (const wchar_t*)parms.c_str(), (const wchar_t*)data.c_str(), (const wchar_t*)reference.c_str(), resp, sizeof(resp));
-        response = std::wstring(resp);
+        // responseSize is a count of wchar_t (see xSchedulePlugin.h); older plugins treated it as bytes and divided
+        // by two, which is still within the buffer. The buffer is zeroed and terminated in case the plugin writes
+        // nothing or fills it.
+        constexpr size_t RESPONSE_CHARS = 4096;
+        std::vector<wchar_t> resp(RESPONSE_CHARS, 0);
+        bool res = fn((const char*)action.c_str(), (const wchar_t*)parms.c_str(), (const wchar_t*)data.c_str(), (const wchar_t*)reference.c_str(), resp.data(), RESPONSE_CHARS);
+        resp[RESPONSE_CHARS - 1] = 0;
+        response = std::wstring(resp.data());
         return res;
     }
 
@@ -275,6 +317,7 @@ bool PluginManager::DoStop(const std::string& plugin)
 
     p_xSchedule_Stop fn = _plugins.at(plugin)->_stopFn;
     if (fn != nullptr) {
+        PluginsStoppingGuard stopping;
         fn();
         spdlog::debug("Stopped plugin {}", plugin);
         _plugins.at(plugin)->_started = false;
@@ -456,11 +499,51 @@ PluginManager::~PluginManager()
     Uninitialise();
 }
 
+// Runs a plugin's command or query against the schedule manager. Main thread only.
+static bool DoPluginAction(const std::string& c, const std::wstring& p, const std::string& d, std::string& response)
+{
+    ScheduleManager* sm = xScheduleFrame::GetScheduleManager();
+    if (sm == nullptr) {
+        response = "{\"result\":\"failed\",\"command\":\"" + JSONSafe(c) + "\",\"message\":\"xSchedule is not ready.\"}";
+        return false;
+    }
+
+    size_t rate = 0;
+    wxString msg;
+    bool result = false;
+    if (sm->IsQuery(c)) {
+        wxString dd(d);
+        wxString ip;
+        wxString reference;
+        result = sm->Query(c, p, dd, msg, ip, reference);
+        if (result || msg == "") {
+            msg = dd;
+        } else {
+            msg = "{\"result\":\"failed\",\"command\":\"" +
+                  JSONSafe(c) + "\",\"message\":\"" +
+                  JSONSafe(msg.ToStdString()) + "\"}";
+        }
+    } else {
+        result = sm->Action(c, p, d, nullptr, nullptr, nullptr, rate, msg);
+        if (result || msg == "") {
+            msg = "{\"result\":\"ok\"}";
+        } else {
+            msg = "{\"result\":\"failed\",\"command\":\"" +
+                  JSONSafe(c) + "\",\"message\":\"" +
+                  JSONSafe(msg.ToStdString()) + "\"}";
+        }
+    }
+    response = msg.ToStdString();
+    return result;
+}
+
 bool Action(const char* command, const wchar_t* parameters, const char* data, char* buffer, size_t bufferSize)
 {
+    if (buffer == nullptr || bufferSize == 0) return false;
     memset(buffer, 0x00, bufferSize);
-    std::string c(command);
-    std::wstring p(parameters);
+    std::string c(command == nullptr ? "" : command);
+    std::wstring p(parameters == nullptr ? L"" : parameters);
+    std::string d(data == nullptr ? "" : data);
 
     if (c == "Stop plugin") {
         // A plugin asks to be turned off, e.g. from its window's close button; the parameter is its menu label.
@@ -477,42 +560,51 @@ bool Action(const char* command, const wchar_t* parameters, const char* data, ch
         return true;
     }
 
-    std::string d(data);
-    wxString dd(data);
-    size_t rate = 0;
-    wxString msg;
-    if (((xScheduleFrame*)wxTheApp->GetTopWindow())->GetScheduleManager()->IsQuery(c))
-    {
-        wxString ip;
-        wxString reference;
-        bool result = ((xScheduleFrame*)wxTheApp->GetTopWindow())->GetScheduleManager()->Query(c, p, dd, msg, ip, reference);
-        if (result || msg == "")
-        {
-            msg = dd;
+    std::string response;
+    bool result = false;
+    if (wxIsMainThread()) {
+        result = DoPluginAction(c, p, d, response);
+    } else {
+        // Plugins (Remote Falcon) call in from worker threads, but the schedule manager is only safe to use from
+        // the main thread, where its frame timer changes the same playlists. Run the call there and wait for it.
+        // The main thread can itself be waiting for this plugin thread (a plugin stopping waits for its threads),
+        // so the wait is bounded and gives up at once while plugins are being stopped.
+        auto state = std::make_shared<MarshalledPluginAction>();
+        bool ran = false;
+        if (__pluginsStopping == 0 && wxTheApp != nullptr) {
+            wxTheApp->CallAfter([state, c, p, d]() {
+                {
+                    std::lock_guard<std::mutex> l(state->lock);
+                    if (state->abandoned) return;
+                }
+                std::string r;
+                bool res = DoPluginAction(c, p, d, r);
+                std::lock_guard<std::mutex> l(state->lock);
+                state->response = std::move(r);
+                state->result = res;
+                state->done = true;
+                state->cv.notify_all();
+            });
+
+            std::unique_lock<std::mutex> l(state->lock);
+            const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            while (!state->done && __pluginsStopping == 0 && std::chrono::steady_clock::now() < giveUp) {
+                state->cv.wait_for(l, std::chrono::milliseconds(50));
+            }
+            if (state->done) {
+                ran = true;
+                response = state->response;
+                result = state->result;
+            } else {
+                state->abandoned = true;
+            }
         }
-        else
-        {
-            msg = "{\"result\":\"failed\",\"command\":\"" +
-                JSONSafe(c) + "\",\"message\":\"" +
-                JSONSafe(msg.ToStdString()) + "\"}";
+        if (!ran) {
+            spdlog::warn("Plugin request '{}' from a plugin thread was not run: xSchedule was busy or stopping plugins.", c);
+            response = "{\"result\":\"failed\",\"command\":\"" + JSONSafe(c) + "\",\"message\":\"xSchedule is busy.\"}";
         }
-        strncpy(buffer, (const char*)msg.c_str(), bufferSize - 1);
-        return result;
     }
-    else
-    {
-        bool result = ((xScheduleFrame*)wxTheApp->GetTopWindow())->GetScheduleManager()->Action(c, p, d, nullptr, nullptr, nullptr, rate, msg);
-        if (result || msg == "")
-        {
-            msg = "{\"result\":\"ok\"}";
-        }
-        else
-        {
-            msg = "{\"result\":\"failed\",\"command\":\"" +
-                JSONSafe(c) + "\",\"message\":\"" +
-                JSONSafe(msg.ToStdString()) + "\"}";
-        }
-        strncpy(buffer, (const char*)msg.c_str(), bufferSize - 1);
-        return result;
-    }
+
+    strncpy(buffer, response.c_str(), bufferSize - 1);
+    return result;
 }

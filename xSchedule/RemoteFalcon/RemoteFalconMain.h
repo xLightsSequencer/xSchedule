@@ -77,7 +77,7 @@ class RemoteFalconFrame : public wxFrame
     void Stop(bool suppressMessage = false);
     bool IsOptionsValid() const;
     void SendPlaylists();
-    void DoSendPlaylists();
+    void DoSendPlaylists(const std::string& playlist, const std::string& plsteps);
     void GetAndPlaySong(const std::string& playing);
     void GetAndPlayEffect();
 

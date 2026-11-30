@@ -18,6 +18,8 @@
 
 #include <log.h>
 
+#include <cstdlib>
+
 class xSchedule
 {
 	static p_xSchedule_Action __action;
@@ -27,7 +29,8 @@ class xSchedule
 		size_t size = 1024 * 1024; // 1MB ... surely that is enough ... and on the heap so should be ok
 		char* result = (char*)malloc(size);
         if (result != nullptr) {
-            std::wstring p(parameters.begin(), parameters.end());
+            // parameters are UTF-8 (playlist and step names); widening byte by byte would garble non-ASCII names
+            std::wstring p = wxString::FromUTF8(parameters).ToStdWstring();
             __action(command.c_str(), (const wchar_t*)p.c_str(), data.c_str(), result, size);
             result[size - 1] = 0x00; // force null termination
             std::string s(result);
@@ -70,10 +73,10 @@ public:
                 if (!val.is_null()) {
                     for (int i = 0; i < (int)val["playlists"].size(); i++) {
                         auto pl = val["playlists"][i];
-                        res.push_back({ pl["name"].get<std::string>(), std::stoi(pl["id"].get<std::string>()) });
+                        res.push_back({ pl["name"].get<std::string>(), (int)std::strtol(pl["id"].get<std::string>().c_str(), nullptr, 10) });
                     }
                 }
-			} catch (nlohmann::json::parse_error& ex) {
+			} catch (nlohmann::json::exception& ex) {
 				spdlog::error("Failed to parse playlists JSON");
 				spdlog::error(ex.what());
 			}
@@ -124,7 +127,7 @@ public:
                         res.push_back(pl["name"].get<std::string>());
                     }
                 }
-            } catch (nlohmann::json::parse_error& ex) {
+            } catch (nlohmann::json::exception& ex) {
                 spdlog::error("Failed to parse playing effects JSON");
                 spdlog::error(ex.what());
             }

@@ -19,29 +19,48 @@ public:
     Voip_ms(SMSDaemonOptions* options) :
         SMSService(options)
     {}
+    virtual ~Voip_ms()
+    {
+        StopThread();
+    }
+
+private:
+    // voip.ms takes the API password in the URL: build it here and log only a copy without it
+    std::string BuildURL(const std::string& method, const std::vector<std::pair<std::string, std::string>>& vars, std::string& logURL)
+    {
+        std::string url = VOIP_MS_API_URL;
+        Replace(url, "{user}", SMSUrlEncode(GetUser()));
+        logURL = url;
+        Replace(url, "{sid}", SMSUrlEncode(GetSID()));
+        Replace(logURL, "{sid}", "********");
+        std::string params = method;
+        for (const auto& it : vars) {
+            params += "&" + SMSUrlEncode(it.first) + "=" + SMSUrlEncode(it.second);
+        }
+        url += params;
+        logURL += params;
+        return url;
+    }
+
+public:
 
     virtual bool SendSMS(const std::string& number, const std::string& message) override
     {
         if (number == "TEST")
             return false;
 
-        std::string url = VOIP_MS_API_URL;
-        Replace(url, "{sid}", GetSID());
-        Replace(url, "{user}", GetUser());
-        Replace(url, "{token}", GetToken());
-        url += "sendSMS";
-
+        // the parameters go in the query string (passing them as customHeaders sent them as HTTP headers)
         std::vector<std::pair<std::string, std::string>> vars;
         vars.push_back({ "did", GetPhone() });
         vars.push_back({ "dst", number });
         vars.push_back({ "message", message });
 
-        spdlog::debug("HTTPS Get {}", url);
-        for (const auto& it : vars) {
-            spdlog::debug("    '{}' = '{}'", it.first, it.second);
-        }
+        std::string logURL;
+        std::string url = BuildURL("sendSMS", vars, logURL);
+        spdlog::debug("HTTPS Get {}", logURL);
         spdlog::debug("Sending SMS response did:'{}' dst:'{}' message:'{}'", GetPhone(), number, message);
-        std::string res = CurlManager::HTTPSGet(url, "", "", 10, vars);
+        // quiet: CurlManager would otherwise log the URL, password included, at info level
+        std::string res = CurlManager::HTTPSGet(url, "", "", 10, {}, nullptr, true);
         spdlog::debug("{}", res);
         return Contains(res, "status\":\"success");
     }
@@ -54,27 +73,19 @@ public:
     {
         bool added = false;
 
-        std::string url = VOIP_MS_API_URL;
-        Replace(url, "{sid}", GetSID());
-        Replace(url, "{user}", GetUser());
-        Replace(url, "{token}", GetToken());
-        url += "getSMS";
-
         std::vector<std::pair<std::string, std::string>> vars;
         vars.push_back({ "type", "1" });
         vars.push_back({ "limit", "100" });
         vars.push_back({ "timezone", "0" });
 
-        spdlog::debug("HTTPS Get {}", url);
-        for (const auto& it : vars) {
-            spdlog::debug("    '{}' = '{}'", it.first, it.second);
-        }
-        spdlog::debug("Retrieving messages: {}", url);
-        std::string res = CurlManager::HTTPSGet(url, "", "", 10, vars);
+        std::string logURL;
+        std::string url = BuildURL("getSMS", vars, logURL);
+        spdlog::debug("Retrieving messages: {}", logURL);
+        std::string res = CurlManager::HTTPSGet(url, "", "", 10, {}, nullptr, true);
         spdlog::debug("Result '{}'", res);
 
-        // strip out unicode characters as they cause a crash
-        Replace(res, "\\u", "!!u!!");
+        // keep \uXXXX escapes as text (see ProtectUnicodeEscapes)
+        ProtectUnicodeEscapes(res);
 
          try {
             // now read the JSON text and store it in the 'root' structure

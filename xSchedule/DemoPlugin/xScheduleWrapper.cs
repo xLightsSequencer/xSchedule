@@ -68,6 +68,7 @@ namespace xScheduleWrapper
 
         static void SetString(IntPtr buffer, int bufferSize, string value)
         {
+            if (bufferSize <= 0) return;
             if (bufferSize <= value.Length)
             {
                 Marshal.WriteByte(buffer, 0x00);
@@ -84,9 +85,11 @@ namespace xScheduleWrapper
             }
         }
 
+        // bufferSize is the number of wchar_t (2 byte on Windows) elements in buffer, not bytes
         static void SetWString(IntPtr buffer, int bufferSize, string value)
         {
-            if (bufferSize <= value.Length / 2)
+            if (bufferSize <= 0) return;
+            if (bufferSize <= value.Length)
             {
                 Marshal.WriteInt16(buffer, 0x00);
             }
@@ -95,7 +98,7 @@ namespace xScheduleWrapper
                 int i = 0;
                 foreach (char c in value)
                 {
-                    Marshal.WriteInt16(buffer + i, (byte)c);
+                    Marshal.WriteInt16(buffer + i, (short)c);
                     i += 2;
                 }
                 Marshal.WriteInt16(buffer + i, 0x00);
