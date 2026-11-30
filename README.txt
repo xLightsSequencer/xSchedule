@@ -16,11 +16,15 @@ XSCHEDULE RELEASE NOTES
     -enh (jbd/dkulp)           Back up the show before each save, with File > Restore from Backup
     -enh (jbd)                 Main window: Upcoming tab listing when each schedule next runs, and a playlist
                                tree filter
+    -enh (jbd/dkulp)           Calendar tab: a month of nights showing which schedules start each night,
+                               with holidays, skipped nights and overlaps; open a night for its song by song
+                               play-by-play, double-click a schedule to edit it; also a web interface page
     -enh (jbd/dkulp)           Events list shows each event's action; playlist editor marks missing files and
                                has an Add Item button
     -enh (jbd/dkulp)           Closing a plugin window can turn the plugin off
     -enh (jbd/dkulp)           Remote Falcon and SMS plugins follow Windows dark mode
     -enh (jbd/dkulp)           Controller list keeps its size across restarts
+    -enh (jbd/dkulp)           Events and Virtual Matrices dialogs remember their size
     -enh (jbd/dkulp)           Options: other location by latitude and longitude for sun based schedule times
     -enh (jbd/dkulp)           Schedule on and off times can be dawn or dusk (civil twilight) as well as
                                sunrise and sunset
@@ -47,6 +51,11 @@ XSCHEDULE RELEASE NOTES
     -bug (jbd)                 Web interface: polling fallback stopped, plugin pages didn't load on Linux,
                                Buttons plugin broke with the socket down
     -bug (dkulp)               Web interface: Buttons and Test plugin pages didn't load on Linux
+    -bug (jbd/dkulp)           Web interface and API: names with quotes, <, & or = broke pages, commands and
+                               replies (and could run script), including SMS messages; pages redrew every
+                               100ms, plugin page timers kept running, Back button and Enter on login
+    -bug (jbd/dkulp)           Main window, playlist editor and plugin windows opened at the wrong size after
+                               a display scaling change and could be smaller than their contents
     -bug (jbd)                 Main window status colours unreadable in dark mode
     -bug (dkulp)               Output processing: Reverse did nothing, Dim White gave garbage until restart,
                                Dim exclusions dimmed the wrong channels, Three to four colours wrong
@@ -73,8 +82,8 @@ XSCHEDULE RELEASE NOTES
     -bug (jbd/dkulp)           Remote Falcon plugin could hang xSchedule
     -bug (jbd/dkulp)           Test item name never shown; FSEQ & Video tab label; missing dialog titles
     -bug (jbd/dkulp)           Linux: make install didn't install the controller definitions
-    -bug (dkulp)               Linux: xSchedule crashed at startup when the Remote Falcon or SMS plugin was
-                               turned on
+    -bug (dkulp)               Linux: Remote Falcon and SMS plugins crashed xSchedule at startup (and Remote
+                               Falcon couldn't load); they now open their windows and xSchedule exits normally
 
 2026.06  Aug 25, 2026
     -bug (derwin)              Fix standalone installer missing the controllers folder, causing "Controllers folder not found" errors and controllers not being recognised
