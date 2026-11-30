@@ -13,6 +13,7 @@
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "../xlights/src-core/media/VideoReader.h"
 
+#include <atomic>
 #include <cstring>
 #include <log.h>
 
@@ -24,8 +25,8 @@ class CVRThread : public wxThread {
     int _maxFrames;
     std::mutex _access;
     wxSize _size;
-    bool _stop;
-    bool _running;
+    std::atomic<bool> _stop;
+    std::atomic<bool> _running;
     VideoReader* _videoReader;
     int _frameMS;
     CachedVideoReader* _cvr = nullptr;
@@ -68,8 +69,8 @@ public:
 
         if (_running && !_stop) {
             spdlog::debug("Asking video reading thread {} ({}x{}) to stop", _videoFile, _size.GetWidth(), _size.GetHeight());
-            _stop = true;
             std::unique_lock<std::mutex> mutLock(_access);
+            _stop = true;
             _signal.notify_all();
         }
 
@@ -91,8 +92,8 @@ public:
     void Stop() {
 
         spdlog::debug("Asking video reading thread {} ({}x{}) to stop", _videoFile, _size.GetWidth(), _size.GetHeight());
-        _stop = true;
         std::unique_lock<std::mutex> mutLock(_access);
+        _stop = true;
         _signal.notify_all();
     }
 
@@ -102,7 +103,7 @@ public:
 
         spdlog::debug("Video reading thread {} ({}x{}) started", _videoFile, _size.GetWidth(), _size.GetHeight());
 
-        int lastStart = -1;
+        long lastStart = -1;
 
         while (!_stop) {
             long currentStart = GetCurrentStart();
@@ -139,8 +140,10 @@ public:
 #ifdef VIDEO_EXTRALOGGING
                 spdlog::debug("Video reading thread {} ({}x{}) waiting for start time to change.", _videoFile, _size.GetWidth(), _size.GetHeight());
 #endif
+                // Wait with a predicate checked under the lock: a stop or new start that arrived between
+                // reading the start time and waiting would otherwise be missed and the thread would hang.
                 std::unique_lock<std::mutex> accessLock(_access);
-                _signal.wait(accessLock);
+                _signal.wait(accessLock, [&]() { return _stop || _currentStart != lastStart; });
 #ifdef VIDEO_EXTRALOGGING
                 spdlog::debug("Video reading thread {} ({}x{}) start time changed.", _videoFile, _size.GetWidth(), _size.GetHeight());
 #endif
@@ -312,6 +315,12 @@ wxImage CachedVideoReader::CreateImageFromFrame(VideoFrame* frame, const wxSize&
 
 wxImage CachedVideoReader::FadeImage(const wxImage& image, int brightness) {
     unsigned char btable[256];
+
+    if (image.IsOk() && brightness == 100) {
+        // nothing to fade: wxImage is reference counted so this avoids copying the frame (callers that
+        // keep the image, like PlayerWindow::SetImage, take their own copy)
+        return image;
+    }
 
     wxImage faded;
 

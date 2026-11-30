@@ -53,11 +53,24 @@
 #include "events/ListenerManager.h"
 #include <wx/stdpaths.h>
 
+#include <chrono>
 #include <memory>
 
 #include <nlohmann/json.hpp>
 
 #include <log.h>
+
+// monotonic milliseconds (immune to wall clock changes)
+static int64_t SteadyMS() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// Milliseconds since start for the outputs' frame timing. Outputs take a long, which is 32 bits on Windows: a plain
+// difference went negative after about 24.8 days and LOR (xxxSerialOutput) outputs then sent a heartbeat every
+// frame. Keep it non-negative and let it wrap back to 0, which the heartbeat treats as time moving backwards.
+static long OutputTimeMS(int64_t startTime) {
+    return (long)((SteadyMS() - startTime) & 0x7FFFFFFF);
+}
 
 ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showDir) {
     spdlog::info("Loading schedule from {}.", showDir);
@@ -82,7 +95,7 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
     _immediatePlay = nullptr;
     _scheduleOptions = nullptr;
     _showDir = showDir;
-    _startTime = wxGetUTCTimeMillis().GetLo();
+    _startTime = SteadyMS();
     _outputManager = nullptr;
     _buffer = nullptr;
     _brightness = 100;
@@ -737,7 +750,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
     }
 
     if (IsTest()) {
-        long msec = wxGetUTCTimeMillis().GetLo() - _startTime;
+        long msec = OutputTimeMS(_startTime);
 
         if (outputframe) {
             memset(_buffer, 0x00, totalChannels); // clear out any prior frame data
@@ -782,7 +795,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                 rate = running->GetFrameMS();
             }
 
-            long msec = wxGetUTCTimeMillis().GetLo() - _startTime;
+            long msec = OutputTimeMS(_startTime);
 
             if (outputframe) {
                 memset(_buffer, 0x00, totalChannels); // clear out any prior frame data
@@ -818,7 +831,9 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                 // for queued songs we must remove the queued song when it finishes
                 if (running == _queuedSongs) {
                     if (_queuedSongs->GetRunningStep() != _queuedSongs->GetSteps().front()) {
-                        _queuedSongs->RemoveStep(_queuedSongs->GetSteps().front());
+                        PlayListStep* finished = _queuedSongs->GetSteps().front();
+                        _queuedSongs->RemoveStep(finished);
+                        delete finished;
                         wxCommandEvent event(EVT_DOCHECKSCHEDULE);
                         wxPostEvent(wxGetApp().GetTopWindow(), event);
                         wxCommandEvent event2(EVT_SCHEDULECHANGED);
@@ -1748,7 +1763,11 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     if (p != nullptr) {
                         if (_queuedSongs != nullptr && p->GetId() == _queuedSongs->GetId()) {
                             _queuedSongs->Stop();
-                            _queuedSongs->RemoveStep(_queuedSongs->GetSteps().front());
+                            if (!_queuedSongs->GetSteps().empty()) {
+                                PlayListStep* skipped = _queuedSongs->GetSteps().front();
+                                _queuedSongs->RemoveStep(skipped);
+                                delete skipped;
+                            }
                             _queuedSongs->Start();
                         } else {
                             p->JumpToNextStep();
@@ -2650,6 +2669,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             if (data.length() == 0) {
                                 spdlog::debug("Pixel overlay data removed.");
                                 _overlayData.remove(p);
+                                delete p;
                             } else {
                                 spdlog::debug("Pixel overlay data changed.");
                                 p->SetData(data, blendMode);
@@ -2659,7 +2679,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     }
 
                     if (p == nullptr && data.length() != 0) {
-                        spdlog::debug("Pixel overlay data removed.");
+                        spdlog::debug("Pixel overlay data added.");
                         p = new PixelData(sc, data, blendMode);
                         _overlayData.push_back(p);
                     }
@@ -2677,33 +2697,33 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         APPLYMETHOD blendMode = APPLYMETHOD::METHOD_OVERWRITE;
                         blendMode = EncodeBlendMode(split[3].ToStdString());
 
-                        PixelData* p = nullptr;
-                        for (const auto& it : _overlayData) {
-                            if (it->GetStartChannel() == sc) {
-                                if (ch == 0) {
-                                    p = it;
-                                    spdlog::debug("Pixel overlay data removed.");
-                                    _overlayData.remove(p);
-                                    break;
-                                } else if (it->GetSize() == ch) {
-                                    p = it;
+                        bool changed = false;
+                        for (auto it = _overlayData.begin(); it != _overlayData.end(); ++it) {
+                            if ((*it)->GetStartChannel() == sc) {
+                                if (ch != 0 && (*it)->GetSize() == ch) {
                                     spdlog::debug("Pixel overlay data changed.");
-                                    p->SetColor(c, blendMode);
-                                    break;
+                                    (*it)->SetColor(c, blendMode);
+                                    changed = true;
+                                } else {
+                                    // removed, or replaced below by one of the new size
+                                    spdlog::debug("Pixel overlay data removed.");
+                                    delete *it;
+                                    _overlayData.erase(it);
                                 }
+                                break;
                             }
                         }
 
-                        if (p == nullptr && ch != 0) {
+                        if (!changed && ch != 0) {
                             spdlog::debug("Pixel overlay data added.");
-                            p = new PixelData(sc, ch, c, blendMode);
-                            _overlayData.push_back(p);
+                            _overlayData.push_back(new PixelData(sc, ch, c, blendMode));
                         }
                     }
                 } else if (command == "Clear all overlays") {
                     std::list<PixelData*>::iterator i = _overlayData.begin();
                     while (i != _overlayData.end()) {
                         spdlog::debug("Pixel overlay data removed.");
+                        delete *i;
                         i = _overlayData.erase(i);
                     }
                 } else if (command == "Play specified playlist step n times") {

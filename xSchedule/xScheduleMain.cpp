@@ -76,6 +76,8 @@
 #include "utils/CurlManager.h"
 #include <nlohmann/json.hpp>
 
+#include <chrono>
+
 #include "../xlights/include/xs_save.xpm"
 #include "../xlights/include/xs_otlon.xpm"
 #include "../xlights/include/xs_otloff.xpm"
@@ -1819,8 +1821,11 @@ void xScheduleFrame::On_timerTrigger(wxTimerEvent& event)
 
     if (__schedule == nullptr) return;
 
-    static long long lastms = wxGetLocalTimeMillis().GetValue() - 25;
-    long long now = wxGetLocalTimeMillis().GetValue();
+    // Use a monotonic clock: local time jumps back an hour when daylight saving ends, which made every
+    // tick look premature (and skipped) until the clock caught up, stopping output for an hour.
+    auto steadyMS = []() { return (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
+    static long long lastms = steadyMS() - 25;
+    long long now = steadyMS();
     long long elapsed = (now - lastms);
 
     auto logger_frame = spdlog::get("frame");

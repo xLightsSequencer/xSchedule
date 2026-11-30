@@ -602,7 +602,8 @@ void PlayListItemFSEQVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_
     }
 
     if ((size_t)sw.Time() > framems / 2) {
-        spdlog::warn("   Getting frame {} from FSEQvideo {} took more than half a frame: {}.", (long)adjustedMS, (const char*)GetNameNoTime().c_str(), (long)sw.Time());
+        static uint32_t slowFrames = 0;
+        spdlog::log(++slowFrames % 200 == 1 ? spdlog::level::warn : spdlog::level::debug, "   Getting frame {} from FSEQvideo {} took more than half a frame: {}. {} slow frames so far.", (long)adjustedMS, (const char*)GetNameNoTime().c_str(), (long)sw.Time(), slowFrames);
     }
 }
 

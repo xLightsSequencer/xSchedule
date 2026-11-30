@@ -159,7 +159,7 @@ void PlayListItemProjector::ExecuteSerialCommand()
             }
         }
 
-        delete dbuffer;
+        free(dbuffer);
     }
 }
 
@@ -419,6 +419,8 @@ void PlayListItemProjector::ExecuteTCPCommand()
         {
             spdlog::warn("Projector unable to connect.");
         }
+        PJLinkLogout();
+        free(dbuffer);
     }
     else
     {
@@ -502,7 +504,7 @@ bool PlayListItemProjector::PJLinkLogin()
         else
         {
             spdlog::error("Projector refused connection.");
-            delete _socket;
+            _socket->Destroy();
             _socket = nullptr;
         }
     }
@@ -555,7 +557,7 @@ void PlayListItemProjector::PJLinkLogout()
     if (_socket != nullptr)
     {
         _socket->Close();
-        delete _socket;
+        _socket->Destroy();
         _socket = nullptr;
     }
     _hash = "";

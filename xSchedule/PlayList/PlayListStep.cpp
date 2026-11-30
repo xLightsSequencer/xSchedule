@@ -53,7 +53,17 @@
 
 #include <log.h>
 
+#include <chrono>
+
 int __playliststepid = 0;
+
+// Step timing uses a monotonic clock: wall clock time can jump (NTP, manual changes) and the old 32 bit
+// millisecond values wrapped every 49.7 days, which broke the subtraction on 64 bit Linux where GetLo() is
+// an unsigned long.
+static int64_t NowMS()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 PlayListStep::PlayListStep(OutputManager* outputManager, wxXmlNode* node)
 {
@@ -549,7 +559,7 @@ bool PlayListStep::Frame(uint8_t* buffer, size_t size, bool outputframe)
     }
     else
     {
-        frameMS = wxGetUTCTimeMillis().GetLo() - _startTime;
+        frameMS = NowMS() - _startTime;
     }
 
     //logger_base.debug("Step %s frame %ld start.", (const char *)GetNameNoTime().c_str(), (long)frameMS);
@@ -569,7 +579,9 @@ bool PlayListStep::Frame(uint8_t* buffer, size_t size, bool outputframe)
 
     if (sw.Time() > (float)msPerFrame * 0.8)
     {
-        spdlog::warn("Step {} frame {} took longer than 80% frame time to output: {}ms.", (const char*)GetNameNoTime().c_str(), (long)frameMS, (long)sw.Time());
+        // a warning on every slow frame floods the log just when the machine is already behind
+        static uint32_t slowFrames = 0;
+        spdlog::log(++slowFrames % 200 == 1 ? spdlog::level::warn : spdlog::level::debug, "Step {} frame {} took longer than 80% frame time to output: {}ms. {} slow frames so far.", (const char*)GetNameNoTime().c_str(), (long)frameMS, (long)sw.Time(), slowFrames);
     }
 
     //logger_base.debug("    Step %s frame %ld done in %ld.", (const char *)GetNameNoTime().c_str(), (long)frameMS, (long)sw.Time());
@@ -596,7 +608,7 @@ void PlayListStep::Start(int loops)
     spdlog::info("         ######## Playlist step {} starting.", (const char*)GetNameNoTime().c_str());
 
     _loops = loops;
-    _startTime = wxGetUTCTimeMillis().GetLo();
+    _startTime = NowMS();
     {
         ReentrancyCounter rec(_reentrancyCounter);
         for (auto it: _items)
@@ -611,7 +623,7 @@ void PlayListStep::Pause(bool pause)
     
     if (pause)
     {
-        _pause = wxGetUTCTimeMillis().GetLo();
+        _pause = NowMS();
         spdlog::info("                  Playlist step {} pausing.", (const char*)GetNameNoTime().c_str());
     }
     else
@@ -640,8 +652,9 @@ void PlayListStep::Advance(int seconds)
     }
 
     _startTime -= seconds * 1000;
-    if (_startTime > wxGetUTCTimeMillis().GetLo()) _startTime = wxGetUTCTimeMillis().GetLo();
-    if (wxGetUTCTimeMillis().GetLo() - _startTime > GetLengthMS()) _startTime = wxGetUTCTimeMillis().GetLo() - GetLengthMS();
+    int64_t now = NowMS();
+    if (_startTime > now) _startTime = now;
+    if (now - _startTime > (int64_t)GetLengthMS()) _startTime = now - (int64_t)GetLengthMS();
 }
 
 std::string PlayListStep::GetFSEQTimeStamp() const
@@ -674,7 +687,7 @@ void PlayListStep::Suspend(bool suspend)
     {
         if (suspend)
         {
-            _suspend = wxGetUTCTimeMillis().GetLo();
+            _suspend = NowMS();
             spdlog::info("                  Playlist step {} suspending.", (const char*)GetNameNoTime().c_str());
         }
         else
@@ -697,7 +710,7 @@ void PlayListStep::Restart()
 {
     spdlog::info("Playlist step {} restarting.", (const char*)GetNameNoTime().c_str());
 
-    _startTime = wxGetUTCTimeMillis().GetLo();
+    _startTime = NowMS();
     {
         ReentrancyCounter rec(_reentrancyCounter);
         for (auto it : _items)
@@ -732,7 +745,7 @@ size_t PlayListStep::GetPosition()
     }
     else
     {
-        auto now = wxGetUTCTimeMillis().GetLo();
+        auto now = NowMS();
         if (_pause == 0)
         {
             if (_suspend == 0)
@@ -1023,7 +1036,7 @@ void PlayListStep::SetSyncPosition(size_t ms, size_t acceptableJitter, bool forc
 
 void PlayListStep::AdjustTime(wxTimeSpan by)
 {
-    _startTime += by.GetValue().GetLo();
+    _startTime += by.GetMilliseconds().GetValue();
 }
 
 std::string PlayListStep::FormatTime(size_t timems, bool ms) const
@@ -1199,7 +1212,7 @@ bool PlayListStep::SetPosition(size_t frame, size_t ms)
         // Set position should handled it
     }
     else {
-        auto now = wxGetUTCTimeMillis().GetLo();
+        auto now = NowMS();
         if (_pause == 0) {
             if (_suspend == 0) {
                 _startTime = now - ms;

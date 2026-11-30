@@ -81,7 +81,7 @@ class ScheduleManager {
     ScheduleOptions* _scheduleOptions;
     OutputManager* _outputManager;
     uint8_t* _buffer = nullptr;
-    wxUint32 _startTime = 0;
+    int64_t _startTime = 0; // steady clock ms
     PlayList* _immediatePlay = nullptr;
     PlayList* _backgroundPlayList = nullptr;
     std::list<PlayList*> _eventPlayLists;

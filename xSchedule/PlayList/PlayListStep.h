@@ -37,10 +37,11 @@ protected:
     bool _excludeFromRandom;
     size_t _framecount;
     size_t _currentFrame = 0;
-    wxUint32 _startTime;
-    wxUint32 _pause;
+    // steady clock milliseconds (see NowMS() in PlayListStep.cpp); 0 in _pause/_suspend means not paused/suspended
+    int64_t _startTime;
+    int64_t _pause;
     wxUint32 _id;
-    wxUint32 _suspend;
+    int64_t _suspend;
     int _baseTimeCodeTime = -1; // This is stored in seconds
     int _loops = 0;
     bool _everyStep = false;
