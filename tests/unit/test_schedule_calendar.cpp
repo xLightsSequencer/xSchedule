@@ -294,3 +294,115 @@ TEST_CASE("Play-by-play of a night", "[calendar]") {
         CHECK(PlayByPlay(t.show, night, 100).size() <= 100);
     }
 }
+
+namespace {
+
+std::vector<Finding> FindingsOf(const Show& show, const wxDateTime& night) {
+    std::vector<Finding> findings;
+    PlayByPlay(show, night, 2000, &findings);
+    return findings;
+}
+
+const Finding* FindKind(const std::vector<Finding>& findings, Finding::Kind kind) {
+    for (const auto& f : findings) {
+        if (f.kind == kind) return &f;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+TEST_CASE("Timing findings in a night", "[calendar]") {
+    TestShow t;
+    const wxDateTime night = D(4, 12, 2026);
+
+    SECTION("a step that runs past the end time") {
+        int s = t.Add(t.Playlist("Show", { { "Song", 25 } }), { { "Name", "Main" }, { "StartTime", "19:00" }, { "EndTime", "19:30" }, { "Loop", "TRUE" } });
+        auto findings = FindingsOf(t.show, night);
+        const Finding* f = FindKind(findings, Finding::Kind::RunsLate);
+        REQUIRE(f != nullptr);
+        CHECK(f->entry == s);
+        CHECK(HM(f->at) == "19:30");
+        CHECK(f->amountMS == 20 * 60000LL);
+        CHECK(Describe(t.show, *f) == "Main runs 20:00 past its end time");
+        CHECK(FindKind(findings, Finding::Kind::CutOff) == nullptr);
+    }
+    SECTION("a hard stop that cuts a step") {
+        int s = t.Add(t.Playlist("Show", { { "Song", 25 } }), { { "Name", "Main" }, { "StartTime", "19:00" }, { "EndTime", "19:30" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
+        auto findings = FindingsOf(t.show, night);
+        const Finding* f = FindKind(findings, Finding::Kind::CutOff);
+        REQUIRE(f != nullptr);
+        CHECK(f->entry == s);
+        CHECK(HM(f->at) == "19:30");
+        CHECK(f->amountMS == 20 * 60000LL);
+        CHECK(FindKind(findings, Finding::Kind::RunsLate) == nullptr);
+    }
+    SECTION("a graceful interruption that waits for a long step") {
+        t.Add(t.Playlist("Loop", { { "Long", 25 } }), { { "Name", "Low" }, { "StartTime", "18:00" }, { "EndTime", "19:30" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
+        int high = t.Add(t.Playlist("Special", { { "A", 10 } }), { { "Name", "High" }, { "StartTime", "18:30" }, { "EndTime", "19:30" }, { "Priority", "5" }, { "GracefullyInterrupt", "TRUE" } });
+        std::vector<Finding> findings;
+        auto plays = PlayByPlay(t.show, night, 2000, &findings);
+        const Finding* f = FindKind(findings, Finding::Kind::StartsLate);
+        REQUIRE(f != nullptr);
+        CHECK(f->entry == high);
+        CHECK(HM(f->at) == "18:30");
+        CHECK(f->amountMS == 20 * 60000LL);
+        // and the row says so
+        REQUIRE(plays.size() >= 3);
+        CHECK(plays[2].note.find("Waited 20:00") != std::string::npos);
+    }
+    SECTION("dark while a schedule is on, including after its playlist ends") {
+        int s = t.Add(t.Playlist("Show", { { "Song", 10 } }), { { "Name", "Hourly" }, { "StartTime", "19:00" }, { "EndTime", "21:00" }, { "FireFrequency", "Fire every hour" } });
+        auto findings = FindingsOf(t.show, night);
+        std::vector<std::string> dark;
+        for (const auto& f : findings) {
+            if (f.kind == Finding::Kind::GoesDark) {
+                CHECK(f.entry == s);
+                dark.push_back(HM(f.at) + " " + Duration(f.amountMS));
+            }
+        }
+        CHECK(dark == std::vector<std::string>{ "19:10 50:00", "20:10 50:00" });
+    }
+    SECTION("a gap between two schedules is not dark") {
+        t.Add(t.Playlist("Early", { { "E", 30 } }), { { "StartTime", "18:00" }, { "EndTime", "18:30" } });
+        t.Add(t.Playlist("Late", { { "L", 30 } }), { { "StartTime", "20:00" }, { "EndTime", "20:30" } });
+        CHECK(FindKind(FindingsOf(t.show, night), Finding::Kind::GoesDark) == nullptr);
+    }
+    SECTION("short delays and gaps are not findings") {
+        t.Add(t.Playlist("Show", { { "Song", 29 } }), { { "StartTime", "19:00" }, { "EndTime", "19:30" } });
+        CHECK(FindingsOf(t.show, night).empty());
+    }
+}
+
+TEST_CASE("Checking a season", "[calendar]") {
+    TestShow t;
+    int a = t.Add(t.Playlist("A", { { "Song", 25 } }), { { "Name", "A" }, { "StartTime", "19:00" }, { "EndTime", "19:30" }, { "Loop", "TRUE" },
+                                                         { "StartDate", "2026-12-01" }, { "EndDate", "2026-12-10" }, { "SkipDates", "2026-12-03" } });
+    int b = t.Add(t.Playlist("B", { { "Song", 5 } }), { { "Name", "B" }, { "StartTime", "19:15" }, { "EndTime", "19:20" },
+                                                        { "StartDate", "2026-12-05" }, { "EndDate", "2026-12-05" } });
+    t.Add(t.Playlist("C", { { "Song", 5 } }), { { "Name", "C" }, { "StartTime", "19:00" }, { "EndTime", "19:05" },
+                                                { "StartDate", "2026-12-20" }, { "EndDate", "2026-12-20" } });
+
+    auto check = CheckSeason(t.show, D(28, 11, 2026), 30);
+
+    // the 3rd is skipped; 11th to 19th have nothing; before the 1st and after the 20th are out of season
+    REQUIRE(check.skipped.size() == 1);
+    CHECK(check.skipped[0].night.IsSameDate(D(3, 12, 2026)));
+    CHECK(check.skipped[0].entry == a);
+    std::vector<std::string> noShow;
+    for (const auto& n : check.noShow) noShow.push_back(n.Format("%d").ToStdString());
+    CHECK(noShow == std::vector<std::string>{ "03", "11", "12", "13", "14", "15", "16", "17", "18", "19" });
+
+    REQUIRE(check.clashes.size() == 1);
+    CHECK(check.clashes[0].night.IsSameDate(D(5, 12, 2026)));
+    CHECK(((check.clashes[0].a == a && check.clashes[0].b == b) || (check.clashes[0].a == b && check.clashes[0].b == a)));
+
+    // A runs 20 minutes late each of its 9 nights
+    const SeasonCheck::Timing* late = nullptr;
+    for (const auto& tm : check.timing) {
+        if (tm.entry == a && tm.kind == Finding::Kind::RunsLate) late = &tm;
+    }
+    REQUIRE(late != nullptr);
+    CHECK(late->nights == 9);
+    CHECK(late->worstMS == 20 * 60000LL);
+}

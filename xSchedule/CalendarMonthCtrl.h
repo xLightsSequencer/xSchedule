@@ -44,6 +44,8 @@ wxDECLARE_EVENT(EVT_CALENDAR_NIGHT_SELECTED, wxCommandEvent);
 wxDECLARE_EVENT(EVT_CALENDAR_NIGHT_ACTIVATED, wxCommandEvent);
 // a double-click on a schedule's bar; the event's extra long is the schedule id
 wxDECLARE_EVENT(EVT_CALENDAR_SCHEDULE_ACTIVATED, wxCommandEvent);
+// a night was right-clicked (or the menu key pressed): it is now the selection
+wxDECLARE_EVENT(EVT_CALENDAR_NIGHT_MENU, wxCommandEvent);
 
 class CalendarMonthCtrl : public wxControl {
 public:
@@ -80,6 +82,7 @@ private:
     void OnPaint(wxPaintEvent& event);
     void OnLeftDown(wxMouseEvent& event);
     void OnLeftDClick(wxMouseEvent& event);
+    void OnContextMenu(wxContextMenuEvent& event);
     void OnMotion(wxMouseEvent& event);
     void OnKeyDown(wxKeyEvent& event);
     void OnFocus(wxFocusEvent& event);

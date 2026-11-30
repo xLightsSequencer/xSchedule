@@ -519,6 +519,8 @@
 		<Unit filename="Schedule.h" />
 		<Unit filename="ScheduleCalendar.cpp" />
 		<Unit filename="ScheduleCalendar.h" />
+		<Unit filename="SeasonCheckDialog.cpp" />
+		<Unit filename="SeasonCheckDialog.h" />
 		<Unit filename="ScheduleDialog.cpp" />
 		<Unit filename="ScheduleDialog.h" />
 		<Unit filename="ScheduleManager.cpp" />
@@ -711,6 +713,7 @@
 		<Unit filename="wxsmith/RemapDialog.wxs" />
 		<Unit filename="wxsmith/RemoteModeConfigDialog.wxs" />
 		<Unit filename="wxsmith/CalendarNightDialog.wxs" />
+		<Unit filename="wxsmith/SeasonCheckDialog.wxs" />
 		<Unit filename="wxsmith/RestoreBackupDialog.wxs" />
 		<Unit filename="wxsmith/ScheduleDialog.wxs" />
 		<Unit filename="wxsmith/SetDialog.wxs" />
@@ -818,6 +821,7 @@
 					<wxDialog wxs="wxsmith/RemoteModeConfigDialog.wxs" src="RemoteModeConfigDialog.cpp" hdr="RemoteModeConfigDialog.h" fwddecl="0" i18n="1" name="RemoteModeConfigDialog" language="CPP" />
 					<wxDialog wxs="wxsmith/RestoreBackupDialog.wxs" src="RestoreBackupDialog.cpp" hdr="RestoreBackupDialog.h" fwddecl="0" i18n="1" name="RestoreBackupDialog" language="CPP" />
 					<wxDialog wxs="wxsmith/CalendarNightDialog.wxs" src="CalendarNightDialog.cpp" hdr="CalendarNightDialog.h" fwddecl="0" i18n="1" name="CalendarNightDialog" language="CPP" />
+					<wxDialog wxs="wxsmith/SeasonCheckDialog.wxs" src="SeasonCheckDialog.cpp" hdr="SeasonCheckDialog.h" fwddecl="0" i18n="1" name="SeasonCheckDialog" language="CPP" />
 				</resources>
 			</wxsmith>
 		</Extensions>

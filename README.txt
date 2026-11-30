@@ -18,7 +18,11 @@ XSCHEDULE RELEASE NOTES
                                tree filter
     -enh (jbd/dkulp)           Calendar tab: a month of nights showing which schedules start each night,
                                with holidays, skipped nights and overlaps; open a night for its song by song
-                               play-by-play, double-click a schedule to edit it; also a web interface page
+                               play-by-play and timing problems (runs late, starts late, cut off, dark),
+                               double-click a schedule to edit it, right-click a night to add a schedule for
+                               it; Check Season lists nights without a show, clashes, skipped nights and
+                               timing problems over a range of nights; also a web interface page, where a
+                               night can be opened too
     -enh (jbd/dkulp)           Main window toolbar: prior step, play/pause, stop and next step buttons; user
                                buttons show the colour chosen for them
     -enh (jbd/dkulp)           Events list shows each event's action; playlist editor marks missing files and

@@ -339,3 +339,7 @@ table-layout: fixed;
   width: 100%;
   margin: 10px 0;
 }
+
+.calendar-table td.calendar-night {
+  cursor: pointer;
+}

@@ -45,6 +45,7 @@
 #include "Holidays.h"
 #include "CalendarMonthCtrl.h"
 #include "CalendarNightDialog.h"
+#include "SeasonCheckDialog.h"
 #include "ScheduleCalendar.h"
 #include "ScheduleOptions.h"
 #include "OptionsDialog.h"
@@ -216,6 +217,7 @@ const wxWindowID xScheduleFrame::ID_LISTVIEW3 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BUTTON6 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BUTTON7 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BUTTON8 = wxNewId();
+const wxWindowID xScheduleFrame::ID_BUTTON9 = wxNewId();
 const wxWindowID xScheduleFrame::ID_STATICTEXT9 = wxNewId();
 const wxWindowID xScheduleFrame::ID_CHECKBOX1 = wxNewId();
 const wxWindowID xScheduleFrame::ID_CUSTOM3 = wxNewId();
@@ -579,6 +581,9 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     CheckBox_CalendarInactive->SetValue(false);
     CheckBox_CalendarInactive->SetToolTip(_("Also show disabled schedules"));
     BoxSizer2->Add(CheckBox_CalendarInactive, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5);
+    Button_CalendarCheck = new wxButton(Panel_Calendar, ID_BUTTON9, _("Check Season..."), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON9"));
+    Button_CalendarCheck->SetToolTip(_("Check a range of nights for nights without a show, clashes, skipped nights and song timing"));
+    BoxSizer2->Add(Button_CalendarCheck, 0, wxTOP|wxBOTTOM|wxRIGHT|wxALIGN_CENTER_VERTICAL, 5);
     FlexGridSizer9->Add(BoxSizer2, 1, wxEXPAND, 0);
     Calendar_Month = new CalendarMonthCtrl(Panel_Calendar,ID_CUSTOM3,wxDefaultPosition,wxDefaultSize,0,wxDefaultValidator,_T("ID_CUSTOM3"));
     FlexGridSizer9->Add(Calendar_Month, 1, wxLEFT|wxRIGHT|wxEXPAND, 5);
@@ -774,6 +779,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     Connect(ID_BUTTON7, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnButton_CalendarNextClick);
     Connect(ID_BUTTON8, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnButton_CalendarTodayClick);
     Connect(ID_CHECKBOX1, wxEVT_COMMAND_CHECKBOX_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnCheckBox_CalendarInactiveClick);
+    Connect(ID_BUTTON9, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnButton_CalendarCheckClick);
     Connect(ID_NOTEBOOK1, wxEVT_COMMAND_NOTEBOOK_PAGE_CHANGED, (wxObjectEventFunction)&xScheduleFrame::OnNotebook_RunningPageChanged);
     Connect(ID_MNU_SHOWFOLDER, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenuItem_ShowFolderSelected);
     Connect(ID_MNU_USEXLIGHTSFOLDER, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenuItem_UsexLightsFolderSelected);
@@ -903,6 +909,9 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     StaticText_CalendarMonth->SetFont(StaticText_CalendarMonth->GetFont().Bold());
     Calendar_Month->Bind(EVT_CALENDAR_NIGHT_SELECTED, [this](wxCommandEvent&) {
         ShowCalendarMonth(Calendar_Month->GetSelection());
+    });
+    Calendar_Month->Bind(EVT_CALENDAR_NIGHT_MENU, [this](wxCommandEvent&) {
+        ShowCalendarNightMenu(Calendar_Month->GetSelection());
     });
     Calendar_Month->Bind(EVT_CALENDAR_NIGHT_ACTIVATED, [this](wxCommandEvent&) {
         OpenCalendarNight(Calendar_Month->GetSelection());
@@ -2603,6 +2612,50 @@ void xScheduleFrame::OpenCalendarNight(const wxDateTime& night)
     if (__schedule == nullptr) return;
     CalendarNightDialog dlg(this, __schedule, night, [this](wxUint32 id) { EditScheduleById(id); });
     dlg.ShowModal();
+}
+
+void xScheduleFrame::OnButton_CalendarCheckClick(wxCommandEvent& event)
+{
+    if (__schedule == nullptr) return;
+    SeasonCheckDialog dlg(this, __schedule, Calendar_Month->GetSelection(), [this](wxUint32 id) { EditScheduleById(id); },
+                          [this](const wxDateTime& night) {
+                              ShowCalendarMonth(night);
+                              OpenCalendarNight(night);
+                          });
+    dlg.ShowModal();
+}
+
+// right-click on a night: open it, or add a schedule for it to a playlist
+void xScheduleFrame::ShowCalendarNightMenu(const wxDateTime& night)
+{
+    if (__schedule == nullptr) return;
+    const auto playlists = __schedule->GetPlayLists();
+
+    wxMenu menu;
+    const int openId = wxWindow::NewControlId();
+    menu.Append(openId, "Open " + night.Format("%a ") + night.FormatDate() + "...");
+    std::vector<std::pair<int, PlayList*>> addIds;
+    wxMenu* add = new wxMenu();
+    for (auto* pl : playlists) {
+        addIds.emplace_back(wxWindow::NewControlId(), pl);
+        add->Append(addIds.back().first, wxString(pl->GetNameNoTime()) + "...");
+    }
+    wxMenuItem* addItem = menu.AppendSubMenu(add, "Add a Schedule for This Night");
+    addItem->Enable(!addIds.empty());
+
+    const int chosen = Calendar_Month->GetPopupMenuSelectionFromUser(menu);
+    if (chosen == openId) {
+        OpenCalendarNight(night);
+    } else {
+        for (const auto& [mid, pl] : addIds) {
+            if (mid == chosen) {
+                AddScheduleTo(pl, night);
+                break;
+            }
+        }
+    }
+    for (const auto& [mid, pl] : addIds) wxWindow::UnreserveControlId(mid);
+    wxWindow::UnreserveControlId(openId);
 }
 
 void xScheduleFrame::EditScheduleById(wxUint32 id)
@@ -4412,24 +4465,45 @@ void xScheduleFrame::AddSchedule()
 {
     wxTreeItemId treeitem = TreeCtrl_PlayListsSchedules->GetSelection();
 
-    if (IsPlayList(treeitem))
-    {
-        Schedule* schedule = new Schedule();
-        if (schedule->Configure(this) == nullptr)
-        {
-            delete schedule;
+    if (IsPlayList(treeitem)) {
+        AddScheduleTo((PlayList*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData(), wxDateTime());
+    }
+}
+
+// a new schedule for the playlist, edited before it is added; with a night it starts and ends on that night
+void xScheduleFrame::AddScheduleTo(PlayList* playlist, const wxDateTime& night)
+{
+    if (playlist == nullptr) return;
+
+    // the playlist's item in the tree
+    wxTreeItemId treeitem;
+    wxTreeItemIdValue cookie;
+    for (wxTreeItemId it = TreeCtrl_PlayListsSchedules->GetFirstChild(TreeCtrl_PlayListsSchedules->GetRootItem(), cookie); it.IsOk();
+         it = TreeCtrl_PlayListsSchedules->GetNextChild(TreeCtrl_PlayListsSchedules->GetRootItem(), cookie)) {
+        if (IsPlayList(it) && ((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(it))->GetData() == playlist) {
+            treeitem = it;
+            break;
         }
-        else
-        {
-            wxTreeItemId  newitem = TreeCtrl_PlayListsSchedules->AppendItem(treeitem, GetScheduleName(schedule, __schedule->GetRunningSchedules()), -1, -1, new MyTreeItemData(schedule));
-            PlayList* playlist = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
+    }
+
+    Schedule* schedule = new Schedule();
+    if (night.IsValid()) {
+        schedule->SetStartDate(night.GetDateOnly());
+        schedule->SetEndDate(night.GetDateOnly());
+    }
+    if (schedule->Configure(this) == nullptr) {
+        delete schedule;
+    } else {
+        if (treeitem.IsOk()) {
+            wxTreeItemId newitem = TreeCtrl_PlayListsSchedules->AppendItem(treeitem, GetScheduleName(schedule, __schedule->GetRunningSchedules()), -1, -1, new MyTreeItemData(schedule));
             TreeCtrl_PlayListsSchedules->Expand(treeitem);
             TreeCtrl_PlayListsSchedules->EnsureVisible(newitem);
-            playlist->AddSchedule(schedule);
         }
-	}
+        playlist->AddSchedule(schedule);
+    }
     UpdateSchedule();
     UpdateUI();
+    UpdateCalendar(true);
 }
 
 void xScheduleFrame::OnMenuItem_MatricesSelected(wxCommandEvent& event)

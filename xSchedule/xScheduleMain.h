@@ -105,6 +105,7 @@ class xScheduleFrame : public xlFrame {
     void ShowCalendarMonth(const wxDateTime& date);
     void OpenCalendarNight(const wxDateTime& night);
     void EditScheduleById(wxUint32 id);
+    void ShowCalendarNightMenu(const wxDateTime& night);
     void RefreshTreeStates();
     bool SaveSchedule();
     // offers to save unsaved changes before the schedule is unloaded; false if the user chose to keep it (canCancel only)
@@ -127,6 +128,7 @@ class xScheduleFrame : public xlFrame {
     void DoPaste();
     void DoCopy();
     void AddSchedule();
+    void AddScheduleTo(PlayList* playlist, const wxDateTime& night);
     void RemoteWarning();
     void ModeToUI();
     void UIToMode();
@@ -270,6 +272,7 @@ private:
     void OnButton_CalendarPreviousClick(wxCommandEvent& event);
     void OnButton_CalendarNextClick(wxCommandEvent& event);
     void OnButton_CalendarTodayClick(wxCommandEvent& event);
+    void OnButton_CalendarCheckClick(wxCommandEvent& event);
     void OnCheckBox_CalendarInactiveClick(wxCommandEvent& event);
     void OnNotebook_RunningPageChanged(wxNotebookEvent& event);
     //*)
@@ -333,6 +336,7 @@ private:
     static const wxWindowID ID_BUTTON6;
     static const wxWindowID ID_BUTTON7;
     static const wxWindowID ID_BUTTON8;
+    static const wxWindowID ID_BUTTON9;
     static const wxWindowID ID_STATICTEXT9;
     static const wxWindowID ID_CHECKBOX1;
     static const wxWindowID ID_CUSTOM3;
@@ -434,6 +438,7 @@ private:
     wxButton* Button_Add;
     wxButton* Button_CalendarNext;
     wxButton* Button_CalendarPrevious;
+    wxButton* Button_CalendarCheck;
     wxButton* Button_CalendarToday;
     wxButton* Button_Clone;
     wxButton* Button_Delete;

@@ -49,6 +49,7 @@ class CalendarNightDialog: public wxDialog
 		wxButton* Button_EditSchedule;
 		wxListView* ListView_Plays;
 		wxStaticText* StaticText_Night;
+		wxStaticText* StaticText_Findings;
 		wxStaticText* StaticText_Note;
 		//*)
 
@@ -57,6 +58,7 @@ class CalendarNightDialog: public wxDialog
 		//(*Identifiers(CalendarNightDialog)
 		static const wxWindowID ID_STATICTEXT1;
 		static const wxWindowID ID_STATICTEXT2;
+		static const wxWindowID ID_STATICTEXT3;
 		static const wxWindowID ID_LISTVIEW1;
 		static const wxWindowID ID_BUTTON1;
 		//*)

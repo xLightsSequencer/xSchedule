@@ -52,7 +52,7 @@ function calendarLoad() {
         if (i % 7 == 0) html += '<tr>';
         var inMonth = parseInt(n.date.substr(5, 2), 10) == calendarMonth.getMonth() + 1;
         var classes = (inMonth ? '' : 'calendar-other') + (n.date == today ? ' info' : '');
-        html += '<td class="' + classes + '"><strong>' + parseInt(n.date.substr(8, 2), 10) + '</strong>';
+        html += '<td class="calendar-night ' + classes + '" data-night="' + n.date + '" title="Click to see what plays"><strong>' + parseInt(n.date.substr(8, 2), 10) + '</strong>';
         if (n.overlap) {
           html += ' <span class="glyphicon glyphicon-exclamation-sign text-danger" title="Schedules of the same priority overlap: the one that starts first plays"></span>';
         }
@@ -72,9 +72,69 @@ function calendarLoad() {
         if (i % 7 == 6) html += '</tr>';
       }
       $('#calendarBody').html(html);
+      $('#calendarBody td.calendar-night').on('click', function() {
+        calendarOpenNight($(this).attr('data-night'));
+      });
     },
     error: function() {
       $('#calendarBody').html('<tr><td colspan="7">The calendar could not be loaded.</td></tr>');
+    }
+  });
+}
+
+// a night step by step, with its timing findings (the GetNightPlan query)
+function calendarOpenNight(night) {
+  var parts = night.split('-');
+  var date = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+  var title = date.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  $('#calendarNightTitle').text(title);
+  $('#calendarNightFindings').html('');
+  $('#calendarNightPlays').html('<tr><td colspan="5">Loading...</td></tr>');
+  $('#calendarNight').modal('show');
+
+  $.ajax({
+    url: '/xScheduleQuery?Query=GetNightPlan&Parameters=' + encodeURIComponent(night),
+    dataType: "json",
+    success: function(response) {
+      if (response.holidays != '') {
+        $('#calendarNightTitle').text(title + ' - ' + response.holidays);
+      }
+      var time = function(t) {
+        return t.substr(11);
+      };
+      var findings = '';
+      for (var i = 0; i < response.findings.length; i++) {
+        var f = response.findings[i];
+        findings += '<li>' + calendarEscape(time(f.at).substr(0, 5) + '  ' + f.text) + '</li>';
+      }
+      $('#calendarNightFindings').html(findings == '' ? '' : '<div class="alert alert-warning"><ul class="list-unstyled">' + findings + '</ul></div>');
+
+      var rows = '';
+      for (var i = 0; i < response.plays.length; i++) {
+        var p = response.plays[i];
+        if (p.kind == 'dark') {
+          rows += '<tr class="text-muted"><td>' + time(p.start) + '</td><td>' + time(p.end) + '</td><td></td><td>(nothing playing)</td><td>' +
+                  calendarEscape(p.note) + '</td></tr>';
+        } else {
+          rows += '<tr><td>' + time(p.start) + '</td><td>' + time(p.end) + '</td><td title="' + calendarEscape(p.playlist) + '">' +
+                  calendarEscape(p.schedule) + '</td><td>' + calendarEscape(p.step) + '</td><td>' + calendarEscape(p.note) + '</td></tr>';
+        }
+      }
+      if (response.truncated) {
+        rows += '<tr><td>...</td><td colspan="4">Only the first ' + response.plays.length + ' steps are shown</td></tr>';
+      }
+      if (response.plays.length == 0) {
+        for (var i = 0; i < response.skipped.length; i++) {
+          rows += '<tr><td></td><td></td><td>' + calendarEscape(response.skipped[i]) + '</td><td></td><td>Skipped this night</td></tr>';
+        }
+        if (response.skipped.length == 0) {
+          rows += '<tr><td colspan="5">No schedule plays this night</td></tr>';
+        }
+      }
+      $('#calendarNightPlays').html(rows);
+    },
+    error: function() {
+      $('#calendarNightPlays').html('<tr><td colspan="5">The night could not be loaded.</td></tr>');
     }
   });
 }

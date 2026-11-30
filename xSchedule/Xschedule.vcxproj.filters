@@ -430,6 +430,7 @@
     <ClCompile Include="Holidays.cpp" />
     <ClCompile Include="CalendarMonthCtrl.cpp" />
     <ClCompile Include="CalendarNightDialog.cpp" />
+    <ClCompile Include="SeasonCheckDialog.cpp" />
     <ClCompile Include="ScheduleCalendar.cpp" />
     <ClCompile Include="PlayList\PlayListItemJukeboxPanel.cpp">
       <Filter>PlayList</Filter>
@@ -1050,6 +1051,7 @@
     <ClInclude Include="Holidays.h" />
     <ClInclude Include="CalendarMonthCtrl.h" />
     <ClInclude Include="CalendarNightDialog.h" />
+    <ClInclude Include="SeasonCheckDialog.h" />
     <ClInclude Include="ScheduleCalendar.h" />
     <ClInclude Include="PlayList\PlayListItemJukeboxPanel.h">
       <Filter>PlayList</Filter>

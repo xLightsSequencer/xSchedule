@@ -119,6 +119,7 @@ struct Run {
     bool lastStep = false;
     long long lastFired = 0;   // Schedule::DidFire: when the schedule last fired (started its playlist)
     std::string pendingNote; // for the next row this run opens
+    long long waitFrom = -1;   // when it was first held back by a step finishing before a graceful interruption
 
     bool FireOnce() const { return schedule->GetFireFrequency() == "Fire once"; }
     // passes through the playlist: -1 for as many as fit
@@ -206,9 +207,10 @@ void AddNote(std::string& note, const std::string& more)
 
 } // namespace
 
-std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t maxPlays)
+std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t maxPlays, std::vector<Finding>* findings)
 {
     std::vector<Play> res;
+    std::vector<Finding> found;
     const wxDateTime day = night.GetDateOnly();
 
     // the nights either side can overlap this one (an all day window, or one that runs past midnight)
@@ -270,6 +272,15 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
                 r.state = Run::State::Done;
             } else if (r.schedule->IsHardStop() || i != current) {
                 if (i == current) {
+                    const long long left = r.StepLength() - r.offset;
+                    if (left > 0) {
+                        Finding f;
+                        f.kind = Finding::Kind::CutOff;
+                        f.entry = r.entry;
+                        f.at = At(t);
+                        f.amountMS = left;
+                        found.push_back(f);
+                    }
                     close(t, "Stopped at the end time");
                     current = -1;
                 }
@@ -311,7 +322,25 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
         // a graceful interruption lets the playing step finish first
         if (chosen >= 0 && current >= 0 && chosen != current && runs[chosen].schedule->GetGracefullyInterrupt() && runs[current].running &&
             runs[current].offset > 0 && std::find(candidates.begin(), candidates.end(), current) != candidates.end()) {
+            if (runs[chosen].waitFrom < 0) runs[chosen].waitFrom = t;
             chosen = current;
+        }
+        // one that waited for a step to finish gets the lights
+        if (chosen >= 0 && chosen != current && runs[chosen].waitFrom >= 0) {
+            auto& r = runs[chosen];
+            const long long delay = t - r.waitFrom;
+            if (delay >= 1000) {
+                AddNote(r.pendingNote, "Waited " + Duration(delay) + " for the playing step to finish");
+            }
+            if (delay >= Finding::LATE_MS) {
+                Finding f;
+                f.kind = Finding::Kind::StartsLate;
+                f.entry = r.entry;
+                f.at = At(r.waitFrom);
+                f.amountMS = delay;
+                found.push_back(f);
+            }
+            r.waitFrom = -1;
         }
 
         if (chosen != current) {
@@ -383,6 +412,160 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
             }
         }
     }
+
+    if (findings != nullptr) {
+        // tonight's windows that ran past their end: by how much the last step started in the window overran it
+        for (const auto& r : runs) {
+            if (!r.tonight) continue;
+            long long over = 0;
+            for (const auto& p : res) {
+                if (p.kind == Play::Kind::Step && p.entry == r.entry && Ms(p.start) < r.end && Ms(p.start) >= r.start) {
+                    over = std::max(over, Ms(p.end) - r.end);
+                }
+            }
+            if (over >= Finding::LATE_MS) {
+                Finding f;
+                f.kind = Finding::Kind::RunsLate;
+                f.entry = r.entry;
+                f.at = At(r.end);
+                f.amountMS = over;
+                found.push_back(f);
+            }
+        }
+        // dark while one of tonight's schedules is on: its window, less what played (a gap between windows is not)
+        std::vector<std::pair<long long, long long>> on;
+        for (const auto& r : runs) {
+            if (r.tonight && r.end > r.start) on.push_back({ r.start, r.end });
+        }
+        std::sort(on.begin(), on.end());
+        std::vector<std::pair<long long, long long>> merged;
+        for (const auto& w : on) {
+            if (!merged.empty() && w.first <= merged.back().second) {
+                merged.back().second = std::max(merged.back().second, w.second);
+            } else {
+                merged.push_back(w);
+            }
+        }
+        std::vector<std::pair<long long, long long>> lit;
+        for (const auto& p : res) {
+            if (p.kind == Play::Kind::Step && p.end > p.start) lit.push_back({ Ms(p.start), Ms(p.end) });
+        }
+        std::sort(lit.begin(), lit.end());
+        auto addDark = [&](long long from, long long to) {
+            if (to - from < Finding::DARK_MS) return;
+            Finding f;
+            f.kind = Finding::Kind::GoesDark;
+            f.at = At(from);
+            f.amountMS = to - from;
+            const Run* best = nullptr;
+            for (const auto& r : runs) {
+                if (!r.tonight || r.start > from || from >= r.end) continue;
+                if (best == nullptr || Schedule::PlaysBefore(*r.schedule, *best->schedule)) best = &r;
+            }
+            if (best != nullptr) f.entry = best->entry;
+            found.push_back(f);
+        };
+        for (const auto& w : merged) {
+            long long t2 = w.first;
+            for (const auto& l : lit) {
+                if (l.second <= t2) continue;
+                if (l.first >= w.second) break;
+                if (l.first > t2) addDark(t2, l.first);
+                t2 = std::max(t2, l.second);
+                if (t2 >= w.second) break;
+            }
+            if (t2 < w.second) addDark(t2, w.second);
+        }
+        // only this night's: what the night before left behind isn't
+        const long long nightFrom = res.empty() ? nightStart : std::min(nightStart, Ms(res.front().start));
+        found.erase(std::remove_if(found.begin(), found.end(), [nightFrom](const Finding& f) { return Ms(f.at) < nightFrom; }), found.end());
+        std::stable_sort(found.begin(), found.end(), [](const Finding& a, const Finding& b) { return a.at < b.at; });
+        *findings = std::move(found);
+    }
+    return res;
+}
+
+std::string Duration(long long ms)
+{
+    const long long s = (std::max(0LL, ms) + 500) / 1000;
+    char buf[32];
+    if (s >= 3600) {
+        snprintf(buf, sizeof(buf), "%lld:%02lld:%02lld", s / 3600, (s / 60) % 60, s % 60);
+    } else {
+        snprintf(buf, sizeof(buf), "%lld:%02lld", s / 60, s % 60);
+    }
+    return buf;
+}
+
+std::string Describe(const Show& show, const Finding& f)
+{
+    const std::string name = f.entry >= 0 && f.entry < (int)show.schedules.size() && show.schedules[f.entry].schedule != nullptr
+                                 ? show.schedules[f.entry].schedule->GetName()
+                                 : std::string();
+    switch (f.kind) {
+    case Finding::Kind::RunsLate:
+        return name + " runs " + Duration(f.amountMS) + " past its end time";
+    case Finding::Kind::StartsLate:
+        return name + " starts " + Duration(f.amountMS) + " late, waiting for the playing step to finish";
+    case Finding::Kind::CutOff:
+        return name + " stops at its end time with " + Duration(f.amountMS) + " of the step left";
+    case Finding::Kind::GoesDark:
+        return "Nothing plays for " + Duration(f.amountMS) + (name.empty() ? std::string() : " while " + name + " is on");
+    }
+    return "";
+}
+
+SeasonCheck CheckSeason(const Show& show, const wxDateTime& first, int count)
+{
+    SeasonCheck res;
+    count = std::clamp(count, 0, 366);
+    std::vector<wxDateTime> empty;
+    bool shown = false;
+    wxDateTime d = first.GetDateOnly();
+    for (int i = 0; i < count; ++i, d += wxDateSpan::Day()) {
+        const Night n = NightOf(show, d, false);
+        bool any = false;
+        for (const auto& w : n.windows) {
+            if (w.skipped) res.skipped.push_back({ d, w.entry });
+            if (w.Competes()) any = true;
+        }
+        for (const auto& [a, b] : n.samePriority) {
+            res.clashes.push_back({ d, n.windows[a].entry, n.windows[b].entry });
+        }
+        if (!any) {
+            // only counted as a night without a show once one has been seen, and if another comes after it
+            if (shown) empty.push_back(d);
+            continue;
+        }
+        shown = true;
+        res.noShow.insert(res.noShow.end(), empty.begin(), empty.end());
+        empty.clear();
+
+        std::vector<Finding> findings;
+        PlayByPlay(show, d, 2000, &findings);
+        for (const auto& f : findings) {
+            auto it = std::find_if(res.timing.begin(), res.timing.end(), [&f](const SeasonCheck::Timing& t) { return t.entry == f.entry && t.kind == f.kind; });
+            if (it == res.timing.end()) {
+                SeasonCheck::Timing t;
+                t.entry = f.entry;
+                t.kind = f.kind;
+                res.timing.push_back(t);
+                it = res.timing.end() - 1;
+            }
+            // counted once a night
+            if (!it->lastNight.IsValid() || !it->lastNight.IsSameDate(d)) {
+                ++it->nights;
+                it->lastNight = d;
+            }
+            if (f.amountMS > it->worstMS) {
+                it->worstMS = f.amountMS;
+                it->worstNight = d;
+            }
+        }
+    }
+    std::stable_sort(res.timing.begin(), res.timing.end(), [](const SeasonCheck::Timing& a, const SeasonCheck::Timing& b) {
+        return a.entry < b.entry || (a.entry == b.entry && a.kind < b.kind);
+    });
     return res;
 }
 

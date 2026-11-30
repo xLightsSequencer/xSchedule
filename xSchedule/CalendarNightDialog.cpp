@@ -29,6 +29,7 @@
 //(*IdInit(CalendarNightDialog)
 const wxWindowID CalendarNightDialog::ID_STATICTEXT1 = wxNewId();
 const wxWindowID CalendarNightDialog::ID_STATICTEXT2 = wxNewId();
+const wxWindowID CalendarNightDialog::ID_STATICTEXT3 = wxNewId();
 const wxWindowID CalendarNightDialog::ID_LISTVIEW1 = wxNewId();
 const wxWindowID CalendarNightDialog::ID_BUTTON1 = wxNewId();
 //*)
@@ -54,11 +55,13 @@ CalendarNightDialog::CalendarNightDialog(wxWindow* parent, ScheduleManager* mana
 	Move(wxDefaultPosition);
 	FlexGridSizer1 = new wxFlexGridSizer(0, 1, 0, 0);
 	FlexGridSizer1->AddGrowableCol(0);
-	FlexGridSizer1->AddGrowableRow(2);
+	FlexGridSizer1->AddGrowableRow(3);
 	StaticText_Night = new wxStaticText(this, ID_STATICTEXT1, _("Night"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
 	FlexGridSizer1->Add(StaticText_Night, 1, wxTOP|wxLEFT|wxRIGHT|wxEXPAND, 5);
 	StaticText_Note = new wxStaticText(this, ID_STATICTEXT2, _("What plays, step by step, worked out from the schedules and the steps\' lengths. Double-click a row to edit its schedule."), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT2"));
 	FlexGridSizer1->Add(StaticText_Note, 1, wxALL|wxEXPAND, 5);
+	StaticText_Findings = new wxStaticText(this, ID_STATICTEXT3, _("Findings"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
+	FlexGridSizer1->Add(StaticText_Findings, 1, wxLEFT|wxRIGHT|wxEXPAND, 5);
 	ListView_Plays = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDLG_UNIT(this,wxSize(450,200)), wxLC_REPORT|wxLC_SINGLE_SEL, wxDefaultValidator, _T("ID_LISTVIEW1"));
 	FlexGridSizer1->Add(ListView_Plays, 1, wxALL|wxEXPAND, 5);
 	BoxSizer1 = new wxBoxSizer(wxHORIZONTAL);
@@ -122,7 +125,17 @@ void CalendarNightDialog::Fill()
     if (!night.holidays.empty()) heading += " - " + wxString(night.holidays);
     StaticText_Night->SetLabel(heading);
 
-    const auto plays = ScheduleCalendar::PlayByPlay(show, _night, MaxRows);
+    std::vector<ScheduleCalendar::Finding> findings;
+    const auto plays = ScheduleCalendar::PlayByPlay(show, _night, MaxRows, &findings);
+
+    // the timing problems in the night, each on a line of its own
+    wxString found;
+    for (const auto& f : findings) {
+        if (!found.empty()) found += "\n";
+        found += FormatShortTime(f.at) + "  " + ScheduleCalendar::Describe(show, f);
+    }
+    StaticText_Findings->SetLabel(found);
+    StaticText_Findings->Show(!found.empty());
 
     ListView_Plays->Freeze();
     ListView_Plays->DeleteAllItems();
@@ -182,6 +195,7 @@ void CalendarNightDialog::EditSelected()
     if (sel < 0 || ListView_Plays->GetItemData(sel) == 0 || !_edit) return;
     _edit((wxUint32)ListView_Plays->GetItemData(sel));
     Fill();
+    Layout();
     ValidateWindow();
 }
 

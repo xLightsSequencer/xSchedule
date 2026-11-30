@@ -398,6 +398,15 @@
 															<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
 															<border>5</border>
 														</object>
+														<object class="sizeritem">
+															<object class="wxButton" name="ID_BUTTON9" variable="Button_CalendarCheck" member="yes">
+																<label>Check Season...</label>
+																<tooltip>Check a range of nights for nights without a show, clashes, skipped nights and song timing</tooltip>
+																<handler function="OnButton_CalendarCheckClick" entry="EVT_BUTTON" />
+															</object>
+															<flag>wxTOP|wxBOTTOM|wxRIGHT|wxALIGN_CENTER_VERTICAL</flag>
+															<border>5</border>
+														</object>
 													</object>
 													<flag>wxEXPAND</flag>
 													<option>1</option>

@@ -23,6 +23,7 @@
 wxDEFINE_EVENT(EVT_CALENDAR_NIGHT_SELECTED, wxCommandEvent);
 wxDEFINE_EVENT(EVT_CALENDAR_NIGHT_ACTIVATED, wxCommandEvent);
 wxDEFINE_EVENT(EVT_CALENDAR_SCHEDULE_ACTIVATED, wxCommandEvent);
+wxDEFINE_EVENT(EVT_CALENDAR_NIGHT_MENU, wxCommandEvent);
 
 namespace {
 
@@ -76,6 +77,7 @@ CalendarMonthCtrl::CalendarMonthCtrl(wxWindow* parent, wxWindowID id, const wxPo
     Bind(wxEVT_PAINT, &CalendarMonthCtrl::OnPaint, this);
     Bind(wxEVT_LEFT_DOWN, &CalendarMonthCtrl::OnLeftDown, this);
     Bind(wxEVT_LEFT_DCLICK, &CalendarMonthCtrl::OnLeftDClick, this);
+    Bind(wxEVT_CONTEXT_MENU, &CalendarMonthCtrl::OnContextMenu, this);
     Bind(wxEVT_MOTION, &CalendarMonthCtrl::OnMotion, this);
     Bind(wxEVT_KEY_DOWN, &CalendarMonthCtrl::OnKeyDown, this);
     Bind(wxEVT_SET_FOCUS, &CalendarMonthCtrl::OnFocus, this);
@@ -327,6 +329,18 @@ void CalendarMonthCtrl::OnLeftDClick(wxMouseEvent& event)
         MoveSelection(_nights[i].date);
         Send(EVT_CALENDAR_NIGHT_ACTIVATED);
     }
+}
+
+void CalendarMonthCtrl::OnContextMenu(wxContextMenuEvent& event)
+{
+    // from the mouse: the night under it; from the keyboard (no position): the selected night
+    if (event.GetPosition() != wxDefaultPosition) {
+        SetFocus();
+        int i = NightAt(ScreenToClient(event.GetPosition()));
+        if (i < 0 || i >= (int)_nights.size()) return;
+        MoveSelection(_nights[i].date);
+    }
+    Send(EVT_CALENDAR_NIGHT_MENU);
 }
 
 void CalendarMonthCtrl::OnMotion(wxMouseEvent& event)

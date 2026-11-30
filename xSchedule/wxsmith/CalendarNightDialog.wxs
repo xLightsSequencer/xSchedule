@@ -8,7 +8,7 @@
 		<object class="wxFlexGridSizer" variable="FlexGridSizer1" member="no">
 			<cols>1</cols>
 			<growablecols>0</growablecols>
-			<growablerows>2</growablerows>
+			<growablerows>3</growablerows>
 			<object class="sizeritem">
 				<object class="wxStaticText" name="ID_STATICTEXT1" variable="StaticText_Night" member="yes">
 					<label>Night</label>
@@ -22,6 +22,14 @@
 					<label>What plays, step by step, worked out from the schedules and the steps&apos; lengths. Double-click a row to edit its schedule.</label>
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
+				<border>5</border>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
+				<object class="wxStaticText" name="ID_STATICTEXT3" variable="StaticText_Findings" member="yes">
+					<label>Findings</label>
+				</object>
+				<flag>wxLEFT|wxRIGHT|wxEXPAND</flag>
 				<border>5</border>
 				<option>1</option>
 			</object>

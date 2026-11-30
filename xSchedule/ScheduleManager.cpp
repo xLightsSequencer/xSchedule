@@ -1640,6 +1640,7 @@ bool ScheduleManager::IsQuery(const wxString& command) {
         c == "getrangesset" ||
         c == "getbuttons" ||
         c == "getcalendar" ||
+        c == "getnightplan" ||
         c == "getmatrix") {
         return true;
     }
@@ -3541,6 +3542,65 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
                             ",\"skipped\":" + (win.skipped ? "true" : "false") + "}";
                 }
                 data += "]}";
+            }
+            data += "],\"reference\":\"" + reference + "\"}";
+        }
+    } else if (c == "getnightplan") {
+        // GetNightPlan: Parameters=YYYY-MM-DD. The night played out step by step, as the Calendar tab's night shows
+        // it, and the timing findings (see ScheduleCalendar::PlayByPlay).
+        wxDateTime night;
+        if (!night.ParseISODate(wxString(parameters).Trim().Trim(false))) {
+            result = false;
+            msg = "Expected the night, YYYY-MM-DD.";
+        } else {
+            constexpr size_t maxPlays = 2000;
+            const auto show = GetCalendarShow();
+            const auto n = ScheduleCalendar::NightOf(show, night, false);
+            std::vector<ScheduleCalendar::Finding> findings;
+            const auto plays = ScheduleCalendar::PlayByPlay(show, night, maxPlays, &findings);
+            auto when = [](const wxDateTime& t) { return t.Format("%Y-%m-%d %H:%M:%S").ToStdString(); };
+            auto name = [&show](int entry) {
+                return entry >= 0 && entry < (int)show.schedules.size() ? show.schedules[entry].schedule->GetName() : std::string();
+            };
+            auto kindName = [](ScheduleCalendar::Finding::Kind k) {
+                switch (k) {
+                case ScheduleCalendar::Finding::Kind::RunsLate:
+                    return "runslate";
+                case ScheduleCalendar::Finding::Kind::StartsLate:
+                    return "startslate";
+                case ScheduleCalendar::Finding::Kind::CutOff:
+                    return "cutoff";
+                case ScheduleCalendar::Finding::Kind::GoesDark:
+                    return "goesdark";
+                }
+                return "";
+            };
+            data = "{\"date\":\"" + n.date.FormatISODate().ToStdString() + "\",\"holidays\":\"" + JSONSafe(n.holidays) + "\",\"skipped\":[";
+            bool first = true;
+            for (const auto& w : n.windows) {
+                if (!w.skipped) continue;
+                data += std::string(first ? "" : ",") + "\"" + JSONSafe(name(w.entry)) + "\"";
+                first = false;
+            }
+            data += "],\"plays\":[";
+            for (size_t i = 0; i < plays.size(); ++i) {
+                const auto& p = plays[i];
+                const bool dark = p.kind == ScheduleCalendar::Play::Kind::Dark;
+                if (i > 0) data += ",";
+                data += "{\"start\":\"" + when(p.start) + "\",\"end\":\"" + when(p.end) + "\",\"kind\":\"" + (dark ? "dark" : "step") + "\"";
+                if (!dark) {
+                    const auto& e = show.schedules[p.entry];
+                    data += ",\"schedule\":\"" + JSONSafe(e.schedule->GetName()) + "\",\"id\":\"" + std::to_string(e.schedule->GetId()) +
+                            "\",\"playlist\":\"" + JSONSafe(show.playlists[e.playlist].name) + "\",\"step\":\"" + JSONSafe(p.step) + "\"";
+                }
+                data += ",\"note\":\"" + JSONSafe(p.note) + "\"}";
+            }
+            data += "],\"truncated\":" + std::string(plays.size() >= maxPlays ? "true" : "false") + ",\"findings\":[";
+            for (size_t i = 0; i < findings.size(); ++i) {
+                const auto& f = findings[i];
+                if (i > 0) data += ",";
+                data += "{\"at\":\"" + when(f.at) + "\",\"kind\":\"" + kindName(f.kind) + "\",\"schedule\":\"" + JSONSafe(name(f.entry)) +
+                        "\",\"amountms\":" + std::to_string(f.amountMS) + ",\"text\":\"" + JSONSafe(ScheduleCalendar::Describe(show, f)) + "\"}";
             }
             data += "],\"reference\":\"" + reference + "\"}";
         }

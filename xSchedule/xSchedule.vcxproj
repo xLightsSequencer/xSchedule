@@ -340,6 +340,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClCompile Include="Holidays.cpp" />
     <ClCompile Include="CalendarMonthCtrl.cpp" />
     <ClCompile Include="CalendarNightDialog.cpp" />
+    <ClCompile Include="SeasonCheckDialog.cpp" />
     <ClCompile Include="ScheduleCalendar.cpp" />
     <ClCompile Include="MatricesDialog.cpp" />
     <ClCompile Include="MatrixMapper.cpp" />
@@ -642,6 +643,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="Holidays.h" />
     <ClInclude Include="CalendarMonthCtrl.h" />
     <ClInclude Include="CalendarNightDialog.h" />
+    <ClInclude Include="SeasonCheckDialog.h" />
     <ClInclude Include="ScheduleCalendar.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />

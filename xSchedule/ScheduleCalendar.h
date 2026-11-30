@@ -90,12 +90,65 @@ struct Play {
     std::string note; // why it starts or ends where it does, when that's not just the step's length
 };
 
+// Something in a night's play-by-play worth a look
+struct Finding {
+    enum class Kind {
+        RunsLate,   // the schedule's last step runs past its end time
+        StartsLate, // the schedule waited for another's step to finish (it interrupts gracefully)
+        CutOff,     // a hard stop at the end time cut a step short
+        GoesDark    // nothing plays while a schedule is on
+    };
+    static constexpr long long LATE_MS = 60000;  // shorter delays are not findings
+    static constexpr long long DARK_MS = 120000; // nor are shorter gaps
+
+    Kind kind = Kind::RunsLate;
+    int entry = -1; // the schedule (index into Show::schedules); for GoesDark the highest ranked one on, or -1
+    wxDateTime at;  // when it happens
+    long long amountMS = 0; // how late, how much of the step was left, or how long it was dark
+};
+
+// "4:39", or "1:02:03"
+std::string Duration(long long ms);
+// "Christmas runs 3:20 past its end time"
+std::string Describe(const Show& show, const Finding& finding);
+
 // The night played out step by step from the step lengths: who has the lights is decided as CheckSchedule decides
 // it (the highest ranked active schedule whose playlist is running, or that should fire again), a higher priority
 // suspends a lower one (at the end of the step when it interrupts gracefully) which later resumes, and at a window's
 // end the playlist is hard stopped, finishes its loop or finishes its step and plays its last step. It is an
 // estimate: random orders are taken in order and the minute the scheduler checks on is not modelled.
 // Bounded: at most maxPlays rows, and nothing more than two days after the night.
-std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t maxPlays = 2000);
+// The findings, by time, go in findings when it is given.
+std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t maxPlays = 2000, std::vector<Finding>* findings = nullptr);
+
+// A range of nights checked at once
+struct SeasonCheck {
+    struct Clash {
+        wxDateTime night;
+        int a = -1; // schedules (indexes into Show::schedules) on at the same time with the same priority
+        int b = -1;
+    };
+    struct Skipped {
+        wxDateTime night;
+        int entry = -1;
+    };
+    // a kind of finding for one schedule, over the nights it happened on
+    struct Timing {
+        int entry = -1;
+        Finding::Kind kind = Finding::Kind::RunsLate;
+        int nights = 0;
+        long long worstMS = 0;
+        wxDateTime worstNight;
+        wxDateTime lastNight; // the last night it happened on
+    };
+
+    std::vector<wxDateTime> noShow; // nights with nothing on, between the first and the last night with a show
+    std::vector<Clash> clashes;
+    std::vector<Skipped> skipped;
+    std::vector<Timing> timing; // by schedule, then kind
+};
+
+// Checks count nights (at most a year) from first. Inactive schedules are left out.
+SeasonCheck CheckSeason(const Show& show, const wxDateTime& first, int count);
 
 } // namespace ScheduleCalendar

@@ -148,6 +148,24 @@ http://<host:port>/xScheduleQuery?Query=<query>&Parameters=<parameters>
 					- enabled - true/false
 					- skipped - true if this night is one of the schedule's skip dates
 
+		GetNightPlan <night>
+			- a night (YYYY-MM-DD) played out step by step, as the Calendar tab's night shows it, worked out from the schedules and the steps' lengths (random orders are taken in order). Inactive schedules are left out. Data includes:
+				- date - YYYY-MM-DD
+				- holidays - the holidays on that date, comma separated
+				- skipped - the names of the schedules skipped this night (one of their skip dates)
+				- plays - in time order. For each:
+					- start, end - YYYY-MM-DD HH:MM:SS
+					- kind - "step", or "dark" when nothing plays between two of the night's schedules
+					- schedule, id, playlist, step - for a step
+					- note - why it starts or ends where it does, when that's not just the step's length
+				- truncated - true if there were more steps than are listed (2000)
+				- findings - timing problems in the night, in time order. For each:
+					- at - YYYY-MM-DD HH:MM:SS
+					- kind - "runslate" (the last step runs a minute or more past the end time), "startslate" (it waited a minute or more for another schedule's step to finish), "cutoff" (a hard stop cut a step short) or "goesdark" (nothing plays for two minutes or more while a schedule is on)
+					- schedule - the schedule's name (for goesdark the highest priority one on, or empty)
+					- amountms - how late, how much of the step was left, or how long it was dark, in milliseconds
+					- text - a description, e.g. "Main runs 20:00 past its end time"
+
 		GetRangesSet
 			- Provides back a list of channel ranges set by the "Set pixel range" and "Set pixels" commands. {"overlaychannels":[{"startchannel":"","channels":""}]}
 
