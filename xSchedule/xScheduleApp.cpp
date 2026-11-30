@@ -34,6 +34,9 @@
 #include "../xlights/src-core/utils/AppCallbacks.h"
 #include "../xlights/src-core/utils/ThreadUtils.h"
 #include "../xlights/src-core/utils/FileUtils.h"
+#include <chrono>
+#include <map>
+
 #include <wx/cmdline.h>
 #include <wx/confbase.h>
 #include <wx/debugrpt.h>
@@ -305,7 +308,24 @@ bool xScheduleApp::OnInit()
         xlCrashHandler::SetupCrashHandlerForNonWxThread();
     });
     AppCallbacks::SetDisplayMessageCallback([](AppCallbacks::DisplayMessageLevel level, const std::string& msg) {
+        // Always shown after the caller returns: a box opened inside a frame tick stops output until someone clicks
+        // OK, and an unattended machine collects boxes inside boxes. Only one at a time, and the same message not
+        // again for 10 minutes; the core has already logged them all.
         auto showBox = [level, msg]() {
+            static bool showing = false;
+            static std::map<std::string, std::chrono::steady_clock::time_point> shown;
+            if (showing) return;
+            auto now = std::chrono::steady_clock::now();
+            for (auto it = shown.begin(); it != shown.end();) {
+                if (now - it->second >= std::chrono::minutes(10)) {
+                    it = shown.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+            if (shown.find(msg) != shown.end()) return;
+            shown[msg] = now;
+            showing = true;
             switch (level) {
             case AppCallbacks::DisplayMessageLevel::Error:
                 wxMessageBox(msg, "Error", wxICON_ERROR | wxOK);
@@ -317,12 +337,9 @@ bool xScheduleApp::OnInit()
                 wxMessageBox(msg, "Information", wxICON_INFORMATION | wxOK);
                 break;
             }
+            showing = false;
         };
-        if (wxThread::IsMain()) {
-            showBox();
-        } else {
-            AppCallbacks::PostToMainThread(showBox);
-        }
+        AppCallbacks::PostToMainThread(showBox);
     });
 
 #ifdef __WXMSW__

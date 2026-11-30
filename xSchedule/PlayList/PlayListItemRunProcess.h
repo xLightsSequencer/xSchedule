@@ -15,6 +15,7 @@
 
 class wxXmlNode;
 class wxWindow;
+class RunProcessWatcher;
 
 class PlayListItemRunProcess : public PlayListItem
 {
@@ -24,14 +25,17 @@ protected:
     std::string _command;
     bool _waitForCompletion;
     bool _started;
+    RunProcessWatcher* _process = nullptr; // set while a process we are waiting for is running
     #pragma endregion Member Variables
+
+    void ReleaseProcess();
 
 public:
 
     #pragma region Constructors and Destructors
     PlayListItemRunProcess(wxXmlNode* node);
     PlayListItemRunProcess();
-    virtual ~PlayListItemRunProcess() {};
+    virtual ~PlayListItemRunProcess();
     virtual PlayListItem* Copy(const bool isClone) const override;
     #pragma endregion Constructors and Destructors
 
@@ -46,6 +50,7 @@ public:
         if (_waitForCompletion != waitForCompletion) { _waitForCompletion = waitForCompletion; _changeCount++; }
     }
     virtual std::string GetTitle() const override;
+    virtual bool IsBusy() const override { return _process != nullptr; }
     #pragma endregion Getters and Setters
 
     virtual wxXmlNode* Save() override;
@@ -54,6 +59,8 @@ public:
     #pragma region Playing
     virtual void Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) override;
     virtual void Start(long stepLengthMS) override;
+    virtual void Stop() override;
+    void ProcessEnded(int pid, int status);
     #pragma endregion Playing
 
     #pragma region UI

@@ -355,6 +355,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClCompile Include="OutputProcessSustain.cpp" />
     <ClCompile Include="OutputProcessThreeToFour.cpp" />
     <ClCompile Include="Pinger.cpp" />
+    <ClCompile Include="PlayList\AudioPreload.cpp" />
     <ClCompile Include="PlayList\PlayerFrame.cpp" />
     <ClCompile Include="PlayList\PlayerWindow.cpp" />
     <ClCompile Include="PlayList\PlayListItemAllOff.cpp" />
@@ -645,6 +646,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="OutputProcessSustain.h" />
     <ClInclude Include="OutputProcessThreeToFour.h" />
     <ClInclude Include="Pinger.h" />
+    <ClInclude Include="PlayList\AudioPreload.h" />
     <ClInclude Include="PlayList\PlayerFrame.h" />
     <ClInclude Include="PlayList\PlayerWindow.h" />
     <ClInclude Include="PlayList\PlayListItemAllOff.h" />

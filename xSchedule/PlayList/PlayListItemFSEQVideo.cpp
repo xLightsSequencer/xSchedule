@@ -144,7 +144,7 @@ void PlayListItemFSEQVideo::LoadAudio() {
     if (IsInSlaveMode() && IsSuppressAudioOnSlaves()) {
     } else if (wxFile::Exists(af)) {
         spdlog::debug("FSEQ Video: Loading audio file '{}'.", (const char*)af.c_str());
-        _audioManager = new AudioManager(af, -1, _audioDevice);
+        _audioManager = _preload.TakeOrCreate(af, _audioDevice);
 
         if (!_audioManager->IsOk()) {
             spdlog::error("FSEQ Video: Audio file '{}' has a problem opening.", (const char*)af.c_str());
@@ -269,15 +269,22 @@ PlayListItem* PlayListItemFSEQVideo::Copy(const bool isClone) const {
     res->_size = _size;
     res->_videoFile = _videoFile;
     res->_audioDevice = _audioDevice;
-    res->SetAudioFile(_audioFile); // this will trigger file loading
+    res->_audioFile = _audioFile; // the duration is copied, so the audio needn't be opened to find it
     res->_useMediaPlayer = _useMediaPlayer;
     res->_videoLength = _videoLength;
 
+    // decode in the background rather than holding up whoever is copying (e.g. a schedule starting)
     if (_fastStartAudio) {
-        res->LoadAudio();
+        res->PreloadAudio();
     }
 
     return res;
+}
+
+void PlayListItemFSEQVideo::PreloadAudio() {
+    if (_audioManager == nullptr && !(IsInSlaveMode() && IsSuppressAudioOnSlaves())) {
+        _preload.Start(GetAudioFilename(), _audioDevice);
+    }
 }
 
 wxXmlNode* PlayListItemFSEQVideo::Save() {

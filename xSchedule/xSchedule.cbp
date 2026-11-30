@@ -345,6 +345,8 @@
 		<Unit filename="OutputProcessingDialog.h" />
 		<Unit filename="Pinger.cpp" />
 		<Unit filename="Pinger.h" />
+		<Unit filename="PlayList/AudioPreload.cpp" />
+		<Unit filename="PlayList/AudioPreload.h" />
 		<Unit filename="PlayList/PlayList.cpp" />
 		<Unit filename="PlayList/PlayList.h" />
 		<Unit filename="PlayList/PlayListDialog.cpp" />

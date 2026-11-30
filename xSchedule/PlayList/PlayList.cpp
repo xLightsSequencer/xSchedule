@@ -25,6 +25,8 @@
 
 #include <wx/xml/xml.h>
 
+#include <algorithm>
+
 #include <log.h>
 
 int __playlistid = 0;
@@ -557,11 +559,45 @@ bool PlayList::Frame(uint8_t* buffer, size_t size, bool outputframe) {
                 it->Frame(buffer, size, outputframe);
             }
         }
+
+        if (_preloadedFor != _currentStep) {
+            _preloadedFor = _currentStep;
+            PreloadNextStep();
+        }
     } else {
         return true;
     }
 
     return false;
+}
+
+// Decode the audio of the step most likely to play next while the current one plays, so the step change doesn't
+// stall output. This is only a hint: branches, step loops and shuffling aren't predicted, and a wrong guess just
+// means that step decodes its audio when it starts, as it always did.
+void PlayList::PreloadNextStep() {
+    if (_currentStep == nullptr || IsRandom()) {
+        return;
+    }
+
+    ReentrancyCounter rec(_reentrancyCounter);
+    PlayListStep* next = nullptr;
+    if (_forceNextStep != "") {
+        next = GetStep(_forceNextStep);
+    } else {
+        auto it = std::find(_steps.begin(), _steps.end(), _currentStep);
+        if (it != _steps.end()) {
+            ++it;
+            if (it != _steps.end()) {
+                next = *it;
+            } else if (_looping && !_lastLoop) {
+                next = _steps.front();
+            }
+        }
+    }
+
+    if (next != nullptr && next != _currentStep) {
+        next->PreloadAudio();
+    }
 }
 
 bool PlayList::IsRunning() const {
@@ -643,6 +679,7 @@ void PlayList::Stop() {
         _currentStep->Stop();
         StopEveryStep();
         _currentStep = nullptr;
+        _preloadedFor = nullptr;
     }
 }
 

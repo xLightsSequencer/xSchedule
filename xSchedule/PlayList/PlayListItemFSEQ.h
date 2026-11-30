@@ -11,6 +11,7 @@
  **************************************************************/
 
 #include "PlayListItem.h"
+#include "AudioPreload.h"
 #include "../Blend.h"
 #include <string>
 
@@ -31,6 +32,7 @@ protected:
     bool _overrideAudio;
     FSEQFile* _fseqFile;
     AudioManager* _audioManager;
+    AudioPreload _preload;
     size_t _durationMS;
     bool _controlsTimingCache;
     size_t _sc;
@@ -139,6 +141,7 @@ public:
 #pragma region Playing
     virtual void Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) override;
     virtual void Start(long stepLengthMS) override;
+    virtual void PreloadAudio() override;
     virtual void Stop() override;
     virtual void Restart() override;
     virtual void Pause(bool pause) override;

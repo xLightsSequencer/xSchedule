@@ -248,6 +248,9 @@
     <ClCompile Include="PlayList\PlayListItemAllOffPanel.cpp">
       <Filter>PlayList</Filter>
     </ClCompile>
+    <ClCompile Include="PlayList\AudioPreload.cpp">
+      <Filter>PlayList</Filter>
+    </ClCompile>
     <ClCompile Include="PlayList\PlayListItemAudio.cpp">
       <Filter>PlayList</Filter>
     </ClCompile>
@@ -838,6 +841,9 @@
       <Filter>PlayList</Filter>
     </ClInclude>
     <ClInclude Include="PlayList\PlayListItemAllOffPanel.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
+    <ClInclude Include="PlayList\AudioPreload.h">
       <Filter>PlayList</Filter>
     </ClInclude>
     <ClInclude Include="PlayList\PlayListItemAudio.h">

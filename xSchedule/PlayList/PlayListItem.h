@@ -147,6 +147,10 @@ public:
     virtual bool Done() const {
         return false;
     }
+    // while an item is busy (e.g. waiting for a process it launched) its step keeps running past its length
+    virtual bool IsBusy() const {
+        return false;
+    }
     virtual void Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) = 0;
     virtual std::string GetSyncItemFSEQ() const {
         return "";
@@ -181,6 +185,9 @@ public:
     virtual void Restart() {
     }
     virtual void Pause(bool pause) {
+    }
+    // starts decoding the audio this item will play on a background thread, so starting it later doesn't stall output
+    virtual void PreloadAudio() {
     }
     virtual void Suspend(bool suspend) {
     }

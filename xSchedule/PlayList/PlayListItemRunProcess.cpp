@@ -10,6 +10,7 @@
 
 #include <wx/xml/xml.h>
 #include <wx/notebook.h>
+#include <wx/process.h>
 
 #include "PlayListItemRunProcess.h"
 #include "PlayListItemRunProcessPanel.h"
@@ -17,6 +18,31 @@
 #include "../ScheduleManager.h"
 
 #include <log.h>
+
+// Watches a launched process so "wait for completion" can keep the step running without blocking: the frame
+// loop runs on the main thread, and a blocking wxExecute held up the lights and the UI for as long as the
+// program ran. wxWidgets calls OnTerminate on the main thread when the process exits.
+class RunProcessWatcher : public wxProcess
+{
+    PlayListItemRunProcess* _owner;
+
+public:
+    explicit RunProcessWatcher(PlayListItemRunProcess* owner) : wxProcess(), _owner(owner) {}
+
+    // the item no longer cares about the process (it is stopping or being deleted): the watcher deletes itself
+    // when the process ends
+    void Abandon() {
+        _owner = nullptr;
+        Detach();
+    }
+
+    virtual void OnTerminate(int pid, int status) override {
+        if (_owner != nullptr) {
+            _owner->ProcessEnded(pid, status);
+        }
+        delete this;
+    }
+};
 
 PlayListItemRunProcess::PlayListItemRunProcess(wxXmlNode* node) : PlayListItem(node)
 {
@@ -95,17 +121,6 @@ void PlayListItemRunProcess::Frame(uint8_t* buffer, size_t size, size_t ms, size
     {
         _started = true;
 
-        // we need to run the process
-        int flags;
-        if (_waitForCompletion)
-        {
-            flags = wxEXEC_BLOCK;
-        }
-        else
-        {
-            flags = wxEXEC_ASYNC;
-        }
-
         wxString cmd = _command;
         if (cmd.Contains("%SHOWDIR%"))
         {
@@ -121,8 +136,19 @@ void PlayListItemRunProcess::Frame(uint8_t* buffer, size_t size, size_t ms, size
 
         if (cmd != "")
         {
-            wxExecute(cmd, flags, nullptr, &execEnv);
-            spdlog::info("Command launched.");
+            // never wxEXEC_BLOCK: waiting is done by reporting the item busy until the process ends
+            RunProcessWatcher* process = _waitForCompletion ? new RunProcessWatcher(this) : nullptr;
+            long pid = wxExecute(cmd, wxEXEC_ASYNC, process, &execEnv);
+            if (pid == 0)
+            {
+                delete process;
+                spdlog::error("Command launch failed.");
+            }
+            else
+            {
+                _process = process;
+                spdlog::info("Command launched. PID {}.", pid);
+            }
         }
         else
         {
@@ -131,8 +157,35 @@ void PlayListItemRunProcess::Frame(uint8_t* buffer, size_t size, size_t ms, size
     }
 }
 
+PlayListItemRunProcess::~PlayListItemRunProcess()
+{
+    ReleaseProcess();
+}
+
+void PlayListItemRunProcess::ReleaseProcess()
+{
+    if (_process != nullptr)
+    {
+        _process->Abandon();
+        _process = nullptr;
+    }
+}
+
 void PlayListItemRunProcess::Start(long stepLengthMS)
 {
     PlayListItem::Start(stepLengthMS);
+    ReleaseProcess();
     _started = false;
+}
+
+void PlayListItemRunProcess::Stop()
+{
+    // stop waiting; the process itself is left running as it always was
+    ReleaseProcess();
+}
+
+void PlayListItemRunProcess::ProcessEnded(int pid, int status)
+{
+    spdlog::info("Command {} (PID {}) finished with exit code {}.", GetNameNoTime(), pid, status);
+    _process = nullptr; // the watcher deletes itself
 }

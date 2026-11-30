@@ -1003,6 +1003,7 @@ void xScheduleFrame::LoadSchedule()
     if (__schedule != nullptr)
     {
         spdlog::debug("LoadSchedule: deleting existing ScheduleManager.");
+        _serialPings.clear();
         delete __schedule;
         __schedule = nullptr;
         spdlog::debug("LoadSchedule: existing ScheduleManager deleted.");
@@ -3877,8 +3878,25 @@ void xScheduleFrame::UpdateUI(bool force)
                         ListView_Ping->SetItemBackgroundColour(item, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX));
                     }
                     else {
-                        auto pr = serial->Ping();
-                        if (__schedule->IsOutputToLights()) {
+                        // While output is on Ping() only asks whether the port is open; with it off it opens the
+                        // port, so check every second with output on and every 30s with it off (and straight away
+                        // when output is toggled). It stays on the main thread: serial ports aren't opened from
+                        // worker threads.
+                        bool outputOn = __schedule->IsOutputToLights();
+                        auto& check = _serialPings[serial->GetName()];
+                        auto now = std::chrono::steady_clock::now();
+                        if (!check.everChecked || check.checkedOutputOn != outputOn || now - check.checked >= (outputOn ? std::chrono::seconds(1) : std::chrono::seconds(30))) {
+                            check.state = serial->Ping();
+                            check.checked = now;
+                            check.checkedOutputOn = outputOn;
+                            check.everChecked = true;
+                        }
+                        auto pr = check.state;
+                        // an FPP serial controller is pinged over the network and answers OK rather than open/opened
+                        if (pr == Output::PINGSTATE::PING_OK || pr == Output::PINGSTATE::PING_WEBOK) {
+                            ListView_Ping->SetItemBackgroundColour(item, *wxGREEN);
+                            ListView_Ping->SetItemTextColour(item, *wxBLACK);
+                        } else if (outputOn) {
                             if (pr == Output::PINGSTATE::PING_OPEN) {
                                 ListView_Ping->SetItemBackgroundColour(item, *wxGREEN);
                                 ListView_Ping->SetItemTextColour(item, *wxBLACK);

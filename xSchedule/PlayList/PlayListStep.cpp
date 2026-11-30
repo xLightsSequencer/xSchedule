@@ -586,13 +586,21 @@ bool PlayListStep::Frame(uint8_t* buffer, size_t size, bool outputframe)
 
     //logger_base.debug("    Step %s frame %ld done in %ld.", (const char *)GetNameNoTime().c_str(), (long)frameMS, (long)sw.Time());
 
-    if (timesource != nullptr)
-    {
-        return timesource->Done();
+    bool done = timesource != nullptr ? timesource->Done() : frameMS >= GetLengthMS() - GetFrameMS();
+    if (done) {
+        // an item can hold the step open, e.g. a run process item waiting for its program to finish
+        for (const auto& it : _items) {
+            if (it->IsBusy()) return false;
+        }
     }
-    else
-    {
-        return frameMS >= GetLengthMS() - GetFrameMS();
+    return done;
+}
+
+void PlayListStep::PreloadAudio()
+{
+    ReentrancyCounter rec(_reentrancyCounter);
+    for (auto it : _items) {
+        it->PreloadAudio();
     }
 }
 

@@ -147,6 +147,8 @@ public:
     PlayListItem* GetItem(const wxUint32 id);
     size_t GetLengthMS();
     size_t GetFrameMS();
+    // start decoding the audio of this step's items in the background ahead of the step starting
+    void PreloadAudio();
     void AdjustTime(wxTimeSpan by);
     bool IsRunningFSEQ(const std::string& fseqFile);
     void SetSyncPosition(size_t ms, size_t acceptableJitter, bool force = false);

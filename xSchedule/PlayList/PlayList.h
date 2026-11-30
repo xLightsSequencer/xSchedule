@@ -53,7 +53,10 @@ protected:
     bool _jumpToEndStepsAtEndOfCurrentStep;
     std::string _forceNextStep;
     std::list<wxUint32> _played;
+    PlayListStep* _preloadedFor = nullptr; // the step that was playing when the next step's audio was last preloaded (compared only)
 #pragma endregion Member Variables
+
+    void PreloadNextStep();
 
     int GetPos(PlayListStep* step);
     PlayListStep* GetPriorStep();

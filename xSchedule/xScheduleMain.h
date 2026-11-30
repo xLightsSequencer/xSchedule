@@ -35,7 +35,10 @@ class BrightnessControl;
 #include "PluginManager.h"
 #include "../xlights/common/xlBaseApp.h"
 #include "../xlights/src-ui-wx/shared/utils/xLightsTimer.h"
+#include "../xlights/src-core/outputs/Output.h"
+#include <chrono>
 #include <list>
+#include <map>
 
 class wxDebugReportCompress;
 class ScheduleManager;
@@ -70,6 +73,16 @@ class xScheduleFrame : public xlFrame {
     bool _timerOutputFrame = false;
     bool _suspendOTL = false;
     Pinger* _pinger = nullptr;
+    // Serial controllers aren't covered by the pinger, so the status list checks them itself. With output off a
+    // check opens and closes the port (and an FPP serial controller is pinged over the network), so the checks are
+    // throttled and the list shows the last result.
+    struct SerialPingCheck {
+        Output::PINGSTATE state = Output::PINGSTATE::PING_UNKNOWN;
+        std::chrono::steady_clock::time_point checked;
+        bool checkedOutputOn = false;
+        bool everChecked = false;
+    };
+    std::map<std::string, SerialPingCheck> _serialPings;
     wxBitmap _nowebicon;
     wxBitmap _webicon;
     wxBitmap _slowicon;
