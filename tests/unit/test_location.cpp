@@ -7,6 +7,10 @@
 
 #include <wx/xml/xml.h>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -32,41 +36,51 @@ int DayOfYear(int day, int month, int year) {
 
 using Sun = City::SunEvent;
 
-// Sets the process time zone for a test, and puts it back after.
+#ifdef _WIN32
+// The system time zone's offset from UTC, in minutes, at local noon on a date. On Windows
+// a TZ variable doesn't give wx's local time conversion daylight saving, so the test
+// checks against the zone the machine (and xSchedule's users) actually run in.
+int SystemOffsetAtNoon(int year, int month, int day) {
+    SYSTEMTIME local{};
+    local.wYear = (WORD)year;
+    local.wMonth = (WORD)month;
+    local.wDay = (WORD)day;
+    local.wHour = 12;
+    SYSTEMTIME utc{};
+    TzSpecificLocalTimeToSystemTime(nullptr, &local, &utc);
+    FILETIME l, u;
+    SystemTimeToFileTime(&local, &l);
+    SystemTimeToFileTime(&utc, &u);
+    const auto ticks = [](const FILETIME& f) { return (long long)(((unsigned long long)f.dwHighDateTime << 32) | f.dwLowDateTime); };
+    return (int)((ticks(l) - ticks(u)) / (10000000LL * 60));
+}
+#else
+// Sets the process time zone to US Eastern for a test, and puts it back after.
 class TimeZoneGuard {
     std::string _old;
     bool _had = false;
 
     static void Set(const char* tz) {
-#ifdef _WIN32
-        _putenv_s("TZ", tz == nullptr ? "" : tz);
-        _tzset();
-#else
         if (tz == nullptr) {
             unsetenv("TZ");
         } else {
             setenv("TZ", tz, 1);
         }
         tzset();
-#endif
     }
 
 public:
-    // US Eastern time; both spellings switch on the same days in January and July
     TimeZoneGuard() {
         const char* old = std::getenv("TZ");
         _had = old != nullptr;
         if (_had) _old = old;
-#ifdef _WIN32
-        Set("EST5EDT");
-#else
         Set("EST5EDT,M3.2.0,M11.1.0");
-#endif
     }
     ~TimeZoneGuard() {
         Set(_had ? _old.c_str() : nullptr);
     }
 };
+#endif
 
 std::unique_ptr<wxXmlNode> Options(std::initializer_list<std::pair<const char*, const char*>> attrs) {
     auto n = std::make_unique<wxXmlNode>(nullptr, wxXML_ELEMENT_NODE, "Options");
@@ -163,21 +177,31 @@ TEST_CASE("Polar day and night give solar noon or midnight", "[location][sun]") 
 }
 
 TEST_CASE("Local sun times follow daylight saving", "[location][sun]") {
+#ifdef _WIN32
+    const int winter = SystemOffsetAtNoon(2026, 1, 15);
+    const int summer = SystemOffsetAtNoon(2026, 7, 15);
+    CHECK(City::GetUTCOffsetMinutes(wxDateTime(15, wxDateTime::Jan, 2026)) == winter);
+    CHECK(City::GetUTCOffsetMinutes(wxDateTime(15, wxDateTime::Jul, 2026)) == summer);
+    if (winter != -5 * 60 || summer != -4 * 60) {
+        SKIP("New York local times need the machine to be on US Eastern time");
+    }
+#else
     TimeZoneGuard eastern;
 
     CHECK(City::GetUTCOffsetMinutes(wxDateTime(15, wxDateTime::Jan, 2026)) == -5 * 60);
     CHECK(City::GetUTCOffsetMinutes(wxDateTime(15, wxDateTime::Jul, 2026)) == -4 * 60);
+#endif
 
     // New York: 05:25 EDT sunrise and 20:31 EDT sunset at midsummer, 07:17 EST sunrise at midwinter
     auto closeTo = [](const wxDateTime& t, int hour, int minute) {
         return std::abs((t.GetHour() * 60 + t.GetMinute()) - (hour * 60 + minute)) <= 2;
     };
-    const wxDateTime summer(21, wxDateTime::Jun, 2026, 15, 0);
-    const wxDateTime winter(21, wxDateTime::Dec, 2026, 15, 0);
-    CHECK(closeTo(City::GetSunTime(40.7128, -74.0060, summer, Sun::Sunrise), 5, 25));
-    CHECK(closeTo(City::GetSunTime(40.7128, -74.0060, summer, Sun::Sunset), 20, 31));
-    CHECK(closeTo(City::GetSunTime(40.7128, -74.0060, winter, Sun::Sunrise), 7, 17));
-    CHECK(closeTo(City::GetSunTime(40.7128, -74.0060, winter, Sun::Dawn), 6, 46));
+    const wxDateTime june(21, wxDateTime::Jun, 2026, 15, 0);
+    const wxDateTime december(21, wxDateTime::Dec, 2026, 15, 0);
+    CHECK(closeTo(City::GetSunTime(40.7128, -74.0060, june, Sun::Sunrise), 5, 25));
+    CHECK(closeTo(City::GetSunTime(40.7128, -74.0060, june, Sun::Sunset), 20, 31));
+    CHECK(closeTo(City::GetSunTime(40.7128, -74.0060, december, Sun::Sunrise), 7, 17));
+    CHECK(closeTo(City::GetSunTime(40.7128, -74.0060, december, Sun::Dawn), 6, 46));
 }
 
 TEST_CASE("Nearest listed city", "[location]") {
