@@ -1752,6 +1752,15 @@ void xScheduleFrame::LoadShowDir()
     }
 }
 
+// Setting a label repaints (and on some platforms re-measures) it even when the text is unchanged, and
+// these are updated on every frame or second.
+static void SetLabelIfChanged(wxStaticText* label, const wxString& text)
+{
+    if (label->GetLabel() != text) {
+        label->SetLabel(text);
+    }
+}
+
 // The status fills are light colors meant for black text, so dark mode gets a darker shade of the same color.
 static wxColour StatusFill(const wxColour& light)
 {
@@ -2639,6 +2648,9 @@ void xScheduleFrame::UpdateStatus(bool force)
     static int lastid = -1;
     static int lastrunning = -1;
     static int laststeps = -1;
+    // ids (+1, so 0 means none) of the steps last highlighted as running and next
+    static wxUIntPtr laststep = 0;
+    static wxUIntPtr lastnext = 0;
     PlayList* p = __schedule->GetRunningPlayList();
 
     if (p == nullptr) {
@@ -2656,8 +2668,11 @@ void xScheduleFrame::UpdateStatus(bool force)
         lastid = -1;
         lastrunning = -1;
         laststeps = -1;
+        laststep = 0;
+        lastnext = 0;
     }
     else {
+        bool rebuilt = false;
         if (force ||
             (int)p->GetId() != lastid ||
             p->GetChangeCount() != lastcc ||
@@ -2667,6 +2682,7 @@ void xScheduleFrame::UpdateStatus(bool force)
             lastid = p->GetId();
             lastrunning = (int)p->IsRunning();
             laststeps = p->GetSteps().size();
+            rebuilt = true;
 
             ListView_Running->DeleteAllItems();
 
@@ -2694,7 +2710,26 @@ void xScheduleFrame::UpdateStatus(bool force)
         bool currenthighlighted = false;
         bool nexthighlighted = false;
 
-        if (step != nullptr) {
+        // This runs every second: the rows are only recoloured, and the columns sized (which measures every
+        // row), when the list is rebuilt or the running or next step changes. Otherwise only the running
+        // step's status text is updated.
+        wxUIntPtr stepid = step != nullptr ? (wxUIntPtr)step->GetId() + 1 : 0;
+        wxUIntPtr nextid = next != nullptr ? (wxUIntPtr)next->GetId() + 1 : 0;
+        bool recolour = rebuilt || stepid != laststep || nextid != lastnext;
+        laststep = stepid;
+        lastnext = nextid;
+
+        if (step != nullptr && !recolour) {
+            long row = ListView_Running->FindItem(-1, (wxUIntPtr)step->GetId());
+            if (row >= 0) {
+                currenthighlighted = true;
+                std::string status = step->GetStatus();
+                if (ListView_Running->GetItemText(row, 4) != status) {
+                    ListView_Running->SetItem(row, 4, status);
+                }
+            }
+        }
+        else if (step != nullptr) {
             for (int i = 0; i < ListView_Running->GetItemCount(); ++i) {
                 if (!currenthighlighted && ListView_Running->GetItemData(i) == step->GetId()) {
                     currenthighlighted = true;
@@ -2726,25 +2761,26 @@ void xScheduleFrame::UpdateStatus(bool force)
             if (ListView_Running->GetToolTipText() != "") ListView_Running->UnsetToolTip();
         }
 
-        ListView_Running->SetColumnWidth(0, wxLIST_AUTOSIZE);
-        if (ListView_Running->GetColumnWidth(0) < 50)
-            ListView_Running->SetColumnWidth(0, 50);
-        ListView_Running->SetColumnWidth(1, wxLIST_AUTOSIZE);
-        if (ListView_Running->GetColumnWidth(1) < 80)
-            ListView_Running->SetColumnWidth(1, 80);
-        ListView_Running->SetColumnWidth(2, wxLIST_AUTOSIZE);
-        if (ListView_Running->GetColumnWidth(2) < 80)
-            ListView_Running->SetColumnWidth(2, 80);
-        ListView_Running->SetColumnWidth(3, wxLIST_AUTOSIZE);
-        if (ListView_Running->GetColumnWidth(3) < 80)
-            ListView_Running->SetColumnWidth(3, 80);
-        ListView_Running->SetColumnWidth(4, wxLIST_AUTOSIZE);
-        if (ListView_Running->GetColumnWidth(4) < 250)
-            ListView_Running->SetColumnWidth(4, 250);
+        if (recolour) {
+            ListView_Running->SetColumnWidth(0, wxLIST_AUTOSIZE);
+            if (ListView_Running->GetColumnWidth(0) < 50)
+                ListView_Running->SetColumnWidth(0, 50);
+            ListView_Running->SetColumnWidth(1, wxLIST_AUTOSIZE);
+            if (ListView_Running->GetColumnWidth(1) < 80)
+                ListView_Running->SetColumnWidth(1, 80);
+            ListView_Running->SetColumnWidth(2, wxLIST_AUTOSIZE);
+            if (ListView_Running->GetColumnWidth(2) < 80)
+                ListView_Running->SetColumnWidth(2, 80);
+            ListView_Running->SetColumnWidth(3, wxLIST_AUTOSIZE);
+            if (ListView_Running->GetColumnWidth(3) < 80)
+                ListView_Running->SetColumnWidth(3, 80);
+            ListView_Running->SetColumnWidth(4, wxLIST_AUTOSIZE);
+            if (ListView_Running->GetColumnWidth(4) < 250)
+                ListView_Running->SetColumnWidth(4, 250);
+        }
     }
 
     ListView_Running->Thaw();
-    ListView_Running->Refresh();
 
     logger_frame->debug("            Updated running listview {}ms", sw.Time());
 
@@ -2969,7 +3005,7 @@ void xScheduleFrame::UpdateStatus(bool force)
 
     Custom_Volume->SetValue(__schedule->GetVolume());
 
-    StaticText_Time->SetLabel(wxDateTime::Now().FormatTime());
+    SetLabelIfChanged(StaticText_Time, wxDateTime::Now().FormatTime());
 
     SendStatus();
 
@@ -3659,20 +3695,21 @@ void xScheduleFrame::ScheduleChange(wxCommandEvent& event)
 void xScheduleFrame::SlowFrameProcessing(wxCommandEvent& event)
 {
     PlayList* p = __schedule->GetRunningPlayList();
+    // posted on every frame, so labels are only touched when their text changes
     if (p == nullptr) {
-        StaticText_SequenceTime->SetLabel("NOT PLAYING");
+        SetLabelIfChanged(StaticText_SequenceTime, "NOT PLAYING");
     } else {
         size_t seqtime = p->GetPosition();
-        StaticText_SequenceTime->SetLabel(FormatTime(seqtime, true));
+        SetLabelIfChanged(StaticText_SequenceTime, FormatTime(seqtime, true));
 
         ListenerBase* sync = __schedule->GetListenerManager()->GetSyncListener();
         if (sync != nullptr)
         {
-            StaticText3->SetLabel(sync->FormatTime(seqtime));
+            SetLabelIfChanged(StaticText3, sync->FormatTime(seqtime));
         }
         else
         {
-            StaticText3->SetLabel("");
+            SetLabelIfChanged(StaticText3, "");
         }
     }
 }
@@ -3762,7 +3799,7 @@ void xScheduleFrame::UpdateUI(bool force)
 
     if (!minimiseUIUpdates) {
 
-        StaticText_PacketsPerSec->SetLabel(wxString::Format("Packets/Sec: %d", __schedule->GetPPS()));
+        SetLabelIfChanged(StaticText_PacketsPerSec, wxString::Format("Packets/Sec: %d", __schedule->GetPPS()));
 
         if (__schedule->GetWebRequestToggle()) {
             if (!_webIconDisplayed) {
