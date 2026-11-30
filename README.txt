@@ -44,10 +44,22 @@ XSCHEDULE RELEASE NOTES
                                started on
     -change (jbd/dkulp)        Web and API requests are only logged at debug level; the log keeps 3 old files
                                instead of 10
+    -change (dkulp)            Web interface: the "allow unauthenticated pages" guest token only lists and
+                               presses GB_ buttons; pages from other sites can't use the API or websockets;
+                               repeated failed logins are locked out for a while
+    -change (dkulp)            Plugins are only loaded from the install folder and the top of the show folder,
+                               not its subfolders
+    -change (dkulp)            Run process: \n, \t and \\ in the command are no longer turned into control
+                               characters; quotes, & | < > and similar are removed from substituted names
+                               and song tags
     -bug (DPattee)             Fix "Ignore this version" on the update available dialog
     -bug (dkulp)               Web server could serve files from outside the web folder
-    -bug (jbd/dkulp)           Web server: a slow or disconnected client no longer stalls the show; requests
-                               split across packets and large websocket messages handled
+    -bug (jbd/dkulp)           Web server: a slow, flooding or disconnected client no longer stalls the show
+                               or uses up every connection; requests split across packets and large
+                               websocket messages handled
+    -bug (dkulp)               Web API: stash keys could read and write files outside the show folder; the
+                               xyzzy game and status updates worked without logging in; Set pixel range with
+                               a bad channel count crashed
     -bug (jbd)                 Web interface: polling fallback stopped, plugin pages didn't load on Linux,
                                Buttons plugin broke with the socket down
     -bug (dkulp)               Web interface: Buttons and Test plugin pages didn't load on Linux
@@ -84,6 +96,25 @@ XSCHEDULE RELEASE NOTES
     -bug (jbd/dkulp)           Linux: make install didn't install the controller definitions
     -bug (dkulp)               Linux: Remote Falcon and SMS plugins crashed xSchedule at startup (and Remote
                                Falcon couldn't load); they now open their windows and xSchedule exits normally
+    -bug (dkulp)               Malformed E1.31, Art-Net, OSC, MQTT and FPP packets could crash xSchedule;
+                               E1.31 events on channels 497-512 never fired; OSC parameters after a string
+                               were misread; MQTT messages arriving together or split up were missed
+    -bug (dkulp)               Crash turning off Art-Net or MIDI timecode master while playing; Art-Net
+                               timecode sent the wrong frame number
+    -bug (dkulp)               Crashes when a Dim, Test, Colour Organ, Microphone, Text or Screen Map item,
+                               a virtual matrix or test mode used channels outside the outputs, when matrices
+                               were edited while a Text item played, or with a 0ms test interval
+    -bug (dkulp)               Crashes sending long MQTT messages and loading corrupt ESEQ files; a step
+                               shorter than one frame stalled its playlist
+    -bug (dkulp)               Projector items: PJLink password login, TCP data and no longer pausing the show
+    -bug (dkulp)               FSEQ & Video items didn't fade in or out; Test item None-A-B-C-All never lit
+                               everything
+    -bug (dkulp)               Closing xSchedule or changing show folder asks to save before shutting
+                               anything down, and the close button can cancel
+    -bug (dkulp)               Remote Falcon controlled the schedule from background threads (possible crash
+                               during a show); plugin web replies could return garbage
+    -bug (dkulp)               SMS plugin: a message containing \u stopped messages arriving; the profanity
+                               filter could be bypassed; voip.ms sending fixed and its password not logged
 
 2026.06  Aug 25, 2026
     -bug (derwin)              Fix standalone installer missing the controllers folder, causing "Controllers folder not found" errors and controllers not being recognised
