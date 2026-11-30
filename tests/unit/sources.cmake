@@ -28,6 +28,9 @@ set(XS_TEST_SOURCES
     # reading xLights' settings
     ${XS_SRC}/xScheduleConfig.cpp
 
+    # show backups
+    ${XS_SRC}/ShowBackups.cpp
+
     # blending / misc
     ${XS_SRC}/Blend.cpp
     ${XS_SRC}/md5.cpp

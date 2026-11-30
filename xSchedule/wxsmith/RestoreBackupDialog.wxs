@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<wxsmith>
+	<object class="wxDialog" name="RestoreBackupDialog">
+		<title>Restore from Backup</title>
+		<pos_arg>1</pos_arg>
+		<size_arg>1</size_arg>
+		<style>wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER</style>
+		<object class="wxFlexGridSizer" variable="FlexGridSizer1" member="no">
+			<cols>1</cols>
+			<growablecols>0</growablecols>
+			<growablerows>1</growablerows>
+			<object class="sizeritem">
+				<object class="wxStaticText" name="ID_STATICTEXT1" variable="StaticText_Intro" member="yes">
+					<label>The show as it was before each save, newest first. Restoring a backup keeps a copy of the current show first.</label>
+				</object>
+				<flag>wxALL|wxEXPAND</flag>
+				<border>5</border>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
+				<object class="wxListView" name="ID_LISTVIEW1" variable="ListView_Backups" member="yes">
+					<size>350,180d</size>
+					<style>wxLC_REPORT|wxLC_SINGLE_SEL</style>
+					<handler function="OnListView_BackupsItemSelect" entry="EVT_LIST_ITEM_SELECTED" />
+					<handler function="OnListView_BackupsItemDeselect" entry="EVT_LIST_ITEM_DESELECTED" />
+					<handler function="OnListView_BackupsItemActivated" entry="EVT_LIST_ITEM_ACTIVATED" />
+				</object>
+				<flag>wxALL|wxEXPAND</flag>
+				<border>5</border>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
+				<object class="wxBoxSizer" variable="BoxSizer1" member="no">
+					<object class="sizeritem">
+						<object class="wxButton" name="ID_BUTTON1" variable="Button_OpenFolder" member="yes">
+							<label>Open Backup Folder</label>
+							<handler function="OnButton_OpenFolderClick" entry="EVT_BUTTON" />
+						</object>
+						<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
+						<border>5</border>
+					</object>
+					<object class="spacer">
+						<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+					<object class="sizeritem">
+						<object class="wxButton" name="ID_BUTTON2" variable="Button_Restore" member="yes">
+							<label>Restore</label>
+							<default>1</default>
+							<handler function="OnButton_RestoreClick" entry="EVT_BUTTON" />
+						</object>
+						<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
+						<border>5</border>
+					</object>
+					<object class="sizeritem">
+						<object class="wxButton" name="wxID_CANCEL" variable="Button_Close" member="yes">
+							<label>Close</label>
+						</object>
+						<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
+						<border>5</border>
+					</object>
+				</object>
+				<flag>wxALL|wxEXPAND</flag>
+				<border>5</border>
+			</object>
+		</object>
+	</object>
+</wxsmith>

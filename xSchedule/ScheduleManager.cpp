@@ -27,6 +27,7 @@
 #include "ScheduleManager.h"
 #include "xScheduleConfig.h"
 #include "ScheduleOptions.h"
+#include "ShowBackups.h"
 #include "UserButton.h"
 #include "Xyzzy.h"
 #include "xScheduleApp.h"
@@ -571,6 +572,12 @@ bool ScheduleManager::Save() {
 
     // write to a temporary file that replaces the show file only once it is complete,
     // so a failed save (disk full, folder not writable) cannot damage the existing schedule
+    // keep the show as it was before this save; a failed backup is reported but doesn't stop the save
+    std::string backupError;
+    if (!ShowBackups::Take(_showDir, GetScheduleFile(), wxDateTime::Now(), backupError)) {
+        spdlog::warn("Could not back up the schedule before saving: {}", backupError);
+    }
+
     const std::string file = _showDir + "/" + GetScheduleFile();
     wxTempFileOutputStream out(file);
     if (!out.IsOk() || !doc.Save(out) || !out.Commit()) {

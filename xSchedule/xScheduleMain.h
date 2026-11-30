@@ -108,6 +108,7 @@ class xScheduleFrame : public xlFrame {
     std::string GetScheduleName(Schedule* schedule, const std::list<RunningSchedule*>& active) const;
     void LoadSchedule();
     void RebuildPluginsMenu();
+    void ReloadShow();
     bool HandleHotkeys(wxKeyEvent& event);
     bool HandleSpecialKeys(wxKeyEvent& event);
     void AddPlayList(bool forceadvanced = false);
@@ -176,6 +177,7 @@ private:
     void OnTreeCtrl_PlayListsSchedulesSelectionChanged(wxTreeEvent& event);
     void OnTreeCtrl_PlayListsSchedulesKeyDown(wxTreeEvent& event);
     void OnMenuItem_SaveSelected(wxCommandEvent& event);
+    void OnMenuItem_RestoreBackupSelected(wxCommandEvent& event);
     bool SelectShowFolder();
     void OnMenuItem_ShowFolderSelected(wxCommandEvent& event);
     void OnTreeCtrl_PlayListsSchedulesItemActivated(wxTreeEvent& event);
@@ -316,6 +318,7 @@ private:
     static const wxWindowID ID_MNU_SHOWFOLDER;
     static const wxWindowID ID_MNU_USEXLIGHTSFOLDER;
     static const wxWindowID ID_MNU_SAVE;
+    static const wxWindowID ID_MNU_RESTOREBACKUP;
     static const wxWindowID idMenuQuit;
     static const wxWindowID ID_MNU_MNUADDPLAYLIST;
     static const wxWindowID ID_MENUITEM1;
@@ -432,6 +435,7 @@ private:
     wxMenuItem* MenuItem_Options;
     wxMenuItem* MenuItem_RemoteLatency;
     wxMenuItem* MenuItem_ResetWindowLocations;
+    wxMenuItem* MenuItem_RestoreBackup;
     wxMenuItem* MenuItem_SMPTE;
     wxMenuItem* MenuItem_Save;
     wxMenuItem* MenuItem_ShowFolder;

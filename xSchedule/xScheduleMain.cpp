@@ -48,6 +48,8 @@
 #include "OutputProcessingDialog.h"
 #include <wx/clipbrd.h>
 #include "BackgroundPlaylistDialog.h"
+#include "RestoreBackupDialog.h"
+#include "ShowBackups.h"
 #include "MatricesDialog.h"
 #include "VirtualMatricesDialog.h"
 #include "FPPRemotesDialog.h"
@@ -200,6 +202,7 @@ const wxWindowID xScheduleFrame::ID_PANEL4 = wxNewId();
 const wxWindowID xScheduleFrame::ID_MNU_SHOWFOLDER = wxNewId();
 const wxWindowID xScheduleFrame::ID_MNU_USEXLIGHTSFOLDER = wxNewId();
 const wxWindowID xScheduleFrame::ID_MNU_SAVE = wxNewId();
+const wxWindowID xScheduleFrame::ID_MNU_RESTOREBACKUP = wxNewId();
 const wxWindowID xScheduleFrame::idMenuQuit = wxNewId();
 const wxWindowID xScheduleFrame::ID_MNU_MNUADDPLAYLIST = wxNewId();
 const wxWindowID xScheduleFrame::ID_MENUITEM1 = wxNewId();
@@ -552,6 +555,8 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     Menu1->Append(MenuItem_UsexLightsFolder);
     MenuItem_Save = new wxMenuItem(Menu1, ID_MNU_SAVE, _("&Save"), wxEmptyString, wxITEM_NORMAL);
     Menu1->Append(MenuItem_Save);
+    MenuItem_RestoreBackup = new wxMenuItem(Menu1, ID_MNU_RESTOREBACKUP, _("Restore from &Backup..."), _("Put the show back as it was before an earlier save"), wxITEM_NORMAL);
+    Menu1->Append(MenuItem_RestoreBackup);
     MenuItem1 = new wxMenuItem(Menu1, idMenuQuit, _("Quit\tAlt-F4"), _("Quit the application"), wxITEM_NORMAL);
     Menu1->Append(MenuItem1);
     MenuBar1->Append(Menu1, _("&File"));
@@ -687,6 +692,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     Connect(ID_MNU_SHOWFOLDER, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenuItem_ShowFolderSelected);
     Connect(ID_MNU_USEXLIGHTSFOLDER, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenuItem_UsexLightsFolderSelected);
     Connect(ID_MNU_SAVE, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenuItem_SaveSelected);
+    Connect(ID_MNU_RESTOREBACKUP, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenuItem_RestoreBackupSelected);
     Connect(idMenuQuit, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnQuit);
     Connect(ID_MNU_MNUADDPLAYLIST, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenuItem_AddPlayListSelected);
     Connect(ID_MENUITEM1, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenu_OutputProcessingSelected);
@@ -1623,27 +1629,60 @@ void xScheduleFrame::OnMenuItem_ShowFolderSelected(wxCommandEvent& event)
     spdlog::debug("ShowFolderSelected: menu item invoked.");
     if (SelectShowFolder())
     {
-        spdlog::debug("ShowFolderSelected: new show folder '{}' selected. Stopping plugins.", _showDir);
-        _pluginManager.StopPlugins();
-        spdlog::debug("ShowFolderSelected: plugins stopped. Uninitialising plugins.");
-        _pluginManager.Uninitialise();
-        spdlog::debug("ShowFolderSelected: plugins uninitialised. Stopping timers.");
-        _timerSchedule.Stop();
-        _timer.Stop();
-        spdlog::debug("ShowFolderSelected: timers stopped. Loading schedule.");
-        LoadSchedule();
-        spdlog::debug("ShowFolderSelected: schedule loaded. Restarting timers.");
-        wxASSERT(__schedule != nullptr);
-        _useHalfFrames = true;
-        _timer.Start(50 / 2, false);
-        _timerSchedule.Start(500, false);
-        spdlog::debug("ShowFolderSelected: timers restarted. Initialising plugins.");
-        _pluginManager.Initialise(_showDir);
-        RebuildPluginsMenu();
-        spdlog::debug("ShowFolderSelected: plugins initialised.");
+        spdlog::debug("ShowFolderSelected: new show folder '{}' selected.", _showDir);
+        ReloadShow();
     }
     ValidateWindow();
     spdlog::debug("ShowFolderSelected: complete.");
+}
+
+// loads the show folder again: stops the plugins and timers, reloads the schedule and starts them again
+void xScheduleFrame::ReloadShow()
+{
+    spdlog::debug("ReloadShow: stopping plugins.");
+    _pluginManager.StopPlugins();
+    spdlog::debug("ReloadShow: plugins stopped. Uninitialising plugins.");
+    _pluginManager.Uninitialise();
+    spdlog::debug("ReloadShow: plugins uninitialised. Stopping timers.");
+    _timerSchedule.Stop();
+    _timer.Stop();
+    spdlog::debug("ReloadShow: timers stopped. Loading schedule.");
+    LoadSchedule();
+    spdlog::debug("ReloadShow: schedule loaded. Restarting timers.");
+    wxASSERT(__schedule != nullptr);
+    _useHalfFrames = true;
+    _timer.Start(50 / 2, false);
+    _timerSchedule.Start(500, false);
+    spdlog::debug("ReloadShow: timers restarted. Initialising plugins.");
+    _pluginManager.Initialise(_showDir);
+    RebuildPluginsMenu();
+    spdlog::debug("ReloadShow: plugins initialised.");
+}
+
+void xScheduleFrame::OnMenuItem_RestoreBackupSelected(wxCommandEvent& event)
+{
+    if (__schedule == nullptr) return;
+
+    const std::string showFile = ScheduleManager::GetScheduleFile();
+    RestoreBackupDialog dlg(this, _showDir, showFile);
+    if (dlg.ShowModal() != wxID_OK) return;
+
+    std::string question = "Put the show back as it was on " + dlg.GetChosenWhen() + "?\n\nThe show as it is now is backed up first.";
+    if (__schedule->IsDirty()) question += " Changes you haven't saved will be lost.";
+    question += " Anything playing stops while the show reloads.";
+    if (wxMessageBox(question, "Restore from Backup", wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION, this) != wxYES) return;
+
+    std::string error;
+    if (!ShowBackups::Restore(_showDir, showFile, dlg.GetChosen(), wxDateTime::Now(), error)) {
+        spdlog::error("Restoring the show from {} failed: {}", dlg.GetChosen(), error);
+        wxMessageBox("The backup was not restored.\n\n" + error, "Restore from Backup", wxOK | wxICON_ERROR, this);
+        return;
+    }
+    spdlog::info("Restored the show from {}.", dlg.GetChosen());
+    // the restored show replaces the loaded one, so there is nothing to offer to save when it is unloaded
+    __schedule->ClearDirty();
+    ReloadShow();
+    ValidateWindow();
 }
 
 void xScheduleFrame::SaveShowDir() const
@@ -4175,13 +4214,7 @@ void xScheduleFrame::OnMenuItem_UsexLightsFolderSelected(wxCommandEvent& event)
     }
     _showDir = xlightsDir;
     SaveShowDir();
-    _timerSchedule.Stop();
-    _timer.Stop();
-    LoadSchedule();
-    _useHalfFrames = true;
-    _timer.Start(50 / 2, false);
-    _timerSchedule.Start(500, false);
-
+    ReloadShow();
     ValidateWindow();
 }
 

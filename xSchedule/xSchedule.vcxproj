@@ -429,6 +429,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClCompile Include="PluginManager.cpp" />
     <ClCompile Include="RemapDialog.cpp" />
     <ClCompile Include="RemoteModeConfigDialog.cpp" />
+    <ClCompile Include="RestoreBackupDialog.cpp" />
     <ClCompile Include="RGBEffects.cpp" />
     <ClCompile Include="RunningSchedule.cpp" />
     <ClCompile Include="Schedule.cpp" />
@@ -436,6 +437,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClCompile Include="ScheduleManager.cpp" />
     <ClCompile Include="ScheduleOptions.cpp" />
     <ClCompile Include="SetDialog.cpp" />
+    <ClCompile Include="ShowBackups.cpp" />
     <ClCompile Include="SustainDialog.cpp" />
     <ClCompile Include="SyncArtNet.cpp" />
     <ClCompile Include="SyncFPP.cpp" />
@@ -724,6 +726,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="ReentrancyCounter.h" />
     <ClInclude Include="RemapDialog.h" />
     <ClInclude Include="RemoteModeConfigDialog.h" />
+    <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="RGBEffects.h" />
     <ClInclude Include="RunningSchedule.h" />
     <ClInclude Include="Schedule.h" />
@@ -731,6 +734,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="ScheduleManager.h" />
     <ClInclude Include="ScheduleOptions.h" />
     <ClInclude Include="SetDialog.h" />
+    <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="SustainDialog.h" />
     <ClInclude Include="SyncArtNet.h" />
     <ClInclude Include="FPPSyncTracker.h" />
