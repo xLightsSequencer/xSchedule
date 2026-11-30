@@ -71,3 +71,4 @@ Filename: "{app}\xSchedule.exe"; Description: "Launch application"; Flags: posti
 [Registry]
 Root: HKCU; Subkey: "Software\xSchedule"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\xSMSDaemon"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\RemoteFalcon"; Flags: uninsdeletekey

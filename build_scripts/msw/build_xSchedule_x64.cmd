@@ -1,17 +1,19 @@
 set cwd=%CD%
 
-rem Ask vswhere for MSBuild rather than naming Visual Studio install paths.
-rem The projects need the v145 toolset (the dependency bundle is built with it).
+rem Ask vswhere for the MSBuild of Visual Studio 2026 (any edition, including Build Tools) rather than
+rem naming install paths. The projects need its v145 toolset: the dependency bundle is built with it.
+set MSBUILD_DIR=
 set VSWHERE="%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
-if not exist %VSWHERE% goto NoVsWhere
-for /f "usebackq tokens=*" %%i in (`%VSWHERE% -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\amd64\MSBuild.exe`) do set MSBUILD_DIR=%%~dpi
-if not defined MSBUILD_DIR goto NoVsWhere
+if not exist %VSWHERE% goto NoVs2026
+for /f "usebackq tokens=*" %%i in (`%VSWHERE% -version [18.0^,19.0^) -products * -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\amd64\MSBuild.exe`) do if not defined MSBUILD_DIR set MSBUILD_DIR=%%~dpi
+if not defined MSBUILD_DIR goto NoVs2026
 set PATH=%MSBUILD_DIR%;%PATH%
 echo Using MSBuild from %MSBUILD_DIR%
 goto Start
 
-:NoVsWhere
-echo vswhere found no MSBuild - relying on whatever is already on PATH
+:NoVs2026
+echo Visual Studio 2026 (or its Build Tools) is needed: the xLights dependency bundle is built with its v145 toolset.
+goto error
 
 :Start
 
