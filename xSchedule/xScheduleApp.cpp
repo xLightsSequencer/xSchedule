@@ -16,6 +16,8 @@
 //*)
 
 #include <log.h>
+#include "spdlog/async.h"
+#include "spdlog/sinks/dup_filter_sink.h"
 #include "spdlog/sinks/rotating_file_sink.h"
 #include "spdlog/common.h"
 
@@ -34,8 +36,10 @@
 #include "../xlights/src-core/utils/AppCallbacks.h"
 #include "../xlights/src-core/utils/ThreadUtils.h"
 #include "../xlights/src-core/utils/FileUtils.h"
+#include <atomic>
 #include <chrono>
 #include <map>
+#include <thread>
 
 #include <wx/cmdline.h>
 #include <wx/confbase.h>
@@ -224,6 +228,31 @@ void ApplyLogLevel(const std::string& setting)
     }
 }
 
+// the sink every logger writes through, and the thread that writes it
+static std::shared_ptr<spdlog::sinks::sink> __logSink;
+static std::atomic<std::thread::id> __logThreadId;
+
+void FlushLog()
+{
+    if (__logSink == nullptr) {
+        return;
+    }
+    // called from the log thread (a crash inside a sink) it would wait on itself, or on a lock it holds
+    if (std::this_thread::get_id() == __logThreadId.load()) {
+        return;
+    }
+
+    // let the log thread write what is queued, but don't wait on it forever
+    auto tp = spdlog::thread_pool();
+    if (tp != nullptr) {
+        auto const giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (tp->queue_size() > 0 && std::chrono::steady_clock::now() < giveUp) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+    __logSink->flush();
+}
+
 void InitialiseLogging(bool fromMain)
 {
     static bool loggingInitialised = false;
@@ -231,24 +260,36 @@ void InitialiseLogging(bool fromMain)
     if (!loggingInitialised) {
         std::string const logFilePath = GetLogFilePath().string();
 
-        // wxStandardPaths::Get().Get()
+        // The log is written by a thread of its own so logging never waits on the disk. If it falls behind, the
+        // oldest queued lines are dropped rather than holding up whoever is logging (eg the frame timer).
+        spdlog::init_thread_pool(8192, 1, [] {
+            __logThreadId = std::this_thread::get_id();
+            xlCrashHandler::SetupCrashHandlerForNonWxThread();
+        });
 
         // the current file plus 3 old ones, 10 MB each
         auto rotating_file_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(logFilePath, 1024 * 1024 * 10, 3);
+        // the same line repeated is written once every 10 seconds, followed by how many were skipped
+        auto dup_filter_sink = std::make_shared<spdlog::sinks::dup_filter_sink_mt>(std::chrono::seconds(10));
+        dup_filter_sink->add_sink(rotating_file_sink);
+        __logSink = dup_filter_sink;
 
-        auto file_logger = std::make_shared<spdlog::logger>("xschedule", rotating_file_sink);
-        auto curl_logger = std::make_shared<spdlog::logger>("curl", rotating_file_sink);
-        auto frame_logger = std::make_shared<spdlog::logger>("frame", rotating_file_sink);
-        auto job_logger = std::make_shared<spdlog::logger>("job", rotating_file_sink);
-        spdlog::register_logger(curl_logger);
-        spdlog::register_logger(frame_logger);
-        spdlog::register_logger(job_logger);
+        auto makeLogger = [](const std::string& name) {
+            return std::make_shared<spdlog::async_logger>(name, __logSink, spdlog::thread_pool(), spdlog::async_overflow_policy::overrun_oldest);
+        };
+        // the names the shared xLights code looks up (spdlog::get) must stay the same
+        auto file_logger = makeLogger("xschedule");
+        spdlog::register_logger(makeLogger("curl"));
+        spdlog::register_logger(makeLogger("frame"));
+        spdlog::register_logger(makeLogger("job"));
 
         loggingInitialised = true;
         spdlog::initialize_logger(file_logger);
         spdlog::set_default_logger(file_logger);
         spdlog::set_pattern("%Y-%m-%d %H:%M:%S.%e [%l] %v");
-        spdlog::flush_on(spdlog::level::info);
+        // warnings and errors reach the disk straight away, the rest within a few seconds
+        spdlog::flush_on(spdlog::level::warn);
+        spdlog::flush_every(std::chrono::seconds(3));
         ApplyLogLevel("Normal"); // the show's setting is applied once it is loaded
 
         // wxOperatingSystemId os = wxGetOsVersion();
@@ -280,6 +321,8 @@ int xScheduleApp::OnExit()
         _checker = nullptr;
     }
     spdlog::info("xSchedule exiting.");
+    // spdlog::shutdown() would leave a null default logger for anything still logging during teardown
+    FlushLog();
 
     return 0;
 }

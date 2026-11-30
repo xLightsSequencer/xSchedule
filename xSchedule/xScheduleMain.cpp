@@ -2488,6 +2488,7 @@ wxString xScheduleFrame::ProcessPluginRequest(const wxString& plugin, const wxSt
 
 void xScheduleFrame::OnMenuItem_ViewLogSelected(wxCommandEvent& event)
 {
+    FlushLog();
     [[maybe_unused]] wxString dir;
     wxString fileName = "xschedule_spdlog.log";
 #ifdef __WXMSW__
@@ -3060,6 +3061,8 @@ void xScheduleFrame::OnBitmapButton_UnsavedClick(wxCommandEvent& event)
 void xScheduleFrame::CreateDebugReport(xlCrashHandler* crashHandler)
 {
     spdlog::critical("Crash handler called.");
+    // the report zips up the log file, so get what is still queued into it first
+    FlushLog();
     if (xScheduleFrame::GetScheduleManager() != nullptr) {
         crashHandler->GetDebugReport().SetCompressedFileDirectory(xScheduleFrame::GetScheduleManager()->GetShowDir());
     }

@@ -36,3 +36,7 @@ DECLARE_APP(xScheduleApp)
 // Sets the level of every logger from the Options "Log file" setting ("Normal", "Errors" or "Off"). A level
 // given in special.options for a logger (xschedule_logger, curl_logger, frame_logger, job_logger) wins.
 void ApplyLogLevel(const std::string& setting);
+
+// Writes out everything logged so far (the log is written on a thread of its own). Waits at most a couple of
+// seconds; does nothing on the log thread itself.
+void FlushLog();
