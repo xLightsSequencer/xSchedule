@@ -63,11 +63,16 @@ protected:
     static bool IsInTimecodeSlaveMode();
     static bool IsTimecodeNoAdvance();
     bool JumpToStep(PlayListStep* pls);
+    PlayListStep* NextStep(bool& didloop, bool peek);
+    // copies all steps, or only onlyStep when it is not null
+    PlayList(PlayList& playlist, bool newid, const PlayListStep* onlyStep);
 
 public:
 #pragma region Constructors and Destructors
     PlayList(OutputManager* outputManager, wxXmlNode* node);
     PlayList(PlayList& playlist, bool newid = false);
+    // A copy holding just one step (plus the every-step steps), for an event to play; nullptr if the step doesn't exist
+    static PlayList* CopyWithOnlyStep(PlayList& playlist, const std::string& step);
     PlayList();
     virtual ~PlayList();
 #pragma endregion Constructors and Destructors
@@ -95,7 +100,15 @@ public:
     void JumpToStepAtEndOfCurrentStep(const std::string& step) {
         _forceNextStep = step;
     }
-    PlayListStep* GetNextStep(bool& didloop);
+    PlayListStep* GetNextStep(bool& didloop) {
+        return NextStep(didloop, false);
+    }
+    // The step that plays after the current one, for display. Unlike GetNextStep it changes nothing (step loop
+    // counts, random history), so it is safe to call from status queries. Returns nullptr for random playlists.
+    PlayListStep* PeekNextStep() {
+        bool didloop;
+        return NextStep(didloop, true);
+    }
     PlayListStep* GetRunningStep() const {
         return _currentStep;
     }
@@ -144,8 +157,11 @@ public:
         return _loops;
     }
     void DoLoop() {
+        if (_loops <= 0) {
+            return; // no limit
+        }
         --_loops;
-        if (_loops == 1) {
+        if (_loops <= 1) {
             _loops = -1;
             _looping = false;
         }

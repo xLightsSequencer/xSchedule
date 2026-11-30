@@ -763,6 +763,13 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
             _outputManager->EndFrame();
         }
     } else {
+        if (!IsSlave() && ReleaseFinishedImmediatePlay()) {
+            // let any suspended schedule carry on now rather than at the next schedule check
+            wxCommandEvent event(EVT_DOCHECKSCHEDULE);
+            wxPostEvent(wxGetApp().GetTopWindow(), event);
+            wxCommandEvent event2(EVT_SCHEDULECHANGED);
+            wxPostEvent(wxGetApp().GetTopWindow(), event2);
+        }
         PlayList* running = GetRunningPlayList();
         if (running != nullptr || _xyzzy != nullptr) {
             rate = 50;
@@ -1097,6 +1104,18 @@ bool ScheduleManager::PlayPlayList(PlayList* playlist, size_t& rate, bool loop, 
     return result;
 }
 
+// A manual playlist can end without going through StopPlayList (next step on the last step, a jump to a step that
+// doesn't exist, a timecode stop, an empty playlist). Left in place, it keeps every schedule suspended.
+bool ScheduleManager::ReleaseFinishedImmediatePlay() {
+    if (_immediatePlay != nullptr && !_immediatePlay->IsRunning()) {
+        spdlog::info("Manual playlist {} has ended.", _immediatePlay->GetNameNoTime());
+        delete _immediatePlay;
+        _immediatePlay = nullptr;
+        return true;
+    }
+    return false;
+}
+
 bool compare_runningschedules(const RunningSchedule* first, const RunningSchedule* second) {
     return first->GetSchedule()->GetPriority() > second->GetSchedule()->GetPriority();
 }
@@ -1104,6 +1123,8 @@ bool compare_runningschedules(const RunningSchedule* first, const RunningSchedul
 int ScheduleManager::CheckSchedule() {
     if (_syncManager->IsSlave())
         return 50;
+
+    ReleaseFinishedImmediatePlay();
 
     spdlog::debug("Checking the schedule ...");
 
@@ -1275,7 +1296,7 @@ int ScheduleManager::CheckSchedule() {
             _queuedSongs->Suspend(true);
         }
 
-        if (_queuedSongs->GetRunningStep() != nullptr) {
+        if (_immediatePlay->GetRunningStep() != nullptr) {
             framems = _immediatePlay->GetRunningStep()->GetFrameMS();
         }
     }
@@ -1695,6 +1716,10 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     scheduleChanged = true;
                 } else if (command == "Stop specified playlist at end of current loop") {
                     PlayList* p = GetPlayList(DecodePlayList(parameters));
+                    if (p != nullptr) {
+                        // act on the copy that is actually playing (a schedule plays its own copy)
+                        p = GetRunningPlayList(p->GetId());
+                    }
 
                     if (p != nullptr) {
                         p->StopAtEndOfThisLoop();
@@ -1839,9 +1864,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         if (pls != nullptr) {
                             spdlog::info("Playing event playlist {} step {}.", p->GetNameNoTime(), pls->GetNameNoTime());
 
-                            _eventPlayLists.push_back(new PlayList(*p));
-                            _eventPlayLists.back()->Start(false, false, false);
-                            _eventPlayLists.back()->JumpToStep(step);
+                            _eventPlayLists.push_back(PlayList::CopyWithOnlyStep(*p, step));
+                            _eventPlayLists.back()->Start(false, false, 0, step);
                             _eventPlayLists.back()->StopAtEndOfCurrentStep();
                         }
                     }
@@ -1857,10 +1881,22 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         PlayListStep* pls = p->GetStep(step);
 
                         if (pls != nullptr) {
+                            // a loop of this step already running is replaced; another copy would only play on top of it
+                            for (auto it2 = _eventPlayLists.begin(); it2 != _eventPlayLists.end();) {
+                                if ((*it2)->GetId() == p->GetId() && (*it2)->IsStepLooping() &&
+                                    (*it2)->GetRunningStep() != nullptr && (*it2)->GetRunningStep()->GetId() == pls->GetId()) {
+                                    (*it2)->Stop();
+                                    delete *it2;
+                                    it2 = _eventPlayLists.erase(it2);
+                                } else {
+                                    ++it2;
+                                }
+                            }
+
                             spdlog::info("Playing event playlist {} step {}.", p->GetNameNoTime(), pls->GetNameNoTime());
 
-                            _eventPlayLists.push_back(new PlayList(*p));
-                            _eventPlayLists.back()->Start(false, false, false);
+                            _eventPlayLists.push_back(PlayList::CopyWithOnlyStep(*p, step));
+                            _eventPlayLists.back()->Start(false, false, 0, step);
                             _eventPlayLists.back()->LoopStep(step);
                         }
                     }
@@ -1892,9 +1928,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
 
                             spdlog::info("Playing event playlist {} step {}.", p->GetNameNoTime(), pls->GetNameNoTime());
 
-                            _eventPlayLists.push_back(new PlayList(*p));
-                            _eventPlayLists.back()->Start(false, false, false);
-                            _eventPlayLists.back()->JumpToStep(step);
+                            _eventPlayLists.push_back(PlayList::CopyWithOnlyStep(*p, step));
+                            _eventPlayLists.back()->Start(false, false, 0, step);
                             _eventPlayLists.back()->StopAtEndOfCurrentStep();
                         }
                     }
@@ -1913,7 +1948,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             // stop and remove any existing items from the specified playlist
                             auto it2 = _eventPlayLists.begin();
                             while (it2 != _eventPlayLists.end()) {
-                                if ((*it2)->GetId() == p->GetId() &&
+                                if ((*it2)->GetId() == p->GetId() && (*it2)->GetRunningStep() != nullptr &&
                                     ((*it2)->GetRunningStep()->GetId() == pls->GetId())) {
                                     auto temp = it2;
                                     ++it2;
@@ -1995,8 +2030,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
 
                             spdlog::info("Playing event playlist {} step {}.", p->GetNameNoTime(), pls->GetNameNoTime());
 
-                            _eventPlayLists.push_back(new PlayList(*p));
-                            _eventPlayLists.back()->Start(false, false, false);
+                            _eventPlayLists.push_back(PlayList::CopyWithOnlyStep(*p, step));
+                            _eventPlayLists.back()->Start(false, false, 0, step);
                             _eventPlayLists.back()->LoopStep(step);
                         }
                     }
@@ -2027,9 +2062,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             if (pls != nullptr) {
                                 spdlog::info("Playing event playlist {} step {}.", p->GetNameNoTime(), pls->GetNameNoTime());
 
-                                _eventPlayLists.push_back(new PlayList(*p));
-                                _eventPlayLists.back()->Start(false, false, false);
-                                _eventPlayLists.back()->JumpToStep(step);
+                                _eventPlayLists.push_back(PlayList::CopyWithOnlyStep(*p, step));
+                                _eventPlayLists.back()->Start(false, false, 0, step);
                                 _eventPlayLists.back()->StopAtEndOfCurrentStep();
                             }
                         } else {
@@ -2063,8 +2097,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             if (pls != nullptr) {
                                 spdlog::info("Playing event playlist {} step {}.", p->GetNameNoTime(), pls->GetNameNoTime());
 
-                                _eventPlayLists.push_back(new PlayList(*p));
-                                _eventPlayLists.back()->Start(false, false, false);
+                                _eventPlayLists.push_back(PlayList::CopyWithOnlyStep(*p, step));
+                                _eventPlayLists.back()->Start(false, false, 0, step);
                                 _eventPlayLists.back()->LoopStep(step);
                             }
                         } else {
@@ -2705,12 +2739,12 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
         wxPostEvent(wxGetApp().GetTopWindow(), event);
     }
 
-    // Clean up immediate play of one of the actions led to it stopping
-    if (_immediatePlay != nullptr) {
-        if (!_immediatePlay->IsRunning()) {
-            delete _immediatePlay;
-            _immediatePlay = nullptr;
-        }
+    // Clean up immediate play if one of the actions led to it stopping, and let a suspended schedule carry on now
+    // rather than at the next schedule check. Off the main thread, Frame() releases it instead.
+    if (_mainThread == wxThread::GetCurrentId() && ReleaseFinishedImmediatePlay()) {
+        wxCommandEvent event(EVT_DOCHECKSCHEDULE);
+        wxPostEvent(wxGetApp().GetTopWindow(), event);
+        scheduleChanged = true;
     }
 
     if (scheduleChanged) {
@@ -2742,7 +2776,7 @@ bool ScheduleManager::Action(const wxString& label, PlayList* selplaylist, PlayL
     }
 }
 
-void ScheduleManager::StopPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain) {
+void ScheduleManager::StopPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
     if (_immediatePlay != nullptr && _immediatePlay->GetId() == playlist->GetId()) {
         if (atendofcurrentstep) {
             _immediatePlay->StopAtEndOfCurrentStep();
@@ -2761,6 +2795,20 @@ void ScheduleManager::StopPlayList(PlayList* playlist, bool atendofcurrentstep, 
             } else {
                 _syncManager->SendStop();
                 it->Stop();
+            }
+        }
+    }
+
+    // a schedule plays its own copy of the playlist, which the loop above never matches
+    if (stopSchedules) {
+        for (const auto& it : _activeSchedules) {
+            if (it->GetPlayList()->GetId() == playlist->GetId() && it->GetPlayList()->IsRunning()) {
+                if (atendofcurrentstep) {
+                    it->GetPlayList()->StopAtEndOfCurrentStep();
+                } else {
+                    _syncManager->SendStop();
+                    it->Stop();
+                }
             }
         }
     }
@@ -3057,13 +3105,12 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
         } else {
             std::string nextsong;
             std::string nextsongid;
-            bool didloop;
 
             if (p->IsRandom()) {
                 nextsong = "God knows";
                 nextsongid = "";
             } else {
-                auto next = p->GetNextStep(didloop);
+                auto next = p->PeekNextStep();
                 if (next == nullptr) {
                     nextsong = "";
                     nextsongid = "";
@@ -3109,7 +3156,7 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
                    "\",\"time\":\"" + wxDateTime::Now().Format("%Y-%m-%d %H:%M:%S") +
                    "\",\"ip\":\"" + ip +
                    "\",\"reference\":\"" + reference +
-                   "\",\"autooutputtolights\":\"" + (_manualOTL ? "false" : "true") +
+                   "\",\"autooutputtolights\":\"" + (_manualOTL == -1 ? "true" : "false") +
                    "\",\"passwordset\":\"" + (_scheduleOptions->GetPassword() == "" ? "false" : "true") +
                    "\",\"outputtolights\":\"" + std::string(_outputManager->IsOutputting() ? "true" : "false") +
                    "\"," + GetPingStatus() + "}";

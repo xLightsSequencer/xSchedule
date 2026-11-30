@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Schedule.h"
+#include "City.h"
 
 #include <wx/xml/xml.h>
 
@@ -271,4 +272,38 @@ TEST_CASE("Schedule JSON escapes names", "[schedule]") {
     std::string json = s.GetJSON("ref\"1");
     CHECK(json.find("\"name\":\"Say \\\"hi\\\" \\\\ bye\"") != std::string::npos);
     CHECK(json.find("\"reference\":\"ref\\\"1\"") != std::string::npos);
+}
+
+TEST_CASE("Adding minutes to the end time", "[schedule]") {
+    SECTION("fixed end time") {
+        Schedule s;
+        A::Dates(s, D(1, 12, 2026), D(31, 12, 2026));
+        A::Times(s, 17, 22);
+        CHECK_FALSE(A::ActiveAt(s, D(21, 12, 2026, 22, 15)));
+        s.AddMinsToEndTime(30);
+        CHECK(A::ActiveAt(s, D(21, 12, 2026, 22, 15)));
+        CHECK_FALSE(A::ActiveAt(s, D(21, 12, 2026, 22, 45)));
+    }
+
+    SECTION("sunset end time") {
+        // a sun based end time is recalculated whenever it is used, so the
+        // extension has to go into the offset
+        Schedule s;
+        A::Dates(s, D(1, 12, 2026), D(31, 12, 2026));
+        A::Times(s, 0, 22);
+        s.SetStartTime("00:01");
+        s.SetEndTime("sunset");
+        wxDateTime day = D(21, 12, 2026);
+        wxDateTime sunset = City::GetCity("Sydney")->GetSunset(day);
+        wxDateTime end = D(21, 12, 2026, sunset.GetHour(), sunset.GetMinute());
+        if (end.GetHour() < 1 || end.GetHour() > 22) {
+            SKIP("sunset in this time zone is too close to midnight for this test");
+        }
+
+        CHECK(A::ActiveAt(s, end - wxTimeSpan(0, 5)));
+        CHECK_FALSE(A::ActiveAt(s, end + wxTimeSpan(0, 15)));
+        s.AddMinsToEndTime(30);
+        CHECK(A::ActiveAt(s, end + wxTimeSpan(0, 15)));
+        CHECK_FALSE(A::ActiveAt(s, end + wxTimeSpan(0, 45)));
+    }
 }

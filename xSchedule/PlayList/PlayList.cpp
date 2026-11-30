@@ -106,9 +106,21 @@ PlayList& PlayList::operator=(PlayList& playlist) {
     return *this;
 }
 
-PlayList::PlayList(PlayList& playlist, bool newid) {
+PlayList::PlayList(PlayList& playlist, bool newid) :
+    PlayList(playlist, newid, nullptr) {
+}
+
+PlayList* PlayList::CopyWithOnlyStep(PlayList& playlist, const std::string& step) {
+    PlayListStep* pls = playlist.GetStep(step);
+    if (pls == nullptr) {
+        return nullptr;
+    }
+    return new PlayList(playlist, false, pls);
+}
+
+PlayList::PlayList(PlayList& playlist, bool newid, const PlayListStep* onlyStep) {
     // logging to try to catch a scheduler crash
-    spdlog::debug("Copying playlist {} steps {}.", (const char*)playlist.GetName().c_str(), playlist.GetSteps().size());
+    spdlog::debug("Copying playlist {} steps {}.", (const char*)playlist.GetName().c_str(), onlyStep == nullptr ? playlist.GetSteps().size() : 1);
 
     _reentrancyCounter = 0;
     _commandAtEndOfCurrentStep = "";
@@ -140,7 +152,9 @@ PlayList::PlayList(PlayList& playlist, bool newid) {
     {
         ReentrancyCounter rec(_reentrancyCounter);
         for (auto it = playlist._steps.begin(); it != playlist._steps.end(); ++it) {
-            _steps.push_back(new PlayListStep(**it));
+            if (onlyStep == nullptr || *it == onlyStep) {
+                _steps.push_back(new PlayListStep(**it));
+            }
         }
         for (auto it : playlist._everySteps) {
             _everySteps.push_back(new PlayListStep(*it));
@@ -572,6 +586,11 @@ void PlayList::Start(bool loop, bool random, int loops, const std::string& step)
         _loops = loops;
         _looping = loop;
         _random = random;
+        if (_looping && _loops == 1) {
+            // a limit of one pass means no repeat; DoLoop only ends looping on the pass before the last
+            _looping = false;
+            _loops = -1;
+        }
 
         spdlog::info("******** Playlist {} starting to play.", (const char*)GetName().c_str());
         spdlog::info("********     {} {} {}",
@@ -627,7 +646,7 @@ void PlayList::Stop() {
     }
 }
 
-PlayListStep* PlayList::GetNextStep(bool& didloop) {
+PlayListStep* PlayList::NextStep(bool& didloop, bool peek) {
     didloop = false;
     if (_stopAtEndOfCurrentStep) {
         spdlog::debug("Get next step returning nothing because we have been asked to stop at the end of the current step.");
@@ -657,9 +676,15 @@ PlayListStep* PlayList::GetNextStep(bool& didloop) {
 
         // If we have a limit on step loops
         if (_currentStep->IsMoreLoops()) {
-            _currentStep->DoLoop();
-            if (_currentStep->IsMoreLoops())
-                return _currentStep;
+            if (peek) {
+                // what DoLoop would leave behind
+                if (_currentStep->GetLoopsLeft() > 1)
+                    return _currentStep;
+            } else {
+                _currentStep->DoLoop();
+                if (_currentStep->IsMoreLoops())
+                    return _currentStep;
+            }
         }
 
         // if we are looping on the current step just return it
@@ -671,6 +696,9 @@ PlayListStep* PlayList::GetNextStep(bool& didloop) {
         PlayListStep* last = _steps.back();
 
         if (IsRandom() && !_lastLoop) {
+            if (peek) {
+                return nullptr; // choosing a random step records it as played
+            }
             auto ns = GetRandomStep();
             if (ns == nullptr) {
                 spdlog::debug("Stopping because GetRandomStep returned no step.");
@@ -772,11 +800,11 @@ void PlayList::TogglePause() {
 
     if (IsPaused()) {
         spdlog::info("        Unpausing playlist {}.", (const char*)GetName().c_str());
-        _currentStep->AdjustTime(wxDateTime::Now() - _pauseTime);
+        _currentStep->AdjustTime(wxDateTime::UNow() - _pauseTime);
         _pauseTime = wxDateTime(static_cast<time_t>(0));
     } else {
         spdlog::info("        Pausing playlist {}.", (const char*)GetName().c_str());
-        _pauseTime = wxDateTime::Now();
+        _pauseTime = wxDateTime::UNow();
     }
 
     _currentStep->Pause(IsPaused());
@@ -790,12 +818,12 @@ int PlayList::Suspend(bool suspend) {
         if (!suspend && IsSuspended()) {
             // unsuspend
             spdlog::info("         Playlist {} unsuspending.", (const char*)GetNameNoTime().c_str());
-            _currentStep->AdjustTime(wxDateTime::Now() - _suspendTime);
+            _currentStep->AdjustTime(wxDateTime::UNow() - _suspendTime);
             _suspendTime = wxDateTime(static_cast<time_t>(0));
         } else if (suspend && !IsSuspended()) {
             // suspend
             spdlog::info("         Playlist {} suspending.", (const char*)GetNameNoTime().c_str());
-            _suspendTime = wxDateTime::Now();
+            _suspendTime = wxDateTime::UNow();
         }
     }
 
@@ -839,6 +867,7 @@ bool PlayList::JumpToNextStep() {
 
     _currentStep->Stop();
     StopEveryStep();
+    PlayListStep* previous = _currentStep;
     bool didloop;
     _currentStep = GetNextStep(didloop);
     if (didloop)
@@ -847,7 +876,8 @@ bool PlayList::JumpToNextStep() {
     if (_currentStep == nullptr)
         return false;
 
-    _currentStep->Start(-1);
+    // a step repeating for "play n times" keeps the count of plays it has left
+    _currentStep->Start(_currentStep == previous ? _currentStep->GetLoopsLeft() : -1);
     StartEveryStep(-1);
     return success;
 }
@@ -875,6 +905,7 @@ bool PlayList::MoveToNextStep(bool suppressNext) {
     }
 
     if (!suppressNext) {
+        PlayListStep* previous = _currentStep;
         bool didloop;
         _currentStep = GetNextStep(didloop);
 
@@ -888,7 +919,8 @@ bool PlayList::MoveToNextStep(bool suppressNext) {
             return false;
         }
 
-        _currentStep->Start(-1);
+        // a step repeating for "play n times" keeps the count of plays it has left
+        _currentStep->Start(_currentStep == previous ? _currentStep->GetLoopsLeft() : -1);
         StartEveryStep(-1);
 
         spdlog::debug("Move to next step moved to {}.", (const char*)_currentStep->GetNameNoTime().c_str());
@@ -1160,7 +1192,7 @@ PlayListStep* PlayList::GetRandomStep() {
 bool PlayList::LoopStep(const std::string step) {
     {
         ReentrancyCounter rec(_reentrancyCounter);
-        if (_currentStep == nullptr || wxString(_currentStep->GetNameNoTime()).Lower() != wxString(step).Lower()) {
+        if (_currentStep == nullptr || _currentStep != GetStep(step)) {
             JumpToStep(step);
         }
 

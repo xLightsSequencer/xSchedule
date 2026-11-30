@@ -2616,8 +2616,7 @@ void xScheduleFrame::UpdateStatus(bool force)
         PlayListStep* next = nullptr;
 
         if (!p->IsRandom()) {
-            bool didloop;
-            next = p->GetNextStep(didloop);
+            next = p->PeekNextStep();
         }
 
         bool currenthighlighted = false;
@@ -3646,7 +3645,7 @@ void xScheduleFrame::DoStop(wxCommandEvent& event)
         PlayList* p = __schedule->GetRunningPlayList(event.GetInt());
         if (p != nullptr)
         {
-            __schedule->StopPlayList(p, end, sustain);
+            __schedule->StopPlayList(p, end, sustain, true);
         }
     }
     UpdateSchedule();
