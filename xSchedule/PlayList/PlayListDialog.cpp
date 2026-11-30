@@ -54,6 +54,7 @@
 #include <wx/filename.h>
 #include <wx/confbase.h>
 #include <wx/wupdlock.h>
+#include <wx/settings.h>
 
 //(*InternalHeaders(PlayListDialog)
 #include <wx/intl.h>
@@ -66,6 +67,7 @@ const long PlayListDialog::ID_STATICTEXT2 = wxNewId();
 const long PlayListDialog::ID_BUTTON3 = wxNewId();
 const long PlayListDialog::ID_BUTTON4 = wxNewId();
 const long PlayListDialog::ID_BUTTON5 = wxNewId();
+const long PlayListDialog::ID_BUTTON8 = wxNewId();
 const long PlayListDialog::ID_BUTTON7 = wxNewId();
 const long PlayListDialog::ID_BUTTON6 = wxNewId();
 const long PlayListDialog::ID_BUTTON1 = wxNewId();
@@ -125,11 +127,11 @@ PlayListDialog::PlayListDialog(wxWindow* parent, OutputManager* outputManager, P
     _options = options;
 
 	//(*Initialize(PlayListDialog)
-	wxBoxSizer* BoxSizer1;
 	wxFlexGridSizer* FlexGridSizer1;
 	wxFlexGridSizer* FlexGridSizer3;
 	wxFlexGridSizer* FlexGridSizer4;
 	wxFlexGridSizer* FlexGridSizer5;
+	wxGridSizer* GridSizer1;
 
 	Create(parent, id, _("Play List"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
 	SetClientSize(wxDefaultSize);
@@ -147,20 +149,22 @@ PlayListDialog::PlayListDialog(wxWindow* parent, OutputManager* outputManager, P
 	TreeCtrl_PlayList = new wxTreeCtrl(Panel1, ID_TREECTRL1, wxDefaultPosition, wxDefaultSize, wxTR_DEFAULT_STYLE, wxDefaultValidator, _T("ID_TREECTRL1"));
 	TreeCtrl_PlayList->SetMinSize(wxSize(300,300));
 	FlexGridSizer3->Add(TreeCtrl_PlayList, 1, wxALL|wxEXPAND, 5);
-	StaticText2 = new wxStaticText(Panel1, ID_STATICTEXT2, _("Right click on tree to add steps and advanced items."), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT2"));
+	StaticText2 = new wxStaticText(Panel1, ID_STATICTEXT2, _("Use Add Item... or right click on the tree to add steps and advanced items."), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT2"));
 	FlexGridSizer3->Add(StaticText2, 1, wxALL|wxEXPAND, 5);
-	BoxSizer1 = new wxBoxSizer(wxHORIZONTAL);
+	GridSizer1 = new wxGridSizer(0, 3, 0, 0);
 	Button_AddFSEQ = new wxButton(Panel1, ID_BUTTON3, _("Add FSEQ"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON3"));
-	BoxSizer1->Add(Button_AddFSEQ, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	GridSizer1->Add(Button_AddFSEQ, 1, wxALL|wxEXPAND, 5);
 	Button_FSEQVideo = new wxButton(Panel1, ID_BUTTON4, _("Add FSEQ + Video"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON4"));
-	BoxSizer1->Add(Button_FSEQVideo, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	GridSizer1->Add(Button_FSEQVideo, 1, wxALL|wxEXPAND, 5);
 	Button_AddAudio = new wxButton(Panel1, ID_BUTTON5, _("Add Audio Only"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON5"));
-	BoxSizer1->Add(Button_AddAudio, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	GridSizer1->Add(Button_AddAudio, 1, wxALL|wxEXPAND, 5);
+	Button_AddItem = new wxButton(Panel1, ID_BUTTON8, _("Add Item..."), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON8"));
+	GridSizer1->Add(Button_AddItem, 1, wxALL|wxEXPAND, 5);
 	Button_Clone = new wxButton(Panel1, ID_BUTTON7, _("Clone"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON7"));
-	BoxSizer1->Add(Button_Clone, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	GridSizer1->Add(Button_Clone, 1, wxALL|wxEXPAND, 5);
 	Button_Delete = new wxButton(Panel1, ID_BUTTON6, _("Delete"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON6"));
-	BoxSizer1->Add(Button_Delete, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer3->Add(BoxSizer1, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	GridSizer1->Add(Button_Delete, 1, wxALL|wxEXPAND, 5);
+	FlexGridSizer3->Add(GridSizer1, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer5 = new wxFlexGridSizer(0, 2, 0, 0);
 	Button_Ok = new wxButton(Panel1, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
 	Button_Ok->SetDefault();
@@ -196,6 +200,7 @@ PlayListDialog::PlayListDialog(wxWindow* parent, OutputManager* outputManager, P
 	Connect(ID_BUTTON3,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&PlayListDialog::OnButton_AddFSEQClick);
 	Connect(ID_BUTTON4,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&PlayListDialog::OnButton_FSEQVideoClick);
 	Connect(ID_BUTTON5,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&PlayListDialog::OnButton_AddAudioClick);
+	Connect(ID_BUTTON8,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&PlayListDialog::OnButton_AddItemClick);
 	Connect(ID_BUTTON7,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&PlayListDialog::OnButton_CloneClick);
 	Connect(ID_BUTTON6,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&PlayListDialog::OnButton_DeleteClick);
 	Connect(ID_BUTTON1,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&PlayListDialog::OnButton_OkClick);
@@ -274,6 +279,34 @@ void PlayListDialog::SwapPage(wxNotebookPage* newpage, const std::string& text)
     }
 }
 
+namespace {
+// durations in the tree are shown as m:ss.mmm, matching the step start times
+std::string DurationLabel(size_t ms)
+{
+    if (ms == 0) return "";
+    return " [" + FormatTime(static_cast<uint32_t>(ms)) + "]";
+}
+
+std::string GetPlayListLabel(PlayList* playlist)
+{
+    return playlist->GetNameNoTime() + DurationLabel(playlist->GetLengthMS());
+}
+
+std::string GetStepLabel(PlayList* playlist, PlayListStep* step)
+{
+    return step->GetNameNoTime() + " {" + playlist->GetStepStartTime(step) + "}" + DurationLabel(step->GetLengthMS());
+}
+
+std::string GetItemLabel(PlayListItem* item)
+{
+    std::string label = item->GetNameNoTime() + DurationLabel(item->GetDurationMS());
+    if (!item->GetMissingFiles().empty()) {
+        label += " (missing file)";
+    }
+    return label;
+}
+}
+
 void PlayListDialog::PopulateTree(PlayList* selplaylist, PlayListStep* selstep, PlayListItem* selitem)
 {
     TreeCtrl_PlayList->Freeze();
@@ -281,39 +314,29 @@ void PlayListDialog::PopulateTree(PlayList* selplaylist, PlayListStep* selstep, 
     wxTreeItemId select = nullptr;
     TreeCtrl_PlayList->DeleteAllItems();
 
-    wxTreeItemId id = TreeCtrl_PlayList->AddRoot(_playlist->GetName());
+    wxTreeItemId id = TreeCtrl_PlayList->AddRoot(GetPlayListLabel(_playlist));
     TreeCtrl_PlayList->SetItemData(id, new MyTreeItemData(_playlist));
     if (selstep == nullptr && selitem == nullptr) select = id;
 
     auto steps = _playlist->GetSteps();
     for (const auto& it : steps)
     {
-        wxTreeItemId step = TreeCtrl_PlayList->AppendItem(TreeCtrl_PlayList->GetRootItem(), it->GetName(_playlist));
+        wxTreeItemId step = TreeCtrl_PlayList->AppendItem(TreeCtrl_PlayList->GetRootItem(), GetStepLabel(_playlist, it));
         TreeCtrl_PlayList->SetItemData(step, new MyTreeItemData(it));
         if (selitem == nullptr && selstep != nullptr && it->GetId() == selstep->GetId())
         {
             select = step;
         }
 
-        size_t ms;
-        PlayListItem* ts = it->GetTimeSource(ms);
-
         for (const auto& it2 : it->GetItems())
         {
-            id = TreeCtrl_PlayList->AppendItem(step, it2->GetName());
+            id = TreeCtrl_PlayList->AppendItem(step, GetItemLabel(it2));
             TreeCtrl_PlayList->SetItemData(id, new MyTreeItemData(it2));
 
             if (selitem != nullptr && it2->GetId() == selitem->GetId()) select = id;
-
-            if (ts != nullptr)
-            {
-                if (ts->GetId() == it2->GetId())
-                {
-                    TreeCtrl_PlayList->SetItemTextColour(id, *wxBLUE);
-                }
-            }
         }
     }
+    StyleTreeItems();
 
     if (select == nullptr) select = TreeCtrl_PlayList->GetRootItem();
     TreeCtrl_PlayList->ExpandAll();
@@ -574,7 +597,23 @@ void PlayListDialog::OnTreeCtrl_PlayListItemMenu(wxTreeEvent& event)
 {
     wxTreeItemId treeitem = TreeCtrl_PlayList->HitTest(event.GetPoint());
     TreeCtrl_PlayList->SelectItem(treeitem);
+    ShowItemMenu(treeitem);
+}
 
+void PlayListDialog::OnButton_AddItemClick(wxCommandEvent& event)
+{
+    wxTreeItemId treeitem = TreeCtrl_PlayList->GetSelection();
+    if (!treeitem.IsOk()) {
+        treeitem = TreeCtrl_PlayList->GetRootItem();
+        TreeCtrl_PlayList->SelectItem(treeitem);
+    }
+    ShowItemMenu(treeitem);
+}
+
+// the menu shown by right clicking the tree and by the Add Item... button; menu commands act on the
+// selected tree item
+void PlayListDialog::ShowItemMenu(wxTreeItemId treeitem)
+{
     wxMenu mnu;
     if (!IsPlayList(treeitem))
     {
@@ -968,11 +1007,45 @@ void PlayListDialog::OnNotebook1PageChanged(wxNotebookEvent& event)
 {
 }
 
+// Items whose file is missing (and the step holding them) are shown in red; the item providing a
+// step's timing is shown in blue.
+void PlayListDialog::StyleTreeItems()
+{
+    wxTreeItemId root = TreeCtrl_PlayList->GetRootItem();
+    if (!root.IsOk()) return;
+
+    const wxColour normal = wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOXTEXT);
+
+    wxTreeItemIdValue tid;
+    for (wxTreeItemId it = TreeCtrl_PlayList->GetFirstChild(root, tid); it.IsOk(); it = TreeCtrl_PlayList->GetNextChild(root, tid)) {
+        PlayListStep* step = (PlayListStep*)((MyTreeItemData*)TreeCtrl_PlayList->GetItemData(it))->GetData();
+        size_t ms;
+        PlayListItem* timeSource = step != nullptr ? step->GetTimeSource(ms) : nullptr;
+        bool stepMissing = false;
+
+        wxTreeItemIdValue tid2;
+        for (wxTreeItemId it2 = TreeCtrl_PlayList->GetFirstChild(it, tid2); it2.IsOk(); it2 = TreeCtrl_PlayList->GetNextChild(it, tid2)) {
+            PlayListItem* item = (PlayListItem*)((MyTreeItemData*)TreeCtrl_PlayList->GetItemData(it2))->GetData();
+            if (item == nullptr) continue;
+
+            if (!item->GetMissingFiles().empty()) {
+                stepMissing = true;
+                TreeCtrl_PlayList->SetItemTextColour(it2, RedOrLightRed());
+            } else if (timeSource != nullptr && timeSource->GetId() == item->GetId()) {
+                TreeCtrl_PlayList->SetItemTextColour(it2, BlueOrLightBlue());
+            } else {
+                TreeCtrl_PlayList->SetItemTextColour(it2, normal);
+            }
+        }
+        TreeCtrl_PlayList->SetItemTextColour(it, stepMissing ? RedOrLightRed() : normal);
+    }
+}
+
 void PlayListDialog::UpdateTree()
 {
     wxTreeItemId root = TreeCtrl_PlayList->GetRootItem();
     PlayList* pl = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayList->GetItemData(root))->GetData();
-    TreeCtrl_PlayList->SetItemText(root, pl->GetName());
+    TreeCtrl_PlayList->SetItemText(root, GetPlayListLabel(pl));
 
     wxTreeItemIdValue tid;
     for (wxTreeItemId it = TreeCtrl_PlayList->GetFirstChild(root, tid); it != nullptr; it = TreeCtrl_PlayList->GetNextChild(root, tid))
@@ -980,7 +1053,7 @@ void PlayListDialog::UpdateTree()
         PlayListStep* pls = (PlayListStep*)((MyTreeItemData*)TreeCtrl_PlayList->GetItemData(it))->GetData();
         if (pls != nullptr)
         {
-            TreeCtrl_PlayList->SetItemText(it, pls->GetName(pl));
+            TreeCtrl_PlayList->SetItemText(it, GetStepLabel(pl, pls));
         }
 
         wxTreeItemIdValue tid2;
@@ -989,10 +1062,11 @@ void PlayListDialog::UpdateTree()
             PlayListItem* pli = (PlayListItem*)((MyTreeItemData*)TreeCtrl_PlayList->GetItemData(it2))->GetData();
             if (pli != nullptr)
             {
-                TreeCtrl_PlayList->SetItemText(it2, pli->GetName());
+                TreeCtrl_PlayList->SetItemText(it2, GetItemLabel(pli));
             }
         }
     }
+    StyleTreeItems();
     ValidateWindow();
 }
 

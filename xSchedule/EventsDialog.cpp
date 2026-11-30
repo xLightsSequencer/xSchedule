@@ -81,12 +81,36 @@ void EventsDialog::LoadList()
     ListView_Events->ClearAll();
     ListView_Events->AppendColumn("Type");
     ListView_Events->AppendColumn("Name");
+    ListView_Events->AppendColumn("Action");
 
     for (auto it = _scheduleOptions->GetEvents()->begin(); it != _scheduleOptions->GetEvents()->end(); ++it)
     {
-        ListView_Events->InsertItem(ListView_Events->GetItemCount(), (*it)->GetType());
-        ListView_Events->SetItem(ListView_Events->GetItemCount() - 1, 1, (*it)->GetName());
-        ListView_Events->SetItemData(ListView_Events->GetItemCount() - 1, (*it)->GetId());
+        std::string action = (*it)->GetCommand();
+        std::string parms;
+        for (const auto& p : { (*it)->GetP1(), (*it)->GetP2(), (*it)->GetP3() }) {
+            if (!p.empty()) {
+                if (!parms.empty()) parms += ", ";
+                parms += p;
+            }
+        }
+        if (!parms.empty()) action += ": " + parms;
+
+        long row = ListView_Events->InsertItem(ListView_Events->GetItemCount(), (*it)->GetType());
+        ListView_Events->SetItem(row, 1, (*it)->GetName());
+        ListView_Events->SetItem(row, 2, action);
+        ListView_Events->SetItemData(row, (*it)->GetId());
+    }
+
+    // fit each column to the wider of its header and its contents
+    for (int c = 0; c < ListView_Events->GetColumnCount(); ++c) {
+        ListView_Events->SetColumnWidth(c, wxLIST_AUTOSIZE_USEHEADER);
+        if (ListView_Events->GetItemCount() > 0) {
+            int header = ListView_Events->GetColumnWidth(c);
+            ListView_Events->SetColumnWidth(c, wxLIST_AUTOSIZE);
+            if (ListView_Events->GetColumnWidth(c) < header) {
+                ListView_Events->SetColumnWidth(c, header);
+            }
+        }
     }
 }
 

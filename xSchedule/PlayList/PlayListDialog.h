@@ -48,6 +48,8 @@ class PlayListDialog: public wxDialog
     wxTreeItemId FindStepTreeItem(PlayListStep* step);
     void AddItem(PlayList* playlist, PlayListStep* step, PlayListItem* newitem);
     void Clone();
+    void ShowItemMenu(wxTreeItemId treeitem);
+    void StyleTreeItems();
 
     public:
 
@@ -61,6 +63,7 @@ class PlayListDialog: public wxDialog
 		//(*Declarations(PlayListDialog)
 		wxButton* Button_AddAudio;
 		wxButton* Button_AddFSEQ;
+		wxButton* Button_AddItem;
 		wxButton* Button_Cancel;
 		wxButton* Button_Clone;
 		wxButton* Button_Delete;
@@ -83,6 +86,7 @@ class PlayListDialog: public wxDialog
 		static const long ID_BUTTON3;
 		static const long ID_BUTTON4;
 		static const long ID_BUTTON5;
+		static const long ID_BUTTON8;
 		static const long ID_BUTTON7;
 		static const long ID_BUTTON6;
 		static const long ID_BUTTON1;
@@ -149,6 +153,7 @@ class PlayListDialog: public wxDialog
 		void OnButton_AddAudioClick(wxCommandEvent& event);
 		void OnButton_DeleteClick(wxCommandEvent& event);
 		void OnButton_CloneClick(wxCommandEvent& event);
+		void OnButton_AddItemClick(wxCommandEvent& event);
 		//*)
 
         void UpdateItemName(wxCommandEvent& event){
