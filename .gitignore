@@ -12,3 +12,5 @@ xSchedule/xSchedule.cbp.mak.orig
 
 # unit test build (tests/unit)
 build-tests/
+AppImage/
+AppImageBuild/

@@ -1399,7 +1399,8 @@ bool xScheduleFrame::CheckForUpdate(bool showMessageBoxes)
     for (int x = 0; x < (int)val.size() && downloadURL.empty(); x++) {
         if (val[x].contains("name")) {
             std::string verName = val[x].contains("tag_name") ? val[x]["tag_name"].get<std::string>() : val[x]["name"].get<std::string>();
-            if (verName != "nightly" && val[x].contains("assets")) {
+            bool prerelease = val[x].value("prerelease", false) || val[x].value("draft", false);
+            if (verName != "nightly" && !prerelease && val[x].contains("assets")) {
                 for (int a = 0; a < (int)val[x]["assets"].size(); a++) {
                     std::string url = val[x]["assets"][a]["browser_download_url"].get<std::string>();
                     if (url.ends_with(ASSET_EXT)) {

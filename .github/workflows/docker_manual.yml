@@ -6,16 +6,15 @@ jobs:
   build-linux:
 
     runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/xlightssequencer/xlights-build-docker:master
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: 'recursive'
-      - run: docker pull ghcr.io/xlightssequencer/xlights-build-docker:master
-      - run: docker run --name buildvm ghcr.io/xlightssequencer/xlights-build-docker:master /bin/bash Recipe.xSchedule.appimage
-      - run: 'docker cp buildvm:/xSchedule/xSchedule/AppImage/ /tmp/'
-      - run: ls -lh /tmp/AppImage
+      - run: build_scripts/linux/build_appimage.sh "${{ github.ref_name }}-$(git -c safe.directory='*' rev-parse --short HEAD)"
 
       - uses: actions/upload-artifact@v4
         with:
           name: xSchedule_AppImage
-          path: '/tmp/AppImage/*.AppImage'
+          path: 'AppImage/*.AppImage'

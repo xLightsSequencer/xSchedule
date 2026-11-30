@@ -11,19 +11,19 @@ jobs:
   build-linux:
 
     runs-on: ubuntu-24.04
+    # Build the tagged commit itself (the image's Recipe.xSchedule.appimage clones the default branch instead)
+    container:
+      image: ghcr.io/xlightssequencer/xlights-build-docker:master
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: 'recursive'
-      - run: docker pull ghcr.io/xlightssequencer/xlights-build-docker:master
-      - run: docker run --name buildvm ghcr.io/xlightssequencer/xlights-build-docker:master /bin/bash Recipe.xSchedule.appimage
-      - run: 'docker cp buildvm:/xSchedule/xSchedule/AppImage/ /tmp/'
-      - run: ls -lh /tmp/AppImage
+      - run: build_scripts/linux/build_appimage.sh "${{ github.ref_name }}"
 
       - uses: ncipollo/release-action@v1
         with:
            allowUpdates: true
-           artifacts: "/tmp/AppImage/*.AppImage"
+           artifacts: "AppImage/*.AppImage"
            token: ${{ secrets.GITHUB_TOKEN }}
 
   build-windows:
