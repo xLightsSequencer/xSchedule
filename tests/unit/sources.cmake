@@ -36,6 +36,9 @@ set(XS_TEST_SOURCES
     # show backups
     ${XS_SRC}/ShowBackups.cpp
 
+    # network packet parsing
+    ${XS_SRC}/OSCPacket.cpp
+
     # blending / misc
     ${XS_SRC}/Blend.cpp
     ${XS_SRC}/md5.cpp

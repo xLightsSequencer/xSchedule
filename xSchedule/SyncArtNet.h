@@ -15,6 +15,8 @@
 
 #include <wx/sckaddr.h>
 
+#include <mutex>
+
 class ListenerManager;
 class wxDatagramSocket;
 class ArtNetTimecodeThread;
@@ -25,6 +27,7 @@ class SyncArtNet : public SyncBase
     wxIPV4address _remoteAddr;
     TIMECODEFORMAT _timeCodeFormat = TIMECODEFORMAT::F24;
     ArtNetTimecodeThread* _threadTimecode = nullptr;
+    mutable std::mutex _sendLock;
 
     public:
 

@@ -19,6 +19,7 @@ class wxDatagramSocket;
 class ListenerCSVFPP : public ListenerBase
 {
     wxDatagramSocket* _socket;
+    wxString _lastMessage; // FPP repeats each message; only act on it once
 
     bool IsValidHeader(uint8_t* buffer);
 

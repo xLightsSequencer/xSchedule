@@ -36,6 +36,9 @@ void ListenerSMPTE::Stop() {
         if (_thread != nullptr) {
             _stop = true;
             _thread->Stop();
+            _thread->Delete();
+            delete _thread;
+            _thread = nullptr;
         }
     }
 }

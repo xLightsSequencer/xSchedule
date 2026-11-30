@@ -21,6 +21,12 @@ class ListenerMIDI : public ListenerBase {
     int _deviceId;
     int _frameMS;
     int _lastMode = 0;
+    // MIDI timecode quarter frames build up the time over 8 messages
+    int _qfHours = 0;
+    int _qfMins = 0;
+    int _qfSecs = 0;
+    int _qfFrames = 0;
+    long _lastSyncLogMS = -99999;
 
     void DoSync(int mode, int hours, int mins, int secs, int frames);
 

@@ -22,20 +22,21 @@
 #include <log.h>
 
 #include <chrono>
+#include <mutex>
 #include <thread>
 
+// Joinable: the owning SyncArtNet stops and waits for it before closing the socket it sends on
 class ArtNetTimecodeThread : public wxThread {
     std::atomic<bool> _stop;
+    std::mutex _lock; // guards _syncArtNet, which changes when the SyncArtNet is moved
     SyncArtNet* _syncArtNet = nullptr;
-    std::atomic<bool> _running;
-    std::atomic<bool> _suspend;
     ScheduleManager* _scheduleManager = nullptr;
     bool _toSendStop = false; // prevents us sending multiple stops
+    bool _started = false;
 
 public:
-    ArtNetTimecodeThread(SyncArtNet* syncArtNet, ScheduleManager* scheduleManager) {
-        _suspend = false;
-        _running = false;
+    ArtNetTimecodeThread(SyncArtNet* syncArtNet, ScheduleManager* scheduleManager) :
+        wxThread(wxTHREAD_JOINABLE) {
         _stop = false;
         _syncArtNet = syncArtNet;
         _scheduleManager = scheduleManager;
@@ -43,48 +44,49 @@ public:
         if (Run() != wxTHREAD_NO_ERROR) {
             spdlog::error("Failed to start ArtNet Timecode thread");
         } else {
+            _started = true;
             spdlog::info("ArtNet Timecode thread created.");
         }
     }
-    virtual ~ArtNetTimecodeThread() {
-        Stop();
-    }
 
-    void Stop() {
+    // Stops the thread and waits for it to finish. Call before deleting it.
+    void StopAndWait() {
         spdlog::info("ArtNet Timecode thread stopping.");
         _stop = true;
+        if (_started) {
+            Wait();
+        }
     }
 
     void UpdateSyncArtNet(SyncArtNet* syncArtNet) {
-        _suspend = true;
-        wxMilliSleep(100); // ensure it is suspended ... this is lazy ... i really should use sync objects
+        std::lock_guard<std::mutex> lock(_lock);
         _syncArtNet = syncArtNet;
-        _suspend = false;
     }
 
-    void* Entry() {
-        auto interval = std::chrono::microseconds((long long)(_syncArtNet->GetInterval() * 1000.0));
-        _running = true;
+    void* Entry() override {
+        std::chrono::microseconds interval;
+        {
+            std::lock_guard<std::mutex> lock(_lock);
+            interval = std::chrono::microseconds((long long)(_syncArtNet->GetInterval() * 1000.0));
+        }
         // when the next sync is due: the thread sleeps until then rather than spinning
         auto next = std::chrono::steady_clock::now();
         while (!_stop && !TestDestroy()) {
-            if (_suspend) {
-                wxMilliSleep(10);
-                continue;
-            }
-
             auto now = std::chrono::steady_clock::now();
             if (now >= next) {
                 // get our absolute position
                 PlaybackState playing = _scheduleManager->GetPlaybackSnapshot();
-                if (playing.playing) {
-                    // sent a sync
-                    _syncArtNet->SendSync(0, 0, playing.stepMS, playing.playlistMS, "", "", "", "", playing.stepNo, playing.baseTimeCodeSecs);
-                    _toSendStop = true;
-                } else {
-                    if (_toSendStop) {
-                        _syncArtNet->SendStop();
-                        _toSendStop = false;
+                {
+                    std::lock_guard<std::mutex> lock(_lock);
+                    if (playing.playing) {
+                        // sent a sync
+                        _syncArtNet->SendSync(0, 0, playing.stepMS, playing.playlistMS, "", "", "", "", playing.stepNo, playing.baseTimeCodeSecs);
+                        _toSendStop = true;
+                    } else {
+                        if (_toSendStop) {
+                            _syncArtNet->SendStop();
+                            _toSendStop = false;
+                        }
                     }
                 }
                 // a long way behind (a stall) starts again from now rather than catching up in a burst
@@ -95,7 +97,6 @@ public:
             auto wake = std::min(next, std::chrono::steady_clock::now() + std::chrono::milliseconds(20));
             std::this_thread::sleep_until(wake);
         }
-        _running = false;
         spdlog::info("ArtNet Timecode thread stopped.");
         return nullptr;
     }
@@ -143,23 +144,24 @@ SyncArtNet::SyncArtNet(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions& option
 
 SyncArtNet::SyncArtNet(SyncArtNet&& from) noexcept :
     SyncBase(from) {
+    _artnetSocket = from._artnetSocket;
+    from._artnetSocket = nullptr; // this is a transfer of ownership
+    _remoteAddr = from._remoteAddr;
+    _timeCodeFormat = from._timeCodeFormat;
+
+    // the socket is in place before the thread is pointed at this object
     _threadTimecode = from._threadTimecode;
     from._threadTimecode = nullptr; // this is a transfer of ownership
     if (_threadTimecode != nullptr) {
         _threadTimecode->UpdateSyncArtNet(this);
     }
-
-    _artnetSocket = from._artnetSocket;
-    from._artnetSocket = nullptr; // this is a transfer of ownership
-    _remoteAddr = from._remoteAddr;
 }
 
 SyncArtNet::~SyncArtNet() {
     // close the sending thread
     if (_threadTimecode != nullptr) {
-        // logger_base.debug("MIDI Timecode stopping.");
-        _threadTimecode->Stop();
-        _threadTimecode->Delete();
+        _threadTimecode->StopAndWait();
+        delete _threadTimecode;
         _threadTimecode = nullptr;
     }
 
@@ -187,6 +189,9 @@ double SyncArtNet::GetInterval() {
 }
 
 void SyncArtNet::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS, uint32_t playlistMS, const std::string& fseq, const std::string& media, const std::string& step, const std::string& timeItem, uint32_t stepno, int overridetimeSecs) const {
+    // the timecode thread and the main thread (SyncManager::SendStop) both send
+    std::lock_guard<std::mutex> lock(_sendLock);
+
     if (_artnetSocket == nullptr)
         return;
 
@@ -228,7 +233,7 @@ void SyncArtNet::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t step
 
     buffer[18] = static_cast<int>(_timeCodeFormat);
 
-    switch (static_cast<TIMECODEFORMAT>(buffer[16])) {
+    switch (_timeCodeFormat) {
     case TIMECODEFORMAT::F24: // 24 fps
         buffer[14] = ms * 24 / 1000;
         break;

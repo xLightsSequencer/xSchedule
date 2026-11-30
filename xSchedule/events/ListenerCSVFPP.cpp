@@ -41,8 +41,7 @@ void ListenerCSVFPP::Stop() {
 
     if (!_stop) {
         spdlog::debug("FPP CSV listener stopping.");
-        if (_socket != nullptr)
-            _socket->SetTimeout(0);
+        // the socket belongs to the listener thread: its 1 second read timeout ends the wait
         if (_thread != nullptr) {
             _stop = true;
             _thread->Stop();
@@ -99,7 +98,8 @@ void ListenerCSVFPP::Poll() {
 
         // wxStopWatch sw;
         // logger_base.debug("Trying to read FPP unicast packet.");
-        _socket->Read(&buffer[0], sizeof(buffer));
+        // leave room for a terminator: the packet is treated as a string
+        _socket->Read(&buffer[0], sizeof(buffer) - 1);
         if (_stop)
             return;
         // logger_base.debug(" Read done. %ldms", sw.Time());
@@ -108,20 +108,18 @@ void ListenerCSVFPP::Poll() {
             _socket->WaitForRead(0, 50);
         } else {
             if (IsValidHeader(buffer)) {
-                static wxString lastMessage = "";
-
                 char* cr = strchr((char*)buffer, '\n');
-                if ((size_t)cr - (size_t)&buffer[0] < sizeof(buffer)) {
+                if (cr != nullptr) {
                     *cr = 0x00;
                 }
 
-                wxString msg = wxString(buffer);
+                wxString msg = wxString((const char*)buffer);
 
-                if (msg == lastMessage) {
+                if (msg == _lastMessage) {
                     // we dont want to double process
                 } else {
                     spdlog::debug("Pkt {}.", (const char*)msg.c_str());
-                    lastMessage = msg;
+                    _lastMessage = msg;
                     wxArrayString components = wxSplit(msg, ',');
 
                     if (components.size() >= 5) {

@@ -55,8 +55,7 @@ void ListenerFPP::Start() {
 void ListenerFPP::Stop() {
     if (!_stop) {
         spdlog::debug("FPP listener stopping.");
-        if (_socket != nullptr)
-            _socket->SetTimeout(0);
+        // the socket belongs to the listener thread: its 1 second read timeout ends the wait
         if (_thread != nullptr) {
             _stop = true;
             _thread->Stop();
@@ -286,8 +285,8 @@ void ListenerFPP::Poll() {
                             uint8_t* ed = (uint8_t*)(outBuf + 7);
 
                             auto v = wxSplit(xschedule_version_string, '.');
-                            int majorVersion = wxAtoi(v[0]);
-                            int minorVersion = wxAtoi(v[1]);
+                            int majorVersion = v.size() > 0 ? wxAtoi(v[0]) : 0;
+                            int minorVersion = v.size() > 1 ? wxAtoi(v[1]) : 0;
 
                             ed[0] = 3;    // ping version 2
                             ed[1] = 0;    // 0 = ping, 1 = discover
@@ -303,10 +302,12 @@ void ListenerFPP::Poll() {
                             wxString ipAddr = localaddr.IPAddress();
 
                             wxArrayString ip = wxSplit(ipAddr, '.');
-                            ed[8] = wxAtoi(ip[0]);
-                            ed[9] = wxAtoi(ip[1]);
-                            ed[10] = wxAtoi(ip[2]);
-                            ed[11] = wxAtoi(ip[3]);
+                            if (ip.size() == 4) { // the host name may not resolve
+                                ed[8] = wxAtoi(ip[0]);
+                                ed[9] = wxAtoi(ip[1]);
+                                ed[10] = wxAtoi(ip[2]);
+                                ed[11] = wxAtoi(ip[3]);
+                            }
 
                             strncpy((char*)(ed + 12), wxGetHostName().c_str(), 65);
                             strncpy((char*)(ed + 77), xschedule_version_string.c_str(), 41);

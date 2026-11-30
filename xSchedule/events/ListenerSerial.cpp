@@ -156,10 +156,14 @@ void ListenerSerial::Poll()
 
         if (_valid < len + 5 + 1) return;
 
-        wxASSERT(_buffer[0] == 0x7E);
-        wxASSERT(_buffer[1] == 0x06);
-        wxASSERT(_buffer[4] == 0x00);
-        wxASSERT(_buffer[5 + len] == 0xE7);
+        // the data comes off the wire on the listener thread, so check it rather than assert
+        if (_buffer[5 + len] != 0xE7) {
+            // not a whole packet; drop this start byte and look for the next one
+            spdlog::debug("Serial DMX packet without its end byte; resyncing.");
+            memmove(_buffer, _buffer + 1, sizeof(_buffer) - 1);
+            _valid -= 1;
+            return;
+        }
 
         _listenerManager->ProcessPacket(GetType(), _commPort, &_buffer[5], len, 0);
         memmove(_buffer, _buffer + 5 + len + 1, sizeof(_buffer) -5 - len - 1);

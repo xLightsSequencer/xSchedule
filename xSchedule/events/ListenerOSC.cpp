@@ -36,8 +36,7 @@ void ListenerOSC::Stop() {
     
     if (!_stop) {
         spdlog::debug("OSC listener stopping.");
-        if (_socket != nullptr)
-            _socket->SetTimeout(0);
+        // the socket belongs to the listener thread: its 1 second read timeout ends the wait
         if (_thread != nullptr) {
             _stop = true;
             _thread->Stop();
@@ -105,7 +104,7 @@ void ListenerOSC::Poll() {
         if (_socket->GetLastIOReadSize() == 0) {
             _socket->WaitForRead(0, 50);
         } else {
-            OSCPacket packet(buffer, sizeof(buffer), _listenerManager->GetScheduleManager()->GetOptions()->GetOSCOptions(), _frameMS);
+            OSCPacket packet(buffer, (int)std::min((size_t)read, sizeof(buffer)), _listenerManager->GetScheduleManager()->GetOptions()->GetOSCOptions(), _frameMS);
 
             if (packet.IsSync()) {
                 std::string stepname = packet.GetStepName();

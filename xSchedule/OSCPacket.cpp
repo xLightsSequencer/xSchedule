@@ -34,59 +34,62 @@ std::string OSCPacket::GetTypeChar(OSCTYPE type) {
     return "i";
 }
 
+// Reads 4 big endian bytes
+static uint32_t ReadBE32(const uint8_t* p) {
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+}
+
 std::string OSCPacket::GetP(int p) const {
+    // Layout: path (NUL padded to 4), type tags ",ifs" (NUL padded to 4), then the arguments. Everything is read
+    // within _buffsize: a received packet may be truncated or malformed.
+    if (_buffer == nullptr || p < 1) return "";
+
     int pathsize = roundTo4(_path.size() + 1);
-    int parmcount = 0;
-    int parmsize = 0;
+    if (pathsize >= _buffsize) return "";
+    if (_buffer[pathsize] != ',') return "";
 
-    if (pathsize != _buffsize) {
-        parmcount = strlen((char*)&_buffer[pathsize]) - 1;
-        parmsize = roundTo4(parmcount + 2);
-    }
+    size_t tagRoom = _buffsize - pathsize;
+    size_t tagLen = strnlen((const char*)&_buffer[pathsize], tagRoom);
+    if (tagLen == tagRoom) return ""; // type tags not terminated
 
-    if (parmcount < p)
-        return "";
+    int parmcount = (int)tagLen - 1;
+    if (parmcount < p) return "";
 
-    uint8_t* pcur = _buffer + pathsize + parmsize;
+    size_t pos = pathsize + roundTo4(tagLen + 1);
 
     for (int i = 0; i < p; i++) {
-        char type = *(_buffer + pathsize + i + 1);
+        char type = (char)_buffer[pathsize + 1 + i];
 
-        if (i == p - 1) {
-            switch (type) {
-            case 'f':
+        switch (type) {
+        case 'i':
+        case 'f': {
+            if (pos + 4 > (size_t)_buffsize) return "";
+            if (i == p - 1) {
+                uint32_t v = ReadBE32(&_buffer[pos]);
+                if (type == 'i') {
+                    int32_t ii;
+                    memcpy(&ii, &v, sizeof(ii));
+                    return wxString::Format("%d", ii).ToStdString();
+                }
                 float f;
-                *((int8_t*)&f + 3) = *pcur++;
-                *((int8_t*)&f + 2) = *pcur++;
-                *((int8_t*)&f + 1) = *pcur++;
-                *((int8_t*)&f) = *pcur;
+                memcpy(&f, &v, sizeof(f));
                 return wxString::Format("%f", f).ToStdString();
-            case 'i':
-                int ii;
-                *((int8_t*)&ii + 3) = *pcur++;
-                *((int8_t*)&ii + 2) = *pcur++;
-                *((int8_t*)&ii + 1) = *pcur++;
-                *((int8_t*)&ii) = *pcur;
-                return wxString::Format("%d", ii).ToStdString();
-            case 's':
-                return std::string((char*)pcur);
-            default:
-                break;
             }
-        } else {
-            switch (type) {
-            case 'i':
-                pcur += 4;
-                break;
-            case 'f':
-                pcur += 4;
-                break;
-            case 's':
-                pcur += roundTo4(strlen((char*)pcur));
-                break;
-            default:
-                break;
+            pos += 4;
+        } break;
+        case 's': {
+            if (pos >= (size_t)_buffsize) return "";
+            size_t room = _buffsize - pos;
+            size_t len = strnlen((const char*)&_buffer[pos], room);
+            if (len == room) return ""; // string not terminated
+            if (i == p - 1) {
+                return std::string((const char*)&_buffer[pos], len);
             }
+            pos += roundTo4(len + 1); // the terminator is part of the padded string
+        } break;
+        default:
+            // an argument type we can't size, so the arguments after it can't be found
+            return "";
         }
     }
 
@@ -145,16 +148,25 @@ OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options, int fra
     _stepName = "";
     _timingName = "";
     _ms = 0;
+    _progress = -2;
+    if (buffer == nullptr || buffsize <= 0)
+        return;
     _buffsize = roundTo4(buffsize);
     _buffer = (uint8_t*)malloc(_buffsize);
-    memcpy(_buffer, buffer, buffsize);
-    _progress = -2;
-    if (strlen((char*)buffer) > (size_t)buffsize)
+    if (_buffer == nullptr) {
+        _buffsize = 0;
         return;
-    std::string path((char*)buffer);
+    }
+    memset(_buffer, 0x00, _buffsize);
+    memcpy(_buffer, buffer, buffsize);
+    // the path must be terminated within the packet
+    size_t pathLen = strnlen((const char*)buffer, buffsize);
+    if (pathLen == (size_t)buffsize)
+        return;
+    std::string path((const char*)buffer, pathLen);
     _path = path;
 
-    if (strlen((char*)buffer) >= 10 && path.substr(0, 10) == "/Timecode/") {
+    if (pathLen >= 10 && path.substr(0, 10) == "/Timecode/") {
         _isSync = true;
         if (options->GetRemotePath() == "/Timecode/%STEPNAME%") {
             _stepName = path.substr(10);
@@ -325,7 +337,7 @@ int OSCPacket::GetMS(int lengthMS) const {
 
 OSCPacket::~OSCPacket() {
     if (_buffer != nullptr)
-        delete _buffer;
+        free(_buffer);
 }
 
 void OSCPacket::Send(const std::string& ip, int port, const std::string& localIP) {

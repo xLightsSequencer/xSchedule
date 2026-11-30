@@ -68,6 +68,12 @@ void ListenerMQTT::StartProcess(const std::string& localIP)
     {
         spdlog::debug("ListenerMQTT connected to {}:{}", _ip, _port);
         uint8_t buffer[1444];
+        // fixed header (up to 5) + protocol name (6) + version, flags, keep alive (4) + 3 strings of 2 + length each
+        if (_clientId.size() + _username.size() + _password.size() + 5 + 6 + 4 + 6 > sizeof(buffer)) {
+            spdlog::error("MQTT client id, username and password are too long.");
+            _client.Close();
+            return;
+        }
         memset(buffer, 0x00, sizeof(buffer));
         int index = 0;
         buffer[index++] = 0x10; // connect to publish
@@ -92,7 +98,9 @@ void ListenerMQTT::StartProcess(const std::string& localIP)
         PlayListItemMQTT::EncodeInt(&buffer[1], index - 2); // set the packet length
 
         _client.Write(buffer, index);
-        wxASSERT((int)_client.LastWriteCount() == index);
+        if ((int)_client.LastWriteCount() != index) {
+            spdlog::warn("MQTT connect packet only partly sent.");
+        }
         memset(buffer, 0x00, sizeof(buffer));
         _client.WaitForRead(0, 500);
 
@@ -214,6 +222,7 @@ void ListenerMQTT::Reconnect()
 void ListenerMQTT::StopProcess()
 {
     spdlog::info("MQTT Listener stopping.");
+    _rx.clear();
     if (_client.IsConnected()) {
         _client.Close();
         spdlog::info("MQTT Listener closed.");
@@ -230,55 +239,63 @@ void ListenerMQTT::Poll()
         return;
     }
 
-    {
-        // IsConnected() stays true when the broker closes the connection; a read of 0 bytes sets IsClosed()
-        if (!_client.IsConnected() || _client.IsClosed()) {
-            spdlog::error("MQTT client has disconnected; reconnecting.");
+    // IsConnected() stays true when the broker closes the connection; a read of 0 bytes sets IsClosed()
+    if (!_client.IsConnected() || _client.IsClosed()) {
+        spdlog::error("MQTT client has disconnected; reconnecting.");
+        _isOk = false;
+        _rx.clear();
+        _retryDelay = std::chrono::seconds(1);
+        _nextRetry = std::chrono::steady_clock::now() + _retryDelay;
+        return;
+    }
+
+    SendPendingSubscribes();
+
+    //spdlog::debug("Polling for MQTT packet.");
+    _client.WaitForRead(0, 500);
+    if (_stop)
+        return;
+
+    unsigned char buffer[1500];
+    _client.Peek(buffer, sizeof(buffer));
+    if (_client.LastCount() == 0) return;
+
+    _client.Read(buffer, std::min((int)_client.LastCount(), (int)sizeof(buffer)));
+    if (_stop)
+        return;
+
+    size_t readSize = _client.GetLastIOReadSize();
+    if (readSize == 0) {
+        return;
+    }
+
+    // A read can hold part of a packet or several packets: collect the bytes and take out whole packets
+    _rx.insert(_rx.end(), buffer, buffer + std::min(readSize, sizeof(buffer)));
+
+    while (!_rx.empty()) {
+        MQTTPacket packet;
+        auto res = ParseMQTTPacket(_rx.data(), _rx.size(), packet);
+        if (res == MQTTParseResult::INCOMPLETE) {
+            break;
+        }
+        if (res == MQTTParseResult::INVALID) {
+            spdlog::error("Invalid MQTT packet; reconnecting.");
+            _client.Close();
             _isOk = false;
+            _rx.clear();
             _retryDelay = std::chrono::seconds(1);
             _nextRetry = std::chrono::steady_clock::now() + _retryDelay;
-        } else {
-            SendPendingSubscribes();
-
-            unsigned char buffer[1500];
-            memset(buffer, 0x00, sizeof(buffer));
-
-            //spdlog::debug("Polling for MQTT packet.");
-            _client.WaitForRead(0, 500);
-            if (_stop)
-                return;
-            _client.Peek(buffer, sizeof(buffer));
-
-            if (_client.LastCount() > 0) {
-                //wxStopWatch sw;
-                spdlog::debug("Trying to read MQTT packet.");
-                _client.Read(buffer, std::min((int)_client.LastCount(), (int)sizeof(buffer)));
-                //spdlog::debug(" MQTT Read done. {}ms", sw.Time());
-
-                if (_stop)
-                    return;
-
-                int readSize = (int)_client.GetLastIOReadSize();
-                if (readSize != 0) {
-                    if ((buffer[0] & 0xF0) >> 4 == 3) {
-                        int index = 1;
-                        int pktsize = PlayListItemMQTT::DecodeInt(&buffer[index], index);
-                        std::string topic = PlayListItemMQTT::DecodeString(&buffer[index], index);
-
-                        spdlog::debug("MQTT Topic: {}.", (const char*)topic.c_str());
-
-                        std::string data = "";
-                        for (int i = 0; i < pktsize - (int)topic.length() - 2 && index < readSize; i++) {
-                            data += buffer[index++];
-                        }
-                        _listenerManager->ProcessPacket(GetType(), topic, data);
-                    } else {
-                        spdlog::error("Unexpected MQTT Packet: {}.", (buffer[0] & 0xF0) >> 4);
-                    }
-                } else {
-                    spdlog::error("Invalid MQTT Packet.");
-                }
-            }
+            return;
         }
+
+        if (packet.type == 3) {
+            spdlog::debug("MQTT Topic: {}.", packet.topic);
+            _listenerManager->ProcessPacket(GetType(), packet.topic, packet.payload);
+        } else if (packet.type == 9 || packet.type == 13) {
+            // SUBACK, PINGRESP
+        } else {
+            spdlog::debug("Unexpected MQTT Packet: {}.", packet.type);
+        }
+        _rx.erase(_rx.begin(), _rx.begin() + packet.length);
     }
 }

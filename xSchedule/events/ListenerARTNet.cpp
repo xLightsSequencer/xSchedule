@@ -42,8 +42,7 @@ void ListenerARTNet::Start() {
 void ListenerARTNet::Stop() {
     if (!_stop) {
         spdlog::debug("ARTNet listener stopping.");
-        if (_socket != nullptr)
-            _socket->SetTimeout(0);
+        // the socket belongs to the listener thread: its 1 second read timeout ends the wait
         if (_thread != nullptr) {
             _stop = true;
             _thread->Stop();
@@ -108,13 +107,18 @@ void ListenerARTNet::Poll() {
         if (_socket->GetLastIOReadSize() == 0) {
             _socket->WaitForRead(0, 50);
         } else {
-            if (IsValidHeader(buffer)) {
-                int size = ((buffer[16] << 8) + buffer[17]) & 0x0FFF;
+            long readSize = (long)_socket->GetLastIOReadSize();
+            if (readSize >= 10 && IsValidHeader(buffer)) {
                 // logger_base.debug("Processing packet.");
                 if (buffer[9] == 0x50) {
-                    // ARTNet data packet
+                    // ARTNet data packet: never trust the length field beyond what was actually received
+                    long size = ((buffer[16] << 8) + buffer[17]) & 0x0FFF;
+                    size = std::min(size, readSize - ARTNET_PACKET_HEADERLEN);
+                    size = std::min(size, 512L);
                     int universe = (buffer[13] << 8) + buffer[14];
-                    _listenerManager->ProcessPacket(GetType(), universe, &buffer[ARTNET_PACKET_HEADERLEN], size);
+                    if (size > 0) {
+                        _listenerManager->ProcessPacket(GetType(), universe, &buffer[ARTNET_PACKET_HEADERLEN], size);
+                    }
                 } else if (buffer[9] == 0x99) {
                     // Trigger data packet
                     int oem = (((int)buffer[12]) << 8) + buffer[13];

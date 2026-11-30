@@ -23,18 +23,18 @@
 #include <chrono>
 #include <thread>
 
+// Joinable: the owning SyncMIDI stops and waits for it before closing the MIDI device it sends on
 class MIDITimecodeThread : public wxThread {
     std::atomic<bool> _stop;
+    std::mutex _lock; // guards _syncMidi, which changes when the SyncMIDI is moved
     SyncMIDI* _syncMidi = nullptr;
-    std::atomic<bool> _running;
-    std::atomic<bool> _suspend;
     ScheduleManager* _scheduleManager = nullptr;
     bool _toSendStop = false; // prevents us sending multiple stops
+    bool _started = false;
 
 public:
-    MIDITimecodeThread(SyncMIDI* syncMIDI, ScheduleManager* scheduleManager) {
-        _suspend = false;
-        _running = false;
+    MIDITimecodeThread(SyncMIDI* syncMIDI, ScheduleManager* scheduleManager) :
+        wxThread(wxTHREAD_JOINABLE) {
         _stop = false;
         _syncMidi = syncMIDI;
         _scheduleManager = scheduleManager;
@@ -42,46 +42,43 @@ public:
         if (Run() != wxTHREAD_NO_ERROR) {
             spdlog::error("Failed to start MIDI Timecode thread");
         } else {
+            _started = true;
             spdlog::info("MIDI Timecode thread created.");
         }
     }
-    virtual ~MIDITimecodeThread() {
-        Stop();
-    }
 
-    void Stop() {
+    // Stops the thread and waits for it to finish. Call before deleting it.
+    void StopAndWait() {
         spdlog::info("MIDI Timecode thread stopping.");
         _stop = true;
+        if (_started) {
+            Wait();
+        }
     }
 
     void UpdateSyncMIDI(SyncMIDI* syncMIDI) {
-        _suspend = true;
-        wxMilliSleep(100); // ensure it is suspended ... this is lazy ... i really should use sync objects
+        std::lock_guard<std::mutex> lock(_lock);
         _syncMidi = syncMIDI;
-        _suspend = false;
     }
 
-    void* Entry() {
-        auto interval = std::chrono::microseconds((long long)(_syncMidi->GetInterval() * 1000.0)); // quarter frame messages
-        _running = true;
-        // when the next sync is due: the thread sleeps until then rather than spinning
+    void* Entry() override {
+        std::chrono::microseconds interval;
+        {
+            std::lock_guard<std::mutex> lock(_lock);
+            interval = std::chrono::microseconds((long long)(_syncMidi->GetInterval() * 1000.0)); // quarter frame messages;
+        }
+        // when the next send is due: the thread sleeps until then rather than spinning
         auto next = std::chrono::steady_clock::now();
         while (!_stop && !TestDestroy()) {
-            if (_suspend) {
-                wxMilliSleep(10);
-                continue;
-            }
-
             auto now = std::chrono::steady_clock::now();
             if (now >= next) {
-                // get our absolute position
                 PlaybackState playing = _scheduleManager->GetPlaybackSnapshot();
-                if (playing.playing) {
-                    // sent a sync
-                    _syncMidi->SendSync(0, 0, playing.stepMS, playing.playlistMS, "", "", "", "", playing.stepNo, playing.baseTimeCodeSecs);
-                    _toSendStop = true;
-                } else {
-                    if (_toSendStop) {
+                {
+                    std::lock_guard<std::mutex> lock(_lock);
+                    if (playing.playing) {
+                        _syncMidi->SendSync(0, 0, playing.stepMS, playing.playlistMS, "", "", "", "", playing.stepNo, playing.baseTimeCodeSecs);
+                        _toSendStop = true;
+                    } else if (_toSendStop) {
                         _syncMidi->SendStop();
                         _toSendStop = false;
                     }
@@ -94,24 +91,23 @@ public:
             auto wake = std::min(next, std::chrono::steady_clock::now() + std::chrono::milliseconds(20));
             std::this_thread::sleep_until(wake);
         }
-        _running = false;
         spdlog::info("MIDI Timecode thread stopped.");
         return nullptr;
     }
 };
 
 #ifdef USE_CLOCK_THREAD
+// Joinable: the owning SyncMIDI stops and waits for it before closing the MIDI device it sends on
 class MIDIClockThread : public wxThread {
     std::atomic<bool> _stop;
+    std::mutex _lock; // guards _syncMidi, which changes when the SyncMIDI is moved
     SyncMIDI* _syncMidi = nullptr;
-    std::atomic<bool> _running;
-    std::atomic<bool> _suspend;
     ScheduleManager* _scheduleManager = nullptr;
+    bool _started = false;
 
 public:
-    MIDIClockThread(SyncMIDI* syncMIDI, ScheduleManager* scheduleManager) {
-        _suspend = false;
-        _running = false;
+    MIDIClockThread(SyncMIDI* syncMIDI, ScheduleManager* scheduleManager) :
+        wxThread(wxTHREAD_JOINABLE) {
         _stop = false;
         _syncMidi = syncMIDI;
         _scheduleManager = scheduleManager;
@@ -119,49 +115,51 @@ public:
         if (Run() != wxTHREAD_NO_ERROR) {
             spdlog::error("Failed to start MIDI Clock thread");
         } else {
+            _started = true;
             spdlog::info("MIDI Clock thread created.");
         }
     }
-    virtual ~MIDIClockThread() {
-        Stop();
-    }
 
-    void Stop() {
+    // Stops the thread and waits for it to finish. Call before deleting it.
+    void StopAndWait() {
         spdlog::info("MIDI Clock thread stopping.");
         _stop = true;
+        if (_started) {
+            Wait();
+        }
     }
 
     void UpdateSyncMIDI(SyncMIDI* syncMIDI) {
-        _suspend = true;
-        wxMilliSleep(100); // ensure it is suspended ... this is lazy ... i really should use sync objects
+        std::lock_guard<std::mutex> lock(_lock);
         _syncMidi = syncMIDI;
-        _suspend = false;
     }
 
-    void* Entry() {
-        auto interval = std::chrono::microseconds(1000000 / 24); // 88 BPM, 24 frames per second
-        spdlog::debug("Clock thread interval {}ms", interval.count() / 1000.0);
-        _running = true;
+    void* Entry() override {
+        std::chrono::microseconds interval;
+        {
+            std::lock_guard<std::mutex> lock(_lock);
+            interval = std::chrono::microseconds(1000000 / 24); // 24 clocks a second;
+        }
+        // when the next send is due: the thread sleeps until then rather than spinning
         auto next = std::chrono::steady_clock::now();
         while (!_stop && !TestDestroy()) {
-            if (_suspend) {
-                wxMilliSleep(10);
-                continue;
-            }
-
             auto now = std::chrono::steady_clock::now();
             if (now >= next) {
-                if (_scheduleManager->GetPlaybackSnapshot().playing) {
-                    // sent a sync
-                    _syncMidi->SendClock();
+                PlaybackState playing = _scheduleManager->GetPlaybackSnapshot();
+                {
+                    std::lock_guard<std::mutex> lock(_lock);
+                    if (playing.playing) {
+                        _syncMidi->SendClock();
+                    }
                 }
+                // a long way behind (a stall) starts again from now rather than catching up in a burst
                 next = (now - next > interval) ? now + interval : next + interval;
             }
 
+            // sleep in short slices so a stop is noticed promptly
             auto wake = std::min(next, std::chrono::steady_clock::now() + std::chrono::milliseconds(20));
             std::this_thread::sleep_until(wake);
         }
-        _running = false;
         spdlog::info("MIDI Clock thread stopped.");
         return nullptr;
     }
@@ -208,6 +206,18 @@ SyncMIDI::SyncMIDI(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions& options, S
 
 SyncMIDI::SyncMIDI(SyncMIDI&& from) :
     SyncBase(from) {
+    _midi = from._midi;
+    from._midi = nullptr; // this is a transfer of ownership
+    _timeCodeDevice = from._timeCodeDevice;
+    _timeCodeFormat = from._timeCodeFormat;
+    _timeCodeOffset = from._timeCodeOffset;
+    {
+        std::lock_guard<std::mutex> lock(from._sendMutex);
+        _lastmsec = from._lastmsec;
+        _firstquarterframe = from._firstquarterframe;
+    }
+
+    // the device is in place before the threads are pointed at this object
     _threadTimecode = from._threadTimecode;
     from._threadTimecode = nullptr; // this is a transfer of ownership
     if (_threadTimecode != nullptr) {
@@ -221,34 +231,23 @@ SyncMIDI::SyncMIDI(SyncMIDI&& from) :
         _threadClock->UpdateSyncMIDI(this);
     }
 #endif
-    _midi = from._midi;
-    from._midi = nullptr; // this is a transfer of ownership
-    _timeCodeDevice = from._timeCodeDevice;
-    _timeCodeFormat = from._timeCodeFormat;
-    _timeCodeOffset = from._timeCodeOffset;
 }
 
 SyncMIDI::~SyncMIDI() {
-    // close the sending thread
+    // stop the sending threads and wait for them before the device goes
     if (_threadTimecode != nullptr) {
-        // logger_base.debug("MIDI Timecode stopping.");
-        _threadTimecode->Stop();
-        _threadTimecode->Delete();
+        _threadTimecode->StopAndWait();
+        delete _threadTimecode;
         _threadTimecode = nullptr;
     }
 
 #ifdef USE_CLOCK_THREAD
-    // close the sending thread
     if (_threadClock != nullptr) {
-        // logger_base.debug("MIDI Clock stopping.");
-        _threadClock->Stop();
-        _threadClock->Delete();
+        _threadClock->StopAndWait();
+        delete _threadClock;
         _threadClock = nullptr;
     }
 #endif
-
-    // give evrything a chance to stop
-    wxMilliSleep(50);
 
     if (_midi != nullptr) {
         _midi->Close();
@@ -289,8 +288,10 @@ void SyncMIDI::SendClock() const {
 }
 
 void SyncMIDI::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS, uint32_t playlistMS, const std::string& fseq, const std::string& media, const std::string& step, const std::string& timeItem, uint32_t stepno, int overridetimeSecs) const {
-    static size_t lastmsec = 999999999;
-    static bool firstquarterframe = true;
+    // the timecode thread and the main thread (SyncManager::SendStop) both send, and share the state below
+    std::lock_guard<std::mutex> sendLock(_sendMutex);
+    size_t& lastmsec = _lastmsec;
+    bool& firstquarterframe = _firstquarterframe;
 
     if (_midi == nullptr)
         return;
@@ -307,6 +308,10 @@ void SyncMIDI::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS
     }
 
     if (!dosend)
+        return;
+
+    // a stop when nothing has been started: don't send a start and timecode for it
+    if (playlistMS == 0xFFFFFFFF && lastmsec == 999999999)
         return;
 
     bool sendresync = false;

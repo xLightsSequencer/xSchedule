@@ -58,8 +58,7 @@ void ListenerE131::Stop()
     if (!_stop)
     {
         spdlog::debug("E131 listener stopping.");
-        if (_socket != nullptr)
-            _socket->SetTimeout(0);
+        // the socket belongs to the listener thread: its 1 second read timeout ends the wait
         if (_thread != nullptr)
         {
             _stop = true;
@@ -92,14 +91,12 @@ void ListenerE131::StartProcess(const std::string& localIP)
     else if (!_socket->IsOk())
     {
         spdlog::error("Error opening datagram for E131 reception. {} OK : FALSE", localaddr.IPAddress().ToStdString());
-        delete _socket;
-        _socket = nullptr;
+        DeleteSocket();
     }
     else if (_socket->Error())
     {
         spdlog::error("Error opening datagram for E131 reception. {} : {} {}", (int)_socket->LastError(), DecodeIPError(_socket->LastError()), localaddr.IPAddress().ToStdString());
-        delete _socket;
-        _socket = nullptr;
+        DeleteSocket();
     }
     else
     {
@@ -109,8 +106,23 @@ void ListenerE131::StartProcess(const std::string& localIP)
         _isOk = true;
     }
 
-    for (const auto it : _multicastUniverses)         {
+    std::vector<uint16_t> universes;
+    {
+        std::lock_guard<std::mutex> lock(_multicastLock);
+        universes = _multicastUniverses;
+        _pendingSubscribe.clear();
+    }
+    for (const auto it : universes) {
         Subscribe(it);
+    }
+}
+
+void ListenerE131::DeleteSocket()
+{
+    if (_socket != nullptr) {
+        _socket->Close();
+        delete _socket;
+        _socket = nullptr;
     }
 }
 
@@ -125,8 +137,6 @@ void ListenerE131::Subscribe(uint16_t universe)
     PIP_ADAPTER_INFO pAdapterInfo = (IP_ADAPTER_INFO*)malloc(sizeof(IP_ADAPTER_INFO));
     if (pAdapterInfo == nullptr) {
         spdlog::error("ListenerE131::Subscribe Error getting adapter info.");
-        delete _socket;
-        _socket = nullptr;
         return;
     }
 
@@ -135,8 +145,6 @@ void ListenerE131::Subscribe(uint16_t universe)
         pAdapterInfo = (IP_ADAPTER_INFO*)malloc(ulOutBufLen);
         if (pAdapterInfo == nullptr) {
             spdlog::error("ListenerE131::Subscribe Error getting adapter info.");
-            delete _socket;
-            _socket = nullptr;
             return;
         }
     }
@@ -211,9 +219,7 @@ void ListenerE131::StopProcess()
 {
     if (_socket != nullptr) {
         spdlog::info("E131 Listener closed.");
-        _socket->Close();
-        delete _socket;
-        _socket = nullptr;
+        DeleteSocket();
     }
     _isOk = false;
 }
@@ -224,6 +230,15 @@ void ListenerE131::Poll()
 
     if (_socket != nullptr)
     {
+        std::vector<uint16_t> pending;
+        {
+            std::lock_guard<std::mutex> lock(_multicastLock);
+            pending.swap(_pendingSubscribe);
+        }
+        for (const auto it : pending) {
+            Subscribe(it);
+        }
+
         unsigned char buffer[2048];
         memset(buffer, 0x00, sizeof(buffer));
 
@@ -239,13 +254,19 @@ void ListenerE131::Poll()
         }
         else
         {
-            if (IsValidHeader(buffer))
+            // The DMX values start at offset 126 (after the 0x00 start code at 125). The root layer length counts
+            // from offset 16 to the end of the packet, so the number of values is length - 110. Never trust it
+            // beyond what was actually received.
+            long readSize = (long)_socket->GetLastIOReadSize();
+            if (readSize > 126 && IsValidHeader(buffer))
             {
-                int size = ((buffer[16] << 8) + buffer[17]) & 0x0FFF;
+                long size = (((buffer[16] << 8) + buffer[17]) & 0x0FFF) - 110;
+                size = std::min(size, readSize - 126);
+                size = std::min(size, 512L);
                 int universe = (buffer[113] << 8) + buffer[114];
-                //logger_base.debug("Processing packet.");
-                _listenerManager->ProcessPacket(GetType(), universe, &buffer[126], size - 126);
-                //logger_base.debug("Processing packet done.");
+                if (size > 0) {
+                    _listenerManager->ProcessPacket(GetType(), universe, &buffer[126], size);
+                }
             }
         }
     }
@@ -253,10 +274,10 @@ void ListenerE131::Poll()
 
 void ListenerE131::AddMulticast(uint16_t universe)
 {
+    // Called on the main thread: the listener thread does the subscribing on its socket (see Poll)
+    std::lock_guard<std::mutex> lock(_multicastLock);
     if (std::find(begin(_multicastUniverses), end(_multicastUniverses), universe) == end(_multicastUniverses)) {
         _multicastUniverses.push_back(universe);
-        if (_socket != nullptr)             {
-            Subscribe(universe);
-        }
+        _pendingSubscribe.push_back(universe);
     }
 }

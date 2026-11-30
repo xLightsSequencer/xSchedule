@@ -39,6 +39,8 @@ DEFINE_EVENT_TYPE(wxEVT_MIDI_INPUT)
 
 #define SYSEX_CHUNK_SIZE		4								// PmEvent size
 #define SYSEX_BUFFER_SIZE		(SYSEX_CHUNK_SIZE * 1024)		// alloc in 4K chunks
+#define MAX_SYSEX_SIZE			(64 * 1024)					// longer sysex messages are dropped
+#define MAX_SYSEX_CHUNKS_PER_READ	256							// Read returns (and resumes) after this many
 
 //-----------------------------------------------------------------------------
 
@@ -368,8 +370,27 @@ wxMidiMessage* wxMidiInDevice::Read(wxMidiError* pError)
 		//move data to buffer and continue reading until end of sysex message
 		bool fEndSysex = MoveDataToSysExBuffer(buffer.message);
 
+		// A sysex that never ends must neither grow without limit nor keep this call from returning (the caller
+		// checks whether to stop between reads).
+		int chunksThisCall = 0;
 		while(!fEndSysex)
         {
+            if (m_CurSysexDataPtr - m_SysexBuffer > MAX_SYSEX_SIZE) {
+                // drop it
+                *pError = wxMIDI_ERROR_BufferOverflow;
+                delete pSysExMsg;
+                delete [] m_SysexBuffer;
+                m_SysexBuffer = (wxByte*)NULL;
+                m_fReadingSysex = false;
+                return (wxMidiMessage*)NULL;
+            }
+            if (++chunksThisCall > MAX_SYSEX_CHUNKS_PER_READ) {
+                // carry on with this sysex on the next Read
+                *pError = wxMIDI_ERROR_TimeOut;
+                delete pSysExMsg;
+                return (wxMidiMessage*)NULL;
+            }
+
             nError = (wxMidiError) Pm_Read( m_stream, &buffer, 1 );
 
 			if (nError < wxMIDI_NO_ERROR) {

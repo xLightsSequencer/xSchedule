@@ -109,11 +109,11 @@ void ListenerMIDI::Poll() {
             } else if (status == 0xF1) {
                 // MIDI Time Code	0xF1
                 // quarter frame messages
-                static int qfhours = 0;
-                static int qfmins = 0;
-                static int qfsecs = 0;
-                static int qfframes = 0;
-                static int qfmode = 0;
+                int& qfhours = _qfHours;
+                int& qfmins = _qfMins;
+                int& qfsecs = _qfSecs;
+                int& qfframes = _qfFrames;
+                int qfmode = 0;
                 int bit = (msg->GetData1() & 0xF0) >> 4;
                 int data = (msg->GetData1() & 0x0F);
                 switch (bit) {
@@ -156,7 +156,7 @@ void ListenerMIDI::Poll() {
             case 0xF0: // Begin System Exclusive	0xF0
             {
                 uint8_t* buffer = msg->GetMessage();
-                if (buffer[3] == 0x01 && buffer[4] == 0x01) {
+                if (buffer != nullptr && msg->Length() >= 10 && buffer[3] == 0x01 && buffer[4] == 0x01) {
                     // F0 7F 7F 01 01 hh mm ss ff F7
                     int hours = buffer[5] & 0x1F;
                     int mode = (buffer[5] & 0x60) >> 5;
@@ -182,7 +182,8 @@ void ListenerMIDI::Poll() {
             case 0xFF: // System Reset	0xFF
                 break;
             default:
-                wxASSERT(false);
+                // anything can arrive on the wire; this runs on the listener thread, so no assert
+                spdlog::debug("Unexpected MIDI SysEx status {:02x}", msg->GetStatus());
                 break;
             }
         }
@@ -194,7 +195,7 @@ void ListenerMIDI::Poll() {
 }
 
 void ListenerMIDI::DoSync(int mode, int hours, int mins, int secs, int frames) {
-    static long lastms = -99999;
+    long& lastms = _lastSyncLogMS;
 
     long stepIndex = _listenerManager->GetStepMMSSIndex(hours, _listenerManager->GetScheduleManager()->GetOptions()->GetMIDITimecodeOffset() / 3600000);
 
