@@ -50,11 +50,15 @@ Replies:
 	When a password is set and the client is not logged in every request other than login returns:
 		{"result":"not logged in","command":"<command>","reference":"<reference>","ip":"<client ip>"}
 
+	Requests to the API (command, query, login, stash, plugin and xyzzy requests, and websocket connections) made by a web page from another site are refused with HTTP 403 and {"result":"failed","message":"Requests from pages on other sites are not allowed."}. A request is from another site when its Sec-Fetch-Site header is "cross-site", or its Origin header (or Referer, when there is no Origin) names a different host than its Host header. Scripts and apps that send none of these headers are not affected. Files from the web folder are served to anyone.
+
 http://<host:port>/xScheduleLogin?Credential=<credential hash>
 
 	This API is used to log into the web server where a password has been configured. The <credential hash> value is the MD5 hash of a string which is the concatenation of the ip address of the requesting machine (as seen by xSchedule - to help work this out this is returned in several of the other API calls) and the password the user has set ... for example something like "127.0.0.1Password".
 
-	Once logged in that ip address is considered logged in until either the timeout period expires (Options > Web interface > Timeout, as measured since the last successful request) or an unsuccessful attempt is made to login again ... which will immediately log that IP address out.
+	Once logged in that ip address is considered logged in until either the timeout period expires (Options > Web interface > Timeout, as measured since the last request it made; status messages pushed to its websockets do not count) or an unsuccessful attempt is made to login again ... which will immediately log that IP address out.
+
+	After 5 failed logins in a row from an ip address it is locked out for 30 seconds, and after that each further failure locks it out for another 30 seconds until it logs in successfully. While locked out every login fails with the message "Too many failed logins. Try again later." even if the credential is right.
 
 	If login succeeds you will get {"result":"ok","reference":"","command":"login"}. If it fails you will get a json failed result with a message and a hint as to what your clients ip address is ("ip"). If the ip address is different than what you expect I would suggest trying again with the ip address returned.
 
@@ -408,6 +412,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 		Set pixel range <start channel>,<channels>,<colour>,<blend mode>
 			Sets the range of channels to the nominated colour. Colours can be specified using primary colour names or #RRGGBB where RR etc is the hex value (encode the # as %23). Blend modes are the same as for "Set pixels".
 			To remove a range from the set ranges pass the start channel and a channel count of 0
+			The start channel must be 1 or more and the range must lie within the show's channels; otherwise the command fails.
 
 		Clear all overlays
 			Removes all overlay channels which were set with the "Set pixels" or "Set pixel range" commands
@@ -521,7 +526,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 
 http://<host:port>/xScheduleStash?Command=<command>&Key=<key>
 
-	This API allows the webpage to store and retrieve data between sessions. The key used should be unique to the webpage. The data is kept in the show folder in xScheduleData/<key>.dat. There is no security or protection beyond the password protection to this data. The commands (not case sensitive) are:
+	This API allows the webpage to store and retrieve data between sessions. The key used should be unique to the webpage. The data is kept in the show folder in xScheduleData/<key>.dat. There is no security or protection beyond the password protection to this data. The key must be a plain file name of 1 to 128 characters: no / \ : * ? " < > |, no control characters, no leading dot and no trailing dot or space. Any other key fails with the message "Invalid key.". The commands (not case sensitive) are:
 
 		store
 			This api is posted and stores the body of the request under the key value. The key GetModels is reserved and cannot be stored.
@@ -542,7 +547,7 @@ http://<host:port>/<plugin web folder>?Command=<command>&Parameters=<parameters>
 http://<host:port>/xyzzy?c=<command>&p=<parameters>&r=<reference>
 http://<host:port>/xyzzy2?c=<command>&p=<parameters>&r=<reference>
 
-	A hidden game played on a matrix. The whole request is lower cased before it is read and no login is needed. The reference is returned as "r". Commands:
+	A hidden game played on a matrix. The whole request is lower cased before it is read. Login rules are the same as for commands (the guest Pass does not work). The reference is returned as "r". Commands:
 		initialise <matrix name>,<player name> - start the game on a matrix
 		g [player name] - start a game
 		q - query the game state
@@ -571,7 +576,7 @@ Websockets:
 
 	Values in websocket messages are plain JSON strings and are not percent-encoded. The Type is not case sensitive. The reply is sent back on the same websocket and is the same JSON as the URL request would return (a stash retrieve returns the stored data). An unknown type, or a plugin that is not running, returns {"result":"failed","reference":"","message":"Unknown request type or plugin not running."} and a message that is not valid JSON returns {"result":"failed","message":"JSON message not well formed."}.
 
-	xSchedule also pushes the GetPlayingStatus reply (with a blank reference) to every open websocket each time it refreshes its status, so pages do not need to poll.
+	xSchedule also pushes the GetPlayingStatus reply (with a blank reference) to every open websocket from a logged in ip address (or every websocket when no password is set) each time it refreshes its status, so pages do not need to poll. Pages using the guest Pass should query GetPlayingStatus themselves. A websocket from an ip address that is not logged in is closed after 2 minutes without a message from it.
 
 	Pass should be blank unless the page is designed to be used by Joe Public when you have password protection on and the "Allow guest page bypass of login" option is set. For pages you want Joe Public to be able to access you should have
 	javascript like the following in your html or js file:
@@ -579,3 +584,5 @@ Websockets:
 		var pass="!PASS!";
 
 	then when you call a websocket API include the pass variable. When an .htm/.html or .js file is sent to the client the !PASS! will be replaced by a value which the client must send for the API to work. This value is valid until the server is restarted or the option is turned off.
+
+	The guest Pass only allows what the guest buttons page needs: the GetButtons and GetPlayingStatus queries and the PressButton command for buttons whose label starts with GB_. Every other request still needs a login.
