@@ -39,6 +39,9 @@
 #include "ScheduleManager.h"
 #include "Schedule.h"
 #include "Holidays.h"
+#include "CalendarMonthCtrl.h"
+#include "CalendarNightDialog.h"
+#include "ScheduleCalendar.h"
 #include "ScheduleOptions.h"
 #include "OptionsDialog.h"
 #include "WebServer.h"
@@ -187,6 +190,14 @@ const wxWindowID xScheduleFrame::ID_SPLITTERWINDOW2 = wxNewId();
 const wxWindowID xScheduleFrame::ID_PANEL3 = wxNewId();
 const wxWindowID xScheduleFrame::ID_LISTVIEW1 = wxNewId();
 const wxWindowID xScheduleFrame::ID_LISTVIEW3 = wxNewId();
+const wxWindowID xScheduleFrame::ID_BUTTON6 = wxNewId();
+const wxWindowID xScheduleFrame::ID_BUTTON7 = wxNewId();
+const wxWindowID xScheduleFrame::ID_BUTTON8 = wxNewId();
+const wxWindowID xScheduleFrame::ID_STATICTEXT9 = wxNewId();
+const wxWindowID xScheduleFrame::ID_CHECKBOX1 = wxNewId();
+const wxWindowID xScheduleFrame::ID_CUSTOM3 = wxNewId();
+const wxWindowID xScheduleFrame::ID_STATICTEXT10 = wxNewId();
+const wxWindowID xScheduleFrame::ID_PANEL8 = wxNewId();
 const wxWindowID xScheduleFrame::ID_NOTEBOOK1 = wxNewId();
 const wxWindowID xScheduleFrame::ID_PANEL5 = wxNewId();
 const wxWindowID xScheduleFrame::ID_SPLITTERWINDOW1 = wxNewId();
@@ -414,11 +425,13 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
 
     //(*Initialize(xScheduleFrame)
     wxBoxSizer* BoxSizer1;
+    wxBoxSizer* BoxSizer2;
     wxFlexGridSizer* FlexGridSizer2;
     wxFlexGridSizer* FlexGridSizer3;
     wxFlexGridSizer* FlexGridSizer5;
     wxFlexGridSizer* FlexGridSizer7;
     wxFlexGridSizer* FlexGridSizer8;
+    wxFlexGridSizer* FlexGridSizer9;
     wxMenu* Menu1;
     wxMenu* Menu2;
     wxMenuBar* MenuBar1;
@@ -512,8 +525,34 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     ListView_Running = new wxListView(Notebook_Running, ID_LISTVIEW1, wxDefaultPosition, wxDefaultSize, wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_NO_SORT_HEADER, wxDefaultValidator, _T("ID_LISTVIEW1"));
     ListView_Running->SetMinSize(wxDLG_UNIT(Notebook_Running,wxSize(170,150)));
     ListView_Upcoming = new wxListView(Notebook_Running, ID_LISTVIEW3, wxDefaultPosition, wxDefaultSize, wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_NO_SORT_HEADER, wxDefaultValidator, _T("ID_LISTVIEW3"));
+    Panel_Calendar = new wxPanel(Notebook_Running, ID_PANEL8, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("ID_PANEL8"));
+    FlexGridSizer9 = new wxFlexGridSizer(0, 1, 0, 0);
+    FlexGridSizer9->AddGrowableCol(0);
+    FlexGridSizer9->AddGrowableRow(1);
+    BoxSizer2 = new wxBoxSizer(wxHORIZONTAL);
+    Button_CalendarPrevious = new wxButton(Panel_Calendar, ID_BUTTON6, _("<"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT, wxDefaultValidator, _T("ID_BUTTON6"));
+    Button_CalendarPrevious->SetToolTip(_("Previous month (Page Up)"));
+    BoxSizer2->Add(Button_CalendarPrevious, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5);
+    Button_CalendarNext = new wxButton(Panel_Calendar, ID_BUTTON7, _(">"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT, wxDefaultValidator, _T("ID_BUTTON7"));
+    Button_CalendarNext->SetToolTip(_("Next month (Page Down)"));
+    BoxSizer2->Add(Button_CalendarNext, 0, wxTOP|wxBOTTOM|wxRIGHT|wxALIGN_CENTER_VERTICAL, 5);
+    Button_CalendarToday = new wxButton(Panel_Calendar, ID_BUTTON8, _("Today"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT, wxDefaultValidator, _T("ID_BUTTON8"));
+    BoxSizer2->Add(Button_CalendarToday, 0, wxTOP|wxBOTTOM|wxRIGHT|wxALIGN_CENTER_VERTICAL, 5);
+    StaticText_CalendarMonth = new wxStaticText(Panel_Calendar, ID_STATICTEXT9, _("Month"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT9"));
+    BoxSizer2->Add(StaticText_CalendarMonth, 1, wxALL|wxALIGN_CENTER_VERTICAL, 5);
+    CheckBox_CalendarInactive = new wxCheckBox(Panel_Calendar, ID_CHECKBOX1, _("Show inactive"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX1"));
+    CheckBox_CalendarInactive->SetValue(false);
+    CheckBox_CalendarInactive->SetToolTip(_("Also show disabled schedules"));
+    BoxSizer2->Add(CheckBox_CalendarInactive, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5);
+    FlexGridSizer9->Add(BoxSizer2, 1, wxEXPAND, 0);
+    Calendar_Month = new CalendarMonthCtrl(Panel_Calendar,ID_CUSTOM3,wxDefaultPosition,wxDefaultSize,0,wxDefaultValidator,_T("ID_CUSTOM3"));
+    FlexGridSizer9->Add(Calendar_Month, 1, wxLEFT|wxRIGHT|wxEXPAND, 5);
+    StaticText_CalendarNight = new wxStaticText(Panel_Calendar, ID_STATICTEXT10, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_NO_AUTORESIZE|wxST_ELLIPSIZE_END, _T("ID_STATICTEXT10"));
+    FlexGridSizer9->Add(StaticText_CalendarNight, 1, wxALL|wxEXPAND, 5);
+    Panel_Calendar->SetSizer(FlexGridSizer9);
     Notebook_Running->AddPage(ListView_Running, _("Running playlist"), true);
     Notebook_Running->AddPage(ListView_Upcoming, _("Upcoming"), false);
+    Notebook_Running->AddPage(Panel_Calendar, _("Calendar"), false);
     FlexGridSizer3->Add(Notebook_Running, 1, wxALL|wxEXPAND, 5);
     Panel5->SetSizer(FlexGridSizer3);
     SplitterWindow1->SplitVertically(Panel3, Panel5);
@@ -692,6 +731,11 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     Connect(ID_LISTVIEW2, wxEVT_COMMAND_LIST_ITEM_ACTIVATED, (wxObjectEventFunction)&xScheduleFrame::OnListView_PingItemActivated);
     Connect(ID_LISTVIEW2, wxEVT_COMMAND_LIST_ITEM_RIGHT_CLICK, (wxObjectEventFunction)&xScheduleFrame::OnListView_PingItemRClick);
     Connect(ID_LISTVIEW1, wxEVT_COMMAND_LIST_ITEM_ACTIVATED, (wxObjectEventFunction)&xScheduleFrame::OnListView_RunningItemActivated);
+    Connect(ID_BUTTON6, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnButton_CalendarPreviousClick);
+    Connect(ID_BUTTON7, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnButton_CalendarNextClick);
+    Connect(ID_BUTTON8, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnButton_CalendarTodayClick);
+    Connect(ID_CHECKBOX1, wxEVT_COMMAND_CHECKBOX_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnCheckBox_CalendarInactiveClick);
+    Connect(ID_NOTEBOOK1, wxEVT_COMMAND_NOTEBOOK_PAGE_CHANGED, (wxObjectEventFunction)&xScheduleFrame::OnNotebook_RunningPageChanged);
     Connect(ID_MNU_SHOWFOLDER, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenuItem_ShowFolderSelected);
     Connect(ID_MNU_USEXLIGHTSFOLDER, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenuItem_UsexLightsFolderSelected);
     Connect(ID_MNU_SAVE, wxEVT_COMMAND_MENU_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnMenuItem_SaveSelected);
@@ -809,6 +853,19 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     ListView_Upcoming->AppendColumn("Schedule");
     ListView_Upcoming->AppendColumn("Playlist");
     ListView_Upcoming->AppendColumn("Status");
+
+    _calendarMonth = wxDateTime::Today();
+    _calendarMonth.SetDay(1);
+    StaticText_CalendarMonth->SetFont(StaticText_CalendarMonth->GetFont().Bold());
+    Calendar_Month->Bind(EVT_CALENDAR_NIGHT_SELECTED, [this](wxCommandEvent&) {
+        ShowCalendarMonth(Calendar_Month->GetSelection());
+    });
+    Calendar_Month->Bind(EVT_CALENDAR_NIGHT_ACTIVATED, [this](wxCommandEvent&) {
+        OpenCalendarNight(Calendar_Month->GetSelection());
+    });
+    Calendar_Month->Bind(EVT_CALENDAR_SCHEDULE_ACTIVATED, [this](wxCommandEvent& e) {
+        EditScheduleById((wxUint32)e.GetExtraLong());
+    });
 
     _treeFilterTimer.SetOwner(this);
     Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
@@ -2016,6 +2073,7 @@ void xScheduleFrame::UpdateSchedule()
     logger_frame->debug("    Tree updated {}ms", sw.Time());
 
     UpdateUpcoming();
+    UpdateCalendar();
 
     CorrectTimer(rate);
 
@@ -2355,6 +2413,123 @@ void xScheduleFrame::UpdateUpcoming()
         ListView_Upcoming->SetColumnWidth(c, wxLIST_AUTOSIZE_USEHEADER);
     }
     ListView_Upcoming->Thaw();
+}
+
+void xScheduleFrame::UpdateCalendar(bool force)
+{
+    if (__schedule == nullptr) return;
+    if (!force && Notebook_Running->GetCurrentPage() != Panel_Calendar) return;
+
+    const bool inactive = CheckBox_CalendarInactive->IsChecked();
+    const auto show = __schedule->GetCalendarShow();
+    const auto nights = ScheduleCalendar::NightsFrom(show, CalendarMonthCtrl::FirstShown(_calendarMonth), CalendarMonthCtrl::NightsShown, inactive);
+
+    auto range = [](const ScheduleCalendar::Window& w) {
+        return CalendarNightDialog::FormatShortTime(w.start) + " - " + CalendarNightDialog::FormatShortTime(w.end);
+    };
+
+    std::vector<CalendarMonthNight> cells;
+    std::string signature = _calendarMonth.FormatISODate().ToStdString() + (inactive ? "+" : "-") + wxDateTime::Today().FormatISODate().ToStdString();
+    wxString summary;
+    for (const auto& n : nights) {
+        CalendarMonthNight c;
+        c.date = n.date;
+        c.holidays = n.holidays;
+        c.warning = !n.samePriority.empty();
+        c.tip = n.date.Format("%A, ") + n.date.FormatDate();
+        if (!n.holidays.empty()) c.tip += "\n" + wxString(n.holidays);
+        wxString nightSummary;
+        for (const auto& w : n.windows) {
+            const auto& e = show.schedules[w.entry];
+            const Schedule* s = e.schedule;
+            CalendarMonthNight::Bar b;
+            b.scheduleId = s->GetId();
+            b.colourIndex = w.entry;
+            b.label = CalendarNightDialog::FormatShortTime(w.start) + " " + s->GetName();
+            b.runs = w.Competes();
+            b.skipped = w.skipped;
+            wxString state = w.skipped ? " (skipped this night)" : !w.enabled ? " (inactive)" : "";
+            b.tip = wxString(s->GetName()) + state + "\n" + range(w) + "\nPlaylist " + show.playlists[e.playlist].name +
+                    wxString::Format(", priority %d", s->GetPriority()) + "\nDouble-click to edit the schedule";
+            c.tip += "\n" + range(w) + "  " + s->GetName() + state;
+            nightSummary += (nightSummary.empty() ? "" : ",  ") + wxString(s->GetName()) + " " + range(w) + state;
+            c.bars.push_back(b);
+            signature += std::to_string(b.scheduleId) + b.label.ToStdString() + b.tip.ToStdString();
+        }
+        for (const auto& [a, b] : n.samePriority) {
+            c.tip += "\n" + wxString(show.schedules[n.windows[a].entry].schedule->GetName()) + " and " + show.schedules[n.windows[b].entry].schedule->GetName() +
+                     " overlap at the same priority: the one that starts first plays";
+        }
+        c.tip += "\nDouble-click to see what plays";
+        signature += c.tip.ToStdString() + "|";
+        if (n.date.IsSameDate(Calendar_Month->GetSelection())) {
+            summary = n.date.Format("%a ") + n.date.FormatDate() + ":  " + (nightSummary.empty() ? wxString("no schedules") : nightSummary);
+        }
+        cells.push_back(std::move(c));
+    }
+
+    if (signature != _calendarSignature) {
+        _calendarSignature = signature;
+        Calendar_Month->SetNights(_calendarMonth, cells);
+    }
+    SetLabelIfChanged(StaticText_CalendarMonth, _calendarMonth.Format("%B %Y"));
+    SetLabelIfChanged(StaticText_CalendarNight, summary);
+    StaticText_CalendarNight->SetToolTip(summary);
+}
+
+void xScheduleFrame::ShowCalendarMonth(const wxDateTime& date)
+{
+    Calendar_Month->SetSelection(date);
+    wxDateTime month = date.GetDateOnly();
+    month.SetDay(1);
+    _calendarMonth = month;
+    UpdateCalendar(true);
+}
+
+void xScheduleFrame::OpenCalendarNight(const wxDateTime& night)
+{
+    if (__schedule == nullptr) return;
+    CalendarNightDialog dlg(this, __schedule, night, [this](wxUint32 id) { EditScheduleById(id); });
+    dlg.ShowModal();
+}
+
+void xScheduleFrame::EditScheduleById(wxUint32 id)
+{
+    if (__schedule == nullptr) return;
+    Schedule* schedule = __schedule->GetScheduleById(id);
+    if (schedule == nullptr) return;
+    if (schedule->Configure(this) != nullptr) {
+        auto rs = __schedule->GetRunningSchedule(schedule);
+        if (rs != nullptr) rs->Reset();
+    }
+    UpdateSchedule();
+    UpdateCalendar(true);
+}
+
+void xScheduleFrame::OnButton_CalendarPreviousClick(wxCommandEvent& event)
+{
+    ShowCalendarMonth(Calendar_Month->GetSelection() - wxDateSpan::Month());
+}
+
+void xScheduleFrame::OnButton_CalendarNextClick(wxCommandEvent& event)
+{
+    ShowCalendarMonth(Calendar_Month->GetSelection() + wxDateSpan::Month());
+}
+
+void xScheduleFrame::OnButton_CalendarTodayClick(wxCommandEvent& event)
+{
+    ShowCalendarMonth(wxDateTime::Today());
+}
+
+void xScheduleFrame::OnCheckBox_CalendarInactiveClick(wxCommandEvent& event)
+{
+    UpdateCalendar(true);
+}
+
+void xScheduleFrame::OnNotebook_RunningPageChanged(wxNotebookEvent& event)
+{
+    UpdateCalendar();
+    event.Skip();
 }
 
 void xScheduleFrame::GetActionSelection(PlayList*& playlist, PlayListStep*& step, Schedule*& schedule)

@@ -11,10 +11,12 @@
  **************************************************************/
 
 class BrightnessControl;
+class CalendarMonthCtrl;
 
 //(*Headers(xScheduleFrame)
 #include <wx/bmpbuttn.h>
 #include <wx/button.h>
+#include <wx/checkbox.h>
 #include <wx/dirdlg.h>
 #include <wx/filedlg.h>
 #include <wx/frame.h>
@@ -97,6 +99,12 @@ class xScheduleFrame : public xlFrame {
     void SaveShowDir() const;
     void UpdateTree() const;
     void UpdateUpcoming();
+    // the Calendar tab: works the shown month out again when the tab is showing (or force), redrawing it only if
+    // something changed
+    void UpdateCalendar(bool force = false);
+    void ShowCalendarMonth(const wxDateTime& date);
+    void OpenCalendarNight(const wxDateTime& night);
+    void EditScheduleById(wxUint32 id);
     void RefreshTreeStates();
     bool SaveSchedule();
     void GetActionSelection(PlayList*& playlist, PlayListStep*& step, Schedule*& schedule);
@@ -246,6 +254,11 @@ private:
     void OnMenuItem_DownloadSelected(wxCommandEvent& event);
     void OnSearchCtrl_TreeFilterText(wxCommandEvent& event);
     void OnSearchCtrl_TreeFilterCancel(wxCommandEvent& event);
+    void OnButton_CalendarPreviousClick(wxCommandEvent& event);
+    void OnButton_CalendarNextClick(wxCommandEvent& event);
+    void OnButton_CalendarTodayClick(wxCommandEvent& event);
+    void OnCheckBox_CalendarInactiveClick(wxCommandEvent& event);
+    void OnNotebook_RunningPageChanged(wxNotebookEvent& event);
     //*)
 
     void SlowFrameProcessing(wxCommandEvent& event);
@@ -300,6 +313,14 @@ private:
     static const wxWindowID ID_PANEL3;
     static const wxWindowID ID_LISTVIEW1;
     static const wxWindowID ID_LISTVIEW3;
+    static const wxWindowID ID_BUTTON6;
+    static const wxWindowID ID_BUTTON7;
+    static const wxWindowID ID_BUTTON8;
+    static const wxWindowID ID_STATICTEXT9;
+    static const wxWindowID ID_CHECKBOX1;
+    static const wxWindowID ID_CUSTOM3;
+    static const wxWindowID ID_STATICTEXT10;
+    static const wxWindowID ID_PANEL8;
     static const wxWindowID ID_NOTEBOOK1;
     static const wxWindowID ID_PANEL5;
     static const wxWindowID ID_SPLITTERWINDOW1;
@@ -376,6 +397,7 @@ private:
 
     //(*Declarations(xScheduleFrame)
     BrightnessControl* Brightness;
+    CalendarMonthCtrl* Calendar_Month;
     VolumeDisplay* Custom_Volume;
     wxBitmapButton* BitmapButton_BrightnessDown;
     wxBitmapButton* BitmapButton_BrightnessUp;
@@ -389,10 +411,14 @@ private:
     wxBitmapButton* BitmapButton_VolumeDown;
     wxBitmapButton* BitmapButton_VolumeUp;
     wxButton* Button_Add;
+    wxButton* Button_CalendarNext;
+    wxButton* Button_CalendarPrevious;
+    wxButton* Button_CalendarToday;
     wxButton* Button_Clone;
     wxButton* Button_Delete;
     wxButton* Button_Edit;
     wxButton* Button_Schedule;
+    wxCheckBox* CheckBox_CalendarInactive;
     wxDirDialog* DirDialog1;
     wxFileDialog* FileDialog1;
     wxFlexGridSizer* FlexGridSizer1;
@@ -455,12 +481,15 @@ private:
     wxPanel* Panel5;
     wxPanel* Panel6;
     wxPanel* Panel7;
+    wxPanel* Panel_Calendar;
     wxSearchCtrl* SearchCtrl_TreeFilter;
     wxSplitterWindow* SplitterWindow1;
     wxSplitterWindow* SplitterWindow2;
     wxStaticBitmap* StaticBitmap_Slow;
     wxStaticBitmap* StaticBitmap_WebIcon;
     wxStaticText* StaticText3;
+    wxStaticText* StaticText_CalendarMonth;
+    wxStaticText* StaticText_CalendarNight;
     wxStaticText* StaticText_IP;
     wxStaticText* StaticText_PacketsPerSec;
     wxStaticText* StaticText_RemoteWarning;
@@ -476,6 +505,8 @@ private:
 
     wxTimer _treeFilterTimer;
     std::string _upcomingSignature;
+    std::string _calendarSignature;
+    wxDateTime _calendarMonth; // the first of the month the Calendar tab shows
 
     DECLARE_EVENT_TABLE()
 

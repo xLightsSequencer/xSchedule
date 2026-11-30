@@ -1,0 +1,36 @@
+    <section id="main">
+      <div class="container">
+        <div class="row">
+          <div id="sidebarContainer" class="col-md-3">
+            <div id='sideBar1'></div>
+            <div id='sideBar2'></div>
+          </div>
+          <div id="mainContainer" class="col-md-9">
+            <div class="panel panel-default">
+              <div class="panel-heading main-color-bg">
+                <h3 id="calendarTitle" class="panel-title">Calendar</h3>
+              </div>
+              <div class="panel-body">
+                <p>
+                  <button type="button" onclick="calendarMove(-1)" class="btn btn-default btn-xs" title="Previous month"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span></button>
+                  <button type="button" onclick="calendarMove(1)" class="btn btn-default btn-xs" title="Next month"><span class="glyphicon glyphicon-chevron-right" aria-hidden="true"></span></button>
+                  <button type="button" onclick="calendarToday()" class="btn btn-default btn-xs">Today</button>
+                  <label class="checkbox-inline pull-right"><input type="checkbox" id="calendarInactive" onchange="calendarLoad()"> Show inactive</label>
+                </p>
+                <table class="table table-bordered table-condensed calendar-table">
+                  <thead>
+                    <tr id="calendarDays"></tr>
+                  </thead>
+                  <tbody id="calendarBody">
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page -->
+
+    <script src="js/pageCalendar.js"></script>

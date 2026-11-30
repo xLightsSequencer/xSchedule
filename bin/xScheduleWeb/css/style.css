@@ -312,3 +312,19 @@ table-layout: fixed;
 .btn-filled-amber:hover {
     background-color: #b09a64;
 }
+/* Calendar page */
+.calendar-table td{
+  width: 14.28%;
+  height: 80px;
+  vertical-align: top !important;
+}
+.calendar-table td.calendar-other{
+  opacity: 0.5;
+}
+.calendar-schedule{
+  font-size: 85%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}

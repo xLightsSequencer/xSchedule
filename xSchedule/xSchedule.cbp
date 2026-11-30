@@ -253,6 +253,10 @@
 		<Unit filename="Blend.h" />
 		<Unit filename="ButtonDetailsDialog.cpp" />
 		<Unit filename="ButtonDetailsDialog.h" />
+		<Unit filename="CalendarMonthCtrl.cpp" />
+		<Unit filename="CalendarMonthCtrl.h" />
+		<Unit filename="CalendarNightDialog.cpp" />
+		<Unit filename="CalendarNightDialog.h" />
 		<Unit filename="City.cpp" />
 		<Unit filename="City.h" />
 		<Unit filename="ColourOrderDialog.cpp" />
@@ -702,6 +706,7 @@
 		<Unit filename="wxsmith/ProjectorDetailsDialog.wxs" />
 		<Unit filename="wxsmith/RemapDialog.wxs" />
 		<Unit filename="wxsmith/RemoteModeConfigDialog.wxs" />
+		<Unit filename="wxsmith/CalendarNightDialog.wxs" />
 		<Unit filename="wxsmith/RestoreBackupDialog.wxs" />
 		<Unit filename="wxsmith/ScheduleDialog.wxs" />
 		<Unit filename="wxsmith/SetDialog.wxs" />
@@ -808,6 +813,7 @@
 					<wxDialog wxs="wxsmith/ConfigureTest.wxs" src="ConfigureTest.cpp" hdr="ConfigureTest.h" fwddecl="0" i18n="1" name="ConfigureTest" language="CPP" />
 					<wxDialog wxs="wxsmith/RemoteModeConfigDialog.wxs" src="RemoteModeConfigDialog.cpp" hdr="RemoteModeConfigDialog.h" fwddecl="0" i18n="1" name="RemoteModeConfigDialog" language="CPP" />
 					<wxDialog wxs="wxsmith/RestoreBackupDialog.wxs" src="RestoreBackupDialog.cpp" hdr="RestoreBackupDialog.h" fwddecl="0" i18n="1" name="RestoreBackupDialog" language="CPP" />
+					<wxDialog wxs="wxsmith/CalendarNightDialog.wxs" src="CalendarNightDialog.cpp" hdr="CalendarNightDialog.h" fwddecl="0" i18n="1" name="CalendarNightDialog" language="CPP" />
 				</resources>
 			</wxsmith>
 		</Extensions>

@@ -1603,6 +1603,7 @@ bool ScheduleManager::IsQuery(const wxString& command) {
         c == "getplayingstatus" ||
         c == "getrangesset" ||
         c == "getbuttons" ||
+        c == "getcalendar" ||
         c == "getmatrix") {
         return true;
     }
@@ -3449,6 +3450,41 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
         }
     } else if (c == "getbuttons") {
         data = _scheduleOptions->GetButtonsJSON(_commandManager, referenceIn.ToStdString());
+    } else if (c == "getcalendar") {
+        // GetCalendar: Parameters=YYYY-MM-DD,YYYY-MM-DD[,inactive] (first and last night, at most 62 nights).
+        // For each night the holidays, whether schedules of the same priority overlap, and the schedules that start
+        // that night (start and end as YYYY-MM-DD HH:MM; skipped for a skip date; inactive ones only when asked).
+        auto parts = wxSplit(parameters, ',');
+        wxDateTime from;
+        wxDateTime to;
+        if (parts.size() < 2 || !from.ParseISODate(parts[0].Trim().Trim(false)) || !to.ParseISODate(parts[1].Trim().Trim(false)) ||
+            to < from || (to - from).GetDays() > 61) {
+            result = false;
+            msg = "Expected the first and last night, YYYY-MM-DD,YYYY-MM-DD, at most 62 nights apart.";
+        } else {
+            const bool inactive = parts.size() > 2 && parts[2].Trim().Trim(false).Lower() == "inactive";
+            const auto show = GetCalendarShow();
+            const auto nights = ScheduleCalendar::NightsFrom(show, from, (to - from).GetDays() + 1, inactive);
+            auto when = [](const wxDateTime& t) { return t.Format("%Y-%m-%d %H:%M").ToStdString(); };
+            data = "{\"nights\":[";
+            for (size_t i = 0; i < nights.size(); ++i) {
+                const auto& n = nights[i];
+                if (i > 0) data += ",";
+                data += "{\"date\":\"" + n.date.FormatISODate().ToStdString() + "\",\"holidays\":\"" + JSONSafe(n.holidays) +
+                        "\",\"overlap\":" + (n.samePriority.empty() ? "false" : "true") + ",\"schedules\":[";
+                for (size_t w = 0; w < n.windows.size(); ++w) {
+                    const auto& win = n.windows[w];
+                    const auto& e = show.schedules[win.entry];
+                    if (w > 0) data += ",";
+                    data += "{\"id\":\"" + std::to_string(e.schedule->GetId()) + "\",\"name\":\"" + JSONSafe(e.schedule->GetName()) +
+                            "\",\"playlist\":\"" + JSONSafe(show.playlists[e.playlist].name) + "\",\"priority\":" + std::to_string(e.schedule->GetPriority()) +
+                            ",\"start\":\"" + when(win.start) + "\",\"end\":\"" + when(win.end) + "\",\"enabled\":" + (win.enabled ? "true" : "false") +
+                            ",\"skipped\":" + (win.skipped ? "true" : "false") + "}";
+                }
+                data += "]}";
+            }
+            data += "],\"reference\":\"" + reference + "\"}";
+        }
     } else {
         result = false;
         msg = "Unknown query.";

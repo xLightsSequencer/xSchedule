@@ -284,6 +284,7 @@
 							<growablerows>0</growablerows>
 							<object class="sizeritem">
 								<object class="wxNotebook" name="ID_NOTEBOOK1" variable="Notebook_Running" member="yes">
+									<handler function="OnNotebook_RunningPageChanged" entry="EVT_NOTEBOOK_PAGE_CHANGED" />
 									<object class="notebookpage">
 										<object class="wxListView" name="ID_LISTVIEW1" variable="ListView_Running" member="yes">
 											<minsize>170,150d</minsize>
@@ -298,6 +299,86 @@
 											<style>wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_NO_SORT_HEADER</style>
 										</object>
 										<label>Upcoming</label>
+									</object>
+									<object class="notebookpage">
+										<object class="wxPanel" name="ID_PANEL8" variable="Panel_Calendar" member="yes">
+											<object class="wxFlexGridSizer" variable="FlexGridSizer9" member="no">
+												<cols>1</cols>
+												<growablecols>0</growablecols>
+												<growablerows>1</growablerows>
+												<object class="sizeritem">
+													<object class="wxBoxSizer" variable="BoxSizer2" member="no">
+														<object class="sizeritem">
+															<object class="wxButton" name="ID_BUTTON6" variable="Button_CalendarPrevious" member="yes">
+																<label>&lt;</label>
+																<tooltip>Previous month (Page Up)</tooltip>
+																<style>wxBU_EXACTFIT</style>
+																<handler function="OnButton_CalendarPreviousClick" entry="EVT_BUTTON" />
+															</object>
+															<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
+															<border>5</border>
+														</object>
+														<object class="sizeritem">
+															<object class="wxButton" name="ID_BUTTON7" variable="Button_CalendarNext" member="yes">
+																<label>&gt;</label>
+																<tooltip>Next month (Page Down)</tooltip>
+																<style>wxBU_EXACTFIT</style>
+																<handler function="OnButton_CalendarNextClick" entry="EVT_BUTTON" />
+															</object>
+															<flag>wxTOP|wxBOTTOM|wxRIGHT|wxALIGN_CENTER_VERTICAL</flag>
+															<border>5</border>
+														</object>
+														<object class="sizeritem">
+															<object class="wxButton" name="ID_BUTTON8" variable="Button_CalendarToday" member="yes">
+																<label>Today</label>
+																<style>wxBU_EXACTFIT</style>
+																<handler function="OnButton_CalendarTodayClick" entry="EVT_BUTTON" />
+															</object>
+															<flag>wxTOP|wxBOTTOM|wxRIGHT|wxALIGN_CENTER_VERTICAL</flag>
+															<border>5</border>
+														</object>
+														<object class="sizeritem">
+															<object class="wxStaticText" name="ID_STATICTEXT9" variable="StaticText_CalendarMonth" member="yes">
+																<label>Month</label>
+															</object>
+															<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
+															<border>5</border>
+															<option>1</option>
+														</object>
+														<object class="sizeritem">
+															<object class="wxCheckBox" name="ID_CHECKBOX1" variable="CheckBox_CalendarInactive" member="yes">
+																<label>Show inactive</label>
+																<tooltip>Also show disabled schedules</tooltip>
+																<handler function="OnCheckBox_CalendarInactiveClick" entry="EVT_CHECKBOX" />
+															</object>
+															<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
+															<border>5</border>
+														</object>
+													</object>
+													<flag>wxEXPAND</flag>
+													<option>1</option>
+												</object>
+												<object class="sizeritem">
+													<object class="Custom" name="ID_CUSTOM3" subclass="CalendarMonthCtrl" variable="Calendar_Month" member="yes">
+														<creating_code>$(THIS) = new $(CLASS)($(PARENT),$(ID),$(POS),$(SIZE),$(STYLE),wxDefaultValidator,$(NAME));</creating_code>
+														<style>0</style>
+													</object>
+													<flag>wxLEFT|wxRIGHT|wxEXPAND</flag>
+													<border>5</border>
+													<option>1</option>
+												</object>
+												<object class="sizeritem">
+													<object class="wxStaticText" name="ID_STATICTEXT10" variable="StaticText_CalendarNight" member="yes">
+														<label></label>
+														<style>wxST_NO_AUTORESIZE|wxST_ELLIPSIZE_END</style>
+													</object>
+													<flag>wxALL|wxEXPAND</flag>
+													<border>5</border>
+													<option>1</option>
+												</object>
+											</object>
+										</object>
+										<label>Calendar</label>
 									</object>
 								</object>
 								<flag>wxALL|wxEXPAND</flag>

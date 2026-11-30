@@ -54,6 +54,7 @@ function updatePage(type, pageName, args, fromHistory) {
   //defocus nav
   $('#home').attr('class', "");
   $('#playlists').attr('class', "dropdown");
+  $('#calendar').attr('class', "");
   $('#plugins').attr('class', "dropdown");
   $('#settings').attr('class', "");
   currentPage = pageName;

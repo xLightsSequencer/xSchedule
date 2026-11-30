@@ -428,6 +428,8 @@
     </ClCompile>
     <ClCompile Include="City.cpp" />
     <ClCompile Include="Holidays.cpp" />
+    <ClCompile Include="CalendarMonthCtrl.cpp" />
+    <ClCompile Include="CalendarNightDialog.cpp" />
     <ClCompile Include="ScheduleCalendar.cpp" />
     <ClCompile Include="PlayList\PlayListItemJukeboxPanel.cpp">
       <Filter>PlayList</Filter>
@@ -1044,6 +1046,8 @@
     </ClInclude>
     <ClInclude Include="City.h" />
     <ClInclude Include="Holidays.h" />
+    <ClInclude Include="CalendarMonthCtrl.h" />
+    <ClInclude Include="CalendarNightDialog.h" />
     <ClInclude Include="ScheduleCalendar.h" />
     <ClInclude Include="PlayList\PlayListItemJukeboxPanel.h">
       <Filter>PlayList</Filter>
