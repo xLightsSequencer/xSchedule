@@ -68,7 +68,7 @@ ConfigureTest::ConfigureTest(wxWindow* parent, TestOptions* testOptions, wxWindo
 	FlexGridSizer1->Add(SpinCtrl2, 1, wxALL|wxEXPAND, 5);
 	StaticText4 = new wxStaticText(this, ID_STATICTEXT4, _("Interval (ms):"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT4"));
 	FlexGridSizer1->Add(StaticText4, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	SpinCtrl3 = new wxSpinCtrl(this, ID_SPINCTRL3, _T("500"), wxDefaultPosition, wxDefaultSize, 0, 0, 30000, 500, _T("ID_SPINCTRL3"));
+	SpinCtrl3 = new wxSpinCtrl(this, ID_SPINCTRL3, _T("500"), wxDefaultPosition, wxDefaultSize, 0, 1, 30000, 500, _T("ID_SPINCTRL3"));
 	SpinCtrl3->SetValue(_T("500"));
 	FlexGridSizer1->Add(SpinCtrl3, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(0,0,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);

@@ -38,6 +38,19 @@ SunLocation GetSunLocation()
     return __location;
 }
 
+City::SunEvent SunEventOf(const std::string& timeString)
+{
+    if (timeString == "sunrise" || timeString == "sunup") return City::SunEvent::Sunrise;
+    if (timeString == "dawn") return City::SunEvent::Dawn;
+    if (timeString == "dusk") return City::SunEvent::Dusk;
+    return City::SunEvent::Sunset;
+}
+
+bool IsMorning(City::SunEvent event)
+{
+    return event == City::SunEvent::Sunrise || event == City::SunEvent::Dawn;
+}
+
 // dawn and dusk are saved as sunrise and sunset plus a twilight flag, so older versions read them as sunrise and sunset
 std::string LoadTime(wxXmlNode* node, const char* attribute, const char* defaultTime, const char* twilightAttribute, wxDateTime& time)
 {
@@ -401,14 +414,38 @@ void Schedule::SetDOW(bool mon, bool tue, bool wed, bool thu, bool fri, bool sat
     if (sun) _dow += "Sun";
 }
 
+std::optional<bool> Schedule::SunWindowAllDay(const wxDateTime& date) const
+{
+    if (!IsSunTime(_startTimeString) || !IsSunTime(_endTimeString))
+    {
+        return std::nullopt;
+    }
+    const SunLocation location = GetSunLocation();
+    if (!location.known)
+    {
+        return std::nullopt;
+    }
+    const City::SunEvent startEvent = SunEventOf(_startTimeString);
+    const City::SunEvent endEvent = SunEventOf(_endTimeString);
+    if (IsMorning(startEvent) == IsMorning(endEvent))
+    {
+        return std::nullopt;
+    }
+    const auto startAbove = City::SunStaysAbove(location.latitude, location.longitude, date.GetDayOfYear(), startEvent);
+    const auto endAbove = City::SunStaysAbove(location.latitude, location.longitude, date.GetDayOfYear(), endEvent);
+    if (!startAbove.has_value() || !endAbove.has_value() || *startAbove != *endAbove)
+    {
+        return std::nullopt;
+    }
+    // a window that starts in the morning is the day, one that starts in the evening is the night
+    return IsMorning(startEvent) == *startAbove;
+}
+
 void Schedule::SetTime(wxDateTime& toset, const wxDateTime& time, const std::string& timeString, int offset) const
 {
     if (IsSunTime(timeString))
     {
-        City::SunEvent event = City::SunEvent::Sunset;
-        if (timeString == "sunrise" || timeString == "sunup") event = City::SunEvent::Sunrise;
-        else if (timeString == "dawn") event = City::SunEvent::Dawn;
-        else if (timeString == "dusk") event = City::SunEvent::Dusk;
+        const City::SunEvent event = SunEventOf(timeString);
 
         const SunLocation location = GetSunLocation();
         if (location.known)
@@ -781,6 +818,16 @@ bool Schedule::ActiveAt(const wxDateTime& now, bool honourEnabledAndSkips) const
     SetTime(s, _startTime, _startTimeString, _onOffsetMins);
     SetTime(e, _endTime, _endTimeString, _offOffsetMins);
 
+    // In polar day or night the sun times all come out within a few minutes of solar noon or midnight, which would
+    // make a sunset to sunrise window almost a whole day or almost nothing depending on rounding. When the sun stays
+    // on one side all day the window is the whole day (sunset to sunrise in polar night) or none of it (sunset to
+    // sunrise under the midnight sun), so treat it as a 24 hour window that is on or off.
+    const std::optional<bool> sunAllDay = SunWindowAllDay(now);
+    if (sunAllDay.has_value())
+    {
+        e = s;
+    }
+
     // a window that runs past midnight belongs to the night it started on, for the day of week too: a Friday and
     // Saturday 17:00-00:30 show runs into early Saturday and early Sunday, not early Friday
     wxDateTime night = now;
@@ -821,6 +868,10 @@ bool Schedule::ActiveAt(const wxDateTime& now, bool honourEnabledAndSkips) const
     if (s == e)
     {
         bool active = now >= start && now < end;
+        if (active && sunAllDay.has_value())
+        {
+            active = *sunAllDay;
+        }
 
 #ifdef LOGCALCNEXTTRIGGERTIME
         if (!active) spdlog::debug("       24 hrs a day but not within dates. {}-{}", (const char *)start.Format("%Y-%m-%d %H:%M").c_str(), (const char *)end.Format("%Y-%m-%d %H:%M").c_str());

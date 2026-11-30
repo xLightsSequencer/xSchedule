@@ -11,6 +11,8 @@
 #include "Holidays.h"
 #include "City.h"
 
+#include <mutex>
+
 namespace Holidays {
 
 namespace {
@@ -168,6 +170,8 @@ const Definition* Find(const std::string& id) {
     return nullptr;
 }
 
+// set from the options on the main thread, read by schedules that plugins can query from their own threads
+std::mutex __countryLock;
 std::string __country;
 
 } // namespace
@@ -228,16 +232,19 @@ std::string ResolveCountry(const std::string& option, const std::string& city) {
 }
 
 void SetCountry(const std::string& code) {
+    std::lock_guard<std::mutex> lock(__countryLock);
     __country = code;
 }
 
-const std::string& GetCountry() {
+std::string GetCountry() {
+    std::lock_guard<std::mutex> lock(__countryLock);
     return __country;
 }
 
 bool IsShown(const Holiday& holiday) {
-    if (__country.empty() || holiday.countries.empty()) return true;
-    return (" " + holiday.countries + " ").find(" " + __country + " ") != std::string::npos;
+    const std::string country = GetCountry();
+    if (country.empty() || holiday.countries.empty()) return true;
+    return (" " + holiday.countries + " ").find(" " + country + " ") != std::string::npos;
 }
 
 } // namespace Holidays

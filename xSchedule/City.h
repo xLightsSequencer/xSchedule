@@ -13,6 +13,7 @@
 #include <string>
 #include <list>
 #include <cmath>
+#include <optional>
 #include <wx/datetime.h>
 
 #include "../xlights/src-core/utils/UtilFunctions.h"
@@ -107,6 +108,10 @@ public:
     // (the sun 6 degrees below the horizon). When the sun doesn't get that high or low that day (polar day or night,
     // or a summer night that never gets dark enough for dusk) this gives solar noon or midnight instead.
     static double GetSunTimeUTC(double latitude, double longitude, int dayOfYear, SunEvent event);
+
+    // Whether the sun stays above (true) or below (false) the event's height all day (polar day or night, or a summer
+    // night that never gets dark enough for dusk); no value when it crosses it that day.
+    static std::optional<bool> SunStaysAbove(double latitude, double longitude, int dayOfYear, SunEvent event);
 
     // This computer's offset from UTC in minutes at local noon on the date, so it follows daylight saving.
     static int GetUTCOffsetMinutes(const wxDateTime& date);

@@ -89,40 +89,69 @@ double Wrap(double value, double range)
 }
 }
 
+namespace {
+struct SunPosition {
+    double t;    // the day of the year plus the approximate time of the event
+    double RA;   // the sun's right ascension, in hours
+    double cosH; // cosine of the event's local hour angle; outside -1..1 the sun doesn't reach the event's zenith
+};
+
 // Algorithm from http://edwilliams.org/sunrise_sunset_algorithm.htm
-double City::GetSunTimeUTC(double latitude, double longitude, int dayOfYear, SunEvent event)
+SunPosition GetSunPosition(double latitude, double longitude, int dayOfYear, City::SunEvent event)
 {
-    const bool morning = event == SunEvent::Dawn || event == SunEvent::Sunrise;
-    const double zenith = (event == SunEvent::Dawn || event == SunEvent::Dusk) ? 96.0 : 90.83333333333333;
+    const bool morning = event == City::SunEvent::Dawn || event == City::SunEvent::Sunrise;
+    const double zenith = (event == City::SunEvent::Dawn || event == City::SunEvent::Dusk) ? 96.0 : 90.83333333333333;
 
     // approximate time of the event, from the longitude as hours
     const double lngHour = longitude / 15.0;
-    const double t = dayOfYear + ((morning ? 6.0 : 18.0) - lngHour) / 24.0;
+    SunPosition p;
+    p.t = dayOfYear + ((morning ? 6.0 : 18.0) - lngHour) / 24.0;
 
     // the sun's mean anomaly, true longitude and right ascension (in the same quadrant as the longitude)
-    const double M = (0.9856 * t) - 3.289;
+    const double M = (0.9856 * p.t) - 3.289;
     const double L = Wrap(M + (1.916 * std::sin(Radians(M))) + (0.020 * std::sin(Radians(2 * M))) + 282.634, 360.0);
     double RA = Wrap(Degrees(std::atan(0.91764 * std::tan(Radians(L)))), 360.0);
     RA += std::floor(L / 90.0) * 90.0 - std::floor(RA / 90.0) * 90.0;
-    RA /= 15.0;
+    p.RA = RA / 15.0;
 
     // the sun's declination
     const double sinDec = 0.39782 * std::sin(Radians(L));
     const double cosDec = std::cos(std::asin(sinDec));
 
-    // the sun's local hour angle; outside -1..1 the sun never gets to the zenith that day, and clamping gives solar
-    // noon (it never rises that far) or midnight (it never sets that far) rather than no time at all
-    double cosH = (std::cos(Radians(zenith)) - (sinDec * std::sin(Radians(latitude)))) / (cosDec * std::cos(Radians(latitude)));
-    cosH = std::clamp(cosH, -1.0, 1.0);
-    double H = Degrees(std::acos(cosH));
+    // the sun's local hour angle
+    p.cosH = (std::cos(Radians(zenith)) - (sinDec * std::sin(Radians(latitude)))) / (cosDec * std::cos(Radians(latitude)));
+    return p;
+}
+}
+
+double City::GetSunTimeUTC(double latitude, double longitude, int dayOfYear, SunEvent event)
+{
+    const bool morning = event == SunEvent::Dawn || event == SunEvent::Sunrise;
+    const SunPosition p = GetSunPosition(latitude, longitude, dayOfYear, event);
+
+    // outside -1..1 the sun never gets to the zenith that day, and clamping gives solar noon (it never rises that
+    // far) or midnight (it never sets that far) rather than no time at all
+    double H = Degrees(std::acos(std::clamp(p.cosH, -1.0, 1.0)));
     if (morning) {
         H = 360.0 - H;
     }
     H /= 15.0;
 
     // local mean time of the event, then UTC
-    const double T = H + RA - (0.06571 * t) - 6.622;
-    return Wrap(T - lngHour, 24.0);
+    const double T = H + p.RA - (0.06571 * p.t) - 6.622;
+    return Wrap(T - longitude / 15.0, 24.0);
+}
+
+std::optional<bool> City::SunStaysAbove(double latitude, double longitude, int dayOfYear, SunEvent event)
+{
+    const double cosH = GetSunPosition(latitude, longitude, dayOfYear, event).cosH;
+    if (cosH > 1.0) {
+        return false; // never gets that high
+    }
+    if (cosH < -1.0) {
+        return true; // never gets that low
+    }
+    return std::nullopt;
 }
 
 int City::GetUTCOffsetMinutes(const wxDateTime& date)

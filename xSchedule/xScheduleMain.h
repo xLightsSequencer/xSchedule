@@ -107,6 +107,8 @@ class xScheduleFrame : public xlFrame {
     void EditScheduleById(wxUint32 id);
     void RefreshTreeStates();
     bool SaveSchedule();
+    // offers to save unsaved changes before the schedule is unloaded; false if the user chose to keep it (canCancel only)
+    bool PromptToSaveSchedule(bool canCancel);
     void GetActionSelection(PlayList*& playlist, PlayListStep*& step, Schedule*& schedule);
     void DeleteSelectedItem();
     void ValidateWindow();

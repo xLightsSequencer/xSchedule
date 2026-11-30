@@ -149,6 +149,11 @@ public:
     PlayListItem* GetItem(const std::string item);
     PlayListItem* GetItem(const wxUint32 id);
     size_t GetLengthMS();
+    // true once frameMS reaches the last frame of a step lengthMS long; a step shorter than one frame is done at
+    // once (lengthMS - frameLenMS would wrap around and the step would never end)
+    static bool IsLastFrame(size_t frameMS, size_t lengthMS, size_t frameLenMS) {
+        return lengthMS <= frameLenMS || frameMS >= lengthMS - frameLenMS;
+    }
     size_t GetFrameMS();
     // start decoding the audio of this step's items in the background ahead of the step starting
     void PreloadAudio();

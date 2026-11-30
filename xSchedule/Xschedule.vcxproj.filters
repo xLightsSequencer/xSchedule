@@ -1094,6 +1094,7 @@
     <ClInclude Include="RemoteModeConfigDialog.h" />
     <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="ShowBackups.h" />
+    <ClInclude Include="StashKey.h" />
     <ClInclude Include="PlayList\PlayListItemMIDIPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>

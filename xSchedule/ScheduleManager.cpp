@@ -28,6 +28,7 @@
 #include "xScheduleConfig.h"
 #include "ScheduleOptions.h"
 #include "Holidays.h"
+#include "StashKey.h"
 #include "ShowBackups.h"
 #include "UserButton.h"
 #include "Xyzzy.h"
@@ -296,7 +297,7 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
         ms = stepMS;
         if (shouldberunning != nullptr) {
             if (shouldberunning != pl->GetRunningStep()) {
-                spdlog::debug("Remote sync with no filename ... wrong step was running '{}' switching to '{}' at {}ms.", pl->GetRunningStep()->GetNameNoTime(), shouldberunning->GetNameNoTime(), ms);
+                spdlog::debug("Remote sync with no filename ... wrong step was running '{}' switching to '{}' at {}ms.", pl->GetRunningStep() != nullptr ? pl->GetRunningStep()->GetNameNoTime() : std::string(), shouldberunning->GetNameNoTime(), ms);
                 pl->JumpToStep(shouldberunning->GetNameNoTime());
                 wxCommandEvent event2(EVT_SCHEDULECHANGED);
                 wxPostEvent(wxGetApp().GetTopWindow(), event2);
@@ -331,6 +332,11 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
                 pl->JumpToStep(shouldberunning->GetNameNoTime());
                 if (pl->GetRunningStep() != nullptr) {
                     pl->GetRunningStep()->SetSyncPosition(ms, GetOptions()->GetRemoteAcceptableJitter(), true);
+                }
+                if (_immediatePlay != nullptr) {
+                    // a finished one: nothing is running. In slave mode nothing else releases it.
+                    _immediatePlay->Stop();
+                    delete _immediatePlay;
                 }
                 _immediatePlay = pl;
                 wxCommandEvent event2(EVT_SCHEDULECHANGED);
@@ -443,13 +449,10 @@ ScheduleManager::~ScheduleManager() {
     ManageBackground();
     spdlog::info("Stopped outputting to lights.");
 
+    // the frame offers to save before it deletes the schedule (xScheduleFrame::PromptToSaveSchedule); a modal
+    // prompt here would run the event loop against a half torn down ScheduleManager
     if (IsDirty()) {
-        spdlog::debug("ScheduleManager destructor: schedule is dirty, prompting to save.");
-        if (wxMessageBox("Unsaved changes to the schedule. Save now?", "Unsaved changes", wxYES_NO) == wxYES) {
-            if (!Save()) {
-                wxMessageBox("The schedule could not be saved to " + _showDir + ". See the log for details.", "Save failed", wxOK | wxICON_ERROR);
-            }
-        }
+        spdlog::warn("ScheduleManager destructor: unsaved schedule changes discarded.");
     }
 
     spdlog::debug("ScheduleManager destructor: stopping sync manager.");
@@ -1310,7 +1313,10 @@ bool ScheduleManager::StartManualPlayList(PlayList* playlist, size_t& rate, bool
     wxASSERT(_immediatePlay != nullptr);
     if (step != "") {
         _immediatePlay->Start(loop, random, plloops, step);
-        _immediatePlay->GetRunningStep()->SetLoops(steploops);
+        // a branch step can resolve to nothing (no matching target on the last step), leaving no step running
+        if (_immediatePlay->GetRunningStep() != nullptr) {
+            _immediatePlay->GetRunningStep()->SetLoops(steploops);
+        }
     } else {
         _immediatePlay->Start(loop, random, plloops);
     }
@@ -1693,9 +1699,9 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             if (!PlayPlayList(selplaylist, rate, false, step, true)) {
                                 result = false;
                                 msg = "Unable to start playlist step.";
-                            } else {
-                                GetRunningPlayList()->SetStepLooping(true);
-                                GetRunningPlayList()->ClearStopAtEndOfCurrentStep();
+                            } else if (PlayList* rp = GetRunningPlayList(); rp != nullptr) {
+                                rp->SetStepLooping(true);
+                                rp->ClearStopAtEndOfCurrentStep();
                             }
                         }
                     }
@@ -2010,6 +2016,12 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                                 delete skipped;
                             }
                             _queuedSongs->Start();
+                            if (_playNext.has_value() && _queuedSongs->IsRunning()) {
+                                // Start() forgets the pause a waiting "play next" asked for, and the skipped song was
+                                // what it waited for: pause the queue now so it plays, then carry on with the queue
+                                _queuedSongs->SetRestartStepOnResume(true);
+                                _queuedSongs->Suspend(true);
+                            }
                         } else {
                             p->JumpToNextStep();
                             rate = 25; // always start fast
@@ -2063,8 +2075,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         if (!PlayPlayList(p, rate, false, step)) {
                             result = false;
                             msg = "Unable to start playlist.";
-                        } else {
-                            GetRunningPlayList()->SetStepLooping(true);
+                        } else if (PlayList* rp = GetRunningPlayList(); rp != nullptr) {
+                            rp->SetStepLooping(true);
                         }
                     }
                     scheduleChanged = true;
@@ -2896,7 +2908,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     wxString parameter = parameters;
                     wxArrayString split = wxSplit(parameter, ',');
 
-                    size_t sc = wxAtol(split[0]);
+                    long scl = split.empty() ? 0 : std::strtol(split[0].ToStdString().c_str(), nullptr, 10);
+                    size_t sc = scl > 0 ? (size_t)scl : 0;
 
                     APPLYMETHOD blendMode = APPLYMETHOD::METHOD_OVERWRITE;
                     if (split.size() > 1) {
@@ -2904,25 +2917,30 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     }
 
                     PixelData* p = nullptr;
-                    for (const auto& it : _overlayData) {
-                        if (it->GetStartChannel() == sc) {
-                            p = it;
-                            if (data.length() == 0) {
-                                spdlog::debug("Pixel overlay data removed.");
-                                _overlayData.remove(p);
-                                delete p;
-                            } else {
-                                spdlog::debug("Pixel overlay data changed.");
-                                p->SetData(data, blendMode);
+                    if (sc == 0) {
+                        result = false;
+                        msg = "Set pixels needs a start channel of 1 or more.";
+                    } else {
+                        for (const auto& it : _overlayData) {
+                            if (it->GetStartChannel() == sc) {
+                                p = it;
+                                if (data.length() == 0) {
+                                    spdlog::debug("Pixel overlay data removed.");
+                                    _overlayData.remove(p);
+                                    delete p;
+                                } else {
+                                    spdlog::debug("Pixel overlay data changed.");
+                                    p->SetData(data, blendMode);
+                                }
+                                break;
                             }
-                            break;
                         }
-                    }
 
-                    if (p == nullptr && data.length() != 0) {
-                        spdlog::debug("Pixel overlay data added.");
-                        p = new PixelData(sc, data, blendMode);
-                        _overlayData.push_back(p);
+                        if (p == nullptr && data.length() != 0) {
+                            spdlog::debug("Pixel overlay data added.");
+                            p = new PixelData(sc, data, blendMode);
+                            _overlayData.push_back(p);
+                        }
                     }
                 } else if (command == "Set pixel range") {
                     wxString parameter = parameters;
@@ -2932,14 +2950,23 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         result = false;
                         msg = "Set pixel range did not get all the parameters '" + parameter + "'";
                     } else {
-                        size_t sc = wxAtol(split[0]);
-                        size_t ch = wxAtol(split[1]);
+                        // channel numbers come from the web API: negative or huge values must not size the overlay
+                        long scl = std::strtol(split[0].ToStdString().c_str(), nullptr, 10);
+                        long chl = std::strtol(split[1].ToStdString().c_str(), nullptr, 10);
+                        size_t sc = scl > 0 ? (size_t)scl : 0;
+                        size_t ch = chl > 0 ? (size_t)chl : 0;
+                        size_t total = _outputManager != nullptr ? _outputManager->GetTotalChannels() : 0;
+                        if (sc == 0 || chl < 0 || sc > total || ch > total - sc + 1) {
+                            result = false;
+                            msg = "Set pixel range start channel or channel count is outside the show's channels '" + parameter + "'";
+                            sc = 0;
+                        }
                         wxColor c(split[2]);
                         APPLYMETHOD blendMode = APPLYMETHOD::METHOD_OVERWRITE;
                         blendMode = EncodeBlendMode(split[3].ToStdString());
 
                         bool changed = false;
-                        for (auto it = _overlayData.begin(); it != _overlayData.end(); ++it) {
+                        for (auto it = _overlayData.begin(); sc != 0 && it != _overlayData.end(); ++it) {
                             if ((*it)->GetStartChannel() == sc) {
                                 if (ch != 0 && (*it)->GetSize() == ch) {
                                     spdlog::debug("Pixel overlay data changed.");
@@ -2955,7 +2982,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             }
                         }
 
-                        if (!changed && ch != 0) {
+                        if (!changed && ch != 0 && sc != 0) {
                             spdlog::debug("Pixel overlay data added.");
                             _overlayData.push_back(new PixelData(sc, ch, c, blendMode));
                         }
@@ -3542,6 +3569,11 @@ std::string ScheduleManager::GetPingStatus() {
 bool ScheduleManager::StoreData(const wxString& key, const wxString& data, wxString& msg) const {
     bool result = true;
 
+    if (!IsValidStashKey(key)) {
+        msg = "Invalid key.";
+        return false;
+    }
+
     if (!wxDir::Exists(_showDir + "/xScheduleData")) {
         wxDir sd(_showDir);
         sd.Make(_showDir + "/xScheduleData");
@@ -3563,6 +3595,12 @@ bool ScheduleManager::StoreData(const wxString& key, const wxString& data, wxStr
 
 bool ScheduleManager::RetrieveData(const wxString& key, wxString& data, wxString& msg) const {
     bool result = true;
+
+    if (!IsValidStashKey(key)) {
+        data = "";
+        msg = "Invalid key.";
+        return false;
+    }
 
     std::string filename = _showDir + "/xScheduleData/" + key + ".dat";
 
@@ -4759,12 +4797,18 @@ PixelData::PixelData(size_t startChannel, size_t channels, const wxColor& c, APP
     _blendMode = blendMode;
     _size = channels;
     _data = (uint8_t*)malloc(_size);
+    if (_data == nullptr) {
+        _size = 0;
+    }
 
     SetColor(c, blendMode);
 }
 
 void PixelData::SetColor(const wxColor& c, APPLYMETHOD blendMode) {
     _blendMode = blendMode;
+    if (_data == nullptr) {
+        return;
+    }
     size_t size3 = (_size / 3) * 3;
 
     for (size_t i = 0; i < size3; i += 3) {
@@ -4800,10 +4844,12 @@ void PixelData::ExtractData(const wxString& data) {
     _size = dout.size();
 
     if (_data != nullptr) {
-        delete _data;
+        free(_data);
     }
     _data = (uint8_t*)malloc(_size);
-    if (_data != nullptr) {
+    if (_data == nullptr) {
+        _size = 0;
+    } else {
         for (size_t i = 0; i < _size; ++i) {
             *(_data + i) = dout[i];
         }
@@ -5089,10 +5135,19 @@ void ScheduleManager::TestFrame(uint8_t* buffer, long totalChannels, long msec) 
     auto interval = GetOptions()->GetTestOptions()->GetInterval();
     auto level1 = GetOptions()->GetTestOptions()->GetLevel1();
     auto level2 = GetOptions()->GetTestOptions()->GetLevel2();
+    if (interval < 1) {
+        interval = 1; // the interval comes from the show file, the dialog or the web API; never divide by zero
+    }
     long start = 0;
     long end = totalChannels - 1;
     if (GetOptions()->GetTestOptions()->HasBounds()) {
         GetOptions()->GetTestOptions()->GetBounds(start, end);
+        // model bounds come from the stashed model list, which need not match this show's outputs
+        start = std::max(start, 0L);
+        end = std::min(end, totalChannels - 1);
+        if (start > end) {
+            return;
+        }
     }
 
     if (mode == TESTMODE::TEST_ALTERNATE) {
@@ -5158,17 +5213,9 @@ void ScheduleManager::TestFrame(uint8_t* buffer, long totalChannels, long msec) 
         } else if (mode == TESTMODE::TEST_C) {
             c = level1;
         }
-        size_t tc = ((size_t)end / 3) * 3;
-        for (size_t i = (size_t)start; i <= tc; i += 3) {
-            buffer[i] = a;
-            buffer[i + 1] = b;
-            buffer[i + 2] = c;
-        }
-
-        if (tc == (size_t)(end - 1)) {
-            buffer[tc] = a;
-        } else if (tc == (size_t)(end - 2)) {
-            buffer[tc + 1] = b;
+        const uint8_t abc[3] = { a, b, c };
+        for (size_t i = (size_t)start; i <= (size_t)end; ++i) {
+            buffer[i] = abc[(i - (size_t)start) % 3];
         }
     }
 }

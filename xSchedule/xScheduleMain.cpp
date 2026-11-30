@@ -1053,6 +1053,8 @@ void xScheduleFrame::LoadSchedule()
 
     if (__schedule != nullptr)
     {
+        // ask before tearing the old schedule down: the destructor must not run a modal loop part way through
+        PromptToSaveSchedule(false);
         spdlog::debug("LoadSchedule: deleting existing ScheduleManager.");
         _serialPings.clear();
         delete __schedule;
@@ -1241,23 +1243,8 @@ void xScheduleFrame::OnQuit(wxCommandEvent& event)
 {
     spdlog::debug("OnQuit called.");
 
-    if (__schedule->IsDirty())
-    {
-        if (wxMessageBox("Unsaved changes to the schedule. Save now?", "Unsaved changes", wxYES_NO) == wxYES)
-        {
-            if (!SaveSchedule())
-            {
-                if (wxMessageBox("The schedule was not saved. Quit anyway and lose the changes?", "Save failed", wxYES_NO | wxICON_WARNING, this) != wxYES)
-                {
-                    return;
-                }
-                __schedule->ClearDirty();
-            }
-        }
-        else
-        {
-            __schedule->ClearDirty();
-        }
+    if (!PromptToSaveSchedule(true)) {
+        return;
     }
 
     //__schedule->GetListenerManager()->ProcessPacket("State", "Shutdown");
@@ -1642,10 +1629,26 @@ bool xScheduleFrame::SaveSchedule()
     if (__schedule->Save()) {
         return true;
     }
-    wxMessageBox("The schedule could not be saved to " + _showDir + ".\n\nCheck the folder is writable and has free space. "
+    wxMessageBox("The schedule could not be saved to " + __schedule->GetShowDir() + ".\n\nCheck the folder is writable and has free space. "
                  "Your changes are still open in xSchedule. See the log for details.",
                  "Save failed", wxOK | wxICON_ERROR, this);
     return false;
+}
+
+bool xScheduleFrame::PromptToSaveSchedule(bool canCancel)
+{
+    if (__schedule == nullptr || !__schedule->IsDirty()) {
+        return true;
+    }
+    if (wxMessageBox("Unsaved changes to the schedule. Save now?", "Unsaved changes", wxYES_NO, this) == wxYES) {
+        if (!SaveSchedule() && canCancel &&
+            wxMessageBox("The schedule was not saved. Continue anyway and lose the changes?", "Save failed", wxYES_NO | wxICON_WARNING, this) != wxYES) {
+            return false;
+        }
+    }
+    // answered: don't ask again when the schedule is unloaded
+    __schedule->ClearDirty();
+    return true;
 }
 
 void xScheduleFrame::OnMenuItem_SaveSelected(wxCommandEvent& event)
@@ -4471,6 +4474,10 @@ void xScheduleFrame::OnMenuItem_ModeFPPCSVRemoteSelected(wxCommandEvent& event)
 void xScheduleFrame::OnClose(wxCloseEvent& event)
 {
     spdlog::debug("xSchedule frame close.");
+    if (!PromptToSaveSchedule(event.CanVeto()) && event.CanVeto()) {
+        event.Veto();
+        return;
+    }
     Destroy();
 }
 

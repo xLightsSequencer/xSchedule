@@ -592,7 +592,7 @@ bool PlayListStep::Frame(uint8_t* buffer, size_t size, bool outputframe)
 
     //logger_base.debug("    Step %s frame %ld done in %ld.", (const char *)GetNameNoTime().c_str(), (long)frameMS, (long)sw.Time());
 
-    bool done = timesource != nullptr ? timesource->Done() : frameMS >= GetLengthMS() - GetFrameMS();
+    bool done = timesource != nullptr ? timesource->Done() : IsLastFrame(frameMS, GetLengthMS(), GetFrameMS());
     if (done) {
         // an item can hold the step open, e.g. a run process item waiting for its program to finish
         for (const auto& it : _items) {
@@ -1087,7 +1087,7 @@ std::string PlayListStep::GetStatus(bool ms)
         fps = wxString::Format(wxT("%i"), (int)(1000 / GetFrameMS())).ToStdString();
     }
     
-    std::string res = "Time: " + FormatTime(GetPosition(), ms) + " Left: " + FormatTime(GetLengthMS() - GetPosition(), ms) + " FPS: " + fps;
+    std::string res = "Time: " + FormatTime(GetPosition(), ms) + " Left: " + FormatTime(GetLengthMS() > GetPosition() ? GetLengthMS() - GetPosition() : 0, ms) + " FPS: " + fps;
 
     //logger_base.debug(res);
 

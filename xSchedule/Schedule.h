@@ -11,6 +11,7 @@
  **************************************************************/
 
 #include <wx/wx.h>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -56,6 +57,8 @@ class Schedule
     int _endHolidayOffset = 0;
     wxDateTime _lastFired;
 
+    // set when both times are sun times and the sun stays on one side all day: whether the window is the whole day
+    std::optional<bool> SunWindowAllDay(const wxDateTime& date) const;
     void SetTime(wxDateTime& toset, const wxDateTime& time, const std::string& timeString, int offset) const;
     bool IsOkDOW(const wxDateTime& date) const;
     bool IsOkNthDay(const wxDateTime& date) const;

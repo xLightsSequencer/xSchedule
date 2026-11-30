@@ -47,7 +47,7 @@ std::string ResolveCountry(const std::string& option, const std::string& city);
 
 // the country whose holidays are offered; "" offers every country's
 void SetCountry(const std::string& code);
-const std::string& GetCountry();
+std::string GetCountry();
 bool IsShown(const Holiday& holiday);
 
 } // namespace Holidays
