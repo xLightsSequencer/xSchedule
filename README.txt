@@ -37,6 +37,9 @@ XSCHEDULE RELEASE NOTES
     -enh (jbd/dkulp)           The log is written on a background thread so a slow disk can't hold up the
                                show; repeated lines are folded
     -enh (rdkbob)              FPP sync: send media sync for steps without an fseq (eg audio only)
+    -change (jbd/dkulp)        Event editor: Trigger and Action headings with OK/Cancel at the bottom; the
+                               FPP event points to FPPCommandPreset; SMS settings and simple playlist editor
+                               labels and button layout tidied
     -change (dkulp)            Built against xLights 2026.21; controller definitions resynced with it; Linux
                                requires Ubuntu 24.04 or newer
     -change (jbd/dkulp)        Web interface: update jQuery, Bootstrap and DataTables

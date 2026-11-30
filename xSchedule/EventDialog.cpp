@@ -47,12 +47,12 @@
 #include <wx/tooltip.h>
 
 //(*IdInit(EventDialog)
+const long EventDialog::ID_STATICTEXT6 = wxNewId();
 const long EventDialog::ID_CHOICEBOOK1 = wxNewId();
-const long EventDialog::ID_BUTTON1 = wxNewId();
-const long EventDialog::ID_BUTTON2 = wxNewId();
 const long EventDialog::ID_PANEL3 = wxNewId();
 const long EventDialog::ID_STATICTEXT5 = wxNewId();
 const long EventDialog::ID_TEXTCTRL4 = wxNewId();
+const long EventDialog::ID_STATICTEXT7 = wxNewId();
 const long EventDialog::ID_STATICTEXT1 = wxNewId();
 const long EventDialog::ID_CHOICE1 = wxNewId();
 const long EventDialog::ID_STATICTEXT4 = wxNewId();
@@ -63,6 +63,8 @@ const long EventDialog::ID_STATICTEXT2 = wxNewId();
 const long EventDialog::ID_TEXTCTRL3 = wxNewId();
 const long EventDialog::ID_PANEL2 = wxNewId();
 const long EventDialog::ID_SPLITTERWINDOW1 = wxNewId();
+const long EventDialog::ID_BUTTON1 = wxNewId();
+const long EventDialog::ID_BUTTON2 = wxNewId();
 //*)
 
 BEGIN_EVENT_TABLE(EventDialog,wxDialog)
@@ -93,39 +95,42 @@ EventDialog::EventDialog(wxWindow* parent, OutputManager* outputManager, EventBa
 	Panel3 = new wxPanel(SplitterWindow1, ID_PANEL3, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("ID_PANEL3"));
 	FlexGridSizer3 = new wxFlexGridSizer(0, 1, 0, 0);
 	FlexGridSizer3->AddGrowableCol(0);
-	FlexGridSizer3->AddGrowableRow(0);
+	FlexGridSizer3->AddGrowableRow(1);
+	StaticText_Trigger = new wxStaticText(Panel3, ID_STATICTEXT6, _("Trigger"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT6"));
+	wxFont StaticText_TriggerFont(wxDEFAULT,wxFONTFAMILY_DEFAULT,wxFONTSTYLE_NORMAL,wxFONTWEIGHT_BOLD,false,wxEmptyString,wxFONTENCODING_DEFAULT);
+	StaticText_Trigger->SetFont(StaticText_TriggerFont);
+	FlexGridSizer3->Add(StaticText_Trigger, 1, wxTOP|wxLEFT|wxRIGHT|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	Choicebook_EventType = new wxChoicebook(Panel3, ID_CHOICEBOOK1, wxDefaultPosition, wxDefaultSize, 0, _T("ID_CHOICEBOOK1"));
 	FlexGridSizer3->Add(Choicebook_EventType, 1, wxALL|wxEXPAND, 5);
-	FlexGridSizer4 = new wxFlexGridSizer(0, 3, 0, 0);
-	Button_Ok = new wxButton(Panel3, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
-	FlexGridSizer4->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	Button_Cancel = new wxButton(Panel3, ID_BUTTON2, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
-	FlexGridSizer4->Add(Button_Cancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer3->Add(FlexGridSizer4, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Panel3->SetSizer(FlexGridSizer3);
 	FlexGridSizer3->Fit(Panel3);
 	FlexGridSizer3->SetSizeHints(Panel3);
 	Panel2 = new wxPanel(SplitterWindow1, ID_PANEL2, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("ID_PANEL2"));
 	FlexGridSizer2 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer2->AddGrowableCol(1);
-	StaticText5 = new wxStaticText(Panel2, ID_STATICTEXT5, _("Name :"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT5"));
+	StaticText5 = new wxStaticText(Panel2, ID_STATICTEXT5, _("Name:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT5"));
 	FlexGridSizer2->Add(StaticText5, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	TextCtrl_Name = new wxTextCtrl(Panel2, ID_TEXTCTRL4, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL4"));
 	FlexGridSizer2->Add(TextCtrl_Name, 1, wxALL|wxEXPAND, 5);
-	StaticText1 = new wxStaticText(Panel2, ID_STATICTEXT1, _("Command :"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
+	StaticText_Action = new wxStaticText(Panel2, ID_STATICTEXT7, _("Action"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT7"));
+	wxFont StaticText_ActionFont(wxDEFAULT,wxFONTFAMILY_DEFAULT,wxFONTSTYLE_NORMAL,wxFONTWEIGHT_BOLD,false,wxEmptyString,wxFONTENCODING_DEFAULT);
+	StaticText_Action->SetFont(StaticText_ActionFont);
+	FlexGridSizer2->Add(StaticText_Action, 1, wxTOP|wxLEFT|wxRIGHT|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer2->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	StaticText1 = new wxStaticText(Panel2, ID_STATICTEXT1, _("Command:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
 	FlexGridSizer2->Add(StaticText1, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	Choice_Command = new wxChoice(Panel2, ID_CHOICE1, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE1"));
 	Choice_Command->SetMinSize(wxSize(300,-1));
 	FlexGridSizer2->Add(Choice_Command, 1, wxALL|wxEXPAND, 5);
-	StaticText4 = new wxStaticText(Panel2, ID_STATICTEXT4, _("Parameter 1 :"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT4"));
+	StaticText4 = new wxStaticText(Panel2, ID_STATICTEXT4, _("Parameter 1:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT4"));
 	FlexGridSizer2->Add(StaticText4, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	TextCtrl_P1 = new wxTextCtrl(Panel2, ID_TEXTCTRL1, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL1"));
 	FlexGridSizer2->Add(TextCtrl_P1, 1, wxALL|wxEXPAND, 5);
-	StaticText3 = new wxStaticText(Panel2, ID_STATICTEXT3, _("Parameter 2 :"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
+	StaticText3 = new wxStaticText(Panel2, ID_STATICTEXT3, _("Parameter 2:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
 	FlexGridSizer2->Add(StaticText3, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	TextCtrl_P2 = new wxTextCtrl(Panel2, ID_TEXTCTRL2, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL2"));
 	FlexGridSizer2->Add(TextCtrl_P2, 1, wxALL|wxEXPAND, 5);
-	StaticText2 = new wxStaticText(Panel2, ID_STATICTEXT2, _("Parameter 3 :"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT2"));
+	StaticText2 = new wxStaticText(Panel2, ID_STATICTEXT2, _("Parameter 3:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT2"));
 	FlexGridSizer2->Add(StaticText2, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	TextCtrl_P3 = new wxTextCtrl(Panel2, ID_TEXTCTRL3, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL3"));
 	FlexGridSizer2->Add(TextCtrl_P3, 1, wxALL|wxEXPAND, 5);
@@ -134,18 +139,24 @@ EventDialog::EventDialog(wxWindow* parent, OutputManager* outputManager, EventBa
 	FlexGridSizer2->SetSizeHints(Panel2);
 	SplitterWindow1->SplitVertically(Panel3, Panel2);
 	FlexGridSizer1->Add(SplitterWindow1, 1, wxALL|wxEXPAND, 5);
+	FlexGridSizer4 = new wxFlexGridSizer(0, 3, 0, 0);
+	Button_Ok = new wxButton(this, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
+	FlexGridSizer4->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	Button_Cancel = new wxButton(this, ID_BUTTON2, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
+	FlexGridSizer4->Add(Button_Cancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer1->Add(FlexGridSizer4, 1, wxALL|wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL, 5);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);
 	FlexGridSizer1->SetSizeHints(this);
 
 	Connect(ID_CHOICEBOOK1,wxEVT_COMMAND_CHOICEBOOK_PAGE_CHANGED,(wxObjectEventFunction)&EventDialog::OnChoicebook_EventTypePageChanged);
-	Connect(ID_BUTTON1,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&EventDialog::OnButton_OkClick);
-	Connect(ID_BUTTON2,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&EventDialog::OnButton_CancelClick);
 	Connect(ID_TEXTCTRL4,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&EventDialog::OnTextCtrl_NameText);
 	Connect(ID_CHOICE1,wxEVT_COMMAND_CHOICE_SELECTED,(wxObjectEventFunction)&EventDialog::OnChoice_CommandSelect);
 	Connect(ID_TEXTCTRL1,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&EventDialog::OnTextCtrl_P1Text);
 	Connect(ID_TEXTCTRL2,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&EventDialog::OnTextCtrl_P2Text);
 	Connect(ID_TEXTCTRL3,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&EventDialog::OnTextCtrl_P3Text);
+	Connect(ID_BUTTON1,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&EventDialog::OnButton_OkClick);
+	Connect(ID_BUTTON2,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&EventDialog::OnButton_CancelClick);
 	//*)
 
     auto commands = xScheduleFrame::GetScheduleManager()->GetCommands();

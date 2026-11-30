@@ -31,6 +31,7 @@ class EventFPPPanel: public EventPanel
 
 		//(*Declarations(EventFPPPanel)
 		wxStaticText* StaticText2;
+		wxStaticText* StaticText_Note;
 		wxSpinCtrl* SpinCtrl_Minor;
 		wxStaticText* StaticText1;
 		wxSpinCtrl* SpinCtrl_Major;
@@ -43,6 +44,7 @@ class EventFPPPanel: public EventPanel
 		static const long ID_SPINCTRL1;
 		static const long ID_STATICTEXT2;
 		static const long ID_SPINCTRL2;
+		static const long ID_STATICTEXT3;
 		//*)
 
 	private:

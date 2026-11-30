@@ -21,6 +21,7 @@ const long EventFPPPanel::ID_STATICTEXT1 = wxNewId();
 const long EventFPPPanel::ID_SPINCTRL1 = wxNewId();
 const long EventFPPPanel::ID_STATICTEXT2 = wxNewId();
 const long EventFPPPanel::ID_SPINCTRL2 = wxNewId();
+const long EventFPPPanel::ID_STATICTEXT3 = wxNewId();
 //*)
 
 BEGIN_EVENT_TABLE(EventFPPPanel,wxPanel)
@@ -46,6 +47,9 @@ EventFPPPanel::EventFPPPanel(wxWindow* parent,wxWindowID id,const wxPoint& pos,c
 	SpinCtrl_Minor = new wxSpinCtrl(this, ID_SPINCTRL2, _T("1"), wxDefaultPosition, wxDefaultSize, 0, 1, 24, 1, _T("ID_SPINCTRL2"));
 	SpinCtrl_Minor->SetValue(_T("1"));
 	FlexGridSizer1->Add(SpinCtrl_Minor, 1, wxALL|wxEXPAND, 5);
+	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	StaticText_Note = new wxStaticText(this, ID_STATICTEXT3, _("Use FPPCommandPreset instead."), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
+	FlexGridSizer1->Add(StaticText_Note, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);
 	FlexGridSizer1->SetSizeHints(this);

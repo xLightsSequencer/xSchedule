@@ -47,6 +47,8 @@ class EventDialog: public wxDialog
 		wxStaticText* StaticText3;
 		wxPanel* Panel3;
 		wxStaticText* StaticText5;
+		wxStaticText* StaticText_Action;
+		wxStaticText* StaticText_Trigger;
 		wxButton* Button_Cancel;
 		wxChoicebook* Choicebook_EventType;
 		wxTextCtrl* TextCtrl_P3;
@@ -59,12 +61,14 @@ class EventDialog: public wxDialog
 	protected:
 
 		//(*Identifiers(EventDialog)
+		static const long ID_STATICTEXT6;
 		static const long ID_CHOICEBOOK1;
 		static const long ID_BUTTON1;
 		static const long ID_BUTTON2;
 		static const long ID_PANEL3;
 		static const long ID_STATICTEXT5;
 		static const long ID_TEXTCTRL4;
+		static const long ID_STATICTEXT7;
 		static const long ID_STATICTEXT1;
 		static const long ID_CHOICE1;
 		static const long ID_STATICTEXT4;
