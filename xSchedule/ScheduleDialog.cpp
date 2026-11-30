@@ -234,6 +234,7 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	FlexGridSizer5 = new wxFlexGridSizer(0, 3, 0, 0);
 	FlexGridSizer5->AddGrowableCol(0);
 	TextCtrl_OnTime = new wxTextCtrl(this, ID_TEXTCTRL2, _("19:00"), wxDefaultPosition, wxDefaultSize, wxTE_RIGHT, wxDefaultValidator, _T("ID_TEXTCTRL2"));
+	TextCtrl_OnTime->SetToolTip(_("A time such as 19:30, or sunrise, sunset, dawn or dusk. Dawn and dusk are civil twilight, when the sun is 6 degrees below the horizon."));
 	FlexGridSizer5->Add(TextCtrl_OnTime, 1, wxALL|wxEXPAND, 5);
 	StaticText_OnOffsetMins = new wxStaticText(this, ID_STATICTEXT20, _("Offset Mins:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT20"));
 	FlexGridSizer5->Add(StaticText_OnOffsetMins, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
@@ -246,6 +247,7 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	FlexGridSizer6 = new wxFlexGridSizer(0, 3, 0, 0);
 	FlexGridSizer6->AddGrowableCol(0);
 	TextCtrl_OffTime = new wxTextCtrl(this, ID_TEXTCTRL1, _("22:00"), wxDefaultPosition, wxDefaultSize, wxTE_RIGHT, wxDefaultValidator, _T("ID_TEXTCTRL1"));
+	TextCtrl_OffTime->SetToolTip(_("A time such as 19:30, or sunrise, sunset, dawn or dusk. Dawn and dusk are civil twilight, when the sun is 6 degrees below the horizon."));
 	FlexGridSizer6->Add(TextCtrl_OffTime, 1, wxALL|wxEXPAND, 5);
 	StaticText_OffOffsetMins = new wxStaticText(this, ID_STATICTEXT21, _("Offset Mins:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT21"));
 	FlexGridSizer6->Add(StaticText_OffOffsetMins, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
@@ -470,7 +472,7 @@ void ScheduleDialog::ValidateWindow()
     }
 
 	auto st = TextCtrl_OnTime->GetValue().Lower();
-	if (st == "sunrise" || st == "sunup" || st == "sunset" || st == "sundown") 		{
+	if (Schedule::IsSunTime(st.ToStdString())) {
 		if (!StaticText_OnOffsetMins->IsShown()) {
 			StaticText_OnOffsetMins->Show();
 			SpinCtrl_OnOffsetMins->Show();
@@ -487,7 +489,7 @@ void ScheduleDialog::ValidateWindow()
 	}
 
 	auto et = TextCtrl_OffTime->GetValue().Lower();
-	if (et == "sunrise" || et == "sunup" || et == "sunset" || et == "sundown") {
+	if (Schedule::IsSunTime(et.ToStdString())) {
 		if (!StaticText_OffOffsetMins->IsShown()) {
 			StaticText_OffOffsetMins->Show();
 			SpinCtrl_OffOffsetMins->Show();

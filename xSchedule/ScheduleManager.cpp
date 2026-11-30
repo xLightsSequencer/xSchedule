@@ -134,7 +134,7 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
                 _outputManager->SetParallelTransmission(_scheduleOptions->IsParallelTransmission());
                 OutputManager::SetRetryOpen(_scheduleOptions->IsRetryOpen());
                 _outputManager->SetSyncEnabled(_scheduleOptions->IsSync());
-                Schedule::SetCity(_scheduleOptions->GetCity());
+                Schedule::SetLocation(_scheduleOptions->GetLocation());
                 Holidays::SetCountry(Holidays::ResolveCountry(_scheduleOptions->GetHolidayCountry(), _scheduleOptions->GetCity()));
             } else if (n->GetName() == "OutputProcesses") {
                 for (wxXmlNode* n1 = n->GetChildren(); n1 != nullptr; n1 = n1->GetNext()) {
@@ -158,7 +158,7 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
 
     if (_scheduleOptions == nullptr) {
         _scheduleOptions = new ScheduleOptions();
-        Schedule::SetCity(_scheduleOptions->GetCity());
+        Schedule::SetLocation(_scheduleOptions->GetLocation());
         Holidays::SetCountry(Holidays::ResolveCountry(_scheduleOptions->GetHolidayCountry(), _scheduleOptions->GetCity()));
         _outputManager->SetParallelTransmission(_scheduleOptions->IsParallelTransmission());
         _outputManager->SetSyncEnabled(_scheduleOptions->IsSync());

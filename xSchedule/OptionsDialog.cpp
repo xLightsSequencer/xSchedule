@@ -90,6 +90,10 @@ const long OptionsDialog::ID_STATICTEXT1 = wxNewId();
 const long OptionsDialog::ID_CHOICE3 = wxNewId();
 const long OptionsDialog::ID_STATICTEXT_HOLIDAYS = wxNewId();
 const long OptionsDialog::ID_CHOICE_HOLIDAYS = wxNewId();
+const long OptionsDialog::ID_STATICTEXT_LATITUDE = wxNewId();
+const long OptionsDialog::ID_TEXTCTRL_LATITUDE = wxNewId();
+const long OptionsDialog::ID_STATICTEXT_LONGITUDE = wxNewId();
+const long OptionsDialog::ID_TEXTCTRL_LONGITUDE = wxNewId();
 const long OptionsDialog::ID_STATICTEXT10 = wxNewId();
 const long OptionsDialog::ID_CHOICE5 = wxNewId();
 const long OptionsDialog::ID_BUTTONDEFAULTWINODOWLOC = wxNewId();
@@ -292,6 +296,16 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
     Choice_Holidays = new wxChoice(this, ID_CHOICE_HOLIDAYS, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_HOLIDAYS"));
     Choice_Holidays->SetToolTip(_("Which country\'s holidays schedules offer to start or end on. Automatic uses the country of the location."));
     FlexGridSizer3->Add(Choice_Holidays, 1, wxALL | wxEXPAND, 5);
+    StaticText_Latitude = new wxStaticText(this, ID_STATICTEXT_LATITUDE, _("Latitude:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_LATITUDE"));
+    FlexGridSizer3->Add(StaticText_Latitude, 1, wxALL | wxALIGN_LEFT | wxALIGN_CENTER_VERTICAL, 5);
+    TextCtrl_Latitude = new wxTextCtrl(this, ID_TEXTCTRL_LATITUDE, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL_LATITUDE"));
+    TextCtrl_Latitude->SetToolTip(_("Decimal degrees, north positive and south negative, as map sites show them. For example 40.7128."));
+    FlexGridSizer3->Add(TextCtrl_Latitude, 1, wxALL | wxEXPAND, 5);
+    StaticText_Longitude = new wxStaticText(this, ID_STATICTEXT_LONGITUDE, _("Longitude:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_LONGITUDE"));
+    FlexGridSizer3->Add(StaticText_Longitude, 1, wxALL | wxALIGN_LEFT | wxALIGN_CENTER_VERTICAL, 5);
+    TextCtrl_Longitude = new wxTextCtrl(this, ID_TEXTCTRL_LONGITUDE, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL_LONGITUDE"));
+    TextCtrl_Longitude->SetToolTip(_("Decimal degrees, east positive and west negative, as map sites show them. For example -74.0060."));
+    FlexGridSizer3->Add(TextCtrl_Longitude, 1, wxALL | wxEXPAND, 5);
     StaticText10 = new wxStaticText(this, ID_STATICTEXT10, _("Force Local IP:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT10"));
     FlexGridSizer3->Add(StaticText10, 1, wxALL | wxALIGN_LEFT | wxALIGN_CENTER_VERTICAL, 5);
     Choice1 = new wxChoice(this, ID_CHOICE5, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE5"));
@@ -345,6 +359,7 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
     for (auto it = cities.begin(); it != cities.end(); ++it) {
         Choice_Location->Append(*it);
     }
+    _otherLocation = Choice_Location->Append(_("Other location"));
 
     ListView_Buttons->AppendColumn("Label");
     ListView_Buttons->AppendColumn("Command");
@@ -386,7 +401,15 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
     TextCtrl_Password->SetValue(options->GetPassword());
     TextCtrl_DefaultPage->SetValue(options->GetDefaultPage());
     CheckBox_AlllowPageBypass->SetValue(options->GetAllowUnauth());
-    Choice_Location->SetStringSelection(options->GetCity());
+    const ShowLocation& location = options->GetLocation();
+    if (location.custom) {
+        Choice_Location->SetSelection(_otherLocation);
+        TextCtrl_Latitude->ChangeValue(ShowLocation::FormatCoordinate(location.latitude));
+        TextCtrl_Longitude->ChangeValue(ShowLocation::FormatCoordinate(location.longitude));
+    } else {
+        Choice_Location->SetStringSelection(location.city);
+        ShowCityCoordinates();
+    }
 
     // holidays: automatic (the location's country), every country's, or one country's
     Choice_Holidays->Append(_("Automatic"), new wxStringClientData(""));
@@ -402,7 +425,17 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
         }
     }
     UpdateHolidayChoice();
-    Choice_Location->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) { UpdateHolidayChoice(); });
+    Choice_Location->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) {
+        ShowCityCoordinates();
+        UpdateHolidayChoice();
+        ValidateWindow();
+    });
+    auto coordinatesChanged = [this](wxCommandEvent&) {
+        UpdateHolidayChoice();
+        ValidateWindow();
+    };
+    TextCtrl_Latitude->Bind(wxEVT_TEXT, coordinatesChanged);
+    TextCtrl_Longitude->Bind(wxEVT_TEXT, coordinatesChanged);
     Choice_AudioDevice->SetStringSelection(options->GetAudioDevice());
     if (Choice_AudioDevice->GetSelection() == -1) {
         Choice_AudioDevice->SetSelection(0);
@@ -496,7 +529,20 @@ void OptionsDialog::OnButton_OkClick(wxCommandEvent& event) {
     _options->SetPasswordTimeout(SpinCtrl_PasswordTimeout->GetValue());
     _options->SetAdvancedMode(CheckBox_SimpleMode->GetValue());
     _options->SetArtNetTimeCodeFormat(static_cast<TIMECODEFORMAT>(Choice_ARTNetTimeCodeFormat->GetSelection()));
-    _options->SetCity(Choice_Location->GetStringSelection().ToStdString());
+    if (Choice_Location->GetSelection() != wxNOT_FOUND) {
+        ShowLocation location;
+        if (IsOtherLocation()) {
+            location.custom = GetCoordinates(location.latitude, location.longitude);
+        }
+        if (location.custom) {
+            location.city = location.GetCity();
+        } else {
+            location.latitude = 0;
+            location.longitude = 0;
+            location.city = Choice_Location->GetStringSelection().ToStdString();
+        }
+        _options->SetLocation(location);
+    }
     if (Choice_Holidays->GetSelection() != wxNOT_FOUND) {
         auto data = dynamic_cast<wxStringClientData*>(Choice_Holidays->GetClientObject(Choice_Holidays->GetSelection()));
         _options->SetHolidayCountry(data == nullptr ? std::string() : data->GetData().ToStdString());
@@ -621,7 +667,14 @@ void OptionsDialog::OnButton_ButtonDeleteClick(wxCommandEvent& event) {
 // "Automatic (United Kingdom)": the country of the location being edited
 void OptionsDialog::UpdateHolidayChoice() {
     if (Choice_Holidays->GetCount() == 0) return;
-    const std::string country = Holidays::CountryName(Holidays::CountryForCity(Choice_Location->GetStringSelection().ToStdString()));
+    std::string city = Choice_Location->GetStringSelection().ToStdString();
+    if (IsOtherLocation()) {
+        double latitude = 0;
+        double longitude = 0;
+        const City* nearest = GetCoordinates(latitude, longitude) ? City::GetNearestCity(latitude, longitude) : nullptr;
+        city = nearest == nullptr ? std::string() : nearest->_city;
+    }
+    const std::string country = Holidays::CountryName(Holidays::CountryForCity(city));
     const wxString label = country.empty() ? _("Automatic (all countries)") : wxString::Format(_("Automatic (%s)"), country);
     if (Choice_Holidays->GetString(0) != label) {
         Choice_Holidays->SetString(0, label);
@@ -639,10 +692,48 @@ void OptionsDialog::ValidateWindow() {
         Button_Export->Enable(false);
     }
 
-    if (TextCtrl_wwwRoot->GetValue() == "") {
+    // a custom location needs a valid latitude and longitude
+    double latitude = 0;
+    double longitude = 0;
+    const bool locationOk = !IsOtherLocation() || GetCoordinates(latitude, longitude);
+
+    if (TextCtrl_wwwRoot->GetValue() == "" || !locationOk) {
         Button_Ok->Enable(false);
     } else {
         Button_Ok->Enable();
+    }
+    if (locationOk) {
+        Button_Ok->UnsetToolTip();
+    } else {
+        Button_Ok->SetToolTip(_("Enter a latitude from -90 to 90 and a longitude from -180 to 180 for the other location."));
+    }
+}
+
+bool OptionsDialog::IsOtherLocation() const {
+    return _otherLocation != wxNOT_FOUND && Choice_Location->GetSelection() == _otherLocation;
+}
+
+bool OptionsDialog::GetCoordinates(double& latitude, double& longitude) const {
+    return ShowLocation::ParseCoordinate(TextCtrl_Latitude->GetValue().ToStdString(), latitude) &&
+           ShowLocation::ParseCoordinate(TextCtrl_Longitude->GetValue().ToStdString(), longitude) &&
+           ShowLocation::IsValid(latitude, longitude);
+}
+
+// the latitude and longitude can only be edited for "Other location"; a listed city shows its own, which are also
+// where "Other location" starts from
+void OptionsDialog::ShowCityCoordinates() {
+    const bool other = IsOtherLocation();
+    TextCtrl_Latitude->Enable(other);
+    TextCtrl_Longitude->Enable(other);
+    if (other) return;
+    float latitude = 0;
+    float longitude = 0;
+    if (City::GetCityLocation(Choice_Location->GetStringSelection().ToStdString(), latitude, longitude)) {
+        TextCtrl_Latitude->ChangeValue(ShowLocation::FormatCoordinate(latitude));
+        TextCtrl_Longitude->ChangeValue(ShowLocation::FormatCoordinate(longitude));
+    } else {
+        TextCtrl_Latitude->ChangeValue("");
+        TextCtrl_Longitude->ChangeValue("");
     }
 }
 

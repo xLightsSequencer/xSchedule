@@ -2140,7 +2140,7 @@ void xScheduleFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
 
         __schedule->GetSyncManager()->ReloadOptions();
 
-        Schedule::SetCity(__schedule->GetOptions()->GetCity());
+        Schedule::SetLocation(__schedule->GetOptions()->GetLocation());
         Holidays::SetCountry(Holidays::ResolveCountry(__schedule->GetOptions()->GetHolidayCountry(), __schedule->GetOptions()->GetCity()));
         __schedule->GetOutputManager()->SetParallelTransmission(__schedule->GetOptions()->IsParallelTransmission());
         OutputManager::SetRetryOpen(__schedule->GetOptions()->IsRetryOpen());

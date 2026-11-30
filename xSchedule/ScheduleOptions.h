@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "City.h"
 #include "MatrixMapper.h"
 #include "SyncManager.h"
 #include "VirtualMatrix.h"
@@ -324,7 +325,7 @@ class ScheduleOptions {
     TestOptions* _testOptions;
     std::list<EventBase*> _events;
     TIMECODEFORMAT _artNetTimeCodeFormat;
-    std::string _city;
+    ShowLocation _location;
     std::string _holidayCountry; // whose holidays schedules offer: "" the location's country, "all", or a country code
     std::string _MIDITimecodeDevice;
     TIMECODEFORMAT _MIDITimecodeFormat;
@@ -662,8 +663,12 @@ public:
     bool GetAllowUnauth() const {
         return _allowUnauth;
     }
+    // the listed city, or the one nearest a custom location
     std::string GetCity() const {
-        return _city;
+        return _location.GetCity();
+    }
+    const ShowLocation& GetLocation() const {
+        return _location;
     }
     int GetPasswordTimeout() const {
         return _passwordTimeout;
@@ -719,9 +724,9 @@ public:
             _changeCount++;
         }
     }
-    void SetCity(const std::string& city) {
-        if (_city != city) {
-            _city = city;
+    void SetLocation(const ShowLocation& location) {
+        if (!(_location == location)) {
+            _location = location;
             _changeCount++;
         }
     }

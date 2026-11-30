@@ -16,10 +16,10 @@
 
 class wxWindow;
 class wxXmlNode;
+struct ShowLocation;
 
 class Schedule
 {
-    static std::string __city;
     wxUint32 _id;
     std::string _name;
     std::string _dow;
@@ -56,7 +56,7 @@ class Schedule
     int _endHolidayOffset = 0;
     wxDateTime _lastFired;
 
-    void SetTime(wxDateTime& toset, std::string city, wxDateTime time, std::string timeString, int offset) const;
+    void SetTime(wxDateTime& toset, const wxDateTime& time, const std::string& timeString, int offset) const;
     bool IsOkDOW(const wxDateTime& date) const;
     bool IsOkNthDay(const wxDateTime& date) const;
     bool IsSkipDate(const wxDateTime& night) const;
@@ -79,7 +79,10 @@ class Schedule
         static int GetMaxSchedulePriorityBelowQueued() { return 10; }
 
 
-        static void SetCity(std::string city) { __city = city; }
+        // where the show is, for sun based times; set on the main thread, read by any
+        static void SetLocation(const ShowLocation& location);
+        // sunrise, sunset, dawn or dusk (sunup and sundown are older names for sunrise and sunset)
+        static bool IsSunTime(const std::string& time);
         wxUint32 GetId() const { return _id; }
         bool operator<(const Schedule& rhs) const { return _priority < rhs._priority; }
         bool operator==(const Schedule& rhs) const { return _id == rhs._id; }

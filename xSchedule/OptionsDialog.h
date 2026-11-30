@@ -34,6 +34,11 @@ class OptionsDialog: public wxDialog
     void LoadButtons();
     void ValidateWindow();
     void UpdateHolidayChoice();
+    int _otherLocation = wxNOT_FOUND; // the "Other location" entry in Choice_Location
+    bool IsOtherLocation() const;
+    // the latitude and longitude typed in; false unless both are valid
+    bool GetCoordinates(double& latitude, double& longitude) const;
+    void ShowCityCoordinates();
     void OnButtonsDragEnd(wxMouseEvent& event);
     void OnButtonsDragQuit(wxMouseEvent& event);
     void OnButtonsMouseMove(wxMouseEvent& event);
@@ -99,11 +104,15 @@ class OptionsDialog: public wxDialog
 		wxStaticText* StaticText8;
 		wxStaticText* StaticText9;
 		wxStaticText* StaticText_Holidays;
+		wxStaticText* StaticText_Latitude;
+		wxStaticText* StaticText_Longitude;
 		wxStaticText* StaticText_LogLevel;
 		wxStaticText* StaticText_SectionAudio;
 		wxStaticText* StaticText_SectionGeneral;
 		wxStaticText* StaticText_SectionWeb;
 		wxTextCtrl* TextCtrl_DefaultPage;
+		wxTextCtrl* TextCtrl_Latitude;
+		wxTextCtrl* TextCtrl_Longitude;
 		wxTextCtrl* TextCtrl_Password;
 		wxTextCtrl* TextCtrl_wwwRoot;
 		//*)
@@ -167,6 +176,10 @@ class OptionsDialog: public wxDialog
 		static const long ID_CHOICE3;
 		static const long ID_STATICTEXT_HOLIDAYS;
 		static const long ID_CHOICE_HOLIDAYS;
+		static const long ID_STATICTEXT_LATITUDE;
+		static const long ID_TEXTCTRL_LATITUDE;
+		static const long ID_STATICTEXT_LONGITUDE;
+		static const long ID_TEXTCTRL_LONGITUDE;
 		static const long ID_STATICTEXT10;
 		static const long ID_CHOICE5;
 		static const long ID_BUTTONDEFAULTWINODOWLOC;

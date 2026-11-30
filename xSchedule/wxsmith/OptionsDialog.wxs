@@ -552,6 +552,38 @@
 						<option>1</option>
 					</object>
 					<object class="sizeritem">
+						<object class="wxStaticText" name="ID_STATICTEXT_LATITUDE" variable="StaticText_Latitude" member="yes">
+							<label>Latitude:</label>
+						</object>
+						<flag>wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+					<object class="sizeritem">
+						<object class="wxTextCtrl" name="ID_TEXTCTRL_LATITUDE" variable="TextCtrl_Latitude" member="yes">
+							<tooltip>Decimal degrees, north positive and south negative, as map sites show them. For example 40.7128.</tooltip>
+						</object>
+						<flag>wxALL|wxEXPAND</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+					<object class="sizeritem">
+						<object class="wxStaticText" name="ID_STATICTEXT_LONGITUDE" variable="StaticText_Longitude" member="yes">
+							<label>Longitude:</label>
+						</object>
+						<flag>wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+					<object class="sizeritem">
+						<object class="wxTextCtrl" name="ID_TEXTCTRL_LONGITUDE" variable="TextCtrl_Longitude" member="yes">
+							<tooltip>Decimal degrees, east positive and west negative, as map sites show them. For example -74.0060.</tooltip>
+						</object>
+						<flag>wxALL|wxEXPAND</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+					<object class="sizeritem">
 						<object class="wxStaticText" name="ID_STATICTEXT10" variable="StaticText10" member="yes">
 							<label>Force Local IP:</label>
 						</object>

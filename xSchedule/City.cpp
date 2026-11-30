@@ -10,6 +10,11 @@
 
 #include "City.h"
 
+#include <algorithm>
+#include <cstdlib>
+
+#include <wx/xml/xml.h>
+
 std::list<City> City::_cities = {
     City("Canada","Vancouver","",49.25f, -123.133333f,-8),
     City("United States","Portland","OR", 45.5236111f, -122.675f, -8),
@@ -73,3 +78,166 @@ std::list<City> City::_cities = {
     City("Australia","Brisbane","QLD",-27.47101f,153.024292f,10),
     City("New Zealand","Auckland","",-36.866667f,174.766667f,12)
 };
+
+namespace {
+double Radians(double degrees) { return degrees * PI / 180.0; }
+double Degrees(double radians) { return radians * 180.0 / PI; }
+double Wrap(double value, double range)
+{
+    value = std::fmod(value, range);
+    return value < 0 ? value + range : value;
+}
+}
+
+// Algorithm from http://edwilliams.org/sunrise_sunset_algorithm.htm
+double City::GetSunTimeUTC(double latitude, double longitude, int dayOfYear, SunEvent event)
+{
+    const bool morning = event == SunEvent::Dawn || event == SunEvent::Sunrise;
+    const double zenith = (event == SunEvent::Dawn || event == SunEvent::Dusk) ? 96.0 : 90.83333333333333;
+
+    // approximate time of the event, from the longitude as hours
+    const double lngHour = longitude / 15.0;
+    const double t = dayOfYear + ((morning ? 6.0 : 18.0) - lngHour) / 24.0;
+
+    // the sun's mean anomaly, true longitude and right ascension (in the same quadrant as the longitude)
+    const double M = (0.9856 * t) - 3.289;
+    const double L = Wrap(M + (1.916 * std::sin(Radians(M))) + (0.020 * std::sin(Radians(2 * M))) + 282.634, 360.0);
+    double RA = Wrap(Degrees(std::atan(0.91764 * std::tan(Radians(L)))), 360.0);
+    RA += std::floor(L / 90.0) * 90.0 - std::floor(RA / 90.0) * 90.0;
+    RA /= 15.0;
+
+    // the sun's declination
+    const double sinDec = 0.39782 * std::sin(Radians(L));
+    const double cosDec = std::cos(std::asin(sinDec));
+
+    // the sun's local hour angle; outside -1..1 the sun never gets to the zenith that day, and clamping gives solar
+    // noon (it never rises that far) or midnight (it never sets that far) rather than no time at all
+    double cosH = (std::cos(Radians(zenith)) - (sinDec * std::sin(Radians(latitude)))) / (cosDec * std::cos(Radians(latitude)));
+    cosH = std::clamp(cosH, -1.0, 1.0);
+    double H = Degrees(std::acos(cosH));
+    if (morning) {
+        H = 360.0 - H;
+    }
+    H /= 15.0;
+
+    // local mean time of the event, then UTC
+    const double T = H + RA - (0.06571 * t) - 6.622;
+    return Wrap(T - lngHour, 24.0);
+}
+
+int City::GetUTCOffsetMinutes(const wxDateTime& date)
+{
+    const wxDateTime noon(date.GetDay(), date.GetMonth(), date.GetYear(), 12);
+    const wxDateTime::Tm utc = noon.GetTm(wxDateTime::UTC);
+    int offset = 12 * 60 - (utc.hour * 60 + utc.min);
+    // noon here can be on the day before or after in UTC
+    if (utc.year != date.GetYear() || utc.mon != date.GetMonth() || utc.mday != date.GetDay()) {
+        const bool utcLater = utc.year > date.GetYear() || (utc.year == date.GetYear() && (utc.mon > date.GetMonth() || (utc.mon == date.GetMonth() && utc.mday > date.GetDay())));
+        offset += utcLater ? -24 * 60 : 24 * 60;
+    }
+    return offset;
+}
+
+wxDateTime City::GetSunTime(double latitude, double longitude, const wxDateTime& date, SunEvent event)
+{
+    const double ut = GetSunTimeUTC(latitude, longitude, date.GetDayOfYear(), event);
+    const int mins = (int)Wrap(std::round(ut * 60.0) + GetUTCOffsetMinutes(date), 24 * 60);
+    return wxDateTime(date.GetDay(), date.GetMonth(), date.GetYear(), mins / 60, mins % 60);
+}
+
+const City* City::GetNearestCity(double latitude, double longitude)
+{
+    const City* nearest = nullptr;
+    double best = 1e9;
+    for (const auto& c : _cities) {
+        // the central angle between the two points
+        const double cosAngle = std::sin(Radians(latitude)) * std::sin(Radians(c._latitude)) +
+                                std::cos(Radians(latitude)) * std::cos(Radians(c._latitude)) * std::cos(Radians(longitude - c._longitude));
+        const double angle = std::acos(std::clamp(cosAngle, -1.0, 1.0));
+        if (angle < best) {
+            best = angle;
+            nearest = &c;
+        }
+    }
+    return nearest;
+}
+
+bool ShowLocation::IsValid(double lat, double lon)
+{
+    return std::isfinite(lat) && std::isfinite(lon) && std::abs(lat) <= 90.0 && std::abs(lon) <= 180.0;
+}
+
+std::string ShowLocation::FormatCoordinate(double degrees)
+{
+    wxString s = wxString::FromCDouble(degrees, 6);
+    while (s.EndsWith("0")) {
+        s.RemoveLast();
+    }
+    if (s.EndsWith(".")) {
+        s.RemoveLast();
+    }
+    if (s == "-0") {
+        s = "0";
+    }
+    return s.ToStdString();
+}
+
+bool ShowLocation::ParseCoordinate(const std::string& text, double& degrees)
+{
+    wxString s = wxString(text).Trim().Trim(false);
+    s.Replace(",", ".");
+    double d = 0;
+    if (s.empty() || !s.ToCDouble(&d) || !std::isfinite(d)) {
+        return false;
+    }
+    degrees = d;
+    return true;
+}
+
+void ShowLocation::Load(const wxXmlNode* node)
+{
+    city = node->GetAttribute("City", "Sydney").ToStdString();
+    if (city.empty()) {
+        city = "Sydney"; // we always want to have a city and this is the best place to be :)
+    }
+    double lat = 0;
+    double lon = 0;
+    custom = ParseCoordinate(node->GetAttribute("Latitude", "").ToStdString(), lat) &&
+             ParseCoordinate(node->GetAttribute("Longitude", "").ToStdString(), lon) &&
+             IsValid(lat, lon);
+    latitude = custom ? lat : 0;
+    longitude = custom ? lon : 0;
+}
+
+void ShowLocation::Save(wxXmlNode* node) const
+{
+    node->AddAttribute("City", GetCity());
+    if (custom) {
+        node->AddAttribute("Latitude", FormatCoordinate(latitude));
+        node->AddAttribute("Longitude", FormatCoordinate(longitude));
+    }
+}
+
+bool ShowLocation::Resolve(double& lat, double& lon) const
+{
+    if (custom) {
+        lat = latitude;
+        lon = longitude;
+        return true;
+    }
+    const City* c = City::GetCity(city);
+    lat = c == nullptr ? 0 : c->_latitude;
+    lon = c == nullptr ? 0 : c->_longitude;
+    return c != nullptr;
+}
+
+std::string ShowLocation::GetCity() const
+{
+    if (custom) {
+        const City* c = City::GetNearestCity(latitude, longitude);
+        if (c != nullptr) {
+            return c->_city;
+        }
+    }
+    return city;
+}

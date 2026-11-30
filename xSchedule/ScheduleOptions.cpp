@@ -83,15 +83,12 @@ ScheduleOptions::ScheduleOptions(OutputManager* outputManager, wxXmlNode* node, 
     _password = node->GetAttribute("Password", "");
     _defaultPage = node->GetAttribute("DefaultPage", "index.html");
     _allowUnauth = node->GetAttribute("AllowUnauth", "FALSE") == "TRUE";
-    _city = node->GetAttribute("City", "Sydney");
+    _location.Load(node);
     _holidayCountry = node->GetAttribute("HolidayCountry", "").ToStdString();
     auto pair = ParsePair(node->GetAttribute("DefaultVideoPos", "0|0"), { 0, 0 });
     _defaultVideoPos = wxPoint(pair.first, pair.second);
     pair = ParsePair(node->GetAttribute("DefaultVideoSize", "300|300"), { 300, 300 });
     _defaultVideoSize = wxSize(pair.first, pair.second);
-
-    if (_city == "")
-        _city = "Sydney"; // we always want to have a city and this is the best place to be :)
 
     for (auto n = node->GetChildren(); n != nullptr; n = n->GetNext()) {
         if (n->GetName() == "Button") {
@@ -227,7 +224,6 @@ ScheduleOptions::ScheduleOptions() {
     _testOptions = new TestOptions();
     _password = "";
     _allowUnauth = false;
-    _city = "Sydney";
     _passwordTimeout = 30;
     _wwwRoot = "xScheduleWeb";
     _defaultPage = "index.html";
@@ -300,7 +296,7 @@ wxXmlNode* ScheduleOptions::Save() {
     res->AddAttribute("Password", _password);
     res->AddAttribute("DefaultPage", _defaultPage);
     res->AddAttribute("AllowUnauth", _allowUnauth ? _("TRUE") : _("FALSE"));
-    res->AddAttribute("City", _city);
+    _location.Save(res);
     if (!_holidayCountry.empty()) res->AddAttribute("HolidayCountry", _holidayCountry);
     res->AddAttribute("RemoteLatency", wxString::Format("%d", _remoteLatency));
     res->AddAttribute("RemoteAcceptableJitter", wxString::Format("%d", _remoteAcceptableJitter));

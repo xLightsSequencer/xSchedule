@@ -647,3 +647,87 @@ TEST_CASE("Old files keep their hard stop and gain no new attributes", "[schedul
         CHECK(Attr(saved.get(), a) == "(none)");
     }
 }
+
+TEST_CASE("Dawn and dusk save as sunrise and sunset with a twilight flag", "[schedule][location]") {
+    SECTION("round trip") {
+        auto n = Node({ { "StartTime", "sunrise" }, { "StartTwilight", "TRUE" }, { "EndTime", "SUNSET" }, { "EndTwilight", "TRUE" } });
+        Schedule s(n.get());
+        CHECK(s.GetStartTimeAsString() == "dawn");
+        CHECK(s.GetEndTimeAsString() == "dusk");
+
+        std::unique_ptr<wxXmlNode> saved(s.Save());
+        // what an older version reads: sunrise and sunset
+        CHECK(Attr(saved.get(), "StartTime") == "sunrise");
+        CHECK(Attr(saved.get(), "EndTime") == "sunset");
+        CHECK(Attr(saved.get(), "StartTwilight") == "TRUE");
+        CHECK(Attr(saved.get(), "EndTwilight") == "TRUE");
+
+        Schedule back(saved.get());
+        CHECK(back.GetStartTimeAsString() == "dawn");
+        CHECK(back.GetEndTimeAsString() == "dusk");
+    }
+    SECTION("old files and sunrise/sunset gain no flag") {
+        auto n = Node({ { "StartTime", "sunset" }, { "EndTime", "sunup" } });
+        Schedule s(n.get());
+        CHECK(s.GetStartTimeAsString() == "sunset");
+        CHECK(s.GetEndTimeAsString() == "sunup");
+        std::unique_ptr<wxXmlNode> saved(s.Save());
+        CHECK(Attr(saved.get(), "StartTwilight") == "(none)");
+        CHECK(Attr(saved.get(), "EndTwilight") == "(none)");
+    }
+    SECTION("the flag means nothing on a clock time") {
+        auto n = Node({ { "StartTime", "18:30" }, { "StartTwilight", "TRUE" } });
+        Schedule s(n.get());
+        CHECK(s.GetStartTimeAsString() == "18:30");
+        std::unique_ptr<wxXmlNode> saved(s.Save());
+        CHECK(Attr(saved.get(), "StartTwilight") == "(none)");
+    }
+    SECTION("typed in") {
+        Schedule s;
+        s.SetStartTime("Dusk");
+        s.SetEndTime("DAWN");
+        CHECK(s.GetStartTimeAsString() == "dusk");
+        CHECK(s.GetEndTimeAsString() == "dawn");
+        CHECK(Schedule::IsSunTime("dusk"));
+        CHECK_FALSE(Schedule::IsSunTime("19:00"));
+    }
+}
+
+TEST_CASE("Dusk at a custom location", "[schedule][location]") {
+    // Reykjavik: the nearest listed city is far away, so this only works with the custom location
+    ShowLocation reykjavik;
+    reykjavik.custom = true;
+    reykjavik.latitude = 64.1466;
+    reykjavik.longitude = -21.9426;
+    struct Restore {
+        ~Restore() { Schedule::SetLocation(ShowLocation()); } // back to Sydney for the other tests
+    } restore;
+    Schedule::SetLocation(reykjavik);
+
+    const wxDateTime day = D(21, 12, 2026);
+    const wxDateTime dusk = City::GetSunTime(reykjavik.latitude, reykjavik.longitude, day, City::SunEvent::Dusk);
+    const wxDateTime sunset = City::GetSunTime(reykjavik.latitude, reykjavik.longitude, day, City::SunEvent::Sunset);
+    // the times are in this computer's time zone
+    if (dusk.GetHour() < 4 || dusk.GetHour() > 21 || sunset > dusk) {
+        SKIP("dusk in this time zone is too close to midnight for this test");
+    }
+    const wxDateTime sydneySunset = City::GetCity("Sydney")->GetSunset(day);
+    CHECK_FALSE(sydneySunset.IsEqualUpTo(dusk, wxTimeSpan(0, 30)));
+
+    Schedule s;
+    A::Dates(s, D(1, 11, 2026), D(31, 1, 2027));
+    s.SetStartTime("dusk");
+    s.SetEndTime("23:30");
+    CHECK_FALSE(A::ActiveAt(s, sunset));
+    CHECK_FALSE(A::ActiveAt(s, dusk - wxTimeSpan(0, 2)));
+    CHECK(A::ActiveAt(s, dusk + wxTimeSpan(0, 1)));
+
+    // "add n minutes" moves a sun based off time by its offset, dusk included
+    s.SetStartTime((dusk - wxTimeSpan(3, 0)).Format("%H:%M").ToStdString());
+    s.SetEndTime("dusk");
+    CHECK(A::ActiveAt(s, dusk - wxTimeSpan(0, 5)));
+    CHECK_FALSE(A::ActiveAt(s, dusk + wxTimeSpan(0, 15)));
+    s.AddMinsToEndTime(30);
+    CHECK(A::ActiveAt(s, dusk + wxTimeSpan(0, 15)));
+    CHECK_FALSE(A::ActiveAt(s, dusk + wxTimeSpan(0, 45)));
+}

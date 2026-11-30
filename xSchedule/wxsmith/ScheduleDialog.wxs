@@ -433,6 +433,7 @@
 						<object class="wxTextCtrl" name="ID_TEXTCTRL2" variable="TextCtrl_OnTime" member="yes">
 							<value>19:00</value>
 							<style>wxTE_RIGHT</style>
+							<tooltip>A time such as 19:30, or sunrise, sunset, dawn or dusk. Dawn and dusk are civil twilight, when the sun is 6 degrees below the horizon.</tooltip>
 							<handler function="OnTextCtrl_OnTimeText" entry="EVT_TEXT" />
 						</object>
 						<flag>wxALL|wxEXPAND</flag>
@@ -478,6 +479,7 @@
 						<object class="wxTextCtrl" name="ID_TEXTCTRL1" variable="TextCtrl_OffTime" member="yes">
 							<value>22:00</value>
 							<style>wxTE_RIGHT</style>
+							<tooltip>A time such as 19:30, or sunrise, sunset, dawn or dusk. Dawn and dusk are civil twilight, when the sun is 6 degrees below the horizon.</tooltip>
 							<handler function="OnTextCtrl_OffTimeText" entry="EVT_TEXT" />
 						</object>
 						<flag>wxALL|wxEXPAND</flag>
