@@ -8,6 +8,60 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 
 XSCHEDULE RELEASE NOTES
 ---------------------------------
+2026.07  ??? ??, 2026
+    -enh (dkulp)               Schedules: start and end dates can follow a holiday plus an offset, with a
+                               holiday country option
+    -enh (dkulp)               Schedules: skip dates, a "stop at end of loop" off time option and a preview of
+                               the next runs
+    -enh (dkulp)               Back up the show before each save, with File > Restore from Backup
+    -enh (jbd)                 Main window: Upcoming tab listing when each schedule next runs, and a playlist
+                               tree filter
+    -enh (dkulp)               Events list shows each event's action; playlist editor marks missing files and
+                               has an Add Item button
+    -enh (dkulp)               Closing a plugin window can turn the plugin off
+    -enh (dkulp)               Remote Falcon and SMS plugins follow Windows dark mode
+    -enh (dkulp)               Controller list keeps its size across restarts
+    -enh (rdkbob)              FPP sync: send media sync for steps without an fseq (eg audio only)
+    -change (dkulp)            Built against xLights 2026.21; controller definitions resynced with it; Linux
+                               requires Ubuntu 24.04 or newer
+    -change (dkulp)            Web interface: update jQuery, Bootstrap and DataTables
+    -change (dkulp)            Overnight schedules check day of week and every Nth day against the night they
+                               started on
+    -bug (DPattee)             Fix "Ignore this version" on the update available dialog
+    -bug (dkulp)               Web server could serve files from outside the web folder
+    -bug (dkulp)               Web server: a slow or disconnected client no longer stalls the show; requests
+                               split across packets and large websocket messages handled
+    -bug (jbd)                 Web interface: polling fallback stopped, plugin pages didn't load on Linux,
+                               Buttons plugin broke with the socket down
+    -bug (dkulp)               Web interface: Buttons and Test plugin pages didn't load on Linux
+    -bug (jbd)                 Main window status colours unreadable in dark mode
+    -bug (dkulp)               Output processing: Reverse did nothing, Dim White gave garbage until restart,
+                               Dim exclusions dimmed the wrong channels, Three to four colours wrong,
+                               processes could write past the end of the data
+    -bug (dkulp)               Output processing list unreadable in dark mode; dragging a row corrupted its
+                               settings
+    -bug (dkulp)               One failed command made later commands report failure; Cancel in the schedule
+                               dialog still applied changes
+    -bug (dkulp)               Playlist stop and resume, "play n times" step loops, Max Loops 1 looping
+                               forever, event steps starting on step 1
+    -bug (dkulp)               Fire every N minutes fired one interval late; next scheduled run only looked 7
+                               days ahead
+    -bug (dkulp)               Output stopped for an hour when daylight saving ended; leaks and clock wraps in
+                               shows left running for weeks
+    -bug (dkulp)               Run process with wait, error message boxes and loading the next song no longer
+                               stall output
+    -bug (dkulp)               FSEQ items read past the end of their data; FSEQ without audio ran slow on a
+                               busy PC; Fade item ignored its start channel
+    -bug (dkulp)               Matrices built from layouts saved by current xLights were empty; Windows plugin
+                               scan tried to load FFmpeg and curl DLLs
+    -bug (dkulp)               Events from listeners ran on background threads; timecode, MQTT, LOR and serial
+                               listeners used a full CPU core; listeners now retry if they can't start
+    -bug (dkulp)               FPP master sync with more than one FPP mode, FPP command events, FPP Event item
+                               method
+    -bug (dkulp)               Remote Falcon plugin could hang xSchedule
+    -bug (dkulp)               Test item name never shown; FSEQ & Video tab label; missing dialog titles
+    -bug (dkulp)               Linux: make install didn't install the controller definitions
+
 2026.06  Aug 25, 2026
     -bug (derwin)              Fix standalone installer missing the controllers folder, causing "Controllers folder not found" errors and controllers not being recognised
 

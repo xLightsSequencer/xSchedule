@@ -107,6 +107,32 @@ xSchedule compiles selected xLights sources directly and must provide a few thin
 - **Exceptions**: Do NOT use `std::stoi`, `std::stol`, `std::stod` — they throw on invalid input. Use `std::strtol`, `std::strtod` instead.
 - **File existence checks**: Use `FileExists()` from `ExternalHooks.h` instead of `std::filesystem::exists()`.
 
+## UI Guidelines
+
+xSchedule is a wxWidgets app and should look and behave like a native app on each platform. Ideas from other forks or designs are welcome, but implement them with standard wx means.
+
+- **Native controls only.** Use the stock wx controls (`wxDatePickerCtrl`, `wxTimePickerCtrl`, `wxListCtrl`, `wxChoice`, `wxButton`, ...). Do not replace them with custom-drawn or owner-drawn widgets, generic versions (`wxDatePickerCtrlGeneric`, `wxGenericCalendarCtrl`), or home-made composites just to change their look. If a native control misbehaves (e.g. in dark mode), fix it in our wxWidgets fork rather than working around it in xSchedule.
+- **No new palettes or hard-coded colours.** Don't add theme/palette tables or literal RGB/`*wxBLACK`/`*wxBLUE`/`*wxRED` colours. Use system colours (`wxSystemSettings::GetColour(wxSYS_COLOUR_...)`) or the existing helpers in `xlights/src-ui-wx/shared/utils/wxUtilities.h` (`RedOrLightRed()`, `BlueOrLightBlue()`, `CyanOrBlue()`, `LightOrMediumGrey()`, `IsDarkMode()`). Don't encode state in a colour (e.g. reading a list item's text colour back to know if it is enabled); keep state in item data.
+- **Use wxWidgets' dark mode.** Windows: `MSWEnableDarkMode()` in `OnInit`, honouring `IsSuppressDarkMode()` (plugins have their own wx copy and must do the same). Linux: follow the GTK theme. Don't build a separate dark theme.
+- **Layout belongs in wxSmith.** Add/move controls and sizers in the `.wxs` + generated code, not at runtime (no `Detach`/`Reparent`/`Replace`/`Insert` surgery on wxSmith sizers, no menu items inserted in code for wxSmith menus). Let sizers size windows: avoid fixed `SetSize`/`SetMinSize`, and use `FromDIP`/`ToDIP` when a size really must be set or saved. No global event hooks that resize or restyle every dialog.
+- **Threads.** Only touch the GUI from the main thread. Worker threads hand results back with `CallAfter`/`wxQueueEvent`, and never block the frame timer or UI thread on network, disk or process waits.
+
+## Release Notes (README.txt)
+
+`README.txt` contains ongoing release notes, below the "XSCHEDULE RELEASE NOTES" heading. When implementing new features or fixing bugs, add a single very brief summary line (no code) to the current release section:
+
+```
+    -enh (author)              Description of the enhancement
+    -bug (author)              Description of the bug fix
+    -change (author)           Description of the change
+```
+
+Keep descriptions brief (1-2 lines). Indent continuation lines to align with the description start. If the release at the top has a concrete date with no `?` in it, start a new release above it.
+
+Write the entry for the user, not for the diff: describe what changed for someone using xSchedule, not which files moved. A pure refactor, build or test change with no user-visible effect gets no entry.
+
+**Don't log fixes to unreleased work.** Users only see released versions. A bug in a feature or code path that first appears in the current, unreleased section never reached them, so its fix gets **no** `-bug` entry. Fix it, and if needed reword that feature's existing entry so it describes the finished behaviour. Before adding a `-bug` entry, check that the bug exists in the last release (`git log <release commit>..HEAD` to see whether the code is new). The same goes for a `-change` that only adjusts something new this release: fold it into that feature's entry instead. A fix that is partly to old behaviour and partly to new work gets an entry covering only the old part.
+
 ## Key Dependencies
 
 wxWidgets 3.3 (custom fork `xLightsSequencer/wxWidgets`; tag pinned by `xlights/ci_scripts/deps_version.txt`, used by both the Linux Makefile and the Windows dependency bundle), spdlog, libcurl, pugixml, FFmpeg, SDL2, PortMIDI, libltc, zstd, nlohmann/json.
