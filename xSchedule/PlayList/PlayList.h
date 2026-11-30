@@ -263,6 +263,23 @@ public:
     std::string GetStepStartTime(PlayListStep* step) const;
     std::string GetStepRemoteStartTime(PlayListStep* step) const;
     long GetStepStartTimeMS(size_t index) const;
+    // the start of the index-th step of steps, counting only the steps that are not "every step" steps: the total
+    // length of the steps before it. Past the last step it is the length of them all.
+    template <typename Steps>
+    static long StepStartTimeMS(const Steps& steps, size_t index) {
+        long ms = 0;
+        size_t counted = 0;
+        for (const auto& it : steps) {
+            if (counted >= index) {
+                break;
+            }
+            if (!it->GetEveryStep()) {
+                ms += it->GetLengthMS();
+                ++counted;
+            }
+        }
+        return ms;
+    }
     bool IsSimple();
     std::string GetActiveSyncItemFSEQ();
     std::string GetActiveSyncItemMedia();

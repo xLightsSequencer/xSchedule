@@ -1474,19 +1474,7 @@ std::string PlayList::GetStepRemoteStartTime(PlayListStep* step) const {
 }
 
 long PlayList::GetStepStartTimeMS(size_t index) const {
-    long ms = 0;
-    auto it = begin(_steps);
-    for (int i = 0; i < (int)std::min(index, _steps.size()); i++) {
-        if (!(*it)->GetEveryStep()) {
-            ms += (*it)->GetLengthMS();
-        } else {
-            // undo the advance if every step
-            i = i - 1;
-        }
-        ++it;
-    }
-
-    return ms;
+    return StepStartTimeMS(_steps, index);
 }
 
 bool PlayList::IsSimple() {
