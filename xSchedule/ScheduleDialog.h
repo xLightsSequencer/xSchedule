@@ -17,6 +17,7 @@
  #include <wx/datectrl.h>
  #include <wx/dateevt.h>
  #include <wx/dialog.h>
+ #include <wx/listbox.h>
  #include <wx/sizer.h>
  #include <wx/spinctrl.h>
  #include <wx/stattext.h>
@@ -31,6 +32,7 @@ class ScheduleDialog: public wxDialog
     void ValidateWindow();
     // copies the dialog's values to a schedule (the one being edited on OK, or a copy to check or preview)
     void ApplyTo(Schedule* schedule) const;
+    void UpdateNextRuns();
     static std::string GetHolidayId(const wxChoice* choice);
 
 	public:
@@ -39,13 +41,14 @@ class ScheduleDialog: public wxDialog
 		virtual ~ScheduleDialog();
 
 		//(*Declarations(ScheduleDialog)
+		wxButton* Button_AddSkipDate;
 		wxButton* Button_Cancel;
 		wxButton* Button_Ok;
+		wxButton* Button_RemoveSkipDate;
 		wxCheckBox* CheckBox_Enabled;
 		wxCheckBox* CheckBox_EveryYear;
 		wxCheckBox* CheckBox_Fri;
 		wxCheckBox* CheckBox_GracefullyInterrupt;
-		wxCheckBox* CheckBox_HardStop;
 		wxCheckBox* CheckBox_Loop;
 		wxCheckBox* CheckBox_Mon;
 		wxCheckBox* CheckBox_Sat;
@@ -56,9 +59,12 @@ class ScheduleDialog: public wxDialog
 		wxCheckBox* CheckBox_Wed;
 		wxChoice* Choice_EndHoliday;
 		wxChoice* Choice_FireFrequency;
+		wxChoice* Choice_OffAction;
 		wxChoice* Choice_StartHoliday;
 		wxDatePickerCtrl* DatePickerCtrl_End;
+		wxDatePickerCtrl* DatePickerCtrl_Skip;
 		wxDatePickerCtrl* DatePickerCtrl_Start;
+		wxListBox* ListBox_SkipDates;
 		wxSpinCtrl* SpinCtrl_EndHolidayOffset;
 		wxSpinCtrl* SpinCtrl_MaxLoops;
 		wxSpinCtrl* SpinCtrl_NthDay;
@@ -88,8 +94,12 @@ class ScheduleDialog: public wxDialog
 		wxStaticText* StaticText_EndHoliday;
 		wxStaticText* StaticText_EndHolidayDays;
 		wxStaticText* StaticText_NextDay;
+		wxStaticText* StaticText_NextRuns;
+		wxStaticText* StaticText_NextRunsLabel;
+		wxStaticText* StaticText_OffAction;
 		wxStaticText* StaticText_OffOffsetMins;
 		wxStaticText* StaticText_OnOffsetMins;
+		wxStaticText* StaticText_SkipDates;
 		wxStaticText* StaticText_StartHoliday;
 		wxStaticText* StaticText_StartHolidayDays;
 		wxTextCtrl* TextCtrl_Name;
@@ -136,6 +146,11 @@ class ScheduleDialog: public wxDialog
 		static const long ID_STATICTEXT17;
 		static const long ID_SPINCTRL4;
 		static const long ID_STATICTEXT18;
+		static const long ID_STATICTEXT_SKIPDATES;
+		static const long ID_LISTBOX_SKIPDATES;
+		static const long ID_DATEPICKERCTRL_SKIP;
+		static const long ID_BUTTON_ADDSKIP;
+		static const long ID_BUTTON_REMOVESKIP;
 		static const long ID_STATICTEXT12;
 		static const long ID_TEXTCTRL2;
 		static const long ID_STATICTEXT20;
@@ -145,7 +160,8 @@ class ScheduleDialog: public wxDialog
 		static const long ID_STATICTEXT21;
 		static const long ID_SPINCTRL6;
 		static const long ID_CHECKBOX12;
-		static const long ID_CHECKBOX13;
+		static const long ID_STATICTEXT_OFFACTION;
+		static const long ID_CHOICE_OFFACTION;
 		static const long ID_STATICTEXT19;
 		static const long ID_CHOICE1;
 		static const long ID_CHECKBOX9;
@@ -154,6 +170,8 @@ class ScheduleDialog: public wxDialog
 		static const long ID_CHECKBOX10;
 		static const long ID_STATICTEXT14;
 		static const long ID_SPINCTRL2;
+		static const long ID_STATICTEXT_NEXTRUNSLABEL;
+		static const long ID_STATICTEXT_NEXTRUNS;
 		static const long ID_BUTTON1;
 		static const long ID_BUTTON2;
 		//*)
@@ -174,6 +192,10 @@ class ScheduleDialog: public wxDialog
 		void OnChoice_FireFrequencySelect(wxCommandEvent& event);
 		void OnChoice_HolidaySelect(wxCommandEvent& event);
 		void OnSpinCtrl_HolidayOffsetChange(wxSpinEvent& event);
+		void OnListBox_SkipDatesSelect(wxCommandEvent& event);
+		void OnButton_AddSkipDateClick(wxCommandEvent& event);
+		void OnButton_RemoveSkipDateClick(wxCommandEvent& event);
+		void OnChoice_OffActionSelect(wxCommandEvent& event);
 		//*)
 
         void OnTextCtrl_OnKillFocus(wxFocusEvent& event);

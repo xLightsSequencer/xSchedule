@@ -556,3 +556,94 @@ TEST_CASE("Holiday settings round trip and old files are unchanged", "[schedule]
         CHECK(copy.GetEndHoliday() == "epiphany");
     }
 }
+
+TEST_CASE("Skip dates", "[schedule]") {
+    // 17:00 - 00:30 every night in December 2026
+    Schedule s;
+    A::Dates(s, D(1, 12, 2026), D(31, 12, 2026));
+    A::Times(s, 17, 0);
+    s.SetEndTime("00:30");
+    s.SetSkipDates({ D(24, 12, 2026), D(10, 12, 2026, 13, 45) });
+    REQUIRE(s.GetSkipDates().size() == 2);
+    CHECK(s.GetSkipDates()[0] == D(10, 12, 2026)); // dates only, sorted
+
+    CHECK(A::ActiveAt(s, D(23, 12, 2026, 20, 0)));
+    CHECK(A::ActiveAt(s, D(24, 12, 2026, 0, 15)));       // the 23rd's night, after midnight
+    CHECK_FALSE(A::ActiveAt(s, D(24, 12, 2026, 20, 0))); // skipped
+    CHECK_FALSE(A::ActiveAt(s, D(25, 12, 2026, 0, 15))); // the skipped night after midnight
+    CHECK(A::ActiveAt(s, D(25, 12, 2026, 20, 0)));
+    CHECK_FALSE(A::ActiveAt(s, D(10, 12, 2026, 20, 0)));
+
+    CHECK(s.GetNextStartAfter(D(24, 12, 2026, 12, 0)) == D(25, 12, 2026, 17, 0));
+
+    SECTION("every year uses only the month and day") {
+        s.SetEveryYear(true);
+        CHECK_FALSE(A::ActiveAt(s, D(24, 12, 2027, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(25, 12, 2027, 0, 15)));
+        CHECK(A::ActiveAt(s, D(23, 12, 2027, 20, 0)));
+    }
+
+    SECTION("one off skip dates only apply to that year") {
+        A::Dates(s, D(1, 12, 2026), D(31, 12, 2027));
+        CHECK(A::ActiveAt(s, D(24, 12, 2027, 20, 0)));
+    }
+}
+
+TEST_CASE("Parsing skip dates", "[schedule]") {
+    std::vector<wxDateTime> dates;
+    CHECK(Schedule::ParseSkipDates("2026-12-24, 2026-12-31;2027-01-01", dates));
+    REQUIRE(dates.size() == 3);
+    CHECK(Ymd(dates[2]) == "2027-01-01");
+
+    dates.clear();
+    CHECK_FALSE(Schedule::ParseSkipDates("2026-12-24,christmas,2026-13-01", dates));
+    CHECK(dates.size() == 1); // the good one is kept
+
+    dates.clear();
+    CHECK(Schedule::ParseSkipDates("", dates));
+    CHECK(dates.empty());
+}
+
+TEST_CASE("Skip dates and stop at end of loop round trip", "[schedule]") {
+    auto n = Node({ { "StartDate", "2026-12-01" }, { "EndDate", "2026-12-31" },
+                    { "SkipDates", "2026-12-31, 2026-12-24" }, { "StopAtEndOfLoop", "TRUE" } });
+    Schedule s(n.get());
+    CHECK_FALSE(s.IsDirty());
+    CHECK(s.IsStopAtEndOfLoop());
+    CHECK_FALSE(s.IsHardStop());
+    CHECK(s.GetSkipDatesAsString() == "2026-12-24,2026-12-31");
+
+    std::unique_ptr<wxXmlNode> saved(s.Save());
+    CHECK(Attr(saved.get(), "StopAtEndOfLoop") == "TRUE");
+    CHECK(Attr(saved.get(), "SkipDates") == "2026-12-24,2026-12-31");
+    CHECK(Attr(saved.get(), "HardStop") == "(none)");
+
+    Schedule r(saved.get());
+    CHECK(r.IsStopAtEndOfLoop());
+    CHECK(r.GetSkipDates() == s.GetSkipDates());
+
+    Schedule copy(r);
+    CHECK(copy.IsStopAtEndOfLoop());
+    CHECK(copy.GetSkipDates() == s.GetSkipDates());
+
+    r.ClearDirty();
+    r.SetSkipDates({ D(31, 12, 2026), D(24, 12, 2026) }); // same dates, other order
+    CHECK_FALSE(r.IsDirty());
+    r.SetStopAtEndOfLoop(false);
+    CHECK(r.IsDirty());
+}
+
+TEST_CASE("Old files keep their hard stop and gain no new attributes", "[schedule]") {
+    auto n = Node({ { "StartDate", "2026-12-01" }, { "EndDate", "2026-12-31" }, { "HardStop", "TRUE" } });
+    Schedule s(n.get());
+    CHECK(s.IsHardStop());
+    CHECK_FALSE(s.IsStopAtEndOfLoop());
+    CHECK(s.GetSkipDates().empty());
+
+    std::unique_ptr<wxXmlNode> saved(s.Save());
+    CHECK(Attr(saved.get(), "HardStop") == "TRUE");
+    for (const char* a : { "StopAtEndOfLoop", "SkipDates" }) {
+        CAPTURE(a);
+        CHECK(Attr(saved.get(), a) == "(none)");
+    }
+}

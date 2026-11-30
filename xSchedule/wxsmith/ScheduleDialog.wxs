@@ -356,6 +356,68 @@
 				<option>1</option>
 			</object>
 			<object class="sizeritem">
+				<object class="wxStaticText" name="ID_STATICTEXT_SKIPDATES" variable="StaticText_SkipDates" member="yes">
+					<label>Skip dates:</label>
+				</object>
+				<flag>wxALL|wxALIGN_LEFT|wxALIGN_TOP</flag>
+				<border>5</border>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
+				<object class="wxFlexGridSizer" variable="FlexGridSizer9" member="no">
+					<cols>2</cols>
+					<growablecols>0</growablecols>
+					<growablerows>0</growablerows>
+					<object class="sizeritem">
+						<object class="wxListBox" name="ID_LISTBOX_SKIPDATES" variable="ListBox_SkipDates" member="yes">
+							<default>-1</default>
+							<size>-1,50d</size>
+							<tooltip>Nights this schedule does not run, including the hours after midnight. When the schedule repeats every year only the month and day are used.</tooltip>
+							<style>wxLB_EXTENDED|wxLB_SORT</style>
+							<handler function="OnListBox_SkipDatesSelect" entry="EVT_LISTBOX" />
+						</object>
+						<flag>wxALL|wxEXPAND</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+					<object class="sizeritem">
+						<object class="wxBoxSizer" variable="BoxSizer1" member="no">
+							<orient>wxVERTICAL</orient>
+							<object class="sizeritem">
+								<object class="wxDatePickerCtrl" name="ID_DATEPICKERCTRL_SKIP" variable="DatePickerCtrl_Skip" member="yes" />
+								<flag>wxALL|wxEXPAND</flag>
+								<border>5</border>
+								<option>0</option>
+							</object>
+							<object class="sizeritem">
+								<object class="wxButton" name="ID_BUTTON_ADDSKIP" variable="Button_AddSkipDate" member="yes">
+									<label>Add</label>
+									<handler function="OnButton_AddSkipDateClick" entry="EVT_BUTTON" />
+								</object>
+								<flag>wxALL|wxEXPAND</flag>
+								<border>5</border>
+								<option>0</option>
+							</object>
+							<object class="sizeritem">
+								<object class="wxButton" name="ID_BUTTON_REMOVESKIP" variable="Button_RemoveSkipDate" member="yes">
+									<label>Remove</label>
+									<handler function="OnButton_RemoveSkipDateClick" entry="EVT_BUTTON" />
+								</object>
+								<flag>wxALL|wxEXPAND</flag>
+								<border>5</border>
+								<option>0</option>
+							</object>
+						</object>
+						<flag>wxEXPAND</flag>
+						<border>0</border>
+						<option>0</option>
+					</object>
+				</object>
+				<flag>wxALL|wxEXPAND</flag>
+				<border>0</border>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
 				<object class="wxStaticText" name="ID_STATICTEXT12" variable="StaticText12" member="yes">
 					<label>On Time:</label>
 				</object>
@@ -458,14 +520,24 @@
 				<border>5</border>
 				<option>1</option>
 			</object>
-			<object class="spacer">
-				<flag>wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL</flag>
+			<object class="sizeritem">
+				<object class="wxStaticText" name="ID_STATICTEXT_OFFACTION" variable="StaticText_OffAction" member="yes">
+					<label>At off time:</label>
+				</object>
+				<flag>wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL</flag>
 				<border>5</border>
 				<option>1</option>
 			</object>
 			<object class="sizeritem">
-				<object class="wxCheckBox" name="ID_CHECKBOX13" variable="CheckBox_HardStop" member="yes">
-					<label>Hard stop at end time</label>
+				<object class="wxChoice" name="ID_CHOICE_OFFACTION" variable="Choice_OffAction" member="yes">
+					<content>
+						<item>Stop gracefully (finish the current step)</item>
+						<item>Hard stop</item>
+						<item>Stop at the end of the playlist loop</item>
+					</content>
+					<selection>0</selection>
+					<tooltip>What happens when the off time arrives. Stopping gracefully or at the end of the loop also plays the playlist&apos;s last step if it is set to play once at the end.</tooltip>
+					<handler function="OnChoice_OffActionSelect" entry="EVT_CHOICE" />
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
 				<border>5</border>
@@ -551,6 +623,23 @@
 					<value>5</value>
 					<min>1</min>
 					<max>10</max>
+				</object>
+				<flag>wxALL|wxEXPAND</flag>
+				<border>5</border>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
+				<object class="wxStaticText" name="ID_STATICTEXT_NEXTRUNSLABEL" variable="StaticText_NextRunsLabel" member="yes">
+					<label>Next runs:</label>
+				</object>
+				<flag>wxALL|wxALIGN_LEFT|wxALIGN_TOP</flag>
+				<border>5</border>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
+				<object class="wxStaticText" name="ID_STATICTEXT_NEXTRUNS" variable="StaticText_NextRuns" member="yes">
+					<label>-&#x0A;-&#x0A;-</label>
+					<tooltip>The next three times this schedule starts, with the settings above</tooltip>
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
 				<border>5</border>

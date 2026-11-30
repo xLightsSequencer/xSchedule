@@ -12,6 +12,8 @@
 #include "Schedule.h"
 #include "Holidays.h"
 
+#include <vector>
+
 //(*InternalHeaders(ScheduleDialog)
 #include <wx/intl.h>
 #include <wx/string.h>
@@ -54,6 +56,11 @@ const long ScheduleDialog::ID_SPINCTRL3 = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT17 = wxNewId();
 const long ScheduleDialog::ID_SPINCTRL4 = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT18 = wxNewId();
+const long ScheduleDialog::ID_STATICTEXT_SKIPDATES = wxNewId();
+const long ScheduleDialog::ID_LISTBOX_SKIPDATES = wxNewId();
+const long ScheduleDialog::ID_DATEPICKERCTRL_SKIP = wxNewId();
+const long ScheduleDialog::ID_BUTTON_ADDSKIP = wxNewId();
+const long ScheduleDialog::ID_BUTTON_REMOVESKIP = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT12 = wxNewId();
 const long ScheduleDialog::ID_TEXTCTRL2 = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT20 = wxNewId();
@@ -63,7 +70,8 @@ const long ScheduleDialog::ID_TEXTCTRL1 = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT21 = wxNewId();
 const long ScheduleDialog::ID_SPINCTRL6 = wxNewId();
 const long ScheduleDialog::ID_CHECKBOX12 = wxNewId();
-const long ScheduleDialog::ID_CHECKBOX13 = wxNewId();
+const long ScheduleDialog::ID_STATICTEXT_OFFACTION = wxNewId();
+const long ScheduleDialog::ID_CHOICE_OFFACTION = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT19 = wxNewId();
 const long ScheduleDialog::ID_CHOICE1 = wxNewId();
 const long ScheduleDialog::ID_CHECKBOX9 = wxNewId();
@@ -72,6 +80,8 @@ const long ScheduleDialog::ID_SPINCTRL1 = wxNewId();
 const long ScheduleDialog::ID_CHECKBOX10 = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT14 = wxNewId();
 const long ScheduleDialog::ID_SPINCTRL2 = wxNewId();
+const long ScheduleDialog::ID_STATICTEXT_NEXTRUNSLABEL = wxNewId();
+const long ScheduleDialog::ID_STATICTEXT_NEXTRUNS = wxNewId();
 const long ScheduleDialog::ID_BUTTON1 = wxNewId();
 const long ScheduleDialog::ID_BUTTON2 = wxNewId();
 //*)
@@ -86,6 +96,7 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
     _schedule = schedule;
 
 	//(*Initialize(ScheduleDialog)
+	wxBoxSizer* BoxSizer1;
 	wxFlexGridSizer* FlexGridSizer1;
 	wxFlexGridSizer* FlexGridSizer2;
 	wxFlexGridSizer* FlexGridSizer3;
@@ -94,6 +105,7 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	wxFlexGridSizer* FlexGridSizer6;
 	wxFlexGridSizer* FlexGridSizer7;
 	wxFlexGridSizer* FlexGridSizer8;
+	wxFlexGridSizer* FlexGridSizer9;
 
 	Create(parent, id, _("Schedule Playlist"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
 	SetClientSize(wxDefaultSize);
@@ -200,6 +212,23 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	StaticText_NextDay = new wxStaticText(this, ID_STATICTEXT18, _("2000-01-01"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT18"));
 	FlexGridSizer4->Add(StaticText_NextDay, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer1->Add(FlexGridSizer4, 1, wxALL|wxEXPAND, 5);
+	StaticText_SkipDates = new wxStaticText(this, ID_STATICTEXT_SKIPDATES, _("Skip dates:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_SKIPDATES"));
+	FlexGridSizer1->Add(StaticText_SkipDates, 1, wxALL|wxALIGN_LEFT|wxALIGN_TOP, 5);
+	FlexGridSizer9 = new wxFlexGridSizer(0, 2, 0, 0);
+	FlexGridSizer9->AddGrowableCol(0);
+	FlexGridSizer9->AddGrowableRow(0);
+	ListBox_SkipDates = new wxListBox(this, ID_LISTBOX_SKIPDATES, wxDefaultPosition, wxDLG_UNIT(this,wxSize(-1,50)), 0, 0, wxLB_EXTENDED|wxLB_SORT, wxDefaultValidator, _T("ID_LISTBOX_SKIPDATES"));
+	ListBox_SkipDates->SetToolTip(_("Nights this schedule does not run, including the hours after midnight. When the schedule repeats every year only the month and day are used."));
+	FlexGridSizer9->Add(ListBox_SkipDates, 1, wxALL|wxEXPAND, 5);
+	BoxSizer1 = new wxBoxSizer(wxVERTICAL);
+	DatePickerCtrl_Skip = new wxDatePickerCtrl(this, ID_DATEPICKERCTRL_SKIP, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT|wxDP_SHOWCENTURY, wxDefaultValidator, _T("ID_DATEPICKERCTRL_SKIP"));
+	BoxSizer1->Add(DatePickerCtrl_Skip, 0, wxALL|wxEXPAND, 5);
+	Button_AddSkipDate = new wxButton(this, ID_BUTTON_ADDSKIP, _("Add"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON_ADDSKIP"));
+	BoxSizer1->Add(Button_AddSkipDate, 0, wxALL|wxEXPAND, 5);
+	Button_RemoveSkipDate = new wxButton(this, ID_BUTTON_REMOVESKIP, _("Remove"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON_REMOVESKIP"));
+	BoxSizer1->Add(Button_RemoveSkipDate, 0, wxALL|wxEXPAND, 5);
+	FlexGridSizer9->Add(BoxSizer1, 0, wxEXPAND, 0);
+	FlexGridSizer1->Add(FlexGridSizer9, 1, wxALL|wxEXPAND, 0);
 	StaticText12 = new wxStaticText(this, ID_STATICTEXT12, _("On Time:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT12"));
 	FlexGridSizer1->Add(StaticText12, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer5 = new wxFlexGridSizer(0, 3, 0, 0);
@@ -228,10 +257,14 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	CheckBox_GracefullyInterrupt = new wxCheckBox(this, ID_CHECKBOX12, _("Gracefully interupt any lower priority playing schedule"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX12"));
 	CheckBox_GracefullyInterrupt->SetValue(false);
 	FlexGridSizer1->Add(CheckBox_GracefullyInterrupt, 1, wxALL|wxEXPAND, 5);
-	FlexGridSizer1->Add(0,0,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_HardStop = new wxCheckBox(this, ID_CHECKBOX13, _("Hard stop at end time"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX13"));
-	CheckBox_HardStop->SetValue(false);
-	FlexGridSizer1->Add(CheckBox_HardStop, 1, wxALL|wxEXPAND, 5);
+	StaticText_OffAction = new wxStaticText(this, ID_STATICTEXT_OFFACTION, _("At off time:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_OFFACTION"));
+	FlexGridSizer1->Add(StaticText_OffAction, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
+	Choice_OffAction = new wxChoice(this, ID_CHOICE_OFFACTION, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_OFFACTION"));
+	Choice_OffAction->SetSelection( Choice_OffAction->Append(_("Stop gracefully (finish the current step)")) );
+	Choice_OffAction->Append(_("Hard stop"));
+	Choice_OffAction->Append(_("Stop at the end of the playlist loop"));
+	Choice_OffAction->SetToolTip(_("What happens when the off time arrives. Stopping gracefully or at the end of the loop also plays the playlist\'s last step if it is set to play once at the end."));
+	FlexGridSizer1->Add(Choice_OffAction, 1, wxALL|wxEXPAND, 5);
 	StaticText18 = new wxStaticText(this, ID_STATICTEXT19, _("Refire frequency:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT19"));
 	FlexGridSizer1->Add(StaticText18, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	Choice_FireFrequency = new wxChoice(this, ID_CHOICE1, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE1"));
@@ -261,6 +294,11 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	SpinCtrl_Priority = new wxSpinCtrl(this, ID_SPINCTRL2, _T("5"), wxDefaultPosition, wxDefaultSize, 0, 1, 10, 5, _T("ID_SPINCTRL2"));
 	SpinCtrl_Priority->SetValue(_T("5"));
 	FlexGridSizer1->Add(SpinCtrl_Priority, 1, wxALL|wxEXPAND, 5);
+	StaticText_NextRunsLabel = new wxStaticText(this, ID_STATICTEXT_NEXTRUNSLABEL, _("Next runs:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_NEXTRUNSLABEL"));
+	FlexGridSizer1->Add(StaticText_NextRunsLabel, 1, wxALL|wxALIGN_LEFT|wxALIGN_TOP, 5);
+	StaticText_NextRuns = new wxStaticText(this, ID_STATICTEXT_NEXTRUNS, _("-\n-\n-"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_NEXTRUNS"));
+	StaticText_NextRuns->SetToolTip(_("The next three times this schedule starts, with the settings above"));
+	FlexGridSizer1->Add(StaticText_NextRuns, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer3 = new wxFlexGridSizer(0, 2, 0, 0);
 	Button_Ok = new wxButton(this, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
@@ -289,8 +327,12 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	Connect(ID_CHECKBOX2,wxEVT_COMMAND_CHECKBOX_CLICKED,(wxObjectEventFunction)&ScheduleDialog::OnCheckBox_DOWClick);
 	Connect(ID_SPINCTRL3,wxEVT_COMMAND_SPINCTRL_UPDATED,(wxObjectEventFunction)&ScheduleDialog::OnSpinCtrl_NthDayChange);
 	Connect(ID_SPINCTRL4,wxEVT_COMMAND_SPINCTRL_UPDATED,(wxObjectEventFunction)&ScheduleDialog::OnSpinCtrl_NthDayOffsetChange);
+	Connect(ID_LISTBOX_SKIPDATES,wxEVT_COMMAND_LISTBOX_SELECTED,(wxObjectEventFunction)&ScheduleDialog::OnListBox_SkipDatesSelect);
+	Connect(ID_BUTTON_ADDSKIP,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&ScheduleDialog::OnButton_AddSkipDateClick);
+	Connect(ID_BUTTON_REMOVESKIP,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&ScheduleDialog::OnButton_RemoveSkipDateClick);
 	Connect(ID_TEXTCTRL2,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&ScheduleDialog::OnTextCtrl_OnTimeText);
 	Connect(ID_TEXTCTRL1,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&ScheduleDialog::OnTextCtrl_OffTimeText);
+	Connect(ID_CHOICE_OFFACTION,wxEVT_COMMAND_CHOICE_SELECTED,(wxObjectEventFunction)&ScheduleDialog::OnChoice_OffActionSelect);
 	Connect(ID_CHOICE1,wxEVT_COMMAND_CHOICE_SELECTED,(wxObjectEventFunction)&ScheduleDialog::OnChoice_FireFrequencySelect);
 	Connect(ID_BUTTON1,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&ScheduleDialog::OnButton_OkClick);
 	Connect(ID_BUTTON2,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&ScheduleDialog::OnButton_CancelClick);
@@ -334,7 +376,11 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
     Choice_FireFrequency->SetStringSelection(schedule->GetFireFrequency());
 	SpinCtrl_OnOffsetMins->SetValue(schedule->GetOnOffsetMins());
 	SpinCtrl_OffOffsetMins->SetValue(schedule->GetOffOffsetMins());
-	CheckBox_HardStop->SetValue(schedule->IsHardStop());
+    // a hard stop wins if an edited file has both
+    Choice_OffAction->SetSelection(schedule->IsHardStop() ? 1 : (schedule->IsStopAtEndOfLoop() ? 2 : 0));
+    for (const auto& d : schedule->GetSkipDates()) {
+        ListBox_SkipDates->Append(d.Format("%Y-%m-%d"));
+    }
 
     // holiday choices: the first entry means "use the date"; then the holidays of the country chosen in the options
     // (and the one in use, even if it is another country's). The client data is the holiday id.
@@ -458,6 +504,37 @@ void ScheduleDialog::ValidateWindow()
 	}
 
     StaticText_NextDay->SetLabel(Schedule::GetNextNthDay(SpinCtrl_NthDay->GetValue(), SpinCtrl_NthDayOffset->GetValue()));
+
+    wxArrayInt selected;
+    Button_RemoveSkipDate->Enable(ListBox_SkipDates->GetSelections(selected) > 0);
+
+    UpdateNextRuns();
+}
+
+// the next three start times with the values in the dialog
+void ScheduleDialog::UpdateNextRuns()
+{
+    Schedule preview(*_schedule);
+    ApplyTo(&preview);
+
+    wxString text;
+    if (!preview.GetEnabled()) {
+        text = _("Not enabled");
+    } else {
+        wxDateTime from = wxDateTime::Now();
+        for (int i = 0; i < 3; ++i) {
+            wxDateTime next = preview.GetNextStartAfter(from);
+            if (next == wxDateTime((time_t)0)) break;
+            if (!text.empty()) text += "\n";
+            text += next.Format("%a %Y-%m-%d %H:%M");
+            from = next;
+        }
+        if (text.empty()) text = _("None in the next year");
+    }
+    if (StaticText_NextRuns->GetLabel() != text) {
+        StaticText_NextRuns->SetLabel(text);
+        Layout();
+    }
 }
 
 
@@ -522,7 +599,13 @@ void ScheduleDialog::ApplyTo(Schedule* schedule) const
     schedule->SetFireFrequency(Choice_FireFrequency->GetStringSelection().ToStdString());
     schedule->SetOnOffsetMins(SpinCtrl_OnOffsetMins->GetValue());
     schedule->SetOffOffsetMins(SpinCtrl_OffOffsetMins->GetValue());
-    schedule->SetHardStop(CheckBox_HardStop->GetValue());
+    schedule->SetHardStop(Choice_OffAction->GetSelection() == 1);
+    schedule->SetStopAtEndOfLoop(Choice_OffAction->GetSelection() == 2);
+    std::vector<wxDateTime> skip;
+    for (unsigned int i = 0; i < ListBox_SkipDates->GetCount(); ++i) {
+        Schedule::ParseSkipDates(ListBox_SkipDates->GetString(i).ToStdString(), skip);
+    }
+    schedule->SetSkipDates(skip);
     const std::string startHoliday = GetHolidayId(Choice_StartHoliday);
     const std::string endHoliday = GetHolidayId(Choice_EndHoliday);
     schedule->SetStartHoliday(startHoliday);
@@ -572,6 +655,36 @@ void ScheduleDialog::OnChoice_HolidaySelect(wxCommandEvent& event)
 }
 
 void ScheduleDialog::OnSpinCtrl_HolidayOffsetChange(wxSpinEvent& event)
+{
+    ValidateWindow();
+}
+
+void ScheduleDialog::OnListBox_SkipDatesSelect(wxCommandEvent& event)
+{
+    ValidateWindow();
+}
+
+void ScheduleDialog::OnButton_AddSkipDateClick(wxCommandEvent& event)
+{
+    const wxString date = DatePickerCtrl_Skip->GetValue().Format("%Y-%m-%d");
+    if (ListBox_SkipDates->FindString(date) == wxNOT_FOUND) {
+        ListBox_SkipDates->Append(date); // sorted, and ISO dates sort by date
+    }
+    ValidateWindow();
+}
+
+void ScheduleDialog::OnButton_RemoveSkipDateClick(wxCommandEvent& event)
+{
+    wxArrayInt selected;
+    ListBox_SkipDates->GetSelections(selected);
+    // from the end so the remaining indexes stay valid
+    for (auto it = selected.rbegin(); it != selected.rend(); ++it) {
+        ListBox_SkipDates->Delete(*it);
+    }
+    ValidateWindow();
+}
+
+void ScheduleDialog::OnChoice_OffActionSelect(wxCommandEvent& event)
 {
     ValidateWindow();
 }

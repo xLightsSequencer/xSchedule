@@ -12,6 +12,7 @@
 
 #include <wx/wx.h>
 #include <string>
+#include <vector>
 
 class wxWindow;
 class wxXmlNode;
@@ -44,6 +45,9 @@ class Schedule
     int _onOffsetMins = 0;
     int _offOffsetMins = 0;
     bool _hardStop = false;
+    bool _stopAtEndOfLoop = false; // at the off time finish the playlist's current loop rather than its current step
+    // nights the schedule does not run (dates only, sorted); month and day only when it repeats every year
+    std::vector<wxDateTime> _skipDates;
     // a start/end date can follow a holiday (plus or minus some days) instead of a fixed date; _startDate/_endDate
     // then hold the resolved date (what older versions read)
     std::string _startHoliday;
@@ -55,6 +59,7 @@ class Schedule
     void SetTime(wxDateTime& toset, std::string city, wxDateTime time, std::string timeString, int offset) const;
     bool IsOkDOW(const wxDateTime& date) const;
     bool IsOkNthDay(const wxDateTime& date) const;
+    bool IsSkipDate(const wxDateTime& night) const;
     // the date range (season) that applies at now; for every year schedules the most recent one to have started
     void GetDateRange(const wxDateTime& now, wxDateTime& start, wxDateTime& end) const;
     // the start or end date in the given year: the holiday plus its offset, or the fixed date moved to that year
@@ -107,6 +112,14 @@ class Schedule
         // resolved for, for every year schedules the current or next season
         wxDateTime GetEffectiveStartDate() const;
         wxDateTime GetEffectiveEndDate() const;
+        bool IsStopAtEndOfLoop() const { return _stopAtEndOfLoop; }
+        void SetStopAtEndOfLoop(bool stop) { if (_stopAtEndOfLoop != stop) { _stopAtEndOfLoop = stop; _changeCount++; } }
+        const std::vector<wxDateTime>& GetSkipDates() const { return _skipDates; }
+        void SetSkipDates(const std::vector<wxDateTime>& dates);
+        // YYYY-MM-DD dates separated by commas, as stored in the show file
+        std::string GetSkipDatesAsString() const;
+        // adds the YYYY-MM-DD dates in text (separated by commas, semicolons or spaces) to dates; false if any is not a date
+        static bool ParseSkipDates(const std::string& text, std::vector<wxDateTime>& dates);
         int GetNthDayOffset() const { return _nthDayOffset; }
         void SetNthDayOffset(int nthDayOffset) { if (_nthDayOffset != nthDayOffset) { _nthDayOffset = nthDayOffset; _changeCount++; } }
         void SetEnabled(bool enabled) { if (_enabled != enabled) { _enabled = enabled; _changeCount++; } }

@@ -227,6 +227,9 @@ public:
     void StopAtEndOfThisLoop() {
         _lastLoop = true;
     }
+    bool IsStoppingAtEndOfThisLoop() const {
+        return _lastLoop;
+    }
     void ClearStopAtEndOfThisLoop() {
         _lastLoop = false;
     }

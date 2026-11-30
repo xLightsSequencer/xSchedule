@@ -11,6 +11,8 @@
 #include "Schedule.h"
 #include "ScheduleDialog.h"
 #include <wx/xml/xml.h>
+#include <wx/tokenzr.h>
+#include <algorithm>
 #include <log.h>
 #include "City.h"
 #include "Holidays.h"
@@ -161,6 +163,7 @@ void Schedule::Load(wxXmlNode* node)
     _onOffsetMins = wxAtoi(node->GetAttribute("OnOffsetMins", "0"));
     _offOffsetMins = wxAtoi(node->GetAttribute("OffOffsetMins", "0"));
     _hardStop = node->GetAttribute("HardStop", "FALSE") == "TRUE";
+    _stopAtEndOfLoop = node->GetAttribute("StopAtEndOfLoop", "FALSE") == "TRUE";
     _priority = wxAtoi(node->GetAttribute("Priority", "0"));
     _nthDay = wxAtoi(node->GetAttribute("NthDay", "1"));
     _nthDayOffset = wxAtoi(node->GetAttribute("NthDayOffset", "0"));
@@ -169,6 +172,11 @@ void Schedule::Load(wxXmlNode* node)
     _startHolidayOffset = wxAtoi(node->GetAttribute("StartHolidayOffset", "0"));
     _endHoliday = node->GetAttribute("EndHoliday", "").ToStdString();
     _endHolidayOffset = wxAtoi(node->GetAttribute("EndHolidayOffset", "0"));
+    std::vector<wxDateTime> skip;
+    ParseSkipDates(node->GetAttribute("SkipDates", "").ToStdString(), skip);
+    _skipDates.clear();
+    SetSkipDates(skip);
+    _changeCount = 0;
 }
 
 wxXmlNode* Schedule::Save()
@@ -198,6 +206,7 @@ wxXmlNode* Schedule::Save()
     node->AddAttribute("OnOffsetMins", wxString::Format(wxT("%i"), _onOffsetMins));
     node->AddAttribute("OffOffsetMins", wxString::Format(wxT("%i"), _offOffsetMins));
     if (_hardStop) node->AddAttribute("HardStop", "TRUE");
+    if (_stopAtEndOfLoop) node->AddAttribute("StopAtEndOfLoop", "TRUE");
     node->AddAttribute("FireFrequency", _fireFrequency);
     if (_loop)
     {
@@ -229,6 +238,7 @@ wxXmlNode* Schedule::Save()
         node->AddAttribute("EndHoliday", _endHoliday);
         if (_endHolidayOffset != 0) node->AddAttribute("EndHolidayOffset", wxString::Format(wxT("%i"), _endHolidayOffset));
     }
+    if (!_skipDates.empty()) node->AddAttribute("SkipDates", GetSkipDatesAsString());
 
     return node;
 }
@@ -324,6 +334,8 @@ Schedule::Schedule(const Schedule& schedule, bool newid)
     _startHolidayOffset = schedule._startHolidayOffset;
     _endHoliday = schedule._endHoliday;
     _endHolidayOffset = schedule._endHolidayOffset;
+    _stopAtEndOfLoop = schedule._stopAtEndOfLoop;
+    _skipDates = schedule._skipDates;
 }
 
 Schedule* Schedule::Configure(wxWindow* parent)
@@ -518,6 +530,66 @@ bool Schedule::IsOkNthDay(const wxDateTime& date) const
     return ((date.GetDayOfYear() % _nthDay) - _nthDayOffset == 0);
 }
 
+bool Schedule::IsSkipDate(const wxDateTime& night) const
+{
+    for (const auto& d : _skipDates)
+    {
+        if (_everyYear ? (d.GetMonth() == night.GetMonth() && d.GetDay() == night.GetDay()) : d.IsSameDate(night))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Schedule::SetSkipDates(const std::vector<wxDateTime>& dates)
+{
+    std::vector<wxDateTime> clean;
+    for (const auto& d : dates)
+    {
+        if (d.IsValid()) clean.push_back(d.GetDateOnly());
+    }
+    std::sort(clean.begin(), clean.end());
+    clean.erase(std::unique(clean.begin(), clean.end()), clean.end());
+    if (clean != _skipDates)
+    {
+        _skipDates = clean;
+        _changeCount++;
+    }
+}
+
+std::string Schedule::GetSkipDatesAsString() const
+{
+    std::string res;
+    for (const auto& d : _skipDates)
+    {
+        if (!res.empty()) res += ",";
+        res += d.Format("%Y-%m-%d").ToStdString();
+    }
+    return res;
+}
+
+bool Schedule::ParseSkipDates(const std::string& text, std::vector<wxDateTime>& dates)
+{
+    bool ok = true;
+    wxStringTokenizer tokens(wxString(text), ",; \t", wxTOKEN_STRTOK);
+    while (tokens.HasMoreTokens())
+    {
+        wxString token = tokens.GetNextToken();
+        wxDateTime d;
+        wxString::const_iterator end;
+        if (d.ParseFormat(token, "%Y-%m-%d", &end) && end == token.end())
+        {
+            dates.push_back(d.GetDateOnly());
+        }
+        else
+        {
+            ok = false;
+        }
+    }
+    return ok;
+}
+
 void Schedule::SetStartTime(const std::string& start)
 {
     wxString s = start;
@@ -682,10 +754,11 @@ bool Schedule::IsActiveAt(const wxDateTime& now) const
         night -= wxDateSpan::Day();
     }
 
-    if (!IsOkDOW(night) || !IsOkNthDay(night))
+    // a skipped night includes its hours after midnight
+    if (!IsOkDOW(night) || !IsOkNthDay(night) || IsSkipDate(night))
     {
 #ifdef LOGCALCNEXTTRIGGERTIME
-        spdlog::debug("       Wrong day of week.");
+        spdlog::debug("       Wrong day of week or a skipped night.");
 #endif
 
         return false;
