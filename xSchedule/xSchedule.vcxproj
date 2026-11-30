@@ -733,6 +733,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="SetDialog.h" />
     <ClInclude Include="SustainDialog.h" />
     <ClInclude Include="SyncArtNet.h" />
+    <ClInclude Include="FPPSyncTracker.h" />
     <ClInclude Include="SyncFPP.h" />
     <ClInclude Include="SyncManager.h" />
     <ClInclude Include="SyncMIDI.h" />

@@ -1059,6 +1059,7 @@
     <ClInclude Include="SyncOSC.h" />
     <ClInclude Include="SyncManager.h" />
     <ClInclude Include="SyncFPP.h" />
+    <ClInclude Include="FPPSyncTracker.h" />
     <ClInclude Include="SyncMIDI.h" />
     <ClInclude Include="SyncArtNet.h" />
     <ClInclude Include="RemoteModeConfigDialog.h" />

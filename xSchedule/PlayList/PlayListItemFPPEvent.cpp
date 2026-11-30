@@ -23,6 +23,8 @@
 #include <wx/socket.h>
 #include <wx/xml/xml.h>
 
+#include <vector>
+
 class FPPEventThread : public wxThread {
     std::string _ip;
     int _major;
@@ -39,8 +41,47 @@ public:
         return wxString::Format("%02d_%02d", _major, _minor).ToStdString();
     }
 
+    // An FPP command broadcast to every FPP on the network, as an FPP master's "send to all hosts" does:
+    // [argument count][host][command][arguments], each null terminated, an empty host meaning all hosts
+    void SendCommandToAll(const std::string& command, const std::vector<std::string>& args) {
+        std::vector<uint8_t> packet;
+        packet.reserve(256);
+        packet.resize(sizeof(ControlPkt));
+        packet.push_back((uint8_t)args.size());
+        auto add = [&packet](const std::string& str) {
+            packet.insert(packet.end(), str.begin(), str.end());
+            packet.push_back(0);
+        };
+        add("");
+        add(command);
+        for (const auto& a : args) {
+            add(a);
+        }
+        ControlPkt* cp = (ControlPkt*)packet.data();
+        memcpy(cp->fppd, "FPPD", 4);
+        cp->pktType = CTRL_PKT_CMD;
+        cp->extraDataLen = (uint16_t)(packet.size() - sizeof(ControlPkt));
+
+        wxIPV4address localaddr;
+        if (_localIP == "") {
+            localaddr.AnyAddress();
+        } else {
+            localaddr.Hostname(_localIP);
+        }
+        wxDatagramSocket socket(localaddr, wxSOCKET_NOWAIT | wxSOCKET_BROADCAST);
+        if (!socket.IsOk() || socket.Error()) {
+            spdlog::error("Error opening datagram to send FPP command {} from {}.", command, localaddr.IPAddress().ToStdString());
+            return;
+        }
+        wxIPV4address remoteAddr;
+        remoteAddr.Hostname("255.255.255.255");
+        remoteAddr.Service(FPP_CTRL_PORT);
+        socket.SendTo(remoteAddr, packet.data(), packet.size());
+        spdlog::info("FPP command '{}' sent to all FPPs.", command);
+        socket.Close();
+    }
+
     virtual void* Entry() override {
-        
 
         spdlog::debug("PlayListFPPEvent in thread.");
 
@@ -58,15 +99,18 @@ public:
                 std::string url = "http://" + _ip + "/api/command";
                 std::string body = wxString::Format("{\"command\":\"Trigger Event\",\"args\":[\"%u\",\"%u\"]}", _major, _minor).ToStdString();
                 spdlog::debug("FPP Event sent {}:{}:{}", _ip, url, body);
-                auto res = CurlManager::HTTPSPost("http://" + _ip + "/api/command", body);
+                auto res = CurlManager::HTTPSPost("http://" + _ip + "/api/command", body, "", "", "JSON");
             } else {
                 std::string url = "http://" + _ip + "/api/command";
                 std::string body = wxString::Format("{\"command\":\"Trigger Command Preset Slot\",\"args\":[\"%u\"]}", _major).ToStdString();
                 spdlog::debug("FPP Event sent {}:{}:{}", _ip, url, body);
-                auto res = CurlManager::HTTPSPost("http://" + _ip + "/api/command", body);
+                auto res = CurlManager::HTTPSPost("http://" + _ip + "/api/command", body, "", "", "JSON");
             }
+        } else if (_method == 2) {
+            // FPP 5 and newer ignore event packets: send the command to every FPP on the network instead
+            SendCommandToAll("Trigger Command Preset Slot", { std::to_string(_major) });
         } else {
-            // I am pretty sure this no longer works in FPP ... at least I dont seem to be able to make it work
+            // event packets, which only FPP 4 and older act on
 
             // Open the socket
             wxIPV4address localaddr;
@@ -140,6 +184,10 @@ void PlayListItemFPPEvent::Load(wxXmlNode* node) {
     _minor = wxAtoi(node->GetAttribute("Minor", "1"));
     _ip = node->GetAttribute("IP", "");
     _method = wxAtoi(node->GetAttribute("Method", "2"));
+    // the settings panel used to shift the method; treat anything unknown as the current method
+    if (_method < 0 || _method > 2) {
+        _method = 2;
+    }
 }
 
 PlayListItemFPPEvent::PlayListItemFPPEvent() :

@@ -311,6 +311,7 @@
 		<Unit filename="ExtraIPDialog.h" />
 		<Unit filename="ExtraIPsDialog.cpp" />
 		<Unit filename="ExtraIPsDialog.h" />
+		<Unit filename="FPPSyncTracker.h" />
 		<Unit filename="FPPRemotesDialog.cpp" />
 		<Unit filename="FPPRemotesDialog.h" />
 		<Unit filename="GammaDialog.cpp" />

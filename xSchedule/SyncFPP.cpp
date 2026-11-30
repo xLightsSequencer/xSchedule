@@ -18,12 +18,10 @@
 #include <wx/filename.h>
 #include "Control.h"
 #include "../xlights/src-core/outputs/IPOutput.h"
+#include "../xlights/src-core/utils/ip_utils.h"
 #include "xScheduleVersion.h"
 
-#define FPP_MEDIA_SYNC_INTERVAL_MS 500
-#define FPP_SEQ_SYNC_INTERVAL_FRAMES 16
-#define FPP_SEQ_SYNC_INTERVAL_INITIAL_FRAMES 4
-#define FPP_SEQ_SYNC_INITIAL_NUMBER_OF_FRAMES 32
+#include <thread>
 
 void SyncFPP::Ping(bool remote, const std::string& localIP)
 {
@@ -34,7 +32,17 @@ void SyncFPP::Ping(bool remote, const std::string& localIP)
     wxIPV4address localaddr;
     if (localIP == "")
     {
-        localaddr.Hostname(wxGetFullHostName());
+        // this runs on the main thread every minute and looking up our own name can wait on DNS, so the address
+        // is cached (for this computer, so it is shared) and refreshed every 10 minutes
+        static wxString ownAddress;
+        static time_t lookedUp = 0;
+        if (ownAddress.empty() || time(nullptr) - lookedUp > 600) {
+            wxIPV4address own;
+            own.Hostname(wxGetFullHostName());
+            ownAddress = own.IPAddress();
+            lookedUp = time(nullptr);
+        }
+        localaddr.Hostname(ownAddress);
     }
     else
     {
@@ -100,137 +108,9 @@ void SyncFPP::Ping(bool remote, const std::string& localIP)
 }
 
 void SyncFPP::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS, uint32_t playlistMS, const std::string& fseq, const std::string& media, const std::string& step, const std::string& timeItem, uint32_t stepno, int overridetimeSecs) const {
-    static std::string lastfseq = "";
-    static std::string lastmedia = "";
-    static size_t lastfseqmsec = 0;
-    static size_t lastmediamsec = 0;
-
-    if (fseq == "" && media == "")
-    {
-        // nothing to sync (or SendStop) ... stop whatever we last started, once
-        if (lastfseq != "")
-        {
-            SendFPPSync(lastfseq, 0xFFFFFFFF, 50);
-        }
-
-        if (lastmedia != "")
-        {
-            SendFPPSync(lastmedia, 0xFFFFFFFF, 50);
-        }
-
-        lastfseq = "";
-        lastfseqmsec = 0;
-        lastmedia = "";
-        lastmediamsec = 0;
-
-        return;
-    }
-
-    // a step with media but no fseq (eg audio only) still syncs the media like FPP does
-    if (fseq == "" && lastfseq != "")
-    {
-        SendFPPSync(lastfseq, 0xFFFFFFFF, frameMS);
-        lastfseq = "";
-        lastfseqmsec = 0;
-    }
-
-    // and a step with an fseq but no media stops the previous step's media
-    if (media == "" && lastmedia != "")
-    {
-        SendFPPSync(lastmedia, 0xFFFFFFFF, frameMS);
-        lastmedia = "";
-        lastmediamsec = 0;
-    }
-
-    bool dosendFSEQ = false;
-    bool dosendMedia = false;
-
-    if (stepMS == 0 || stepMS == 0xFFFFFFFF) {
-        dosendFSEQ = true;
-        dosendMedia = true;
-    }
-
-    wxFileName fn(fseq.c_str());
-    if (fn.GetExt().Lower() == "fseq")
-    {
-        if (lastfseq != fseq)
-        {
-            if (lastfseq != "")
-            {
-                SendFPPSync(lastfseq, 0xFFFFFFFF, frameMS);
-            }
-
-            lastfseq = fseq;
-
-            if (stepMS != 0)
-            {
-                SendFPPSync(fseq, 0, frameMS);
-            }
-        }
-
-        if (!dosendFSEQ)
-        {
-            if (stepMS <= FPP_SEQ_SYNC_INITIAL_NUMBER_OF_FRAMES * frameMS)
-            {
-                // we are in the initial period
-                if (stepMS - lastfseqmsec >= FPP_SEQ_SYNC_INTERVAL_INITIAL_FRAMES * frameMS)
-                {
-                    dosendFSEQ = true;
-                }
-            }
-            else
-            {
-                if (stepMS - lastfseqmsec >= FPP_SEQ_SYNC_INTERVAL_FRAMES * frameMS)
-                {
-                    dosendFSEQ = true;
-                }
-            }
-        }
-    }
-
-    if (media != "")
-    {
-        if (lastmedia != media)
-        {
-            if (lastmedia != "")
-            {
-                SendFPPSync(lastmedia, 0xFFFFFFFF, frameMS);
-            }
-
-            lastmedia = media;
-
-            if (stepMS != 0)
-            {
-                SendFPPSync(media, 0, frameMS);
-            }
-        }
-
-        if (!dosendMedia)
-        {
-            if (stepMS - lastmediamsec >= FPP_MEDIA_SYNC_INTERVAL_MS)
-            {
-                dosendMedia = true;
-            }
-        }
-    }
-
-    if (dosendFSEQ && fseq != "") {
-        SendFPPSync(fseq, stepMS, frameMS);
-        lastfseqmsec = stepMS;
-    }
-    if (dosendMedia && media != "") {
-        SendFPPSync(media, stepMS, frameMS);
-        lastmediamsec = stepMS;
-    }
-
-    if (stepMS == 0xFFFFFFFF)
-    {
-        lastfseq = "";
-        lastfseqmsec = 0;
-        lastmedia = "";
-        lastmediamsec = 0;
-    }
-
+    _tracker.Sync(frameMS, stepMS, fseq, media, stepno, [this](const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frame) {
+        SendFPPSync(item, pktType, positionMS, frame);
+    });
 }
 
 void SyncFPP::SendStop() const
@@ -238,163 +118,109 @@ void SyncFPP::SendStop() const
     SendSync(50, 0, 0xFFFFFFFF, 0, "", "", "", "", 0, 0);
 }
 
-void SyncBroadcastFPP::SendFPPSync(const std::string& item, uint32_t stepMS, uint32_t frameMS) const
+std::vector<uint8_t> SyncFPP::MakeSyncPacket(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS)
 {
-    int bufsize = sizeof(ControlPkt) + sizeof(SyncPkt) + item.size();
+    wxFileName fn(item);
+    // FPP looks the file up by name, in UTF-8
+    std::string name = fn.GetFullName().ToUTF8().data();
+    bool seq = FPPSyncTracker::IsSequence(item);
 
-    std::vector<uint8_t> buffer(bufsize);
-
+    // SyncPkt ends in filename[1], which leaves room for the terminating 0
+    std::vector<uint8_t> buffer(sizeof(ControlPkt) + sizeof(SyncPkt) + name.size());
     ControlPkt* cp = reinterpret_cast<ControlPkt*>(&buffer[0]);
     memcpy(cp->fppd, "FPPD", 4);
     cp->pktType = CTRL_PKT_SYNC;
-    cp->extraDataLen = bufsize - sizeof(ControlPkt);
+    cp->extraDataLen = buffer.size() - sizeof(ControlPkt);
 
     SyncPkt* sp = reinterpret_cast<SyncPkt*>(&buffer[0] + sizeof(ControlPkt));
+    sp->pktType = pktType;
+    sp->fileType = seq ? SYNC_FILE_SEQ : SYNC_FILE_MEDIA;
+    // a START carries the position as well: FPP 10 starts media there
+    bool hasPosition = pktType != SYNC_PKT_STOP;
+    sp->frameNumber = hasPosition && seq && frameMS != 0 ? positionMS / frameMS : 0;
+    sp->secondsElapsed = hasPosition ? positionMS / 1000.0f : 0.0f;
+    memcpy(&sp->filename[0], name.c_str(), name.size() + 1);
+    return buffer;
+}
 
-    if (stepMS == 0)
-    {
-        sp->pktType = SYNC_PKT_START;
-    }
-    else if (stepMS == 0xFFFFFFFF)
-    {
-        sp->pktType = SYNC_PKT_STOP;
-    }
-    else
-    {
-        sp->pktType = SYNC_PKT_SYNC;
-    }
+void SyncBroadcastFPP::SendFPPSync(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS) const
+{
+    if (_fppBroadcastSocket == nullptr) return;
+    auto packet = MakeSyncPacket(item, pktType, positionMS, frameMS);
+    _fppBroadcastSocket->SendTo(_remoteAddr, packet.data(), packet.size());
+}
 
-    wxFileName fn(item);
-    if (fn.GetExt().Lower() == "fseq")
-    {
-        sp->fileType = SYNC_FILE_SEQ;
-        sp->frameNumber = stepMS / frameMS;
-    }
-    else
-    {
-        sp->fileType = SYNC_FILE_MEDIA;
-        sp->frameNumber = 0;
-    }
-
-    if (sp->pktType == SYNC_PKT_SYNC)
-    {
-        sp->secondsElapsed = stepMS / 1000.0;
-    }
-    else
-    {
-        sp->frameNumber = 0;
-        sp->secondsElapsed = 0;
-    }
-
-    strcpy(&sp->filename[0], fn.GetFullName().c_str());
-
-    if (_fppBroadcastSocket != nullptr)
-    {
-        _fppBroadcastSocket->SendTo(_remoteAddr, &buffer[0], bufsize);
+void SyncUnicastFPP::SendFPPSync(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS) const
+{
+    if (_fppUnicastSocket == nullptr) return;
+    auto packet = MakeSyncPacket(item, pktType, positionMS, frameMS);
+    for (const auto& it : _remotes) {
+        wxIPV4address address;
+        if (_lookup->Get(it, FPP_CTRL_PORT, address)) {
+            _fppUnicastSocket->SendTo(address, packet.data(), packet.size());
+        }
     }
 }
 
-void SyncUnicastFPP::SendFPPSync(const std::string& item, uint32_t stepMS, uint32_t frameMS) const
+void SyncUnicastCSVFPP::SendFPPSync(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS) const
 {
-    uint8_t pktType;
-    if (stepMS == 0)
-    {
-        pktType = SYNC_PKT_START;
-    }
-    else if (stepMS == 0xFFFFFFFF)
-    {
-        pktType = SYNC_PKT_STOP;
-    }
-    else
-    {
-        pktType = SYNC_PKT_SYNC;
-    }
+    // the CSV protocol only carries sequences
+    if (!FPPSyncTracker::IsSequence(item)) return;
 
     wxFileName fn(item);
-        for (auto it : _remotes)
-        {
-            SendUnicastSync(it, fn.GetFullName().ToStdString(), stepMS, frameMS, pktType);
+    std::string name = fn.GetFullName().ToUTF8().data();
+    for (const auto& it : _remotes) {
+        SendUnicastSync(it, name, positionMS, frameMS, pktType);
+    }
+}
+
+void SyncMulticastFPP::SendFPPSync(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS) const
+{
+    if (_fppMulticastSocket == nullptr) return;
+    auto packet = MakeSyncPacket(item, pktType, positionMS, frameMS);
+    _fppMulticastSocket->SendTo(_remoteAddr, packet.data(), packet.size());
+}
+
+bool FPPHostLookup::Get(const std::string& host, unsigned short port, wxIPV4address& address)
+{
+    std::string ip;
+    if (ip_utils::IsIPValid(host)) {
+        ip = host;
+    } else {
+        std::lock_guard<std::mutex> lock(_state->lock);
+        auto found = _state->found.find(host);
+        if (found != _state->found.end()) {
+            ip = found->second;
+        } else {
+            if (_state->pending.find(host) != _state->pending.end()) {
+                return false;
+            }
+            auto failed = _state->failed.find(host);
+            if (failed != _state->failed.end() && time(nullptr) - failed->second < 30) {
+                return false;
+            }
+            _state->pending.insert(host);
+            std::thread([state = _state, host]() {
+                wxIPV4address a;
+                std::string result = a.Hostname(host) ? a.IPAddress().ToStdString() : std::string();
+                std::lock_guard<std::mutex> lock(state->lock);
+                state->pending.erase(host);
+                if (result.empty()) {
+                    spdlog::warn("FPP remote {} could not be found; trying again in 30 seconds.", host);
+                    state->failed[host] = time(nullptr);
+                } else {
+                    spdlog::debug("FPP remote {} is {}.", host, result);
+                    state->found[host] = result;
+                    state->failed.erase(host);
+                }
+            }).detach();
+            return false;
         }
     }
-
-void SyncUnicastCSVFPP::SendFPPSync(const std::string& item, uint32_t stepMS, uint32_t frameMS) const
-{
-    uint8_t pktType;
-    if (stepMS == 0)
-    {
-        pktType = SYNC_PKT_START;
-    }
-    else if (stepMS == 0xFFFFFFFF)
-    {
-        pktType = SYNC_PKT_STOP;
-    }
-    else
-    {
-        pktType = SYNC_PKT_SYNC;
-    }
-
-    wxFileName fn(item);
-
-        for (auto it : _remotes)
-        {
-            SendUnicastSync(it, fn.GetFullName().ToStdString(), stepMS, frameMS, pktType);
-        }
-    }
-
-void SyncMulticastFPP::SendFPPSync(const std::string& item, uint32_t stepMS, uint32_t frameMS) const
-{
-    int bufsize = sizeof(ControlPkt) + sizeof(SyncPkt) + item.size();
-
-    std::vector<uint8_t> buffer(bufsize);
-
-    ControlPkt* cp = reinterpret_cast<ControlPkt*>(&buffer[0]);
-    memcpy(cp->fppd, "FPPD", 4);
-    cp->pktType = CTRL_PKT_SYNC;
-    cp->extraDataLen = bufsize - sizeof(ControlPkt);
-
-    SyncPkt* sp = reinterpret_cast<SyncPkt*>(&buffer[0] + sizeof(ControlPkt));
-
-    if (stepMS == 0)
-    {
-        sp->pktType = SYNC_PKT_START;
-    }
-    else if (stepMS == 0xFFFFFFFF)
-    {
-        sp->pktType = SYNC_PKT_STOP;
-    }
-    else
-    {
-        sp->pktType = SYNC_PKT_SYNC;
-    }
-
-    wxFileName fn(item);
-    if (fn.GetExt().Lower() == "fseq")
-    {
-        sp->fileType = SYNC_FILE_SEQ;
-        sp->frameNumber = stepMS / frameMS;
-    }
-    else
-    {
-        sp->fileType = SYNC_FILE_MEDIA;
-        sp->frameNumber = 0;
-    }
-
-    if (sp->pktType == SYNC_PKT_SYNC)
-    {
-        sp->secondsElapsed = stepMS / 1000.0;
-    }
-    else
-    {
-        sp->frameNumber = 0;
-        sp->secondsElapsed = 0;
-    }
-
-    strcpy(&sp->filename[0], fn.GetFullName().c_str());
-
-    if (_fppMulticastSocket != nullptr)
-    {
-        _fppMulticastSocket->SendTo(_remoteAddr, &buffer[0], bufsize);
-    }
+    // a numeric address needs no lookup, so this doesn't block
+    address.Hostname(ip);
+    address.Service(port);
+    return true;
 }
 
 SyncBroadcastFPP::SyncBroadcastFPP(SyncBroadcastFPP&& from) noexcept : SyncFPP(from)
@@ -409,6 +235,7 @@ SyncUnicastFPP::SyncUnicastFPP(SyncUnicastFPP&& from) noexcept : SyncFPP(from)
     _fppUnicastSocket = from._fppUnicastSocket;
     from._fppUnicastSocket = nullptr; // this is a transfer of ownership
     _remotes = from._remotes;
+    _lookup = from._lookup;
 }
 
 SyncUnicastCSVFPP::SyncUnicastCSVFPP(SyncUnicastCSVFPP&& from) noexcept : SyncFPP(from)
@@ -416,6 +243,7 @@ SyncUnicastCSVFPP::SyncUnicastCSVFPP(SyncUnicastCSVFPP&& from) noexcept : SyncFP
     _fppUnicastSocket = from._fppUnicastSocket;
     from._fppUnicastSocket = nullptr; // this is a transfer of ownership
     _remotes = from._remotes;
+    _lookup = from._lookup;
 }
 
 SyncMulticastFPP::SyncMulticastFPP(SyncMulticastFPP&& from) noexcept : SyncFPP(from)
@@ -524,6 +352,11 @@ SyncUnicastFPP::SyncUnicastFPP(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions
         }
 
         _remotes = options.GetFPPRemotes();
+        // start looking up any host names now, so the addresses are known by the time a show starts
+        for (const auto& it : _remotes) {
+            wxIPV4address unused;
+            _lookup->Get(it, FPP_CTRL_PORT, unused);
+        }
         if (_remotes.size() > 0)
         {
             _fppUnicastSocket = new wxDatagramSocket(localaddr, wxSOCKET_NOWAIT);
@@ -571,6 +404,11 @@ SyncUnicastCSVFPP::SyncUnicastCSVFPP(SYNCMODE sm, REMOTEMODE rm, const ScheduleO
         }
 
         _remotes = options.GetFPPRemotes();
+        // start looking up any host names now, so the addresses are known by the time a show starts
+        for (const auto& it : _remotes) {
+            wxIPV4address unused;
+            _lookup->Get(it, FPP_CTRL_PORT, unused);
+        }
         if (_remotes.size() > 0)
         {
             _fppUnicastSocket = new wxDatagramSocket(localaddr, wxSOCKET_NOWAIT);
@@ -649,92 +487,30 @@ SyncMulticastFPP::SyncMulticastFPP(SYNCMODE sm, REMOTEMODE rm, const ScheduleOpt
     }
 }
 
-void SyncUnicastFPP::SendUnicastSync(const std::string& ip, const std::string& item, size_t msec, size_t frameMS, int action) const
-{
-    wxIPV4address remoteAddr;
-    remoteAddr.Hostname(ip);
-
-    remoteAddr.Service(FPP_CTRL_PORT);
-
-    int bufsize = sizeof(ControlPkt) + sizeof(SyncPkt) + item.size();
-
-    std::vector<uint8_t> buffer(bufsize);
-
-    ControlPkt* cp = reinterpret_cast<ControlPkt*>(&buffer[0]);
-    memcpy(cp->fppd, "FPPD", 4);
-    cp->pktType = CTRL_PKT_SYNC;
-    cp->extraDataLen = bufsize - sizeof(ControlPkt);
-
-    SyncPkt* sp = reinterpret_cast<SyncPkt*>(&buffer[0] + sizeof(ControlPkt));
-
-    if (msec == 0)
-    {
-        sp->pktType = SYNC_PKT_START;
-    }
-    else if (msec == 0xFFFFFFFF)
-    {
-        sp->pktType = SYNC_PKT_STOP;
-    }
-    else
-    {
-        sp->pktType = SYNC_PKT_SYNC;
-    }
-
-    wxFileName fn(item);
-    if (fn.GetExt().Lower() == "fseq")
-    {
-        sp->fileType = SYNC_FILE_SEQ;
-        sp->frameNumber = msec / frameMS;
-    }
-    else
-    {
-        sp->fileType = SYNC_FILE_MEDIA;
-        sp->frameNumber = 0;
-    }
-
-    if (sp->pktType == SYNC_PKT_SYNC)
-    {
-        sp->secondsElapsed = msec / 1000.0;
-    }
-    else
-    {
-        sp->frameNumber = 0;
-        sp->secondsElapsed = 0;
-    }
-
-    strcpy(&sp->filename[0], fn.GetFullName().c_str());
-
-    if (_fppUnicastSocket != nullptr)
-    {
-        _fppUnicastSocket->SendTo(remoteAddr, &buffer[0], bufsize);
-    }
-}
-
 void SyncUnicastCSVFPP::SendUnicastSync(const std::string& ip, const std::string& item, size_t msec, size_t frameMS, int action) const
 {
     wxIPV4address remoteAddr;
-    remoteAddr.Hostname(ip);
-
-    remoteAddr.Service(FPP_CTRL_CSV_PORT);
+    if (!_lookup->Get(ip, FPP_CTRL_CSV_PORT, remoteAddr)) return;
 
     std::string buffer;
 
+    // item is UTF-8 and goes out as is
+    std::string header = "FPP," + std::to_string(CTRL_PKT_SYNC) + "," + std::to_string(SYNC_FILE_SEQ) + "," + std::to_string(action) + "," + item;
     switch (action)
     {
     case SYNC_PKT_SYNC:
-        buffer = wxString::Format("FPP,%d,%d,%d,%s,%d,%d\n", CTRL_PKT_SYNC, SYNC_FILE_SEQ, action, item.c_str(), static_cast<int>(msec / 1000), static_cast<int>(msec) % 1000).ToStdString();
-        //logger_base.debug("Sending remote sync unicast packet to %s.", (const char*)ip.c_str());
+        buffer = header + "," + std::to_string(static_cast<int>(msec / 1000)) + "," + std::to_string(static_cast<int>(msec % 1000)) + "\n";
         break;
     case SYNC_PKT_STOP:
-        buffer = wxString::Format("FPP,%d,%d,%d,%s\n", CTRL_PKT_SYNC, SYNC_FILE_SEQ, action, item.c_str()).ToStdString();
+        buffer = header + "\n";
         spdlog::debug("Sending remote stop unicast packet to {} : {}.", ip, buffer);
         break;
     case SYNC_PKT_START:
-        buffer = wxString::Format("FPP,%d,%d,%d,%s\n", CTRL_PKT_SYNC, SYNC_FILE_SEQ, action, item.c_str()).ToStdString();
+        buffer = header + "\n";
         spdlog::debug("Sending remote start unicast packet to {} : {}.", ip, buffer);
         break;
     case CTRL_PKT_BLANK:
-        buffer = wxString::Format("FPP,%d\n", CTRL_PKT_BLANK).ToStdString();
+        buffer = "FPP," + std::to_string(CTRL_PKT_BLANK) + "\n";
         break;
     default:
         break;

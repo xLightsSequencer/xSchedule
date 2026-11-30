@@ -15,8 +15,14 @@
 #include "../xlights/src-core/outputs/IPOutput.h"
 #include "../xScheduleVersion.h"
 #include "../Control.h"
+#include "../xlights/src-core/utils/ip_utils.h"
 #include <log.h>
 #include <wx/socket.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstring>
+#include <vector>
 
 #include <sys/types.h>
 #ifdef __WXMSW__
@@ -185,6 +191,17 @@ void ListenerFPP::StopProcess() {
     _isOk = false;
 }
 
+// The host field of an FPP command: empty for every host, otherwise a comma separated list of host names and IPs
+bool ListenerFPP::IsForThisHost(const std::string& hosts) {
+    if (hosts.empty()) return true;
+    wxString me = wxGetHostName().Lower();
+    for (auto h : wxSplit(hosts, ',')) {
+        h = h.Trim().Trim(false);
+        if (h.Lower() == me || ip_utils::IsValidLocalIP(h.ToStdString())) return true;
+    }
+    return false;
+}
+
 void ListenerFPP::Poll() {
 
 
@@ -214,7 +231,10 @@ void ListenerFPP::Poll() {
 
                         if (sp->fileType == SYNC_FILE_SEQ) {
                             uint8_t packetType = sp->pktType;
-                            std::string fileName = std::string(sp->filename);
+                            // the name runs to the end of the packet and may not be terminated within it
+                            size_t nameOffset = sizeof(ControlPkt) + offsetof(SyncPkt, filename);
+                            size_t readSize = std::min((size_t)_socket->GetLastIOReadSize(), sizeof(buffer));
+                            std::string fileName = readSize > nameOffset ? std::string(sp->filename, strnlen(sp->filename, readSize - nameOffset)) : std::string();
                             uint32_t frameNumber = sp->frameNumber;
                             long ms = frameNumber * _frameMS;
 
@@ -238,25 +258,14 @@ void ListenerFPP::Poll() {
                             }
                         }
                     } else if (cp->pktType == CTRL_PKT_EVENT) {
-                        _listenerManager->ProcessPacket(GetType(), std::string((char*)(buffer + sizeof(ControlPkt))));
+                        size_t readSize = std::min((size_t)_socket->GetLastIOReadSize(), sizeof(buffer));
+                        const char* eventId = (const char*)(buffer + sizeof(ControlPkt));
+                        _listenerManager->ProcessPacket(GetType(), readSize > sizeof(ControlPkt) ? std::string(eventId, strnlen(eventId, readSize - sizeof(ControlPkt))) : std::string());
                     } else if (cp->pktType == CTRL_PKT_CMD) {
-                        // FIXME - command?
-                        std::string str(buffer, buffer + sizeof(buffer));
-                        std::vector<std::string> parms;
-                        std::string parm;
-                        for (int i = 5; i < (int)sizeof(buffer); ++i) {
-                            if (0x20 > buffer[i] || 0x7E < buffer[i]) {
-                                if (!parm.empty()) {
-                                    parms.push_back(parm);
-                                    parm.clear();
-                                }
-                            } else {
-                                parm += buffer[i];
-                            }
-                        }
-                        if (parms.size() == 4) {
-                            if (parms[2].compare("Trigger Command Preset") == 0) {
-                                _listenerManager->ProcessPacket("FPPCommandPreset", parms[3]);
+                        std::vector<std::string> fields; // host, command, arguments
+                        if (ParseFPPCommandPacket(buffer, std::min((size_t)_socket->GetLastIOReadSize(), sizeof(buffer)), fields) && fields.size() >= 3 && IsForThisHost(fields[0])) {
+                            if (fields[1] == "Trigger Command Preset" || fields[1] == "Trigger Command Preset Slot") {
+                                _listenerManager->ProcessPacket("FPPCommandPreset", fields[2]);
                             }
                         }
                     } else if (cp->pktType == CTRL_PKT_BLANK) {

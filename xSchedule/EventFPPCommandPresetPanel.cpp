@@ -34,9 +34,10 @@ EventFPPCommandPresetPanel::EventFPPCommandPresetPanel(wxWindow* parent,wxWindow
 	Create(parent, id, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("id"));
 	FlexGridSizer1 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer1->AddGrowableCol(1);
-	StaticText1 = new wxStaticText(this, ID_STATICTEXT1, _("Preset Name:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
+	StaticText1 = new wxStaticText(this, ID_STATICTEXT1, _("Preset Name or Slot:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
 	FlexGridSizer1->Add(StaticText1, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	TextCtrl_PresetName = new wxTextCtrl(this, ID_TEXTCTRL_PRESET_NAME, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL_PRESET_NAME"));
+	TextCtrl_PresetName->SetToolTip(_("Fires when an FPP sends Trigger Command Preset (enter the preset name) or Trigger Command Preset Slot (enter the slot number) to all hosts or to this computer."));
 	FlexGridSizer1->Add(TextCtrl_PresetName, 1, wxALL|wxEXPAND, 5);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);

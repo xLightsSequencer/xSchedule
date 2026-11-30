@@ -10,14 +10,46 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include "FPPSyncTracker.h"
 #include "ScheduleOptions.h"
 #include "SyncManager.h"
 #include <wx/socket.h>
 
+#include <ctime>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <vector>
+
 class ListenerManager;
 
+// Unicast remotes can be host names. Sync packets go out from the frame loop, so names are looked up on a
+// background thread (a slow or failing DNS lookup held up the show) and cached; a failed lookup is retried after
+// 30 seconds. Packets to a remote are skipped until its address is known.
+class FPPHostLookup {
+    struct State {
+        std::mutex lock;
+        std::map<std::string, std::string> found;
+        std::map<std::string, time_t> failed;
+        std::set<std::string> pending;
+    };
+    // shared with the lookup threads, which may finish after this is gone
+    std::shared_ptr<State> _state = std::make_shared<State>();
+
+public:
+    // true with the address filled in when it is known; otherwise starts a lookup if one isn't running
+    bool Get(const std::string& host, unsigned short port, wxIPV4address& address);
+};
+
 class SyncFPP : public SyncBase {
-    virtual void SendFPPSync(const std::string& item, uint32_t stepMS, uint32_t frameMS) const = 0;
+    virtual void SendFPPSync(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS) const = 0;
+
+    // per master: with function statics, a second FPP master mode never sent periodic syncs
+    mutable FPPSyncTracker _tracker;
+
+protected:
+    static std::vector<uint8_t> MakeSyncPacket(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS);
 
 public:
     static void Ping(bool remote, const std::string& localIP);
@@ -33,7 +65,7 @@ class SyncBroadcastFPP : public SyncFPP {
     wxDatagramSocket* _fppBroadcastSocket = nullptr;
     wxIPV4address _remoteAddr;
 
-    virtual void SendFPPSync(const std::string& item, uint32_t stepMS, uint32_t frameMS) const override;
+    virtual void SendFPPSync(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS) const override;
 
 public:
     SyncBroadcastFPP(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions& options, ScheduleManager* schm, ListenerManager* listenerManager, const std::string& localIP);
@@ -47,9 +79,9 @@ public:
 class SyncUnicastFPP : public SyncFPP {
     wxDatagramSocket* _fppUnicastSocket = nullptr;
     std::list<std::string> _remotes;
+    std::shared_ptr<FPPHostLookup> _lookup = std::make_shared<FPPHostLookup>();
 
-    void SendUnicastSync(const std::string& ip, const std::string& item, size_t msec, size_t frameMS, int action) const;
-    virtual void SendFPPSync(const std::string& item, uint32_t stepMS, uint32_t frameMS) const override;
+    virtual void SendFPPSync(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS) const override;
 
 public:
     SyncUnicastFPP(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions& options, ScheduleManager* schm, ListenerManager* listenerManager, const std::string& localIP);
@@ -63,9 +95,10 @@ public:
 class SyncUnicastCSVFPP : public SyncFPP {
     wxDatagramSocket* _fppUnicastSocket = nullptr;
     std::list<std::string> _remotes;
+    std::shared_ptr<FPPHostLookup> _lookup = std::make_shared<FPPHostLookup>();
 
     void SendUnicastSync(const std::string& ip, const std::string& item, size_t msec, size_t frameMS, int action) const;
-    virtual void SendFPPSync(const std::string& item, uint32_t stepMS, uint32_t frameMS) const override;
+    virtual void SendFPPSync(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS) const override;
 
 public:
     SyncUnicastCSVFPP(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions& options, ScheduleManager* schm, ListenerManager* listenerManager, const std::string& localIP);
@@ -80,7 +113,7 @@ class SyncMulticastFPP : public SyncFPP {
     wxDatagramSocket* _fppMulticastSocket = nullptr;
     wxIPV4address _remoteAddr;
 
-    virtual void SendFPPSync(const std::string& item, uint32_t stepMS, uint32_t frameMS) const override;
+    virtual void SendFPPSync(const std::string& item, uint8_t pktType, uint32_t positionMS, uint32_t frameMS) const override;
 
 public:
     SyncMulticastFPP(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions& options, ScheduleManager* schm, ListenerManager* listenerManager, const std::string& localIP);
