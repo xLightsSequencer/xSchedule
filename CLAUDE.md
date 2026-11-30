@@ -133,6 +133,27 @@ Write the entry for the user, not for the diff: describe what changed for someon
 
 **Don't log fixes to unreleased work.** Users only see released versions. A bug in a feature or code path that first appears in the current, unreleased section never reached them, so its fix gets **no** `-bug` entry. Fix it, and if needed reword that feature's existing entry so it describes the finished behaviour. Before adding a `-bug` entry, check that the bug exists in the last release (`git log <release commit>..HEAD` to see whether the code is new). The same goes for a `-change` that only adjusts something new this release: fold it into that feature's entry instead. A fix that is partly to old behaviour and partly to new work gets an entry covering only the old part.
 
+## Cutting a Release
+
+Versions are `YYYY.NN` (e.g. `2026.07`). The same string must appear in all of these, or the update check misfires (2026.06 shipped still reporting 2026.05.1, so installed copies kept offering an update):
+
+1. **Check first:** the Windows and Linux CI builds and the unit tests are green on the commit to release, and `diff -rq controllers xlights/resources/controllers` is empty (re-copy if not; see Maintenance Notes).
+2. **Bump the version** in one commit:
+   - `xSchedule/xScheduleVersion.h`: `xschedule_version_string = "2026.07"`. This is what the app reports, and what the update check compares against the GitHub release tag.
+   - `build_scripts/msw/xSchedule_common.iss`: `#define Version "07"` (and `Year` at a new year). This sets the installer's `AppVersion` and its file name, `xSchedule_2026_07.exe`.
+   - `README.txt`: replace the release's `??? ??, 2026` with the date, e.g. `Dec 15, 2026`.
+3. **Tag and push:** `git tag 2026.07 && git push origin 2026.07`. Use the bare version (no `v` prefix), because the update check compares tag names with `xschedule_version_string`. Any pushed tag starts a release, so don't push stray tags.
+
+Pushing the tag runs `.github/workflows/Ubuntu_Window_Release.yml`, which builds the tagged commit and attaches the files to a GitHub release named after the tag (created if needed):
+- **Windows:** `build_xSchedule_x64.cmd` plus Inno Setup (`xSchedule_64bit.iss`) produce `xSchedule_2026_07.exe`.
+- **Linux:** `build_scripts/linux/build_appimage.sh` runs in `ghcr.io/xlightssequencer/xlights-build-docker:master` on `ubuntu-24.04` and `ubuntu-24.04-arm`, producing `xSchedule-2026.07-x86_64.AppImage` and `xSchedule-2026.07-aarch64.AppImage`. The image is multi-arch and maintained in `xLightsSequencer/xlights-build-docker`. Its `Recipe.xSchedule*` scripts clone the default branch, so the release doesn't use them.
+
+To try the AppImages before tagging, run the "Linux Docker Manual" workflow (`docker_manual.yml`), which uploads both as artifacts. The `nightly` prerelease is rebuilt from `main` by `win_nightly.yml` (Windows only).
+
+**Update check** (`xScheduleFrame::CheckForUpdate`): reads the latest few releases from the GitHub API and skips drafts, prereleases and `nightly`. It offers the newest release whose assets include a file ending in `.exe` on Windows, or `-x86_64.AppImage` / `-aarch64.AppImage` on Linux, when that release's tag is newer than `xschedule_version_string`. So keep those asset name endings, and keep tags and the version string identical.
+
+After the release, the next README section (`2026.08  ??? ??, 2026`) is started by whoever adds the first entry (see Release Notes above).
+
 ## Key Dependencies
 
 wxWidgets 3.3 (custom fork `xLightsSequencer/wxWidgets`; tag pinned by `xlights/ci_scripts/deps_version.txt`, used by both the Linux Makefile and the Windows dependency bundle), spdlog, libcurl, pugixml, FFmpeg, SDL2, PortMIDI, libltc, zstd, nlohmann/json.
