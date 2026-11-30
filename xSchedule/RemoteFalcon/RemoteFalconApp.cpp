@@ -19,6 +19,7 @@
 #include <wx/debugrpt.h>
 #include <wx/cmdline.h>
 #include <wx/confbase.h>
+#include <wx/config.h>
 #include <wx/snglinst.h>
 
 #ifdef __WXMSW__
@@ -289,6 +290,20 @@ bool RemoteFalconApp::OnInit()
     InitialiseLogging(false);
 
     spdlog::info("******* OnInit: RemoteFalcon started.");
+
+#ifdef __WXMSW__
+    // The plugin has its own copy of wxWidgets, so xSchedule turning dark mode on doesn't reach it. Follow
+    // xSchedule: dark mode when Windows uses it, unless "Suppress Dark Mode" is ticked in xSchedule's options
+    // (the SuppressDarkMode key at the root of xSchedule's config).
+    {
+        wxConfig xsconfig("xSchedule");
+        bool suppress = false;
+        xsconfig.Read("SuppressDarkMode", &suppress, false);
+        if (!suppress) {
+            MSWEnableDarkMode();
+        }
+    }
+#endif
 
     //(*AppInitialize
     RemoteFalconFrame* Frame = new RemoteFalconFrame(0, __showDir, __xScheduleURL, __action);
