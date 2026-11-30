@@ -324,6 +324,7 @@ class ScheduleOptions {
     std::list<EventBase*> _events;
     TIMECODEFORMAT _artNetTimeCodeFormat;
     std::string _city;
+    std::string _holidayCountry; // whose holidays schedules offer: "" the location's country, "all", or a country code
     std::string _MIDITimecodeDevice;
     TIMECODEFORMAT _MIDITimecodeFormat;
     size_t _MIDITimecodeOffset = 0;
@@ -696,6 +697,15 @@ public:
     void SetAllowUnauth(bool allowUnauth) {
         if (_allowUnauth != allowUnauth) {
             _allowUnauth = allowUnauth;
+            _changeCount++;
+        }
+    }
+    std::string GetHolidayCountry() const {
+        return _holidayCountry;
+    }
+    void SetHolidayCountry(const std::string& country) {
+        if (_holidayCountry != country) {
+            _holidayCountry = country;
             _changeCount++;
         }
     }

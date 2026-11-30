@@ -26,6 +26,7 @@ struct ScheduleTestAccess {
         s._endTimeString.clear();
     }
     static void DOW(Schedule& s, const std::string& dow) { s._dow = dow; }
+    static void Season(Schedule& s, const wxDateTime& today, wxDateTime& start, wxDateTime& end) { s.GetCurrentOrNextSeason(today, start, end); }
 };
 using A = ScheduleTestAccess;
 
@@ -392,4 +393,166 @@ TEST_CASE("Fire every N minutes fires at the start time", "[schedule]") {
 
     Schedule copy(s); // a running schedule is a copy and must remember when it last fired
     CHECK_FALSE(copy.ShouldFire());
+}
+
+namespace {
+std::string Ymd(const wxDateTime& d) {
+    return d.Format("%Y-%m-%d").ToStdString();
+}
+
+std::string Attr(wxXmlNode* n, const char* name) {
+    return n->GetAttribute(name, "(none)").ToStdString();
+}
+} // namespace
+
+TEST_CASE("One off season from the day after Thanksgiving to Epiphany", "[schedule][holidays]") {
+    auto n = Node({ { "Enabled", "TRUE" },
+                    { "StartDate", "2026-11-27" },
+                    { "EndDate", "2027-01-06" },
+                    { "StartHoliday", "thanksgiving_us" },
+                    { "StartHolidayOffset", "1" },
+                    { "EndHoliday", "epiphany" },
+                    { "StartTime", "19:00" },
+                    { "EndTime", "22:00" } });
+    Schedule s(n.get());
+    CHECK(s.GetStartHoliday() == "thanksgiving_us");
+    CHECK(s.GetStartHolidayOffset() == 1);
+    CHECK(s.GetEndHoliday() == "epiphany");
+    CHECK(s.GetEndHolidayOffset() == 0);
+    CHECK(Ymd(s.GetEffectiveStartDate()) == "2026-11-27");
+    CHECK(Ymd(s.GetEffectiveEndDate()) == "2027-01-06");
+
+    CHECK_FALSE(A::ActiveAt(s, D(26, 11, 2026, 20, 0))); // Thanksgiving itself
+    CHECK(A::ActiveAt(s, D(27, 11, 2026, 20, 0)));
+    CHECK(A::ActiveAt(s, D(6, 1, 2027, 20, 0)));
+    CHECK_FALSE(A::ActiveAt(s, D(7, 1, 2027, 20, 0)));
+    CHECK_FALSE(A::ActiveAt(s, D(27, 11, 2027, 20, 0))); // one off: not next year
+    CHECK(s.GetNextStartAfter(D(1, 11, 2026)) == D(27, 11, 2026, 19, 0));
+
+    SECTION("an end holiday stored before the start belongs to the next year") {
+        auto n2 = Node({ { "StartDate", "2026-11-27" }, { "EndDate", "2026-01-06" },
+                         { "StartHoliday", "thanksgiving_us" }, { "StartHolidayOffset", "1" }, { "EndHoliday", "epiphany" } });
+        Schedule s2(n2.get());
+        CHECK(Ymd(s2.GetEffectiveEndDate()) == "2027-01-06");
+    }
+
+    SECTION("an unknown holiday falls back to the stored date") {
+        s.SetStartHoliday("nosuchday");
+        CHECK(Ymd(s.GetEffectiveStartDate()) == "2026-11-27");
+    }
+}
+
+TEST_CASE("Holiday offset across New Year is stable over saves", "[schedule][holidays]") {
+    SECTION("forwards: Christmas + 10 days") {
+        auto n = Node({ { "StartDate", "2027-01-04" }, { "EndDate", "2027-01-31" },
+                        { "StartHoliday", "christmas" }, { "StartHolidayOffset", "10" } });
+        auto s = std::make_unique<Schedule>(n.get());
+        for (int i = 0; i < 3; ++i) {
+            CAPTURE(i);
+            CHECK(Ymd(s->GetEffectiveStartDate()) == "2027-01-04");
+            std::unique_ptr<wxXmlNode> saved(s->Save());
+            CHECK(Attr(saved.get(), "StartDate") == "2027-01-04");
+            s = std::make_unique<Schedule>(saved.get());
+        }
+    }
+
+    SECTION("backwards: New Year's Day - 5 days") {
+        auto n = Node({ { "StartDate", "2026-12-27" }, { "EndDate", "2027-01-31" },
+                        { "StartHoliday", "newyearsday" }, { "StartHolidayOffset", "-5" } });
+        auto s = std::make_unique<Schedule>(n.get());
+        for (int i = 0; i < 3; ++i) {
+            CAPTURE(i);
+            CHECK(Ymd(s->GetEffectiveStartDate()) == "2026-12-27");
+            std::unique_ptr<wxXmlNode> saved(s->Save());
+            CHECK(Attr(saved.get(), "StartDate") == "2026-12-27");
+            s = std::make_unique<Schedule>(saved.get());
+        }
+    }
+}
+
+TEST_CASE("Every year season spanning the year end follows the holidays", "[schedule][holidays]") {
+    Schedule s;
+    A::Times(s, 19, 22);
+    s.SetEveryYear(true);
+    s.SetStartHoliday("thanksgiving_us");
+    s.SetStartHolidayOffset(1);
+    s.SetEndHoliday("epiphany");
+
+    CHECK(A::ActiveAt(s, D(27, 11, 2026, 20, 0)));       // Black Friday 2026
+    CHECK(A::ActiveAt(s, D(3, 1, 2027, 20, 0)));         // into the new year
+    CHECK(A::ActiveAt(s, D(6, 1, 2027, 20, 0)));
+    CHECK_FALSE(A::ActiveAt(s, D(7, 1, 2027, 20, 0)));
+    CHECK_FALSE(A::ActiveAt(s, D(25, 11, 2027, 20, 0))); // Thanksgiving 2027
+    CHECK(A::ActiveAt(s, D(26, 11, 2027, 20, 0)));       // the day after moves with it
+    CHECK(A::ActiveAt(s, D(3, 1, 2028, 20, 0)));
+    CHECK_FALSE(A::ActiveAt(s, D(26, 11, 2026, 20, 0)));
+
+    CHECK(s.GetNextStartAfter(D(1, 6, 2027)) == D(26, 11, 2027, 19, 0));
+
+    wxDateTime start;
+    wxDateTime end;
+    A::Season(s, D(2, 1, 2027), start, end); // in a season: that season
+    CHECK(Ymd(start) == "2026-11-27");
+    CHECK(Ymd(end) == "2027-01-06");
+    A::Season(s, D(1, 6, 2027), start, end); // between seasons: the next one
+    CHECK(Ymd(start) == "2027-11-26");
+    CHECK(Ymd(end) == "2028-01-06");
+}
+
+TEST_CASE("Every year season whose offset starts it the year before its holiday", "[schedule][holidays]") {
+    // 27 Dec - 4 Jan, both relative to New Year's Day: the season for 2027 starts in December 2026
+    Schedule s;
+    A::Times(s, 19, 22);
+    s.SetEveryYear(true);
+    s.SetStartHoliday("newyearsday");
+    s.SetStartHolidayOffset(-5);
+    s.SetEndHoliday("newyearsday");
+    s.SetEndHolidayOffset(3);
+
+    CHECK_FALSE(A::ActiveAt(s, D(26, 12, 2026, 20, 0)));
+    CHECK(A::ActiveAt(s, D(27, 12, 2026, 20, 0)));
+    CHECK(A::ActiveAt(s, D(31, 12, 2026, 20, 0)));
+    CHECK(A::ActiveAt(s, D(4, 1, 2027, 20, 0)));
+    CHECK_FALSE(A::ActiveAt(s, D(5, 1, 2027, 20, 0)));
+    CHECK(s.GetNextStartAfter(D(1, 12, 2026)) == D(27, 12, 2026, 19, 0));
+}
+
+TEST_CASE("Holiday settings round trip and old files are unchanged", "[schedule][holidays]") {
+    SECTION("a file without holidays writes no holiday attributes") {
+        auto n = Node({ { "StartDate", "2024-11-29" }, { "EndDate", "2025-01-06" }, { "EveryYear", "TRUE" } });
+        Schedule s(n.get());
+        std::unique_ptr<wxXmlNode> saved(s.Save());
+        CHECK(Attr(saved.get(), "StartDate") == "2024-11-29");
+        CHECK(Attr(saved.get(), "EndDate") == "2025-01-06");
+        for (const char* a : { "StartHoliday", "StartHolidayOffset", "EndHoliday", "EndHolidayOffset" }) {
+            CAPTURE(a);
+            CHECK(Attr(saved.get(), a) == "(none)");
+        }
+    }
+
+    SECTION("holiday settings survive a save") {
+        Schedule s;
+        A::Dates(s, D(27, 11, 2026), D(6, 1, 2027));
+        s.SetStartHoliday("thanksgiving_us");
+        s.SetStartHolidayOffset(1);
+        s.SetEndHoliday("epiphany");
+        std::unique_ptr<wxXmlNode> saved(s.Save());
+        CHECK(Attr(saved.get(), "StartHoliday") == "thanksgiving_us");
+        CHECK(Attr(saved.get(), "StartHolidayOffset") == "1");
+        CHECK(Attr(saved.get(), "EndHoliday") == "epiphany");
+        CHECK(Attr(saved.get(), "EndHolidayOffset") == "(none)"); // 0 isn't written
+        // the resolved dates, for versions that don't know about holidays
+        CHECK(Attr(saved.get(), "StartDate") == "2026-11-27");
+        CHECK(Attr(saved.get(), "EndDate") == "2027-01-06");
+
+        Schedule r(saved.get());
+        CHECK(r.GetStartHoliday() == "thanksgiving_us");
+        CHECK(r.GetStartHolidayOffset() == 1);
+        CHECK(r.GetEndHoliday() == "epiphany");
+
+        Schedule copy(r);
+        CHECK(copy.GetStartHoliday() == "thanksgiving_us");
+        CHECK(copy.GetStartHolidayOffset() == 1);
+        CHECK(copy.GetEndHoliday() == "epiphany");
+    }
 }

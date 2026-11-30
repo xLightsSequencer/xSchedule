@@ -27,6 +27,7 @@
 #include "ScheduleManager.h"
 #include "xScheduleConfig.h"
 #include "ScheduleOptions.h"
+#include "Holidays.h"
 #include "ShowBackups.h"
 #include "UserButton.h"
 #include "Xyzzy.h"
@@ -134,6 +135,7 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
                 OutputManager::SetRetryOpen(_scheduleOptions->IsRetryOpen());
                 _outputManager->SetSyncEnabled(_scheduleOptions->IsSync());
                 Schedule::SetCity(_scheduleOptions->GetCity());
+                Holidays::SetCountry(Holidays::ResolveCountry(_scheduleOptions->GetHolidayCountry(), _scheduleOptions->GetCity()));
             } else if (n->GetName() == "OutputProcesses") {
                 for (wxXmlNode* n1 = n->GetChildren(); n1 != nullptr; n1 = n1->GetNext()) {
                     OutputProcess* op = OutputProcess::CreateFromXml(_outputManager, n1);
@@ -157,6 +159,7 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
     if (_scheduleOptions == nullptr) {
         _scheduleOptions = new ScheduleOptions();
         Schedule::SetCity(_scheduleOptions->GetCity());
+        Holidays::SetCountry(Holidays::ResolveCountry(_scheduleOptions->GetHolidayCountry(), _scheduleOptions->GetCity()));
         _outputManager->SetParallelTransmission(_scheduleOptions->IsParallelTransmission());
         _outputManager->SetSyncEnabled(_scheduleOptions->IsSync());
         OutputManager::SetRetryOpen(_scheduleOptions->IsRetryOpen());

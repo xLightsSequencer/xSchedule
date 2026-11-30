@@ -48,6 +48,52 @@
 				<object class="wxDatePickerCtrl" name="ID_DATEPICKERCTRL1" variable="DatePickerCtrl_Start" member="yes">
 					<handler function="OnDatePickerCtrl_StartChanged" entry="EVT_DATE_CHANGED" />
 				</object>
+			<object class="sizeritem">
+				<object class="wxStaticText" name="ID_STATICTEXT_STARTHOLIDAY" variable="StaticText_StartHoliday" member="yes">
+					<label>Or holiday:</label>
+				</object>
+				<flag>wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL</flag>
+				<border>5</border>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
+				<object class="wxFlexGridSizer" variable="FlexGridSizer7" member="no">
+					<cols>3</cols>
+					<growablecols>0</growablecols>
+					<object class="sizeritem">
+						<object class="wxChoice" name="ID_CHOICE_STARTHOLIDAY" variable="Choice_StartHoliday" member="yes">
+							<tooltip>Follow a holiday instead of a fixed date. The date is worked out again each year.</tooltip>
+							<handler function="OnChoice_HolidaySelect" entry="EVT_CHOICE" />
+						</object>
+						<flag>wxALL|wxEXPAND</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+					<object class="sizeritem">
+						<object class="wxSpinCtrl" name="ID_SPINCTRL_STARTHOLIDAYOFFSET" variable="SpinCtrl_StartHolidayOffset" member="yes">
+							<value>0</value>
+							<min>-100</min>
+							<max>100</max>
+							<tooltip>Days after (or, if negative, before) the holiday</tooltip>
+							<handler function="OnSpinCtrl_HolidayOffsetChange" entry="EVT_SPINCTRL" />
+						</object>
+						<flag>wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+					<object class="sizeritem">
+						<object class="wxStaticText" name="ID_STATICTEXT_STARTHOLIDAYDAYS" variable="StaticText_StartHolidayDays" member="yes">
+							<label>days</label>
+						</object>
+						<flag>wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+				</object>
+				<flag>wxALL|wxEXPAND</flag>
+				<border>0</border>
+				<option>1</option>
+			</object>
 				<flag>wxALL|wxEXPAND</flag>
 				<border>5</border>
 				<option>1</option>
@@ -64,6 +110,52 @@
 				<object class="wxDatePickerCtrl" name="ID_DATEPICKERCTRL2" variable="DatePickerCtrl_End" member="yes">
 					<handler function="OnDatePickerCtrl_EndChanged" entry="EVT_DATE_CHANGED" />
 				</object>
+			<object class="sizeritem">
+				<object class="wxStaticText" name="ID_STATICTEXT_ENDHOLIDAY" variable="StaticText_EndHoliday" member="yes">
+					<label>Or holiday:</label>
+				</object>
+				<flag>wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL</flag>
+				<border>5</border>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
+				<object class="wxFlexGridSizer" variable="FlexGridSizer8" member="no">
+					<cols>3</cols>
+					<growablecols>0</growablecols>
+					<object class="sizeritem">
+						<object class="wxChoice" name="ID_CHOICE_ENDHOLIDAY" variable="Choice_EndHoliday" member="yes">
+							<tooltip>Follow a holiday instead of a fixed date. The date is worked out again each year.</tooltip>
+							<handler function="OnChoice_HolidaySelect" entry="EVT_CHOICE" />
+						</object>
+						<flag>wxALL|wxEXPAND</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+					<object class="sizeritem">
+						<object class="wxSpinCtrl" name="ID_SPINCTRL_ENDHOLIDAYOFFSET" variable="SpinCtrl_EndHolidayOffset" member="yes">
+							<value>0</value>
+							<min>-100</min>
+							<max>100</max>
+							<tooltip>Days after (or, if negative, before) the holiday</tooltip>
+							<handler function="OnSpinCtrl_HolidayOffsetChange" entry="EVT_SPINCTRL" />
+						</object>
+						<flag>wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+					<object class="sizeritem">
+						<object class="wxStaticText" name="ID_STATICTEXT_ENDHOLIDAYDAYS" variable="StaticText_EndHolidayDays" member="yes">
+							<label>days</label>
+						</object>
+						<flag>wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL</flag>
+						<border>5</border>
+						<option>1</option>
+					</object>
+				</object>
+				<flag>wxALL|wxEXPAND</flag>
+				<border>0</border>
+				<option>1</option>
+			</object>
 				<flag>wxALL|wxEXPAND</flag>
 				<border>5</border>
 				<option>1</option>

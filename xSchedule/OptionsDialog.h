@@ -33,6 +33,7 @@ class OptionsDialog: public wxDialog
 
     void LoadButtons();
     void ValidateWindow();
+    void UpdateHolidayChoice();
     void OnButtonsDragEnd(wxMouseEvent& event);
     void OnButtonsDragQuit(wxMouseEvent& event);
     void OnButtonsMouseMove(wxMouseEvent& event);
@@ -73,6 +74,7 @@ class OptionsDialog: public wxDialog
 		wxChoice* Choice1;
 		wxChoice* Choice_ARTNetTimeCodeFormat;
 		wxChoice* Choice_AudioDevice;
+		wxChoice* Choice_Holidays;
 		wxChoice* Choice_InputAudioDevice;
 		wxChoice* Choice_Location;
 		wxChoice* Choice_OnCrash;
@@ -95,6 +97,7 @@ class OptionsDialog: public wxDialog
 		wxStaticText* StaticText7;
 		wxStaticText* StaticText8;
 		wxStaticText* StaticText9;
+		wxStaticText* StaticText_Holidays;
 		wxStaticText* StaticText_SectionAudio;
 		wxStaticText* StaticText_SectionGeneral;
 		wxStaticText* StaticText_SectionWeb;
@@ -158,6 +161,8 @@ class OptionsDialog: public wxDialog
 		static const long ID_CHOICE4;
 		static const long ID_STATICTEXT1;
 		static const long ID_CHOICE3;
+		static const long ID_STATICTEXT_HOLIDAYS;
+		static const long ID_CHOICE_HOLIDAYS;
 		static const long ID_STATICTEXT10;
 		static const long ID_CHOICE5;
 		static const long ID_BUTTONDEFAULTWINODOWLOC;

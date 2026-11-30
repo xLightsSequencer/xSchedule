@@ -29,6 +29,9 @@ class ScheduleDialog: public wxDialog
 {
     Schedule* _schedule;
     void ValidateWindow();
+    // copies the dialog's values to a schedule (the one being edited on OK, or a copy to check or preview)
+    void ApplyTo(Schedule* schedule) const;
+    static std::string GetHolidayId(const wxChoice* choice);
 
 	public:
 
@@ -51,15 +54,19 @@ class ScheduleDialog: public wxDialog
 		wxCheckBox* CheckBox_Thu;
 		wxCheckBox* CheckBox_Tue;
 		wxCheckBox* CheckBox_Wed;
+		wxChoice* Choice_EndHoliday;
 		wxChoice* Choice_FireFrequency;
+		wxChoice* Choice_StartHoliday;
 		wxDatePickerCtrl* DatePickerCtrl_End;
 		wxDatePickerCtrl* DatePickerCtrl_Start;
+		wxSpinCtrl* SpinCtrl_EndHolidayOffset;
 		wxSpinCtrl* SpinCtrl_MaxLoops;
 		wxSpinCtrl* SpinCtrl_NthDay;
 		wxSpinCtrl* SpinCtrl_NthDayOffset;
 		wxSpinCtrl* SpinCtrl_OffOffsetMins;
 		wxSpinCtrl* SpinCtrl_OnOffsetMins;
 		wxSpinCtrl* SpinCtrl_Priority;
+		wxSpinCtrl* SpinCtrl_StartHolidayOffset;
 		wxStaticText* StaticText10;
 		wxStaticText* StaticText11;
 		wxStaticText* StaticText12;
@@ -78,9 +85,13 @@ class ScheduleDialog: public wxDialog
 		wxStaticText* StaticText7;
 		wxStaticText* StaticText8;
 		wxStaticText* StaticText9;
+		wxStaticText* StaticText_EndHoliday;
+		wxStaticText* StaticText_EndHolidayDays;
 		wxStaticText* StaticText_NextDay;
 		wxStaticText* StaticText_OffOffsetMins;
 		wxStaticText* StaticText_OnOffsetMins;
+		wxStaticText* StaticText_StartHoliday;
+		wxStaticText* StaticText_StartHolidayDays;
 		wxTextCtrl* TextCtrl_Name;
 		wxTextCtrl* TextCtrl_OffTime;
 		wxTextCtrl* TextCtrl_OnTime;
@@ -94,8 +105,16 @@ class ScheduleDialog: public wxDialog
 		static const long ID_TEXTCTRL3;
 		static const long ID_STATICTEXT1;
 		static const long ID_DATEPICKERCTRL1;
+		static const long ID_STATICTEXT_STARTHOLIDAY;
+		static const long ID_CHOICE_STARTHOLIDAY;
+		static const long ID_SPINCTRL_STARTHOLIDAYOFFSET;
+		static const long ID_STATICTEXT_STARTHOLIDAYDAYS;
 		static const long ID_STATICTEXT2;
 		static const long ID_DATEPICKERCTRL2;
+		static const long ID_STATICTEXT_ENDHOLIDAY;
+		static const long ID_CHOICE_ENDHOLIDAY;
+		static const long ID_SPINCTRL_ENDHOLIDAYOFFSET;
+		static const long ID_STATICTEXT_ENDHOLIDAYDAYS;
 		static const long ID_CHECKBOX1;
 		static const long ID_STATICTEXT3;
 		static const long ID_STATICTEXT4;
@@ -153,6 +172,8 @@ class ScheduleDialog: public wxDialog
 		void OnSpinCtrl_NthDayChange(wxSpinEvent& event);
 		void OnSpinCtrl_NthDayOffsetChange(wxSpinEvent& event);
 		void OnChoice_FireFrequencySelect(wxCommandEvent& event);
+		void OnChoice_HolidaySelect(wxCommandEvent& event);
+		void OnSpinCtrl_HolidayOffsetChange(wxSpinEvent& event);
 		//*)
 
         void OnTextCtrl_OnKillFocus(wxFocusEvent& event);

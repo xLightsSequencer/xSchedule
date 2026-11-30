@@ -10,6 +10,7 @@
 
 #include "ScheduleDialog.h"
 #include "Schedule.h"
+#include "Holidays.h"
 
 //(*InternalHeaders(ScheduleDialog)
 #include <wx/intl.h>
@@ -22,8 +23,16 @@ const long ScheduleDialog::ID_STATICTEXT15 = wxNewId();
 const long ScheduleDialog::ID_TEXTCTRL3 = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT1 = wxNewId();
 const long ScheduleDialog::ID_DATEPICKERCTRL1 = wxNewId();
+const long ScheduleDialog::ID_STATICTEXT_STARTHOLIDAY = wxNewId();
+const long ScheduleDialog::ID_CHOICE_STARTHOLIDAY = wxNewId();
+const long ScheduleDialog::ID_SPINCTRL_STARTHOLIDAYOFFSET = wxNewId();
+const long ScheduleDialog::ID_STATICTEXT_STARTHOLIDAYDAYS = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT2 = wxNewId();
 const long ScheduleDialog::ID_DATEPICKERCTRL2 = wxNewId();
+const long ScheduleDialog::ID_STATICTEXT_ENDHOLIDAY = wxNewId();
+const long ScheduleDialog::ID_CHOICE_ENDHOLIDAY = wxNewId();
+const long ScheduleDialog::ID_SPINCTRL_ENDHOLIDAYOFFSET = wxNewId();
+const long ScheduleDialog::ID_STATICTEXT_ENDHOLIDAYDAYS = wxNewId();
 const long ScheduleDialog::ID_CHECKBOX1 = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT3 = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT4 = wxNewId();
@@ -83,6 +92,8 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	wxFlexGridSizer* FlexGridSizer4;
 	wxFlexGridSizer* FlexGridSizer5;
 	wxFlexGridSizer* FlexGridSizer6;
+	wxFlexGridSizer* FlexGridSizer7;
+	wxFlexGridSizer* FlexGridSizer8;
 
 	Create(parent, id, _("Schedule Playlist"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
 	SetClientSize(wxDefaultSize);
@@ -100,10 +111,38 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	FlexGridSizer1->Add(StaticText1, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	DatePickerCtrl_Start = new wxDatePickerCtrl(this, ID_DATEPICKERCTRL1, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT|wxDP_SHOWCENTURY, wxDefaultValidator, _T("ID_DATEPICKERCTRL1"));
 	FlexGridSizer1->Add(DatePickerCtrl_Start, 1, wxALL|wxEXPAND, 5);
+	StaticText_StartHoliday = new wxStaticText(this, ID_STATICTEXT_STARTHOLIDAY, _("Or holiday:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_STARTHOLIDAY"));
+	FlexGridSizer1->Add(StaticText_StartHoliday, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer7 = new wxFlexGridSizer(0, 3, 0, 0);
+	FlexGridSizer7->AddGrowableCol(0);
+	Choice_StartHoliday = new wxChoice(this, ID_CHOICE_STARTHOLIDAY, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_STARTHOLIDAY"));
+	Choice_StartHoliday->SetToolTip(_("Follow a holiday instead of a fixed date. The date is worked out again each year."));
+	FlexGridSizer7->Add(Choice_StartHoliday, 1, wxALL|wxEXPAND, 5);
+	SpinCtrl_StartHolidayOffset = new wxSpinCtrl(this, ID_SPINCTRL_STARTHOLIDAYOFFSET, _T("0"), wxDefaultPosition, wxDefaultSize, 0, -100, 100, 0, _T("ID_SPINCTRL_STARTHOLIDAYOFFSET"));
+	SpinCtrl_StartHolidayOffset->SetValue(_T("0"));
+	SpinCtrl_StartHolidayOffset->SetToolTip(_("Days after (or, if negative, before) the holiday"));
+	FlexGridSizer7->Add(SpinCtrl_StartHolidayOffset, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	StaticText_StartHolidayDays = new wxStaticText(this, ID_STATICTEXT_STARTHOLIDAYDAYS, _("days"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_STARTHOLIDAYDAYS"));
+	FlexGridSizer7->Add(StaticText_StartHolidayDays, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer1->Add(FlexGridSizer7, 1, wxALL|wxEXPAND, 0);
 	StaticText2 = new wxStaticText(this, ID_STATICTEXT2, _("End Date:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT2"));
 	FlexGridSizer1->Add(StaticText2, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	DatePickerCtrl_End = new wxDatePickerCtrl(this, ID_DATEPICKERCTRL2, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT|wxDP_SHOWCENTURY, wxDefaultValidator, _T("ID_DATEPICKERCTRL2"));
 	FlexGridSizer1->Add(DatePickerCtrl_End, 1, wxALL|wxEXPAND, 5);
+	StaticText_EndHoliday = new wxStaticText(this, ID_STATICTEXT_ENDHOLIDAY, _("Or holiday:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_ENDHOLIDAY"));
+	FlexGridSizer1->Add(StaticText_EndHoliday, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer8 = new wxFlexGridSizer(0, 3, 0, 0);
+	FlexGridSizer8->AddGrowableCol(0);
+	Choice_EndHoliday = new wxChoice(this, ID_CHOICE_ENDHOLIDAY, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_ENDHOLIDAY"));
+	Choice_EndHoliday->SetToolTip(_("Follow a holiday instead of a fixed date. The date is worked out again each year."));
+	FlexGridSizer8->Add(Choice_EndHoliday, 1, wxALL|wxEXPAND, 5);
+	SpinCtrl_EndHolidayOffset = new wxSpinCtrl(this, ID_SPINCTRL_ENDHOLIDAYOFFSET, _T("0"), wxDefaultPosition, wxDefaultSize, 0, -100, 100, 0, _T("ID_SPINCTRL_ENDHOLIDAYOFFSET"));
+	SpinCtrl_EndHolidayOffset->SetValue(_T("0"));
+	SpinCtrl_EndHolidayOffset->SetToolTip(_("Days after (or, if negative, before) the holiday"));
+	FlexGridSizer8->Add(SpinCtrl_EndHolidayOffset, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	StaticText_EndHolidayDays = new wxStaticText(this, ID_STATICTEXT_ENDHOLIDAYDAYS, _("days"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_ENDHOLIDAYDAYS"));
+	FlexGridSizer8->Add(StaticText_EndHolidayDays, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer1->Add(FlexGridSizer8, 1, wxALL|wxEXPAND, 0);
 	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	CheckBox_EveryYear = new wxCheckBox(this, ID_CHECKBOX1, _("Every year"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX1"));
 	CheckBox_EveryYear->SetValue(false);
@@ -236,7 +275,11 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 
 	Connect(ID_TEXTCTRL3,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&ScheduleDialog::OnTextCtrl_NameText);
 	Connect(ID_DATEPICKERCTRL1,wxEVT_DATE_CHANGED,(wxObjectEventFunction)&ScheduleDialog::OnDatePickerCtrl_StartChanged);
+	Connect(ID_CHOICE_STARTHOLIDAY,wxEVT_COMMAND_CHOICE_SELECTED,(wxObjectEventFunction)&ScheduleDialog::OnChoice_HolidaySelect);
+	Connect(ID_SPINCTRL_STARTHOLIDAYOFFSET,wxEVT_COMMAND_SPINCTRL_UPDATED,(wxObjectEventFunction)&ScheduleDialog::OnSpinCtrl_HolidayOffsetChange);
 	Connect(ID_DATEPICKERCTRL2,wxEVT_DATE_CHANGED,(wxObjectEventFunction)&ScheduleDialog::OnDatePickerCtrl_EndChanged);
+	Connect(ID_CHOICE_ENDHOLIDAY,wxEVT_COMMAND_CHOICE_SELECTED,(wxObjectEventFunction)&ScheduleDialog::OnChoice_HolidaySelect);
+	Connect(ID_SPINCTRL_ENDHOLIDAYOFFSET,wxEVT_COMMAND_SPINCTRL_UPDATED,(wxObjectEventFunction)&ScheduleDialog::OnSpinCtrl_HolidayOffsetChange);
 	Connect(ID_CHECKBOX8,wxEVT_COMMAND_CHECKBOX_CLICKED,(wxObjectEventFunction)&ScheduleDialog::OnCheckBox_DOWClick);
 	Connect(ID_CHECKBOX7,wxEVT_COMMAND_CHECKBOX_CLICKED,(wxObjectEventFunction)&ScheduleDialog::OnCheckBox_DOWClick);
 	Connect(ID_CHECKBOX6,wxEVT_COMMAND_CHECKBOX_CLICKED,(wxObjectEventFunction)&ScheduleDialog::OnCheckBox_DOWClick);
@@ -255,6 +298,8 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 
     Connect(ID_TEXTCTRL1, wxEVT_KILL_FOCUS, (wxObjectEventFunction)&ScheduleDialog::OnTextCtrl_OffKillFocus);
     Connect(ID_TEXTCTRL2, wxEVT_KILL_FOCUS, (wxObjectEventFunction)&ScheduleDialog::OnTextCtrl_OnKillFocus);
+    // whether the dates may run past New Year (and which year a holiday end falls in) depends on every year
+    CheckBox_EveryYear->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) { ValidateWindow(); });
 
 	// Allow schedule priorities to go to 11 which puts the schedule above queued playlists
 	SpinCtrl_Priority->SetRange(1,Schedule::GetMaxSchedulePriority());
@@ -270,8 +315,8 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
     TextCtrl_OffTime->SetValue(schedule->GetEndTimeAsString());
     SpinCtrl_Priority->SetValue(schedule->GetPriority());
     SpinCtrl_MaxLoops->SetValue(schedule->GetLoops());
-    DatePickerCtrl_Start->SetValue(schedule->GetStartDate());
-    DatePickerCtrl_End->SetValue(schedule->GetEndDate());
+    DatePickerCtrl_Start->SetValue(schedule->GetEffectiveStartDate());
+    DatePickerCtrl_End->SetValue(schedule->GetEffectiveEndDate());
     CheckBox_EveryYear->SetValue(schedule->GetEveryYear());
     CheckBox_Loop->SetValue(schedule->GetLoop());
     CheckBox_GracefullyInterrupt->SetValue(schedule->GetGracefullyInterrupt());
@@ -290,6 +335,22 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	SpinCtrl_OnOffsetMins->SetValue(schedule->GetOnOffsetMins());
 	SpinCtrl_OffOffsetMins->SetValue(schedule->GetOffOffsetMins());
 	CheckBox_HardStop->SetValue(schedule->IsHardStop());
+
+    // holiday choices: the first entry means "use the date"; then the holidays of the country chosen in the options
+    // (and the one in use, even if it is another country's). The client data is the holiday id.
+    auto fillHolidays = [](wxChoice* choice, const std::string& selected) {
+        choice->Append(_("(use the date)"), new wxStringClientData(""));
+        choice->SetSelection(0);
+        for (const auto& h : Holidays::All()) {
+            if (!Holidays::IsShown(h) && h.id != selected) continue;
+            int i = choice->Append(h.name, new wxStringClientData(h.id));
+            if (h.id == selected) choice->SetSelection(i);
+        }
+    };
+    fillHolidays(Choice_StartHoliday, schedule->GetStartHoliday());
+    fillHolidays(Choice_EndHoliday, schedule->GetEndHoliday());
+    SpinCtrl_StartHolidayOffset->SetValue(schedule->GetStartHolidayOffset());
+    SpinCtrl_EndHolidayOffset->SetValue(schedule->GetEndHolidayOffset());
 
     Choice_FireFrequency->SetToolTip("Times are relative to schedule start time.");
 
@@ -319,8 +380,33 @@ void ScheduleDialog::ValidateWindow()
         CheckBox_Loop->Disable();
     }
 
+    // a date that follows a holiday shows the holiday's date (plus the offset) in the year the date field is set to
+    const std::string startHoliday = GetHolidayId(Choice_StartHoliday);
+    const std::string endHoliday = GetHolidayId(Choice_EndHoliday);
+    SpinCtrl_StartHolidayOffset->Enable(!startHoliday.empty());
+    SpinCtrl_EndHolidayOffset->Enable(!endHoliday.empty());
+    auto resolve = [](const std::string& id, wxDatePickerCtrl* picker, int offset, int yearAdjust) {
+        if (id.empty()) return;
+        // the field shows the holiday plus the offset, so take the year from before the offset
+        wxDateTime d = Holidays::DateFor(id, (picker->GetValue() - wxDateSpan::Days(offset)).GetYear() + yearAdjust);
+        if (d.IsValid()) {
+            d += wxDateSpan::Days(offset);
+            if (!picker->GetValue().IsSameDate(d)) picker->SetValue(d);
+        }
+    };
+    resolve(startHoliday, DatePickerCtrl_Start, SpinCtrl_StartHolidayOffset->GetValue(), 0);
+    resolve(endHoliday, DatePickerCtrl_End, SpinCtrl_EndHolidayOffset->GetValue(), 0);
+    if (!endHoliday.empty() && !CheckBox_EveryYear->GetValue() && DatePickerCtrl_End->GetValue().GetDateOnly() < DatePickerCtrl_Start->GetValue().GetDateOnly()) {
+        // a one off season that ends on a holiday ends on the first one after it starts
+        resolve(endHoliday, DatePickerCtrl_End, SpinCtrl_EndHolidayOffset->GetValue(), 1);
+    }
+
+    // a season that repeats every year and follows a holiday can run past New Year whatever years the fields show
+    const bool datesOk = (CheckBox_EveryYear->GetValue() && (!startHoliday.empty() || !endHoliday.empty())) ||
+                         DatePickerCtrl_Start->GetValue().GetDateOnly() <= DatePickerCtrl_End->GetValue().GetDateOnly();
+
     if (TextCtrl_Name->GetValue() != "" &&
-        DatePickerCtrl_Start->GetValue() <= DatePickerCtrl_End->GetValue() &&
+        datesOk &&
         (CheckBox_Mon->GetValue() ||
             CheckBox_Tue->GetValue() ||
             CheckBox_Wed->GetValue() ||
@@ -397,32 +483,52 @@ void ScheduleDialog::OnTextCtrl_OffTimeText(wxCommandEvent& event)
 
 void ScheduleDialog::OnButton_OkClick(wxCommandEvent& event)
 {
-    _schedule->SetName(TextCtrl_Name->GetValue().ToStdString());
-    _schedule->SetNthDay(SpinCtrl_NthDay->GetValue());
-    _schedule->SetNthDayOffset(SpinCtrl_NthDayOffset->GetValue());
-    _schedule->SetStartTime(TextCtrl_OnTime->GetValue().ToStdString());
-    _schedule->SetEndTime(TextCtrl_OffTime->GetValue().ToStdString());
-    _schedule->SetPriority(SpinCtrl_Priority->GetValue());
-    _schedule->SetLoops(SpinCtrl_MaxLoops->GetValue());
-    _schedule->SetStartDate(DatePickerCtrl_Start->GetValue());
-    _schedule->SetEndDate(DatePickerCtrl_End->GetValue());
-    _schedule->SetGracefullyInterrupt(CheckBox_GracefullyInterrupt->GetValue());
-    _schedule->SetEveryYear(CheckBox_EveryYear->GetValue());
-    _schedule->SetLoop(CheckBox_Loop->GetValue());
-    _schedule->SetRandom(CheckBox_Shuffle->GetValue());
-    _schedule->SetDOW(CheckBox_Mon->GetValue(),
+    // the schedule only changes here, so Cancel leaves it untouched
+    ApplyTo(_schedule);
+    EndDialog(wxID_OK);
+}
+
+std::string ScheduleDialog::GetHolidayId(const wxChoice* choice)
+{
+    int sel = choice->GetSelection();
+    if (sel == wxNOT_FOUND) return "";
+    auto data = dynamic_cast<wxStringClientData*>(choice->GetClientObject(sel));
+    return data == nullptr ? std::string() : data->GetData().ToStdString();
+}
+
+void ScheduleDialog::ApplyTo(Schedule* schedule) const
+{
+    schedule->SetName(TextCtrl_Name->GetValue().ToStdString());
+    schedule->SetNthDay(SpinCtrl_NthDay->GetValue());
+    schedule->SetNthDayOffset(SpinCtrl_NthDayOffset->GetValue());
+    schedule->SetStartTime(TextCtrl_OnTime->GetValue().ToStdString());
+    schedule->SetEndTime(TextCtrl_OffTime->GetValue().ToStdString());
+    schedule->SetPriority(SpinCtrl_Priority->GetValue());
+    schedule->SetLoops(SpinCtrl_MaxLoops->GetValue());
+    schedule->SetStartDate(DatePickerCtrl_Start->GetValue());
+    schedule->SetEndDate(DatePickerCtrl_End->GetValue());
+    schedule->SetGracefullyInterrupt(CheckBox_GracefullyInterrupt->GetValue());
+    schedule->SetEveryYear(CheckBox_EveryYear->GetValue());
+    schedule->SetLoop(CheckBox_Loop->GetValue());
+    schedule->SetRandom(CheckBox_Shuffle->GetValue());
+    schedule->SetDOW(CheckBox_Mon->GetValue(),
         CheckBox_Tue->GetValue(),
         CheckBox_Wed->GetValue(),
         CheckBox_Thu->GetValue(),
         CheckBox_Fri->GetValue(),
         CheckBox_Sat->GetValue(),
         CheckBox_Sun->GetValue());
-    _schedule->SetEnabled(CheckBox_Enabled->GetValue());
-    _schedule->SetFireFrequency(Choice_FireFrequency->GetStringSelection());
-    _schedule->SetOnOffsetMins(SpinCtrl_OnOffsetMins->GetValue());
-    _schedule->SetOffOffsetMins(SpinCtrl_OffOffsetMins->GetValue());
-    _schedule->SetHardStop(CheckBox_HardStop->GetValue());
-    EndDialog(wxID_OK);
+    schedule->SetEnabled(CheckBox_Enabled->GetValue());
+    schedule->SetFireFrequency(Choice_FireFrequency->GetStringSelection().ToStdString());
+    schedule->SetOnOffsetMins(SpinCtrl_OnOffsetMins->GetValue());
+    schedule->SetOffOffsetMins(SpinCtrl_OffOffsetMins->GetValue());
+    schedule->SetHardStop(CheckBox_HardStop->GetValue());
+    const std::string startHoliday = GetHolidayId(Choice_StartHoliday);
+    const std::string endHoliday = GetHolidayId(Choice_EndHoliday);
+    schedule->SetStartHoliday(startHoliday);
+    schedule->SetStartHolidayOffset(startHoliday.empty() ? 0 : SpinCtrl_StartHolidayOffset->GetValue());
+    schedule->SetEndHoliday(endHoliday);
+    schedule->SetEndHolidayOffset(endHoliday.empty() ? 0 : SpinCtrl_EndHolidayOffset->GetValue());
 }
 
 void ScheduleDialog::OnButton_CancelClick(wxCommandEvent& event)
@@ -456,6 +562,16 @@ void ScheduleDialog::OnSpinCtrl_NthDayOffsetChange(wxSpinEvent& event)
 }
 
 void ScheduleDialog::OnChoice_FireFrequencySelect(wxCommandEvent& event)
+{
+    ValidateWindow();
+}
+
+void ScheduleDialog::OnChoice_HolidaySelect(wxCommandEvent& event)
+{
+    ValidateWindow();
+}
+
+void ScheduleDialog::OnSpinCtrl_HolidayOffsetChange(wxSpinEvent& event)
 {
     ValidateWindow();
 }

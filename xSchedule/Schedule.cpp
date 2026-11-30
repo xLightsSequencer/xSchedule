@@ -13,6 +13,7 @@
 #include <wx/xml/xml.h>
 #include <log.h>
 #include "City.h"
+#include "Holidays.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 
 int __scheduleid = 0;
@@ -164,6 +165,10 @@ void Schedule::Load(wxXmlNode* node)
     _nthDay = wxAtoi(node->GetAttribute("NthDay", "1"));
     _nthDayOffset = wxAtoi(node->GetAttribute("NthDayOffset", "0"));
     _fireFrequency = node->GetAttribute("FireFrequency", "Fire once");
+    _startHoliday = node->GetAttribute("StartHoliday", "").ToStdString();
+    _startHolidayOffset = wxAtoi(node->GetAttribute("StartHolidayOffset", "0"));
+    _endHoliday = node->GetAttribute("EndHoliday", "").ToStdString();
+    _endHolidayOffset = wxAtoi(node->GetAttribute("EndHolidayOffset", "0"));
 }
 
 wxXmlNode* Schedule::Save()
@@ -172,8 +177,9 @@ wxXmlNode* Schedule::Save()
 
     node->AddAttribute("Name", _name);
     node->AddAttribute("DOW", _dow);
-    node->AddAttribute("StartDate", _startDate.Format("%Y-%m-%d"));
-    node->AddAttribute("EndDate", _endDate.Format("%Y-%m-%d"));
+    // with a holiday these are the resolved dates, so older versions still get roughly the right season
+    node->AddAttribute("StartDate", GetEffectiveStartDate().Format("%Y-%m-%d"));
+    node->AddAttribute("EndDate", GetEffectiveEndDate().Format("%Y-%m-%d"));
     if (_startTimeString != "") {
         node->AddAttribute("StartTime", _startTimeString);
     }
@@ -213,6 +219,15 @@ wxXmlNode* Schedule::Save()
     if (_gracefullyInterrupt)
     {
         node->AddAttribute("GracefullyInterrupt", "TRUE");
+    }
+    // newer settings are only written when used, so files that do not use them are unchanged
+    if (_startHoliday != "") {
+        node->AddAttribute("StartHoliday", _startHoliday);
+        if (_startHolidayOffset != 0) node->AddAttribute("StartHolidayOffset", wxString::Format(wxT("%i"), _startHolidayOffset));
+    }
+    if (_endHoliday != "") {
+        node->AddAttribute("EndHoliday", _endHoliday);
+        if (_endHolidayOffset != 0) node->AddAttribute("EndHolidayOffset", wxString::Format(wxT("%i"), _endHolidayOffset));
     }
 
     return node;
@@ -305,6 +320,10 @@ Schedule::Schedule(const Schedule& schedule, bool newid)
     _nthDay = schedule._nthDay;
     _nthDayOffset = schedule._nthDayOffset;
     _fireFrequency = schedule._fireFrequency;
+    _startHoliday = schedule._startHoliday;
+    _startHolidayOffset = schedule._startHolidayOffset;
+    _endHoliday = schedule._endHoliday;
+    _endHolidayOffset = schedule._endHolidayOffset;
 }
 
 Schedule* Schedule::Configure(wxWindow* parent)
@@ -543,33 +562,98 @@ void Schedule::SetEndTime(const std::string& end)
     }
 }
 
+wxDateTime Schedule::DateFor(bool start, int year) const
+{
+    const std::string& holiday = start ? _startHoliday : _endHoliday;
+    if (!holiday.empty())
+    {
+        wxDateTime d = Holidays::DateFor(holiday, year);
+        if (d.IsValid())
+        {
+            return d + wxDateSpan::Days(start ? _startHolidayOffset : _endHolidayOffset);
+        }
+    }
+    wxDateTime d = start ? _startDate : _endDate;
+    d.SetYear(year);
+    return d;
+}
+
+int Schedule::HolidayYear(bool start) const
+{
+    const wxDateTime& stored = start ? _startDate : _endDate;
+    return (stored - wxDateSpan::Days(start ? _startHolidayOffset : _endHolidayOffset)).GetYear();
+}
+
+void Schedule::GetCurrentOrNextSeason(const wxDateTime& today, wxDateTime& start, wxDateTime& end) const
+{
+    const wxDateTime day = today.GetDateOnly();
+    GetDateRange(day, start, end);
+    if (end >= day) return;
+    for (int year = day.GetYear(); year <= day.GetYear() + 2; ++year)
+    {
+        wxDateTime s = DateFor(true, year);
+        wxDateTime e = DateFor(false, year);
+        if (e < s) e = DateFor(false, year + 1);
+        if (s > day)
+        {
+            start = s;
+            end = e;
+            return;
+        }
+    }
+}
+
+wxDateTime Schedule::GetEffectiveStartDate() const
+{
+    if (_startHoliday.empty() && _endHoliday.empty()) return _startDate;
+    if (_everyYear)
+    {
+        wxDateTime start;
+        wxDateTime end;
+        GetCurrentOrNextSeason(wxDateTime::Today(), start, end);
+        return start;
+    }
+    if (_startHoliday.empty()) return _startDate;
+    return DateFor(true, HolidayYear(true));
+}
+
+wxDateTime Schedule::GetEffectiveEndDate() const
+{
+    if (_startHoliday.empty() && _endHoliday.empty()) return _endDate;
+    if (_everyYear)
+    {
+        wxDateTime start;
+        wxDateTime end;
+        GetCurrentOrNextSeason(wxDateTime::Today(), start, end);
+        return end;
+    }
+    if (_endHoliday.empty()) return _endDate;
+    wxDateTime end = DateFor(false, HolidayYear(false));
+    // a holiday end that lands before the start belongs to the following year
+    if (end < GetEffectiveStartDate()) end = DateFor(false, HolidayYear(false) + 1);
+    return end;
+}
+
 void Schedule::GetDateRange(const wxDateTime& now, wxDateTime& start, wxDateTime& end) const
 {
-    start = _startDate;
-    end = _endDate;
-
     if (_everyYear)
     {
         // the most recent season that has started (whether or not it is over: the window
-        // check needs it for the hours after midnight of its last night)
-        wxDateTime n = now;
-        n.SetHour(0);
-        n.SetMinute(0);
-        n.SetSecond(0);
-
-        start.SetYear(n.GetYear());
-        end.SetYear(n.GetYear());
-
-        if (start > n)
+        // check needs it for the hours after midnight of its last night). A holiday offset can put
+        // a season's start in the year before its holiday, so look one year either side.
+        const wxDateTime n = now.GetDateOnly();
+        for (int year : { n.GetYear() + 1, n.GetYear(), n.GetYear() - 1 })
         {
-            start.SetYear(n.GetYear() - 1);
-            end.SetYear(n.GetYear() - 1);
+            start = DateFor(true, year);
+            end = DateFor(false, year);
+            if (end < start) end = DateFor(false, year + 1); // the season runs past New Year
+            if (start <= n) break;
         }
-
-        if (start > end)
-        {
-            end = end.SetYear(end.GetYear() + 1);
-        }
+    }
+    else
+    {
+        start = GetEffectiveStartDate();
+        end = GetEffectiveEndDate();
     }
 }
 
@@ -692,9 +776,9 @@ wxDateTime Schedule::GetNextStartAfter(const wxDateTime& from, int maxDays) cons
     wxDateTime last = day + wxDateSpan::Days(maxDays);
     if (!_everyYear)
     {
-        wxDateTime first = _startDate.GetDateOnly();
+        wxDateTime first = GetEffectiveStartDate().GetDateOnly();
         if (first > day) day = first;
-        wxDateTime rangeEnd = _endDate.GetDateOnly();
+        wxDateTime rangeEnd = GetEffectiveEndDate().GetDateOnly();
         if (rangeEnd < last) last = rangeEnd;
     }
 
@@ -793,7 +877,9 @@ std::string Schedule::GetNextEndTime()
     // when end and start are the same we play 24 hours a day
     if (s1 == e1)
     {
-        wxDateTime end = _endDate;
+        wxDateTime start;
+        wxDateTime end;
+        GetDateRange(wxDateTime::Now(), start, end);
 
         SetTime(end, __city, _endTime, _endTimeString, _offOffsetMins);
         end.SetSecond(0);

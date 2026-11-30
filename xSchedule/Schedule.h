@@ -44,6 +44,12 @@ class Schedule
     int _onOffsetMins = 0;
     int _offOffsetMins = 0;
     bool _hardStop = false;
+    // a start/end date can follow a holiday (plus or minus some days) instead of a fixed date; _startDate/_endDate
+    // then hold the resolved date (what older versions read)
+    std::string _startHoliday;
+    int _startHolidayOffset = 0;
+    std::string _endHoliday;
+    int _endHolidayOffset = 0;
     wxDateTime _lastFired;
 
     void SetTime(wxDateTime& toset, std::string city, wxDateTime time, std::string timeString, int offset) const;
@@ -51,6 +57,12 @@ class Schedule
     bool IsOkNthDay(const wxDateTime& date) const;
     // the date range (season) that applies at now; for every year schedules the most recent one to have started
     void GetDateRange(const wxDateTime& now, wxDateTime& start, wxDateTime& end) const;
+    // the start or end date in the given year: the holiday plus its offset, or the fixed date moved to that year
+    wxDateTime DateFor(bool start, int year) const;
+    // the year of the holiday a stored date was resolved from (the offset can carry it into another year)
+    int HolidayYear(bool start) const;
+    // for every year schedules: the season running on today, otherwise the next one
+    void GetCurrentOrNextSeason(const wxDateTime& today, wxDateTime& start, wxDateTime& end) const;
     // IsActiveAt that also records the result as the schedule's active state
     bool CheckActiveAt(const wxDateTime& now);
 
@@ -83,6 +95,18 @@ class Schedule
         void SetNthDay(int nthDay) { if (_nthDay != nthDay) { _nthDay = nthDay; _changeCount++; } }
         bool IsHardStop() const { return _hardStop; }
         void SetHardStop(bool hardStop) { if (_hardStop != hardStop) { _hardStop = hardStop; _changeCount++; } }
+        std::string GetStartHoliday() const { return _startHoliday; }
+        void SetStartHoliday(const std::string& holiday) { if (_startHoliday != holiday) { _startHoliday = holiday; _changeCount++; } }
+        int GetStartHolidayOffset() const { return _startHolidayOffset; }
+        void SetStartHolidayOffset(int days) { if (_startHolidayOffset != days) { _startHolidayOffset = days; _changeCount++; } }
+        std::string GetEndHoliday() const { return _endHoliday; }
+        void SetEndHoliday(const std::string& holiday) { if (_endHoliday != holiday) { _endHoliday = holiday; _changeCount++; } }
+        int GetEndHolidayOffset() const { return _endHolidayOffset; }
+        void SetEndHolidayOffset(int days) { if (_endHolidayOffset != days) { _endHolidayOffset = days; _changeCount++; } }
+        // the start and end dates with any holiday resolved: for one-off schedules in the year the stored date was
+        // resolved for, for every year schedules the current or next season
+        wxDateTime GetEffectiveStartDate() const;
+        wxDateTime GetEffectiveEndDate() const;
         int GetNthDayOffset() const { return _nthDayOffset; }
         void SetNthDayOffset(int nthDayOffset) { if (_nthDayOffset != nthDayOffset) { _nthDayOffset = nthDayOffset; _changeCount++; } }
         void SetEnabled(bool enabled) { if (_enabled != enabled) { _enabled = enabled; _changeCount++; } }

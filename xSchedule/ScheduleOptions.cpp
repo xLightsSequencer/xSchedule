@@ -83,6 +83,7 @@ ScheduleOptions::ScheduleOptions(OutputManager* outputManager, wxXmlNode* node, 
     _defaultPage = node->GetAttribute("DefaultPage", "index.html");
     _allowUnauth = node->GetAttribute("AllowUnauth", "FALSE") == "TRUE";
     _city = node->GetAttribute("City", "Sydney");
+    _holidayCountry = node->GetAttribute("HolidayCountry", "").ToStdString();
     auto pair = ParsePair(node->GetAttribute("DefaultVideoPos", "0|0"), { 0, 0 });
     _defaultVideoPos = wxPoint(pair.first, pair.second);
     pair = ParsePair(node->GetAttribute("DefaultVideoSize", "300|300"), { 300, 300 });
@@ -296,6 +297,7 @@ wxXmlNode* ScheduleOptions::Save() {
     res->AddAttribute("DefaultPage", _defaultPage);
     res->AddAttribute("AllowUnauth", _allowUnauth ? _("TRUE") : _("FALSE"));
     res->AddAttribute("City", _city);
+    if (!_holidayCountry.empty()) res->AddAttribute("HolidayCountry", _holidayCountry);
     res->AddAttribute("RemoteLatency", wxString::Format("%d", _remoteLatency));
     res->AddAttribute("RemoteAcceptableJitter", wxString::Format("%d", _remoteAcceptableJitter));
     res->AddAttribute("SMPTEMode", wxString::Format("%d", _SMPTEMode));

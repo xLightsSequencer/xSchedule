@@ -12,6 +12,7 @@
 
 #include "ButtonDetailsDialog.h"
 #include "City.h"
+#include "Holidays.h"
 #include "CommandManager.h"
 #include "ScheduleManager.h"
 #include "ScheduleOptions.h"
@@ -85,6 +86,8 @@ const long OptionsDialog::ID_STATICTEXT9 = wxNewId();
 const long OptionsDialog::ID_CHOICE4 = wxNewId();
 const long OptionsDialog::ID_STATICTEXT1 = wxNewId();
 const long OptionsDialog::ID_CHOICE3 = wxNewId();
+const long OptionsDialog::ID_STATICTEXT_HOLIDAYS = wxNewId();
+const long OptionsDialog::ID_CHOICE_HOLIDAYS = wxNewId();
 const long OptionsDialog::ID_STATICTEXT10 = wxNewId();
 const long OptionsDialog::ID_CHOICE5 = wxNewId();
 const long OptionsDialog::ID_BUTTONDEFAULTWINODOWLOC = wxNewId();
@@ -271,6 +274,11 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
     FlexGridSizer3->Add(StaticText1, 1, wxALL | wxALIGN_LEFT | wxALIGN_CENTER_VERTICAL, 5);
     Choice_Location = new wxChoice(this, ID_CHOICE3, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE3"));
     FlexGridSizer3->Add(Choice_Location, 1, wxALL | wxEXPAND, 5);
+    StaticText_Holidays = new wxStaticText(this, ID_STATICTEXT_HOLIDAYS, _("Holidays:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_HOLIDAYS"));
+    FlexGridSizer3->Add(StaticText_Holidays, 1, wxALL | wxALIGN_LEFT | wxALIGN_CENTER_VERTICAL, 5);
+    Choice_Holidays = new wxChoice(this, ID_CHOICE_HOLIDAYS, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_HOLIDAYS"));
+    Choice_Holidays->SetToolTip(_("Which country\'s holidays schedules offer to start or end on. Automatic uses the country of the location."));
+    FlexGridSizer3->Add(Choice_Holidays, 1, wxALL | wxEXPAND, 5);
     StaticText10 = new wxStaticText(this, ID_STATICTEXT10, _("Force Local IP:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT10"));
     FlexGridSizer3->Add(StaticText10, 1, wxALL | wxALIGN_LEFT | wxALIGN_CENTER_VERTICAL, 5);
     Choice1 = new wxChoice(this, ID_CHOICE5, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE5"));
@@ -365,6 +373,22 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
     TextCtrl_DefaultPage->SetValue(options->GetDefaultPage());
     CheckBox_AlllowPageBypass->SetValue(options->GetAllowUnauth());
     Choice_Location->SetStringSelection(options->GetCity());
+
+    // holidays: automatic (the location's country), every country's, or one country's
+    Choice_Holidays->Append(_("Automatic"), new wxStringClientData(""));
+    Choice_Holidays->Append(_("All countries"), new wxStringClientData("all"));
+    for (const auto& c : Holidays::Countries()) {
+        Choice_Holidays->Append(c.second, new wxStringClientData(c.first));
+    }
+    Choice_Holidays->SetSelection(0);
+    for (unsigned int i = 0; i < Choice_Holidays->GetCount(); ++i) {
+        auto data = dynamic_cast<wxStringClientData*>(Choice_Holidays->GetClientObject(i));
+        if (data != nullptr && data->GetData() == options->GetHolidayCountry()) {
+            Choice_Holidays->SetSelection(i);
+        }
+    }
+    UpdateHolidayChoice();
+    Choice_Location->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) { UpdateHolidayChoice(); });
     Choice_AudioDevice->SetStringSelection(options->GetAudioDevice());
     if (Choice_AudioDevice->GetSelection() == -1) {
         Choice_AudioDevice->SetSelection(0);
@@ -459,6 +483,10 @@ void OptionsDialog::OnButton_OkClick(wxCommandEvent& event) {
     _options->SetAdvancedMode(CheckBox_SimpleMode->GetValue());
     _options->SetArtNetTimeCodeFormat(static_cast<TIMECODEFORMAT>(Choice_ARTNetTimeCodeFormat->GetSelection()));
     _options->SetCity(Choice_Location->GetStringSelection().ToStdString());
+    if (Choice_Holidays->GetSelection() != wxNOT_FOUND) {
+        auto data = dynamic_cast<wxStringClientData*>(Choice_Holidays->GetClientObject(Choice_Holidays->GetSelection()));
+        _options->SetHolidayCountry(data == nullptr ? std::string() : data->GetData().ToStdString());
+    }
     _options->SetCrashBehaviour(Choice_OnCrash->GetStringSelection().ToStdString());
     _options->SetRemoteAllOff(CheckBox_RemoteAllOff->GetValue());
     _options->SetKeepScreenOn(CheckBox_KeepScreenOn->GetValue());
@@ -573,6 +601,16 @@ void OptionsDialog::OnButton_ButtonDeleteClick(wxCommandEvent& event) {
     ListView_Buttons->DeleteItem(ListView_Buttons->GetFirstSelected());
 
     ValidateWindow();
+}
+
+// "Automatic (United Kingdom)": the country of the location being edited
+void OptionsDialog::UpdateHolidayChoice() {
+    if (Choice_Holidays->GetCount() == 0) return;
+    const std::string country = Holidays::CountryName(Holidays::CountryForCity(Choice_Location->GetStringSelection().ToStdString()));
+    const wxString label = country.empty() ? _("Automatic (all countries)") : wxString::Format(_("Automatic (%s)"), country);
+    if (Choice_Holidays->GetString(0) != label) {
+        Choice_Holidays->SetString(0, label);
+    }
 }
 
 void OptionsDialog::ValidateWindow() {

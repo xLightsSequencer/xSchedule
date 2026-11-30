@@ -7,6 +7,7 @@ set(XS_TEST_SOURCES
     ${XS_SRC}/Schedule.cpp
     ${XS_SRC}/ScheduleDialog.cpp
     ${XS_SRC}/City.cpp
+    ${XS_SRC}/Holidays.cpp
 
     # output processing (frame data manipulation)
     ${XS_SRC}/OutputProcess.cpp

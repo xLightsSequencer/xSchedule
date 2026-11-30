@@ -36,6 +36,7 @@
 #include "MyTreeItemData.h"
 #include "ScheduleManager.h"
 #include "Schedule.h"
+#include "Holidays.h"
 #include "ScheduleOptions.h"
 #include "OptionsDialog.h"
 #include "WebServer.h"
@@ -2144,6 +2145,7 @@ void xScheduleFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
         __schedule->GetSyncManager()->ReloadOptions();
 
         Schedule::SetCity(__schedule->GetOptions()->GetCity());
+        Holidays::SetCountry(Holidays::ResolveCountry(__schedule->GetOptions()->GetHolidayCountry(), __schedule->GetOptions()->GetCity()));
         __schedule->GetOutputManager()->SetParallelTransmission(__schedule->GetOptions()->IsParallelTransmission());
         OutputManager::SetRetryOpen(__schedule->GetOptions()->IsRetryOpen());
         __schedule->GetOutputManager()->SetSyncEnabled(__schedule->GetOptions()->IsSync());

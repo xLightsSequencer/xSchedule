@@ -316,6 +316,8 @@
 		<Unit filename="FPPRemotesDialog.h" />
 		<Unit filename="GammaDialog.cpp" />
 		<Unit filename="GammaDialog.h" />
+		<Unit filename="Holidays.cpp" />
+		<Unit filename="Holidays.h" />
 		<Unit filename="MatricesDialog.cpp" />
 		<Unit filename="MatricesDialog.h" />
 		<Unit filename="MatrixDialog.cpp" />
