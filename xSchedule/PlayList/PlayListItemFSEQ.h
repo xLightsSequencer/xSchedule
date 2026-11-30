@@ -13,7 +13,9 @@
 #include "PlayListItem.h"
 #include "AudioPreload.h"
 #include "../Blend.h"
+#include "FrameClock.h"
 #include <string>
+#include <vector>
 
 class wxXmlNode;
 class wxWindow;
@@ -42,6 +44,8 @@ protected:
     bool _fastStartAudio;
     std::string _cachedAudioFilename;
     std::string _audioDevice = "";
+    std::vector<uint8_t> _frameBuffer;
+    FrameClock _frameClock;
 #pragma endregion Member Variables
 
     void LoadFiles();

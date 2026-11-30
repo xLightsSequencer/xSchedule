@@ -476,6 +476,7 @@ void PlayListItemFSEQVideo::FastSetDuration() {
 bool PlayListItemFSEQVideo::Advance(int seconds) {
     int adjustFrames = seconds * 1000 / (int)GetFrameMS();
     _currentFrame += adjustFrames;
+    _frameClock.Reset();
     if (_currentFrame < 0)
         _currentFrame = 0;
     if ((size_t)_currentFrame > _stepLengthMS / GetFrameMS())
@@ -525,16 +526,22 @@ void PlayListItemFSEQVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_
                 int frame = adjustedMS / framems;
                 FSEQFile::FrameData* data = _fseqFile->getFrame(frame);
                 if (data != nullptr) {
-                    std::vector<uint8_t> buf(_fseqFile->getMaxChannel() + 1);
-                    data->readFrame(&buf[0], buf.size());
-                    size_t channelsPerFrame = (size_t)_fseqFile->getMaxChannel() + 1;
-                    if (_channels > 0)
-                        channelsPerFrame = std::min(_channels, (size_t)_fseqFile->getMaxChannel() + 1);
-                    if (_channels > 0) {
-                        long offset = GetStartChannelAsNumber() - 1;
-                        Blend(buffer, size, &buf[offset], channelsPerFrame, _applyMethod, offset);
-                    } else {
-                        Blend(buffer, size, &buf[0], channelsPerFrame, _applyMethod, 0);
+                    // getMaxChannel() is a channel count, not the last channel
+                    const size_t fseqChannels = _fseqFile->getMaxChannel();
+                    // reuse one buffer rather than allocating a full size one every frame
+                    _frameBuffer.resize(fseqChannels);
+                    if (fseqChannels > 0) {
+                        data->readFrame(_frameBuffer.data(), fseqChannels);
+                        if (_channels > 0) {
+                            // never read past the end of the sequence's data
+                            const size_t sc = GetStartChannelAsNumber();
+                            if (sc >= 1 && sc <= fseqChannels) {
+                                const size_t offset = sc - 1;
+                                Blend(buffer, size, &_frameBuffer[offset], std::min(_channels, fseqChannels - offset), _applyMethod, offset);
+                            }
+                        } else {
+                            Blend(buffer, size, _frameBuffer.data(), fseqChannels, _applyMethod, 0);
+                        }
                     }
                     delete data;
                 } else {
@@ -542,7 +549,18 @@ void PlayListItemFSEQVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_
                 }
             }
         }
-        _currentFrame++;
+        if (ControlsTiming() && _audioManager != nullptr) {
+            _currentFrame++;
+        } else {
+            // no audio to follow: advance by the real time elapsed so late or dropped timer ticks don't slow the sequence.
+            // When syncing to a master the frame timer is sped up or slowed down by the timer adjustment, so the
+            // frame length is measured against that adjusted interval.
+            long frameMS = (long)GetFrameMS();
+            if (xScheduleFrame::GetScheduleManager() != nullptr) {
+                frameMS -= xScheduleFrame::GetScheduleManager()->GetTimerAdjustment();
+            }
+            _currentFrame += _frameClock.Tick(frameMS);
+        }
     }
 
     if (ms < _delay) {
@@ -624,6 +642,7 @@ void PlayListItemFSEQVideo::Restart() {
         }
     }
     _currentFrame = 0;
+    _frameClock.Reset();
 }
 
 void PlayListItemFSEQVideo::Start(long stepLengthMS) {
@@ -638,10 +657,11 @@ void PlayListItemFSEQVideo::Start(long stepLengthMS) {
     LoadFiles(true);
 
     if (_fseqFile != nullptr) {
-        _fseqFile->prepareRead({ { 0, _fseqFile->getMaxChannel() + 1 } });
+        _fseqFile->prepareRead({ { 0, _fseqFile->getMaxChannel() } });
     }
 
     _currentFrame = 0;
+    _frameClock.Reset();
     if (ControlsTiming() && _audioManager != nullptr) {
         if (_delay == 0) {
             _audioManager->Play(0, _audioManager->LengthMS());
@@ -699,6 +719,7 @@ void PlayListItemFSEQVideo::Suspend(bool suspend) {
 }
 
 void PlayListItemFSEQVideo::Pause(bool pause) {
+    _frameClock.Reset();
     if (ControlsTiming() && _audioManager != nullptr) {
         if (pause) {
             _audioManager->Pause();
@@ -739,6 +760,7 @@ void PlayListItemFSEQVideo::Stop() {
     }
 
     _currentFrame = 0;
+    _frameClock.Reset();
 }
 
 void PlayListItemFSEQVideo::CloseFiles() {
@@ -807,6 +829,7 @@ bool PlayListItemFSEQVideo::SetPosition(size_t frame, size_t ms) {
     bool res = false;
 
     _currentFrame = frame;
+    _frameClock.Reset();
     if (_audioManager != nullptr) {
         _audioManager->Seek(frame * _msPerFrame);
         res = true;

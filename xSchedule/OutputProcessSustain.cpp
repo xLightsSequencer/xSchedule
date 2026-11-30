@@ -13,30 +13,25 @@
 
 OutputProcessSustain::OutputProcessSustain(OutputManager* outputManager, wxXmlNode* node) : OutputProcess(outputManager, node)
 {
-    _save = nullptr;
     _channels = wxAtol(node->GetAttribute("Channels", "1"));
 }
 
 OutputProcessSustain::OutputProcessSustain(const OutputProcessSustain& op) : OutputProcess(op)
 {
-    _save = nullptr;
     _channels = op._channels;
 }
 
 OutputProcessSustain::OutputProcessSustain(OutputManager* outputManager, std::string startChannel, size_t p1, const std::string& description) : OutputProcess(outputManager, startChannel, description)
 {
-    _save = nullptr;
     _channels = p1;
 }
 
 OutputProcessSustain::~OutputProcessSustain()
 {
-    if (_save != nullptr) free(_save);
 }
 
 OutputProcessSustain::OutputProcessSustain(OutputManager* outputManager) : OutputProcess(outputManager)
 {
-    _save = nullptr;
     _channels = 1;
 }
 
@@ -53,24 +48,24 @@ wxXmlNode* OutputProcessSustain::Save()
 
 void OutputProcessSustain::Frame(uint8_t* buffer, size_t size, std::list<OutputProcess*>& processes)
 {
-    size_t sc = GetStartChannelAsNumber();
-    size_t chs = std::min(_channels, size - (sc - 1));
+    size_t off;
+    if (!GetBufferOffset(size, off)) return;
+    size_t chs = std::min(_channels, size - off);
 
-    if (_save == nullptr)
-    {
-        _save = (uint8_t*)malloc(chs);
-        memset(_save, 0x00, chs);
+    // the buffer size can change (e.g. outputs added) so the saved copy has to follow it
+    if (_save.size() != chs) {
+        _save.assign(chs, 0x00);
     }
 
     // copy from save wherever the value is zero
-    for (long i = 0; i < (long)chs; i++)
+    for (size_t i = 0; i < chs; i++)
     {
-        if (*(buffer + sc - 1 + i) == 0)
+        if (*(buffer + off + i) == 0)
         {
-            *(buffer + sc - 1 + i) = *(_save + i);
+            *(buffer + off + i) = _save[i];
         }
     }
 
     // back everything up for next time
-    memcpy(_save, buffer + sc - 1, chs);
+    memcpy(_save.data(), buffer + off, chs);
 }

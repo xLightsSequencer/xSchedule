@@ -96,7 +96,9 @@ void OutputProcessGamma::Frame(uint8_t* buffer, size_t size, std::list<OutputPro
     if (_gamma == 1.0) return;
     if (_gamma == 0.00 && _gammaR == 1.0 && _gammaG == 1.0 && _gammaB == 1.0) return;
 
-    size_t sc = GetStartChannelAsNumber();
+    size_t off;
+    if (!GetBufferOffset(size, off)) return;
+    size_t sc = off + 1;
 
     size_t nodes = std::min(_nodes, (size - (sc - 1)) / 3);
 

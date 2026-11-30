@@ -49,7 +49,9 @@ wxXmlNode* OutputProcessSet::Save()
 
 void OutputProcessSet::Frame(uint8_t* buffer, size_t size, std::list<OutputProcess*>& processes)
 {
-    size_t sc = GetStartChannelAsNumber();
+    size_t off;
+    if (!GetBufferOffset(size, off)) return;
+    size_t sc = off + 1;
     size_t chs = std::min(_channels, size - (sc - 1));
 
     memset(buffer + sc - 1, (uint8_t)_value, chs);

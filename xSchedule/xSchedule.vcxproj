@@ -647,6 +647,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="OutputProcessThreeToFour.h" />
     <ClInclude Include="Pinger.h" />
     <ClInclude Include="PlayList\AudioPreload.h" />
+    <ClInclude Include="PlayList\FrameClock.h" />
     <ClInclude Include="PlayList\PlayerFrame.h" />
     <ClInclude Include="PlayList\PlayerWindow.h" />
     <ClInclude Include="PlayList\PlayListItemAllOff.h" />

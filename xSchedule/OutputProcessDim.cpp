@@ -73,7 +73,9 @@ void OutputProcessDim::Frame(uint8_t* buffer, size_t size, std::list<OutputProce
     if (!_enabled) return;
     if (_dim == 100) return;
 
-    size_t sc = GetStartChannelAsNumber();
+    size_t off;
+    if (!GetBufferOffset(size, off)) return;
+    size_t sc = off + 1;
 
     size_t chs = std::min(_channels, size - (sc - 1));
 

@@ -15,6 +15,8 @@
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
+#include "../ScheduleManager.h"
+#include "../xScheduleMain.h"
 #include "wx/xml/xml.h"
 #include <log.h>
 #include <wx/notebook.h>
@@ -375,6 +377,7 @@ void PlayListItemFSEQ::FastSetDuration() {
 bool PlayListItemFSEQ::Advance(int seconds) {
     int adjustFrames = seconds * 1000 / (int)GetFrameMS();
     _currentFrame += adjustFrames;
+    _frameClock.Reset();
     if (_currentFrame < 0)
         _currentFrame = 0;
     if ((size_t)_currentFrame > _stepLengthMS / GetFrameMS())
@@ -424,16 +427,22 @@ void PlayListItemFSEQ::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
                 int frame = ms / framems;
                 FSEQFile::FrameData* data = _fseqFile->getFrame(frame);
                 if (data != nullptr) {
-                    std::vector<uint8_t> buf(_fseqFile->getMaxChannel() + 1);
-                    data->readFrame(&buf[0], buf.size());
-                    size_t channelsPerFrame = (size_t)_fseqFile->getMaxChannel() + 1;
-                    if (_channels > 0)
-                        channelsPerFrame = std::min(_channels, (size_t)_fseqFile->getMaxChannel() + 1);
-                    if (_channels > 0) {
-                        long offset = GetStartChannelAsNumber() - 1;
-                        Blend(buffer, size, &buf[offset], channelsPerFrame, _applyMethod, offset);
-                    } else {
-                        Blend(buffer, size, &buf[0], channelsPerFrame, _applyMethod, 0);
+                    // getMaxChannel() is a channel count, not the last channel
+                    const size_t fseqChannels = _fseqFile->getMaxChannel();
+                    // reuse one buffer rather than allocating a full size one every frame
+                    _frameBuffer.resize(fseqChannels);
+                    if (fseqChannels > 0) {
+                        data->readFrame(_frameBuffer.data(), fseqChannels);
+                        if (_channels > 0) {
+                            // never read past the end of the sequence's data
+                            const size_t sc = GetStartChannelAsNumber();
+                            if (sc >= 1 && sc <= fseqChannels) {
+                                const size_t offset = sc - 1;
+                                Blend(buffer, size, &_frameBuffer[offset], std::min(_channels, fseqChannels - offset), _applyMethod, offset);
+                            }
+                        } else {
+                            Blend(buffer, size, _frameBuffer.data(), fseqChannels, _applyMethod, 0);
+                        }
                     }
                     delete data;
                 } else {
@@ -441,8 +450,18 @@ void PlayListItemFSEQ::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
                 }
             }
         }
-        _currentFrame++;
-        // logger_base.debug("Current Frame %d", _currentFrame);
+        if (ControlsTiming() && _audioManager != nullptr) {
+            _currentFrame++;
+        } else {
+            // no audio to follow: advance by the real time elapsed so late or dropped timer ticks don't slow the sequence.
+            // When syncing to a master the frame timer is sped up or slowed down by the timer adjustment, so the
+            // frame length is measured against that adjusted interval.
+            long frameMS = (long)_msPerFrame;
+            if (xScheduleFrame::GetScheduleManager() != nullptr) {
+                frameMS -= xScheduleFrame::GetScheduleManager()->GetTimerAdjustment();
+            }
+            _currentFrame += _frameClock.Tick(frameMS);
+        }
     }
 }
 
@@ -456,6 +475,7 @@ void PlayListItemFSEQ::Restart() {
         }
     }
     _currentFrame = 0;
+    _frameClock.Reset();
 }
 
 void PlayListItemFSEQ::Start(long stepLengthMS) {
@@ -466,7 +486,7 @@ void PlayListItemFSEQ::Start(long stepLengthMS) {
     LoadFiles();
 
     if (_fseqFile != nullptr) {
-        _fseqFile->prepareRead({ { 0, _fseqFile->getMaxChannel() + 1 } });
+        _fseqFile->prepareRead({ { 0, _fseqFile->getMaxChannel() } });
     }
 
     if (ControlsTiming() && _audioManager != nullptr) {
@@ -484,6 +504,7 @@ void PlayListItemFSEQ::Start(long stepLengthMS) {
     }
 
     _currentFrame = 0;
+    _frameClock.Reset();
 }
 
 void PlayListItemFSEQ::Suspend(bool suspend) {
@@ -491,6 +512,7 @@ void PlayListItemFSEQ::Suspend(bool suspend) {
 }
 
 void PlayListItemFSEQ::Pause(bool pause) {
+    _frameClock.Reset();
     if (ControlsTiming() && _audioManager != nullptr) {
         if (pause) {
             _audioManager->Pause();
@@ -506,6 +528,7 @@ void PlayListItemFSEQ::Stop() {
     }
     CloseFiles();
     _currentFrame = 0;
+    _frameClock.Reset();
 }
 
 void PlayListItemFSEQ::CloseFiles() {
@@ -550,6 +573,7 @@ bool PlayListItemFSEQ::SetPosition(size_t frame, size_t ms) {
     // wxASSERT(abs((long)frame * _msPerFrame - (long)ms) < _msPerFrame);
 
     _currentFrame = frame;
+    _frameClock.Reset();
     if (_audioManager != nullptr) {
         _audioManager->Seek(frame * _msPerFrame);
         return true;

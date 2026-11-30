@@ -77,6 +77,14 @@ size_t OutputProcess::GetStartChannelAsNumber()
     return _sc;
 }
 
+bool OutputProcess::GetBufferOffset(size_t size, size_t& offset)
+{
+    size_t sc = GetStartChannelAsNumber();
+    if (sc == 0 || sc > size) return false;
+    offset = sc - 1;
+    return true;
+}
+
 std::list<OutputProcessExcludeDim*> OutputProcess::GetExcludeDim(std::list<OutputProcess*>& processes, size_t sc, size_t ec)
 {
     std::list<OutputProcessExcludeDim*> res;

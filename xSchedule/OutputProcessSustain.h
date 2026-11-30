@@ -12,10 +12,12 @@
 
 #include "OutputProcess.h"
 
+#include <vector>
+
 class OutputProcessSustain : public OutputProcess
 {
     size_t _channels;
-    uint8_t* _save;
+    std::vector<uint8_t> _save;
 
     public:
 

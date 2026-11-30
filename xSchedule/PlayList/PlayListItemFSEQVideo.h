@@ -11,10 +11,12 @@
  **************************************************************/
 
 #include <string>
+#include <vector>
 
 #include "PlayListItem.h"
 #include "AudioPreload.h"
 #include "../Blend.h"
+#include "FrameClock.h"
 
 class wxXmlNode;
 class wxWindow;
@@ -50,6 +52,8 @@ protected:
     bool _cacheVideo = false;
     VideoReader* _videoReader = nullptr;
     CachedVideoReader* _cachedVideoReader = nullptr;
+    std::vector<uint8_t> _frameBuffer;
+    FrameClock _frameClock;
     std::string _cachedAudioFilename;
     long _fadeInMS = 0;
     long _fadeOutMS = 0;

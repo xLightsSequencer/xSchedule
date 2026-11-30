@@ -11,6 +11,8 @@
 #include "OutputProcessDeadChannel.h"
 #include <wx/xml/xml.h>
 
+#include <algorithm>
+
 OutputProcessDeadChannel::OutputProcessDeadChannel(OutputManager* outputManager, wxXmlNode* node) : OutputProcess(outputManager, node)
 {
     _channel = wxAtol(node->GetAttribute("Channel", "1"));
@@ -46,9 +48,12 @@ void OutputProcessDeadChannel::Frame(uint8_t* buffer, size_t size, std::list<Out
 {
     if (!_enabled) return;
 
-    size_t sc = GetStartChannelAsNumber();
+    size_t off;
+    if (!GetBufferOffset(size, off)) return;
+    // the node (3 channels) and the dead channel must both be inside the buffer
+    if (_channel < 1 || off + std::max<size_t>(3, (size_t)_channel) > size) return;
 
-    uint8_t* p = buffer + (sc - 1);
+    uint8_t* p = buffer + off;
 
     // if our dead channel is not zero then blank the node
     // this ensures the pixel never looks the wrong colour

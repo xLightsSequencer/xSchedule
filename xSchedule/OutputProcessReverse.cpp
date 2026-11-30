@@ -46,9 +46,12 @@ void OutputProcessReverse::Frame(uint8_t* buffer, size_t size, std::list<OutputP
 {
     if (_nodes < 2) return;
 
-    size_t sc = GetStartChannelAsNumber();
+    size_t off;
+    if (!GetBufferOffset(size, off)) return;
+    size_t sc = off + 1;
 
     size_t nodes = std::min(_nodes, (size - (sc - 1)) / 3);
+    if (nodes < 2) return;
     uint8_t* p = buffer + (sc - 1);
 
 	uint8_t rgb[3];

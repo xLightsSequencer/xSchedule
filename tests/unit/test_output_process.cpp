@@ -263,3 +263,159 @@ TEST_CASE("Unknown output process node", "[outputprocess][xml]") {
     wxXmlNode node(nullptr, wxXML_ELEMENT_NODE, "OPNotAThing");
     CHECK(OutputProcess::CreateFromXml(&OM(), &node) == nullptr);
 }
+
+namespace {
+// The data with guard bytes either side, so a process writing outside the buffer it was given is caught.
+struct Guarded {
+    static constexpr size_t GUARD = 8;
+    static constexpr uint8_t SENTINEL = 0xA5;
+    Buf all;
+    size_t n;
+
+    explicit Guarded(const Buf& data) : all(GUARD, SENTINEL), n(data.size()) {
+        all.insert(all.end(), data.begin(), data.end());
+        all.insert(all.end(), GUARD, SENTINEL);
+    }
+    void Run(OutputProcess& op) {
+        std::list<OutputProcess*> processes{ &op };
+        op.Frame(all.data() + GUARD, n, processes);
+    }
+    Buf Data() const { return Buf(all.begin() + GUARD, all.begin() + GUARD + n); }
+    bool GuardsIntact() const {
+        for (size_t i = 0; i < GUARD; i++) {
+            if (all[i] != SENTINEL || all[GUARD + n + i] != SENTINEL) return false;
+        }
+        return true;
+    }
+};
+} // namespace
+
+TEST_CASE("Processes whose start channel does not resolve do nothing", "[outputprocess][bounds]") {
+    // "" and an unknown universe decode to 0, which used to write before the buffer
+    for (const char* sc : { "", "#99:1" }) {
+        CAPTURE(sc);
+        const Buf data{ 10, 20, 30, 40, 50, 60 };
+        std::vector<std::unique_ptr<OutputProcess>> all;
+        all.emplace_back(new OutputProcessSet(&OM(), sc, 3, 99, ""));
+        all.emplace_back(new OutputProcessDim(&OM(), sc, 3, 50, ""));
+        all.emplace_back(new OutputProcessDimWhite(&OM(), sc, 2, 50, ""));
+        all.emplace_back(new OutputProcessGamma(&OM(), sc, 2, 2.2f, 1.0f, 1.0f, 1.0f, ""));
+        all.emplace_back(new OutputProcessColourOrder(&OM(), sc, 2, 321, ""));
+        all.emplace_back(new OutputProcessReverse(&OM(), sc, 2, 0, ""));
+        all.emplace_back(new OutputProcessRemap(&OM(), sc, 4, 2, ""));
+        all.emplace_back(new OutputProcessSustain(&OM(), sc, 3, ""));
+        all.emplace_back(new OutputProcessDeadChannel(&OM(), sc, 2, ""));
+        all.emplace_back(new OutputProcessThreeToFour(&OM(), sc, 1, "RGBW", ""));
+        for (auto& op : all) {
+            CAPTURE(op->GetType());
+            Guarded g(data);
+            g.Run(*op);
+            CHECK(g.Data() == data);
+            CHECK(g.GuardsIntact());
+        }
+    }
+}
+
+TEST_CASE("Processes starting past the end of the buffer do nothing", "[outputprocess][bounds]") {
+    const Buf data{ 10, 20, 30, 40, 50, 60 };
+    std::vector<std::unique_ptr<OutputProcess>> all;
+    all.emplace_back(new OutputProcessSet(&OM(), "7", 3, 99, ""));
+    all.emplace_back(new OutputProcessDim(&OM(), "7", 3, 50, ""));
+    all.emplace_back(new OutputProcessDimWhite(&OM(), "7", 2, 50, ""));
+    all.emplace_back(new OutputProcessGamma(&OM(), "7", 2, 2.2f, 1.0f, 1.0f, 1.0f, ""));
+    all.emplace_back(new OutputProcessColourOrder(&OM(), "7", 2, 321, ""));
+    all.emplace_back(new OutputProcessReverse(&OM(), "7", 2, 0, ""));
+    all.emplace_back(new OutputProcessRemap(&OM(), "7", 1, 2, ""));
+    all.emplace_back(new OutputProcessRemap(&OM(), "1", 7, 2, ""));  // target past the end
+    all.emplace_back(new OutputProcessSustain(&OM(), "7", 3, ""));
+    all.emplace_back(new OutputProcessDeadChannel(&OM(), "7", 2, ""));
+    all.emplace_back(new OutputProcessDeadChannel(&OM(), "5", 1, ""));  // node 5-7 runs off the end
+    all.emplace_back(new OutputProcessThreeToFour(&OM(), "7", 1, "RGBW", ""));
+    all.emplace_back(new OutputProcessThreeToFour(&OM(), "4", 1, "RGBW", ""));  // only 3 channels left: no room for a node
+    all.emplace_back(new OutputProcessReverse(&OM(), "4", 2, 0, ""));  // only room for 1 node
+    for (auto& op : all) {
+        CAPTURE(op->GetType(), op->GetStartChannel());
+        Guarded g(data);
+        g.Run(*op);
+        CHECK(g.Data() == data);
+        CHECK(g.GuardsIntact());
+    }
+}
+
+TEST_CASE("Processes are clipped at the end of the buffer", "[outputprocess][bounds]") {
+    SECTION("dim") {
+        Guarded g({ 200, 200, 200, 200 });
+        OutputProcessDim op(&OM(), "3", 10, 50, "");
+        g.Run(op);
+        CHECK(g.Data() == Buf{ 200, 200, 100, 100 });
+        CHECK(g.GuardsIntact());
+    }
+    SECTION("gamma only touches whole nodes") {
+        Guarded g({ 0, 128, 128, 128, 128 });
+        OutputProcessGamma op(&OM(), "2", 5, 2.0f, 1.0f, 1.0f, 1.0f, "");
+        g.Run(op);
+        CHECK(g.Data()[4] == 128);
+        CHECK(g.GuardsIntact());
+    }
+    SECTION("sustain") {
+        Guarded g({ 1, 2, 3 });
+        OutputProcessSustain op(&OM(), "2", 10, "");
+        g.Run(op);
+        CHECK(g.GuardsIntact());
+    }
+}
+
+TEST_CASE("Remap handles overlapping ranges", "[outputprocess]") {
+    SECTION("forwards") {
+        Guarded g(Ramp(8));  // 10..17
+        OutputProcessRemap op(&OM(), "1", 3, 5, "");  // channels 1-5 -> 3-7
+        g.Run(op);
+        CHECK(g.Data() == Buf{ 10, 11, 10, 11, 12, 13, 14, 17 });
+        CHECK(g.GuardsIntact());
+    }
+    SECTION("backwards") {
+        Guarded g(Ramp(8));
+        OutputProcessRemap op(&OM(), "3", 1, 5, "");  // channels 3-7 -> 1-5
+        g.Run(op);
+        CHECK(g.Data() == Buf{ 12, 13, 14, 15, 16, 15, 16, 17 });
+        CHECK(g.GuardsIntact());
+    }
+}
+
+TEST_CASE("Sustain follows a change in buffer size", "[outputprocess]") {
+    OutputProcessSustain op(&OM(), "1", 6, "");
+
+    Buf small{ 5, 6 };
+    Run(op, small);
+    CHECK(small == Buf{ 5, 6 });
+
+    // more channels now (e.g. an output was added): the saved copy has to grow with it
+    Guarded big({ 0, 0, 7, 8, 0, 0 });
+    big.Run(op);
+    CHECK(big.GuardsIntact());
+    CHECK(big.Data()[2] == 7);
+    CHECK(big.Data()[3] == 8);
+
+    Guarded next({ 0, 0, 0, 0, 0, 0 });
+    next.Run(op);
+    CHECK(next.Data()[2] == 7);
+    CHECK(next.Data()[3] == 8);
+    CHECK(next.GuardsIntact());
+}
+
+TEST_CASE("Dead channel ignores an out of range channel", "[outputprocess]") {
+    SECTION("channel 0") {
+        Guarded g({ 1, 2, 3 });
+        OutputProcessDeadChannel op(&OM(), "1", 0, "");
+        g.Run(op);
+        CHECK(g.Data() == Buf{ 1, 2, 3 });
+        CHECK(g.GuardsIntact());
+    }
+    SECTION("dead channel past the end of the buffer") {
+        Guarded g({ 1, 2, 3 });
+        OutputProcessDeadChannel op(&OM(), "1", 5, "");
+        g.Run(op);
+        CHECK(g.Data() == Buf{ 1, 2, 3 });
+        CHECK(g.GuardsIntact());
+    }
+}
