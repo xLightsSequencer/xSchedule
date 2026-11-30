@@ -83,6 +83,9 @@ function updateNavStatus() {
 
   }
 
+  showLevel('volume', playingStatus['volume']);
+  showLevel('brightness', playingStatus['brightness']);
+
   //output to lights
   if (playingStatus['outputtolights'] == 'false') {
     $('#outputtolights').attr('class',
@@ -184,5 +187,62 @@ function smartBrightness() {
       runCommand('Set brightness to n%', brightnessPOS)
     }
 
+  }
+}
+
+// PHONES: the volume and brightness buttons open a slider
+
+// a level being dragged is not moved back by status updates until a moment after it is let go
+var levelDragging = {};
+
+// the button (status colours as on a computer) and a drop-down holding a slider and anything extra
+function levelControl(id, title, icon, key, extra) {
+  return `<div class="btn-group level-control">` +
+    `<button id="${id}" title="${title}" type="button" class="btn btn-default glyphicon ${icon}" data-toggle="dropdown"></button>` +
+    `<div class="dropdown-menu dropdown-menu-right level-menu">` +
+    `<label for="${key}Slider">${title} <span id="${key}Value"></span></label>` +
+    `<input type="range" id="${key}Slider" min="0" max="100" step="1">` +
+    extra +
+    `</div></div>`;
+}
+
+// sends the level while the slider moves (at most every 200 ms) and when it is let go
+function wireLevelSlider(key, command) {
+  var slider = $('#' + key + 'Slider');
+  var lastSent = 0;
+  var pending;
+  function send() {
+    lastSent = Date.now();
+    runCommand(command, slider.val());
+  }
+  // taps inside the drop-down must not close it
+  slider.closest('.level-menu').on('click', function(e) {
+    e.stopPropagation();
+  });
+  slider.on('input', function() {
+    levelDragging[key] = true;
+    $('#' + key + 'Value').text(slider.val() + '%');
+    clearTimeout(pending);
+    var wait = 200 - (Date.now() - lastSent);
+    if (wait <= 0) {
+      send();
+    } else {
+      pending = setTimeout(send, wait);
+    }
+  }).on('change', function() {
+    clearTimeout(pending);
+    send();
+    setTimeout(function() {
+      levelDragging[key] = false;
+    }, 1500);
+  });
+}
+
+// shows the playing status on a slider
+function showLevel(key, value) {
+  if (value == undefined || $('#' + key + 'Slider').length == 0) return;
+  if (!levelDragging[key]) {
+    $('#' + key + 'Slider').val(value);
+    $('#' + key + 'Value').text(value + '%');
   }
 }

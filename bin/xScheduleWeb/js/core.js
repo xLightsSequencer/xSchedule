@@ -150,13 +150,26 @@ function populateUI() {
     $('#toggleButtonContainer').append(`<button onclick="runCommand('Toggle loop current step')" id="steplooping" title="Loop Current Step" class="btn btn-default glyphicon glyphicon-repeat" disabled></button>`);
   if (uiSettings.navbuttons[0].playlistlooping == true)
     $('#toggleButtonContainer').append(`<button onclick="runCommand('Toggle current playlist loop')" id="playlistlooping" title="Loop Playlist" class="btn btn-default glyphicon glyphicon-refresh " disabled></button>`);
-  if (uiSettings.navbuttons[0].volumeMute == true && isMobile != true) {
-    $('#toggleButtonContainer').append(`<button id="volumeMute" title="Volume Control" class="btn btn-default glyphicon glyphicon-volume-off"></button>`);
-    smartVolume();
+  // On a computer the volume and brightness buttons are dragged up and down; a phone has no drag, so a tap
+  // opens a slider instead.
+  if (uiSettings.navbuttons[0].volumeMute == true) {
+    if (isMobile == true) {
+      $('#toggleButtonContainer').append(levelControl('volumeMute', 'Volume', 'glyphicon-volume-off', 'volume',
+        `<button type="button" class="btn btn-default btn-block" onclick="runCommand('Toggle mute')">Mute / unmute</button>`));
+      wireLevelSlider('volume', 'Set volume to');
+    } else {
+      $('#toggleButtonContainer').append(`<button id="volumeMute" title="Volume Control" class="btn btn-default glyphicon glyphicon-volume-off"></button>`);
+      smartVolume();
+    }
   }
-  if (uiSettings.navbuttons[0].brightnessLevel == true && isMobile != true) {
-    $('#toggleButtonContainer').append(`<button id="brightnessLevel" title="Adjust Brightness" class="btn btn-default glyphicon glyphicon-flash"></button>`);
-    smartBrightness();
+  if (uiSettings.navbuttons[0].brightnessLevel == true) {
+    if (isMobile == true) {
+      $('#toggleButtonContainer').append(levelControl('brightnessLevel', 'Brightness', 'glyphicon-flash', 'brightness', ''));
+      wireLevelSlider('brightness', 'Set brightness to n%');
+    } else {
+      $('#toggleButtonContainer').append(`<button id="brightnessLevel" title="Adjust Brightness" class="btn btn-default glyphicon glyphicon-flash"></button>`);
+      smartBrightness();
+    }
   }
   if (uiSettings.navbuttons[0].outputtolights == true)
     $('#toggleButtonContainer').append(`<button onclick="runCommand('Toggle output to lights')"" class="btn btn-danger glyphicon glyphicon-eye-open" id="outputtolights" title="Toggle Ouput to lights" type="button"></button>`);

@@ -38,6 +38,7 @@ XSCHEDULE RELEASE NOTES
     -enh (jbd/dkulp)           Options > Log file: normal, errors and warnings only, or off
     -enh (jbd/dkulp)           The log is written on a background thread so a slow disk can't hold up the
                                show; repeated lines are folded
+    -enh (jbd/dkulp)           Web interface: volume and brightness controls on phones, as sliders
     -enh (jbd/dkulp)           Log: each line names its thread; commands are logged with who sent them; a
                                health line every 10 minutes; a warning when the show stops running frames
                                for half a second or more, saying what it was busy with; a listener that

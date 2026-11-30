@@ -328,3 +328,14 @@ table-layout: fixed;
   text-overflow: ellipsis;
   max-width: 120px;
 }
+
+/* phones: the volume and brightness sliders under their buttons */
+.level-control .level-menu {
+  padding: 10px 15px;
+  min-width: 220px;
+}
+
+.level-control .level-menu input[type=range] {
+  width: 100%;
+  margin: 10px 0;
+}
