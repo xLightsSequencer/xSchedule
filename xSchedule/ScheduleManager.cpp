@@ -2700,6 +2700,14 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             }
 
                             p->SetCommandAtEndOfCurrentStep(parms[0].ToStdString(), newparms);
+
+                            // A song queued at the end of a scheduled playlist's step (Remote Falcon's graceful
+                            // interrupt) plays straight after that step: the command only runs once the playlist
+                            // has moved on, so pause there, as "play next" does, rather than let the next step
+                            // start and then be cut off. That step restarts from its beginning after the queue.
+                            if (parms[0] == "Enqueue playlist step" && p != _immediatePlay && p != _queuedSongs) {
+                                p->SetSuspendAtEndOfCurrentStep();
+                            }
                         }
                     }
                 } else if (command == "Restart selected schedule") {

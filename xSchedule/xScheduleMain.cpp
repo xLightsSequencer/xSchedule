@@ -2409,6 +2409,10 @@ void xScheduleFrame::RunAction(wxCommandEvent& event)
         if (msg != "") {
             SetTempMessage(msg);
         }
+        // a playlist that paused at the end of its step for this command carries on now if the command didn't
+        // start anything else (e.g. the song was already queued), rather than at the next schedule check
+        wxCommandEvent check(EVT_DOCHECKSCHEDULE);
+        wxPostEvent(this, check);
     }
 }
 

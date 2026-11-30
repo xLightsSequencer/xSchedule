@@ -144,6 +144,9 @@ XSCHEDULE RELEASE NOTES
     -bug (dkulp)               Schedule dialog: a fire frequency not in the list was saved back as "Fire once"
     -bug (dkulp)               Playlist items and other show entries made by a newer xSchedule are no longer
                                lost when the show is saved (they are kept but not played)
+    -bug (dkulp)               Remote Falcon graceful requests: the next scheduled song started for a moment
+                               before the request and later resumed part way through; it now waits and plays
+                               from the start after the request (issue #12)
     -bug (dkulp)               Possible crash on timecode sync while the playing playlist was open in the
                                editor with "every step" steps
 
