@@ -121,12 +121,13 @@ void PlayListItemRunProcess::Frame(uint8_t* buffer, size_t size, size_t ms, size
     {
         _started = true;
 
-        wxString cmd = _command;
+        // the command is a command line: don't turn \n or \t in Windows paths into control characters, and
+        // keep names and mp3 tags from injecting shell syntax. %SHOWDIR% goes in last so it is left as is.
+        wxString cmd = ReplaceTags(_command, false, true);
         if (cmd.Contains("%SHOWDIR%"))
         {
             cmd.Replace("%SHOWDIR%", xScheduleFrame::GetScheduleManager()->GetShowDir(), true);
         }
-        cmd = ReplaceTags(cmd.ToStdString());
 
         spdlog::info("Launching command {} wait {}.", (const char*)cmd.c_str(), (int)_waitForCompletion);
 

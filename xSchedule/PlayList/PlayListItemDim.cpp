@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "PlayListItemDim.h"
+#include "../Blend.h"
 #include <wx/xml/xml.h>
 #include <wx/notebook.h>
 #include "PlayListItemDimPanel.h"
@@ -108,9 +109,10 @@ void PlayListItemDim::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fram
 {
     if (outputframe)
     {
-        long sc = GetStartChannelAsNumber();
+        size_t sc = GetStartChannelAsNumber();
 
-        int toset = std::min(_channels, size - ((size_t)sc - 1));
+        int toset = (int)ChannelsInBuffer(sc, _channels, size);
+        if (toset <= 0) return;
 
         parallel_for(0, toset, [buffer, sc, toset, this](int i) {
             *(buffer + sc - 1 + i) = *(buffer + sc - 1 + i) * _dim / 100;

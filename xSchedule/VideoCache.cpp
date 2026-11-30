@@ -19,6 +19,56 @@
 
 // #define VIDEO_EXTRALOGGING
 
+// The cache is shared between the reader and its decode thread, so that a thread still finishing a slow decode
+// after the reader has gone away writes into memory that is still alive rather than into a deleted reader.
+struct CVRCache {
+    std::map<long, wxImage> cache;
+    std::mutex access;
+    long lengthMS = 0;
+    bool done = false;
+
+    bool HasFrame(long millisecond) {
+        std::unique_lock<std::mutex> locker(access);
+        return cache.find(millisecond) != cache.end();
+    }
+    bool Find(long millisecond, wxImage& image) {
+        std::unique_lock<std::mutex> locker(access);
+        auto it = cache.find(millisecond);
+        if (it == cache.end()) return false;
+        image = it->second.Copy();
+        return true;
+    }
+    void CacheImage(long millisecond, const wxImage& image) {
+        std::unique_lock<std::mutex> locker(access);
+        if (cache.find(millisecond) == cache.end()) {
+#ifdef VIDEO_EXTRALOGGING
+            spdlog::debug("Cached image for time {}.", millisecond);
+#endif
+            cache[millisecond] = image.Copy();
+        }
+    }
+    void PurgeCachePriorTo(long start) {
+        std::unique_lock<std::mutex> locker(access);
+        cache.erase(cache.begin(), cache.lower_bound(start));
+    }
+    void SetLengthMS(long length) {
+        std::unique_lock<std::mutex> locker(access);
+        lengthMS = length;
+    }
+    long GetLengthMS() {
+        std::unique_lock<std::mutex> locker(access);
+        return lengthMS;
+    }
+    void Done() {
+        std::unique_lock<std::mutex> locker(access);
+        done = true;
+    }
+    void Clear() {
+        std::unique_lock<std::mutex> locker(access);
+        cache.clear();
+    }
+};
+
 class CVRThread : public wxThread {
     std::string _videoFile;
     long _currentStart;
@@ -29,7 +79,7 @@ class CVRThread : public wxThread {
     std::atomic<bool> _running;
     VideoReader* _videoReader;
     int _frameMS;
-    CachedVideoReader* _cvr = nullptr;
+    std::shared_ptr<CVRCache> _cvr;
     std::condition_variable _signal;
 
     long GetCurrentStart() {
@@ -38,7 +88,7 @@ class CVRThread : public wxThread {
     }
 
 public:
-    CVRThread(CachedVideoReader* cvr, int maxFrames, const std::string& videoFile, long startMillisecond, int frameMS, const wxSize& size, bool keepAspectRatio) {
+    CVRThread(std::shared_ptr<CVRCache> cvr, int maxFrames, const std::string& videoFile, long startMillisecond, int frameMS, const wxSize& size, bool keepAspectRatio) {
         _cvr = cvr;
         _maxFrames = maxFrames;
         _videoFile = videoFile;
@@ -170,88 +220,41 @@ public:
 };
 
 void CachedVideoReader::Done() {
-    std::unique_lock<std::mutex> locker(_cacheAccess);
-    _done = true;
+    _shared->Done();
 }
 
 CachedVideoReader::~CachedVideoReader() {
-     
-
     if (_thread != nullptr) {
 #ifdef VIDEO_EXTRALOGGING
         spdlog::debug("Cached Video Reader destructor asking thread to stop. {}", _videoFile);
 #endif
+        // The thread deletes itself once it stops. It holds its own reference to the cache, so there is no need
+        // to wait for it here (which would stall the frame timer while it finishes decoding a frame).
         _thread->Stop();
-        // threads delete themselves when stopped
-
-        bool done = false;
-        {
-            std::unique_lock<std::mutex> locker(_cacheAccess);
-            done = _done;
-        }
-
-#ifdef VIDEO_EXTRALOGGING
-        spdlog::debug("Cached Video Reader destructor initial check shows thread is done. {}", done ? "TRUE" : "FALSE");
-#endif
-
-        // we will wait up to 2 seconds for this to happen because this can go bad
-        int i = 0;
-        while (!done && ++i < 2000) {
-            wxMilliSleep(1);
-
-            std::unique_lock<std::mutex> locker(_cacheAccess);
-            done = _done;
-        }
-
-        if (!done) {
-            spdlog::warn("Cached Video Reader destructor ... thread never finished");
-        } else {
-#ifdef VIDEO_EXTRALOGGING
-            spdlog::debug("Cached Video Reader destructor thread seems to be done.");
-#endif
-        }
-
-        // delete _thread;
-        //_thread = nullptr;
+        _thread = nullptr;
     }
 
-    {
-        std::unique_lock<std::mutex> locker(_cacheAccess);
-
-#ifdef VIDEO_EXTRALOGGING
-        spdlog::debug("Cached Video Reader destructor clearing cache.");
-#endif
-
-        _cache.clear();
-    }
+    _shared->Clear();
 }
 
 #define TIMEOUT(a) a / 2
 
 void CachedVideoReader::CacheImage(long millisecond, const wxImage& image) {
-    std::unique_lock<std::mutex> locker(_cacheAccess);
-    auto it = _cache.find(millisecond);
-    if (it == _cache.end()) {
-#ifdef VIDEO_EXTRALOGGING
-        spdlog::debug("Cached image for time {}.", millisecond);
-#endif
-        _cache[millisecond] = image.Copy();
-    } else {
-#ifdef VIDEO_EXTRALOGGING
-        spdlog::debug("Cache already had the image.");
-#endif
-    }
+    _shared->CacheImage(millisecond, image);
 }
 
 void CachedVideoReader::SetLengthMS(long lengthMS) {
-    std::unique_lock<std::mutex> locker(_cacheAccess);
-    _lengthMS = lengthMS;
+    _shared->SetLengthMS(lengthMS);
+}
+
+long CachedVideoReader::GetLengthMS() const {
+    return _shared->GetLengthMS();
 }
 
 wxImage CachedVideoReader::GetNextFrame(long ms) {
  
 
-    if (_thread == nullptr || ms > _lengthMS) {
+    if (_thread == nullptr || ms > _shared->GetLengthMS()) {
         return wxImage(_size);
     }
 
@@ -260,12 +263,9 @@ wxImage CachedVideoReader::GetNextFrame(long ms) {
 
     _thread->SetNewStart(ms);
 
-    {
-        std::unique_lock<std::mutex> locker(_cacheAccess);
-        auto it = _cache.find(ms);
-        if (it != _cache.end()) {
-            return it->second.Copy();
-        }
+    wxImage cached;
+    if (_shared->Find(ms, cached)) {
+        return cached;
     }
 
     {
@@ -277,12 +277,8 @@ wxImage CachedVideoReader::GetNextFrame(long ms) {
             wxMilliSleep(2);
             i += 2;
 
-            {
-                std::unique_lock<std::mutex> locker(_cacheAccess);
-                auto it = _cache.find(ms);
-                if (it != _cache.end()) {
-                    return it->second.Copy();
-                }
+            if (_shared->Find(ms, cached)) {
+                return cached;
             }
         }
     }
@@ -355,36 +351,22 @@ wxImage CachedVideoReader::FadeImage(const wxImage& image, int brightness) {
 }
 
 bool CachedVideoReader::HasFrame(long millisecond) {
-    std::unique_lock<std::mutex> locker(_cacheAccess);
-    auto it = _cache.find(millisecond);
-    return (it != _cache.end());
+    return _shared->HasFrame(millisecond);
 }
 
 #define CALCCACHESIZE(a) 5 * 1000 / a
 void CachedVideoReader::PurgeCachePriorTo(long start) {
-    std::unique_lock<std::mutex> locker(_cacheAccess);
-
-    auto it = _cache.begin();
-    while (it != _cache.end()) {
-        if (it->first < start) {
-            auto next = it;
-            ++next;
-            _cache.erase(it);
-            it = next;
-        } else {
-            ++it;
-        }
-    }
+    _shared->PurgeCachePriorTo(start);
 }
 
 CachedVideoReader::CachedVideoReader(const std::string& videoFile, long startMillisecond, int frameTime, const wxSize& size, bool keepAspectRatio) {
-    _done = false;
+    _shared = std::make_shared<CVRCache>();
+    if (frameTime <= 0) frameTime = 50;
     _maxItems = CALCCACHESIZE(frameTime);
     _frameTime = frameTime;
     _videoFile = FixFile("", videoFile);
     _size = size;
-    _lengthMS = 0;
-    _thread = new CVRThread(this, _maxItems, _videoFile, startMillisecond, _frameTime, _size, keepAspectRatio);
+    _thread = new CVRThread(_shared, _maxItems, _videoFile, startMillisecond, _frameTime, _size, keepAspectRatio);
     if (!_thread->IsOk()) {
         delete _thread;
         _thread = nullptr;

@@ -93,8 +93,12 @@ bool PlayerFrame::InitMediaPlayer() {
     bool bOK = _mediaCtrl->Create(this, wxID_MEDIACTRL, wxEmptyString,
                                   wxDefaultPosition, wxDefaultSize, wxBORDER_NONE, MediaBackend);
 
-    if (!bOK)
+    if (!bOK) {
+        // don't leave an uncreated control behind: the next call would think the player is ready
+        delete _mediaCtrl;
+        _mediaCtrl = nullptr;
         return false;
+    }
 
     sizer->Add(_mediaCtrl, 0, wxALL | wxEXPAND, 0);
     Layout();

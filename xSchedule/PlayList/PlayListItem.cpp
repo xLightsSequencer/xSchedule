@@ -155,25 +155,81 @@ bool PlayListItem::IsSuppressAudioOnSlaves() const {
     return sm->GetOptions()->IsSuppressAudioOnRemotes();
 }
 
-std::string PlayListItem::ReplaceTags(const std::string s) const {
+std::vector<uint8_t> PlayListItem::DecodeEscapedData(const std::string& s)
+{
+    wxString working = s;
+    const size_t n = working.size();
+
+    std::vector<uint8_t> res;
+    res.reserve(n);
+
+    for (size_t i = 0; i < n; i++) {
+        char c = (char)working[i];
+        if (c != '\\' || i + 1 >= n) {
+            res.push_back((uint8_t)c);
+            continue;
+        }
+        char next = (char)working[i + 1];
+        if (next == '\\') {
+            res.push_back('\\');
+            ++i; // skip the second '\\'
+        } else if (next == 'x' || next == 'X') {
+            // up to next 2 characters if 0-F will be treated as a hex code
+            if (i + 3 < n && isHexChar((char)working[i + 2]) && isHexChar((char)working[i + 3])) {
+                res.push_back((uint8_t)HexToChar((char)working[i + 2], (char)working[i + 3]));
+                i += 3;
+            } else if (i + 2 < n && isHexChar((char)working[i + 2])) {
+                res.push_back((uint8_t)HexToChar((char)working[i + 2]));
+                i += 2;
+            } else {
+                // \x was not followed by a hex digit so put in \x
+                res.push_back('\\');
+                res.push_back((uint8_t)next);
+                ++i;
+            }
+        }
+        // any other escape: the backslash is dropped and the next character is output as is
+    }
+    return res;
+}
+
+static wxString SanitizeForCommandLine(const wxString& value) {
+    wxString res;
+    for (auto c : value) {
+        switch ((wxChar)c) {
+        case '&': case '|': case '<': case '>': case '^': case '"': case '%': case '`': case '$': case ';': case '\n': case '\r':
+            break;
+        default:
+            res += c;
+            break;
+        }
+    }
+    return res;
+}
+
+std::string PlayListItem::ReplaceTags(const std::string s, bool unescape, bool forCommandLine) const {
     wxString res = s;
     AudioManager* am = nullptr;
 
     auto now = wxDateTime::Now();
 
-    res.Replace("\\n", "\n");
-    res.Replace("\\t", "\t");
-    res.Replace("\\\\", "\\");
+    if (unescape) {
+        res.Replace("\\n", "\n");
+        res.Replace("\\t", "\t");
+        res.Replace("\\\\", "\\");
+    }
+
+    auto value = [forCommandLine](const wxString& v) { return forCommandLine ? SanitizeForCommandLine(v) : v; };
 
     res.Replace("%TIMESTAMP%", now.Format("%F %T"));
     res.Replace("%TIME%", now.Format("%T"));
     res.Replace("%DATE%", now.Format("%F"));
-    res.Replace("%MACHINENAME%", wxGetHostName());
+    res.Replace("%MACHINENAME%", value(wxGetHostName()));
 
     PlayList* pl = xScheduleFrame::GetScheduleManager()->GetRunningPlayList();
     if (pl != nullptr) {
         if (res.Contains("%RUNNING_PLAYLIST%")) {
-            res.Replace("%RUNNING_PLAYLIST%", pl->GetNameNoTime(), true);
+            res.Replace("%RUNNING_PLAYLIST%", value(pl->GetNameNoTime()), true);
         }
 
         PlayListStep* pls = pl->GetRunningStep();
@@ -182,10 +238,10 @@ std::string PlayListItem::ReplaceTags(const std::string s) const {
                 am = pls->GetAudioManager();
 
             if (res.Contains("%RUNNING_PLAYLISTSTEP%")) {
-                res.Replace("%RUNNING_PLAYLISTSTEP%", pls->GetNameNoTime(), true);
+                res.Replace("%RUNNING_PLAYLISTSTEP%", value(pls->GetNameNoTime()), true);
             }
             if (res.Contains("%STEPNAME%")) {
-                res.Replace("%STEPNAME%", pls->GetNameNoTime(), true);
+                res.Replace("%STEPNAME%", value(pls->GetNameNoTime()), true);
             }
             if (res.Contains("%RUNNING_PLAYLISTSTEPMS%")) {
                 res.Replace("%RUNNING_PLAYLISTSTEPMS%", wxString::Format(wxT("%i"), pls->GetLengthMS()), true);
@@ -197,7 +253,7 @@ std::string PlayListItem::ReplaceTags(const std::string s) const {
             if (pl != nullptr && !pl->IsRandom()) {
                 auto nextstep = pl->PeekNextStep();
                 if (nextstep != nullptr) {
-                    res.Replace("%NEXTSTEPNAME%", nextstep->GetNameNoTime());
+                    res.Replace("%NEXTSTEPNAME%", value(nextstep->GetNameNoTime()));
                 }
             }
         }
@@ -205,15 +261,15 @@ std::string PlayListItem::ReplaceTags(const std::string s) const {
     if (res.Contains("%RUNNING_SCHEDULE%")) {
         RunningSchedule* rs = xScheduleFrame::GetScheduleManager()->GetRunningSchedule();
         if (rs != nullptr && rs->GetPlayList()->IsRunning()) {
-            res.Replace("%RUNNING_SCHEDULE%", rs->GetSchedule()->GetName(), true);
+            res.Replace("%RUNNING_SCHEDULE%", value(rs->GetSchedule()->GetName()), true);
         }
     }
     res.Replace("%NEXTSTEPNAME%", "");
 
     if (am != nullptr) {
-        res.Replace("%TITLE%", am->Title());
-        res.Replace("%ARTIST%", am->Artist());
-        res.Replace("%ALBUM%", am->Album());
+        res.Replace("%TITLE%", value(am->Title()));
+        res.Replace("%ARTIST%", value(am->Artist()));
+        res.Replace("%ALBUM%", value(am->Album()));
     }
 
     return res.ToStdString();

@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "PlayListItemTest.h"
+#include "../Blend.h"
 #include <wx/xml/xml.h>
 #include <wx/notebook.h>
 #include "PlayListItemTestPanel.h"
@@ -122,11 +123,10 @@ std::string PlayListItemTest::GetNameNoTime() const
 
 void PlayListItemTest::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe)
 {
-    if (outputframe)
+    size_t sc = GetStartChannelAsNumber();
+    int toset = (int)ChannelsInBuffer(sc, _channels, size);
+    if (outputframe && toset > 0)
     {
-        long sc = GetStartChannelAsNumber();
-
-        int toset = std::min(_channels, size - ((size_t)sc - 1));
 
         if (_mode == "Value1")
         {
@@ -219,7 +219,7 @@ void PlayListItemTest::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
                 {
                     *(buffer + sc - 1 + i) = 255;
                 }
-                if (i % 3 == state - 1)
+                else if (i % 3 == state - 1)
                 {
                     *(buffer + sc - 1 + i) = 255;
                 }
@@ -230,7 +230,8 @@ void PlayListItemTest::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
             }
         }
 
-        if (ms / _frameDuration > (ms - framems) / _frameDuration)
+        size_t frameDuration = std::max((size_t)1, (size_t)_frameDuration);
+        if (ms >= framems && ms / frameDuration > (ms - framems) / frameDuration)
         {
             _state++;
         }

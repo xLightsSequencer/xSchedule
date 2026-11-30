@@ -26,6 +26,7 @@ protected:
     std::string _startChannel;
     OutputManager* _outputManager;
     size_t _pixels;
+    int _lastValue = 0;
     size_t _duration;
     APPLYMETHOD _blendMode;
     std::string _device = "";

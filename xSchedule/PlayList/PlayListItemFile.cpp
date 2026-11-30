@@ -11,6 +11,7 @@
 #include <wx/xml/xml.h>
 #include <wx/notebook.h>
 #include <wx/file.h>
+#include <wx/filename.h>
 
 #include "PlayListItemFile.h"
 #include "PlayListItemFilePanel.h"
@@ -92,16 +93,17 @@ std::string PlayListItemFile::GetTooltip()
     return GetTagHint() + "\n    %SHOWDIR% - the current show directory";
 }
 
-std::string PlayListItemFile::FileReplaceTags(const std::string s)
+std::string PlayListItemFile::FileReplaceTags(const std::string s, bool unescape)
 {
-	wxString res = s;
+    // %SHOWDIR% goes in after the other tags so the escapes are not applied to the show folder path
+    wxString res = ReplaceTags(s, unescape);
 
-	if (res.Contains("%SHOWDIR%"))
-	{
-		res.Replace("%SHOWDIR%", xScheduleFrame::GetScheduleManager()->GetShowDir(), true);
-	}
+    if (res.Contains("%SHOWDIR%"))
+    {
+        res.Replace("%SHOWDIR%", xScheduleFrame::GetScheduleManager()->GetShowDir(), true);
+    }
 
-    return ReplaceTags(res);
+    return res.ToStdString();
 }
 
 void PlayListItemFile::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe)
@@ -110,12 +112,15 @@ void PlayListItemFile::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
     {
         _started = true;
 
-        wxString content = FileReplaceTags(_content);
-        wxString fileName = FileReplaceTags(_fileName);
+        wxString content = FileReplaceTags(_content, true);
+        wxString fileName = FileReplaceTags(_fileName, false);
 
-        // ensure we are in the show directory before creating the file
-        wxSetWorkingDirectory(xScheduleFrame::GetScheduleManager()->GetShowDir());
-        spdlog::info("Currentdirectory {}.", (const char*)wxGetCwd().c_str());
+        // relative file names are relative to the show directory
+        wxFileName fn(fileName);
+        if (fn.IsRelative()) {
+            fn.MakeAbsolute(xScheduleFrame::GetScheduleManager()->GetShowDir());
+            fileName = fn.GetFullPath();
+        }
         spdlog::info("Writing file {}. Content: '{}'", (const char*)fileName.c_str(), (const char*)content.c_str());
 
 		wxFile f;

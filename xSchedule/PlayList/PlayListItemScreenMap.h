@@ -32,6 +32,7 @@ protected:
     bool _rescale;
     std::string _quality;
     MatrixMapper* _matrixMapper;
+    MatrixMapper* FindMatrix() const;
     #pragma endregion Member Variables
 
     void SetPixel(uint8_t* p, uint8_t r, uint8_t g, uint8_t b, APPLYMETHOD blendMode);

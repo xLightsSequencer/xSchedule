@@ -95,59 +95,10 @@ void PlayListItemARTNetTrigger::Configure(wxNotebook* notebook)
 
 unsigned char* PlayListItemARTNetTrigger::PrepareData(const std::string s, int& used)
 {
-    wxString working = ReplaceTags(s);
-
-    unsigned char* buffer = (unsigned char*)malloc(working.size());
-    used = 0;
-
-    for (int i = 0; i < (int)working.size(); i++)
-    {
-        if (working[i] == '\\')
-        {
-            if (i + 1 < (int)working.size())
-            {
-                if (working[i + 1] == '\\')
-                {
-                    buffer[used++] = working[i];
-                    ++i; // skip the second '\\'
-                }
-                if (working[i + 1] == 'x' || working[i + 1] == 'X')
-                {
-                    // up to next 2 characters if 0-F will be treated as a hex code
-                    ++i;
-                    ++i;
-                    if (i + 1 < (int)working.size() && isHexChar(working[i]) && isHexChar(working[i + 1]))
-                    {
-                        buffer[used++] = (char)HexToChar(working[i], working[i + 1]);
-                        ++i;
-                    }
-                    else if (i < (int)working.size() && isHexChar(working[i]))
-                    {
-                        buffer[used++] = (char)HexToChar(working[i]);
-                    }
-                    else
-                    {
-                        // \x was not followed by a hex digit so put in \x
-                        buffer[used++] = '\\';
-                        buffer[used++] = 'x';
-                        --i;
-                    }
-                }
-            }
-            else
-            {
-                buffer[used++] = working[i];
-            }
-        }
-        else
-        {
-            buffer[used++] = working[i];
-        }
-    }
-
-    unsigned char* res = (unsigned char*)malloc(used);
-    memcpy(res, buffer, used);
-    free(buffer);
+    auto data = DecodeEscapedData(ReplaceTags(s));
+    used = (int)data.size();
+    unsigned char* res = (unsigned char*)malloc(std::max((size_t)1, data.size()));
+    if (res != nullptr && !data.empty()) memcpy(res, data.data(), data.size());
     return res;
 }
 
@@ -197,7 +148,7 @@ void PlayListItemARTNetTrigger::Frame(uint8_t* buffer, size_t size, size_t ms, s
             pkt[16] = _key & 0xFF;
             pkt[17] = _subkey & 0xFF;
             memcpy(&pkt[18], dbuffer, std::min(512, dbuffsize));
-            delete dbuffer;
+            free(dbuffer);
 
             bool ok = true;
 

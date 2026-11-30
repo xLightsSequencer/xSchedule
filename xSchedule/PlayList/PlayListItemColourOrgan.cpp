@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "PlayListItemColourOrgan.h"
+#include "../Blend.h"
 #include "PlayListItemColourOrganPanel.h"
 #include "../xlights/src-core/media/AudioManager.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
@@ -144,8 +145,9 @@ std::string PlayListItemColourOrgan::GetNameNoTime() const {
 
 void PlayListItemColourOrgan::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) {
     if (outputframe) {
-        long sc = GetStartChannelAsNumber();
-        int toset = std::min(_pixels * 3, size - ((size_t)sc - 1));
+        size_t sc = GetStartChannelAsNumber();
+        size_t toset = PixelChannelsInBuffer(sc, (size_t)_pixels * 3, size);
+        if (toset == 0) return;
 
         float value = 0;
 
@@ -154,7 +156,7 @@ void PlayListItemColourOrgan::Frame(uint8_t* buffer, size_t size, size_t ms, siz
             if (sdl != nullptr) {
                 auto res = sdl->GetSpectrum(framems);
                 if ((int)res.size() >= _endNote) {
-                    for (int i = _startNote; i <= _endNote; i++) {
+                    for (int i = std::max(1, _startNote); i <= _endNote; i++) {
                         value = std::max(res[i - 1], value);
                     }
                 }

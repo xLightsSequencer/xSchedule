@@ -132,27 +132,49 @@ void ESEQFile::Load(const std::string& filename)
             _offset = ReadInt32(_fh);
             _modelSize = ReadInt32(_fh); // model size
             //_frames = ReadInt32(_fh);
-            _frameBuffer = (uint8_t*)malloc(_channelsPerFrame);
 
             wxFileName fn(_filename);
-            _frames = (size_t)(fn.GetSize().ToULong() - _frame0Offset) / _channelsPerFrame;
+            const size_t fileSize = (size_t)fn.GetSize().ToULong();
+            // ReadInt32 returns an int, so anything over 2GB channels shows up as negative/huge
+            if (_channelsPerFrame == 0 || _channelsPerFrame > 0x7FFFFFFF || _offset == 0 || _offset > 0x7FFFFFFF || fileSize < _frame0Offset) {
+                spdlog::error("ESEQ file {} header is not valid: offset {} channels {}.", _filename, _offset, _channelsPerFrame);
+                Close();
+                return;
+            }
+            // never blend more than a frame holds
+            if (_modelSize == 0 || _modelSize > _channelsPerFrame) {
+                _modelSize = _channelsPerFrame;
+            }
+            _frameBuffer = (uint8_t*)calloc(_channelsPerFrame, 1);
+            _frames = (fileSize - _frame0Offset) / _channelsPerFrame;
 
+            _ok = true;
             spdlog::info("ESEQ file {} opened offset {} channels {} frames {}.", _filename, _offset, _channelsPerFrame, _frames);
         }
         else if (std::string(tag) == "PSEQ")
         {
             Close();
             _fseq = FSEQFile::openFSEQFile(filename);
+            if (_fseq == nullptr || _fseq->getChannelCount() == 0) {
+                spdlog::error("ESEQ file {} could not be read as an FSEQ file.", _filename);
+                Close();
+                return;
+            }
             _frame0Offset = 20;
             _channelsPerFrame = _fseq->getChannelCount();
             _modelSize = _channelsPerFrame;
-            _frameBuffer = (uint8_t*)malloc(_channelsPerFrame);
+            _frameBuffer = (uint8_t*)calloc(_channelsPerFrame, 1);
             _frames = _fseq->getNumFrames();
+            _offset = 1;
             if (_fseq->getVersionMajor() == 2)
             {
-                _offset = dynamic_cast<V2FSEQFile*>(_fseq)->m_sparseRanges.front().first + 1;
+                auto v2 = dynamic_cast<V2FSEQFile*>(_fseq);
+                if (v2 != nullptr && !v2->m_sparseRanges.empty()) {
+                    _offset = v2->m_sparseRanges.front().first + 1;
+                }
             }
-            spdlog::info("ESEQ file {} opened V2 offset {} channels {} frames {}.", _filename, _offset, _channelsPerFrame, _frames);
+            _ok = true;
+            spdlog::info("ESEQ file {} opened V{} offset {} channels {} frames {}.", _filename, _fseq->getVersionMajor(), _offset, _channelsPerFrame, _frames);
         }
         else
         {
@@ -170,11 +192,15 @@ void ESEQFile::Load(const std::string& filename)
 void ESEQFile::ReadData(uint8_t* buffer, size_t buffersize, size_t frame, APPLYMETHOD applyMethod)
 {
     if (frame >= _frames) return; // cant read past end of file
+    if (_frameBuffer == nullptr || _offset == 0) return;
 
     if (_fseq != nullptr) {
         FSEQFile::FrameData* fd = _fseq->getFrame(frame);
-        memcpy(_frameBuffer, fd->GetData(), std::min(_channelsPerFrame, fd->GetSize()));
+        if (fd == nullptr) return;
+        memcpy(_frameBuffer, fd->GetData(), std::min(_channelsPerFrame, (size_t)fd->GetSize()));
+        delete fd;
     } else {
+        if (_fh == nullptr) return;
         if (_fh->Tell() != (wxFileOffset)(_frame0Offset + _channelsPerFrame * frame)) {
             // we need to seek to our frame
             _fh->Seek(_frame0Offset + _channelsPerFrame * frame, wxFromStart);

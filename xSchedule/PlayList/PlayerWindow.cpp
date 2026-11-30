@@ -112,17 +112,20 @@ bool PlayerWindow::PrepareImage()
                             width, height, AVPixelFormat::AV_PIX_FMT_RGB24,
                             _swsQuality, nullptr, nullptr, nullptr);
 
-                        const int srcRow = srcWidth * 3;
-                        const int dstRow = width * 3;
-                        const uint8_t* srcPtr = (uint8_t*)_inputImage.GetData();
-                        uint8_t* const dstPtr = (uint8_t*)_image.GetData();
+                        if (swsCtx != nullptr) {
+                            const int srcRow = srcWidth * 3;
+                            const int dstRow = width * 3;
+                            const uint8_t* srcPtr = (uint8_t*)_inputImage.GetData();
+                            uint8_t* const dstPtr = (uint8_t*)_image.GetData();
 
-                        sws_scale(swsCtx,
-                            &srcPtr, &srcRow,
-                            0, height,
-                            &dstPtr, &dstRow);
+                            // the slice is the whole source image, so its height is the source height
+                            sws_scale(swsCtx,
+                                &srcPtr, &srcRow,
+                                0, srcHeight,
+                                &dstPtr, &dstRow);
 
-                        sws_freeContext(swsCtx);
+                            sws_freeContext(swsCtx);
+                        }
                     }
                     else {
                         _image.Destroy();

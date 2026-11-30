@@ -153,7 +153,7 @@ void XyzzyBase::DrawNode(int x, int y, wxColour c, uint8_t* buffer, size_t size)
 
     size_t bl = _matrixMapper->Map(x, y) - 1;
 
-    if (bl > size) return; // outside bounds ... this would crash
+    if (bl >= size || size - bl < 3) return; // outside bounds ... this would crash
 
     if (bl >= _matrixMapper->GetChannels() + _matrixMapper->GetStartChannelAsNumber())
     {
@@ -185,9 +185,22 @@ void XyzzyBase::DrawPixel(int x, int y, wxColour c, uint8_t* buffer, size_t size
     }
 }
 
+bool XyzzyBase::CheckMatrix()
+{
+    if (_matrixMapper == nullptr) return false;
+    auto sm = xScheduleFrame::GetScheduleManager();
+    if (sm != nullptr && sm->GetOptions() != nullptr) {
+        for (const auto& it : *sm->GetOptions()->GetMatrices()) {
+            if (it == _matrixMapper) return true;
+        }
+    }
+    _matrixMapper = nullptr;
+    return false;
+}
+
 void XyzzyBase::DrawBlack(uint8_t* buffer, size_t size)
 {
-    if (_matrixMapper == nullptr) return;
+    if (!CheckMatrix()) return;
 
     for (int x = 0; x < _matrixMapper->GetWidth(); ++x)
     {
@@ -200,7 +213,7 @@ void XyzzyBase::DrawBlack(uint8_t* buffer, size_t size)
 
 bool Xyzzy::Frame(uint8_t* buffer, size_t size, bool outputframe)
 {
-    if (_matrixMapper == nullptr) return false;
+    if (!CheckMatrix()) return false;
 
     // actuall advance the game
     AdvanceGame();
@@ -311,7 +324,7 @@ bool Xyzzy::Frame(uint8_t* buffer, size_t size, bool outputframe)
 
 bool Xyzzy2::Frame(uint8_t* buffer, size_t size, bool outputframe)
 {
-    if (_matrixMapper == nullptr) return false;
+    if (!CheckMatrix()) return false;
 
     // actuall advance the game
     AdvanceGame();
@@ -436,14 +449,23 @@ void XyzzyBase::DoInitialise(const wxString& parameters, wxString& result, const
         return;
     }
 
+    _matrixMapper = nullptr;
     auto m = xScheduleFrame::GetScheduleManager()->GetOptions()->GetMatrices();
     for (auto it : *m)
     {
         if (wxString(it->GetName()).Lower() == p[0].Lower())
         {
-            _matrixMapper = it;
+            // a matrix with no pixels can't be played on
+            if (it->GetWidth() > 0 && it->GetHeight() > 0) {
+                _matrixMapper = it;
+            }
             break;
         }
+    }
+
+    if (_bw <= 0 || _bh <= 0) {
+        _bw = -1;
+        _bh = -1;
     }
 
     if (_matrixMapper != nullptr)

@@ -51,13 +51,16 @@ protected:
     void ExecuteSerialCommand();
     unsigned char* PrepareData(const std::string s, int& used);
     std::string BuildSerialConfiguration();
+    std::string ReadResponse();
 
 public:
 
     #pragma region Constructors and Destructors
     PlayListItemProjector(wxXmlNode* node);
     PlayListItemProjector();
-    virtual ~PlayListItemProjector() { };
+    virtual ~PlayListItemProjector() { PJLinkLogout(); };
+    // Runs the command synchronously. Frame() runs it on a worker thread against a copy of the item.
+    void Execute();
     virtual PlayListItem* Copy(const bool isClone) const override;
     #pragma endregion Constructors and Destructors
 

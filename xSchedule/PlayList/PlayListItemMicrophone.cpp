@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "PlayListItemMicrophone.h"
+#include "../Blend.h"
 #include "PlayListItemMicrophonePanel.h"
 #include "../xlights/src-core/media/AudioManager.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
@@ -112,10 +113,10 @@ std::string PlayListItemMicrophone::GetNameNoTime() const {
 }
 
 void PlayListItemMicrophone::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) {
-    static int lastValue = 0;
     if (outputframe) {
-        long sc = GetStartChannelAsNumber();
-        int toset = std::min(_pixels * 3, size - ((size_t)sc - 1));
+        size_t sc = GetStartChannelAsNumber();
+        size_t toset = PixelChannelsInBuffer(sc, (size_t)_pixels * 3, size);
+        if (toset == 0) return;
 
         int value = 0;
 
@@ -127,8 +128,8 @@ void PlayListItemMicrophone::Frame(uint8_t* buffer, size_t size, size_t ms, size
         }
 
         if (value == -1)
-            value = lastValue;
-        lastValue = value;
+            value = _lastValue;
+        _lastValue = value;
 
         wxColour c(_colour.Red() * value / 255, _colour.Green() * value / 255, _colour.Blue() * value / 255);
 

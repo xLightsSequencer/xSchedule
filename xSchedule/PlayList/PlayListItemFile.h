@@ -26,7 +26,7 @@ protected:
     bool _append;
     #pragma endregion 
 
-    std::string FileReplaceTags(const std::string s);
+    std::string FileReplaceTags(const std::string s, bool unescape);
 
 public:
 

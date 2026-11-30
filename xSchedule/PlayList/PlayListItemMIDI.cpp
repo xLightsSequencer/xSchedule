@@ -109,10 +109,16 @@ void PlayListItemMIDI::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
 			wxMidiError err = midi->Open(0);
 			if (err == wxMIDI_NO_ERROR)
 			{
-				int data1 = wxHexToDec(_data1.substr(2));
-				int data2 = wxHexToDec(_data2.substr(2));
-				int channel = wxHexToDec(_channel.substr(2));
-				wxString s = _status.substr(2, 1) + "0";
+				// values are stored as "0xNN"; a short or empty value (hand edited show file) reads as 0
+				auto after = [](const std::string& v, size_t pos, size_t len = std::string::npos) {
+					std::string r = v.size() > pos ? v.substr(pos, len) : std::string("0");
+					// wxHexToDec reads two digits
+					return len == std::string::npos && r.size() < 2 ? "0" + r : r;
+				};
+				int data1 = wxHexToDec(after(_data1, 2));
+				int data2 = wxHexToDec(after(_data2, 2));
+				int channel = wxHexToDec(after(_channel, 2));
+				wxString s = after(_status, 2, 1) + "0";
 				int status = wxHexToDec(s);
 				wxMidiShortMessage msg(status + channel, data1, data2);
 				msg.SetTimestamp(wxMidiSystem::GetInstance()->GetTime());

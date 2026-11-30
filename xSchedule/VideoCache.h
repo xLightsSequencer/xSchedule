@@ -14,6 +14,7 @@
 #include <wx/wx.h>
 #include <string>
 #include <map>
+#include <memory>
 #include "../xlights/src-core/utils/JobPool.h"
 
 class VideoReader;
@@ -21,17 +22,16 @@ class VideoCacheItem;
 class CVRThread;
 struct VideoFrame;
 
+struct CVRCache;
+
 class CachedVideoReader
 {
-    std::map<long, wxImage> _cache;
-    std::mutex _cacheAccess;
+    std::shared_ptr<CVRCache> _shared;
     int _maxItems;
     CVRThread* _thread;
     int _frameTime;
     std::string _videoFile;
     wxSize _size;
-    long _lengthMS;
-    bool _done;
 
 public:
     CachedVideoReader(const std::string& videoFile, long startMillisecond, int frameTime, const wxSize& size, bool keepAspectRatio);
@@ -46,7 +46,7 @@ public:
     void Done();
     void PurgeCachePriorTo(long start);
 
-    long GetLengthMS() const { return _lengthMS; };
+    long GetLengthMS() const;
     wxImage GetNextFrame(long ms);
 };
 

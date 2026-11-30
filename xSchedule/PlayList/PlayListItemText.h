@@ -42,6 +42,7 @@ protected:
     int _y;
     bool _renderWhenBlank;
     MatrixMapper* _matrixMapper;
+    MatrixMapper* FindMatrix() const;
     #pragma endregion Member Variables
 
     wxString GetText(size_t ms);

@@ -311,6 +311,9 @@ void VirtualMatrix::Frame(uint8_t* buffer, size_t size) {
         return;
 
     long sc = _outputManager->DecodeStartChannel(_startChannel);
+    // an undecodable start channel (0) or one past the end of the buffer shows nothing
+    if (sc < 1 || (size_t)sc > size)
+        return;
 
     if (_fromModel == "") {
         const int channelsPerPixel = GetPixelChannelsCount();
@@ -346,9 +349,11 @@ void VirtualMatrix::Frame(uint8_t* buffer, size_t size) {
             for (const auto& row : _customModelData[0]) {
                 long x = 0;
                 for (const auto& col : row) {
-                    if (col >= 0) {
-                        long ch = sc - 1 + ((col - 1) * channelsPerPixel);
-                        _image.SetRGB(x, y, *(buffer + ch), *(buffer + ch + 1), *(buffer + ch + 2));
+                    if (col >= 1 && x < (long)_width && y < (long)_height) {
+                        size_t ch = sc - 1 + ((col - 1) * channelsPerPixel);
+                        if (ch < size && size - ch >= (size_t)channelsPerPixel) {
+                            _image.SetRGB(x, y, *(buffer + ch), *(buffer + ch + 1), *(buffer + ch + 2));
+                        }
                     }
                     ++x;
                 }
@@ -356,8 +361,12 @@ void VirtualMatrix::Frame(uint8_t* buffer, size_t size) {
             }
         } else {
             long ch = sc - 1;
-            long nodesPerStrand = _nodes / _strandsPerString;
+            long nodesPerStrand = _strandsPerString > 0 ? _nodes / _strandsPerString : 0;
+            if (nodesPerStrand <= 0)
+                return;
             for (long n = 0; n < _strings * _nodes; ++n) {
+                if ((size_t)ch + channelsPerPixel > size)
+                    break; // the rest of the model is past the end of the buffer
                 long string = n / _nodes;
                 long strand = (n % _nodes) / nodesPerStrand;
                 long nodeInStrand = (n % _nodes) % nodesPerStrand;
@@ -435,7 +444,9 @@ void VirtualMatrix::Frame(uint8_t* buffer, size_t size) {
                     }
                 }
 
-                _image.SetRGB(x, y, *(buffer + ch), *(buffer + ch + 1), *(buffer + ch + 2));
+                if (x >= 0 && x < (long)_width && y >= 0 && y < (long)_height) {
+                    _image.SetRGB(x, y, *(buffer + ch), *(buffer + ch + 1), *(buffer + ch + 2));
+                }
                 ch += channelsPerPixel;
             }
         }

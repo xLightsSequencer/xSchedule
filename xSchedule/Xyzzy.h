@@ -219,6 +219,8 @@ protected:
 #endif
 
     void BaseReset();
+    // Clears _matrixMapper if the matrices were rebuilt since the game started. Returns true if it is still valid.
+    bool CheckMatrix();
     void DrawPixel(int x, int y, wxColour c, uint8_t* buffer, size_t size);
     void DrawNode(int x, int y, wxColour c, uint8_t* buffer, size_t size);
     std::string GetHighScorePlayer() const {

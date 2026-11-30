@@ -48,14 +48,9 @@ public:
         if (client.Connect(addr, false) || client.WaitOnConnect(0, 500))
         {
             spdlog::debug("    PlayListMQTT Connected to MQTT Broker.");
-            uint8_t buffer[1444];
-            memset(buffer, 0x00, sizeof(buffer));
-            int index = 0;
-            buffer[index++] = 0x10; // connect to publish
-            // packet size
-            index += PlayListItemMQTT::EncodeInt(&buffer[index], 0);
-            index += PlayListItemMQTT::EncodeString(&buffer[index], "MQTT");
-            buffer[index++] = 0x04; // protocol version
+            std::vector<uint8_t> body;
+            PlayListItemMQTT::AppendString(body, "MQTT");
+            body.push_back(0x04); // protocol version
             uint8_t flags = 0x00;
             // I only think I need to handle where user and password are present
             if (_username != "" && _password != "")
@@ -63,49 +58,43 @@ public:
                 flags |= 0x80;
                 flags |= 0x40;
             }
-            buffer[index++] = flags;
-            buffer[index++] = 30; // keep alive
-            buffer[index++] = 0x00;
-            index += PlayListItemMQTT::EncodeString(&buffer[index], _clientId);
+            body.push_back(flags);
+            body.push_back(0x00); // keep alive 30 seconds
+            body.push_back(30);
+            PlayListItemMQTT::AppendString(body, _clientId);
             if (_username != "" && _password != "")
             {
-                index += PlayListItemMQTT::EncodeString(&buffer[index], _username);
-                index += PlayListItemMQTT::EncodeString(&buffer[index], _password);
+                PlayListItemMQTT::AppendString(body, _username);
+                PlayListItemMQTT::AppendString(body, _password);
             }
-            PlayListItemMQTT::EncodeInt(&buffer[1], index - 2); // set the packet length
+            std::vector<uint8_t> packet = PlayListItemMQTT::MakePacket(0x10, body); // connect
 
             spdlog::debug("    PlayListMQTT Sending connect packet.");
-            client.Write(buffer, index);
-            wxASSERT(client.LastWriteCount() == (wxUint32)index);
+            client.Write(packet.data(), packet.size());
+            uint8_t buffer[1500];
             memset(buffer, 0x00, sizeof(buffer));
             client.WaitForRead(0, 500);
-            client.Read(buffer, std::min((int)client.LastCount(), (int)sizeof(buffer)));
+            client.Read(buffer, sizeof(buffer));
             if (client.GetLastIOReadSize() > 0)
             {
                 spdlog::debug("    PlayListMQTT Response received.");
                 if ((buffer[0] & 0xF0) >> 4 == 2)
                 {
                     spdlog::debug("    PlayListMQTT Connected ok.");
-                    int used = 0;
-                    unsigned char* pdata = PlayListItemMQTT::PrepareData(_data, used);
-
-                    memset(buffer, 0x00, sizeof(buffer));
-
-                    int index = 0;
-                    buffer[index++] = 0x30; // publish
-                    if (2 + _topic.size() + used > sizeof(buffer))
-                    {
-                        used = 1500 - 2 - _topic.size();
+                    std::vector<uint8_t> data = PlayListItemMQTT::PrepareData(_data);
+                    if (data.size() > PlayListItemMQTT::MAX_MQTT_PAYLOAD) {
+                        spdlog::warn("PlayListMQTT data truncated to {} bytes.", PlayListItemMQTT::MAX_MQTT_PAYLOAD);
+                        data.resize(PlayListItemMQTT::MAX_MQTT_PAYLOAD);
                     }
-                    index += PlayListItemMQTT::EncodeInt(&buffer[index], 2 + _topic.size() + used);
-                    index += PlayListItemMQTT::EncodeString(&buffer[index], _topic);
-                    memcpy(&buffer[index], pdata, used);
-                    index += used;
-                    client.Write(buffer, index);
-                    wxASSERT(client.LastWriteCount() == (wxUint32)index);
+
+                    body.clear();
+                    PlayListItemMQTT::AppendString(body, _topic);
+                    body.insert(body.end(), data.begin(), data.end());
+                    packet = PlayListItemMQTT::MakePacket(0x30, body); // publish
+                    client.Write(packet.data(), packet.size());
                     spdlog::info("PlayListMQTT MQTT Sent.");
                     client.WaitForRead(0, 500);
-                    client.Read(buffer, std::min((int)client.LastCount(), (int)sizeof(buffer)));
+                    client.Read(buffer, sizeof(buffer));
                 }
                 else
                 {
@@ -209,61 +198,38 @@ std::string PlayListItemMQTT::GetTooltip()
     return "Use \\xAA to enter binary values where AA is a hexadecimal value.\n\n" + GetTagHint();
 }
 
-unsigned char* PlayListItemMQTT::PrepareData(const std::string& s, int& used)
+std::vector<uint8_t> PlayListItemMQTT::PrepareData(const std::string& s)
 {
-    wxString working = s;
+    return DecodeEscapedData(s);
+}
 
-    unsigned char* buffer = (unsigned char*)malloc(working.size());
-    used = 0;
-
-    for (int i = 0; i < (int)working.size(); i++)
-    {
-        if (working[i] == '\\')
-        {
-            if (i + 1 < (int)working.size())
-            {
-                if (working[i + 1] == '\\')
-                {
-                    buffer[used++] = working[i];
-                    ++i; // skip the second '\\'
-                }
-                if (working[i + 1] == 'x' || working[i + 1] == 'X')
-                {
-                    // up to next 2 characters if 0-F will be treated as a hex code
-                    ++i;
-                    ++i;
-                    if (i + 1 < (int)working.size() && isHexChar(working[i]) && isHexChar(working[i + 1]))
-                    {
-                        buffer[used++] = (char)HexToChar(working[i], working[i + 1]);
-                        ++i;
-                    }
-                    else if (i < (int)working.size() && isHexChar(working[i]))
-                    {
-                        buffer[used++] = (char)HexToChar(working[i]);
-                    }
-                    else
-                    {
-                        // \x was not followed by a hex digit so put in \x
-                        buffer[used++] = '\\';
-                        buffer[used++] = 'x';
-                        --i;
-                    }
-                }
-            }
-            else
-            {
-                buffer[used++] = working[i];
-            }
+void PlayListItemMQTT::AppendInt(std::vector<uint8_t>& pb, int value)
+{
+    do {
+        uint8_t enc = value % 128;
+        value = value / 128;
+        if (value > 0) {
+            enc = enc | 128;
         }
-        else
-        {
-            buffer[used++] = working[i];
-        }
-    }
+        pb.push_back(enc);
+    } while (value > 0);
+}
 
-    unsigned char* res = (unsigned char*)malloc(used);
-    memcpy(res, buffer, used);
-    free(buffer);
+void PlayListItemMQTT::AppendString(std::vector<uint8_t>& pb, const std::string& str)
+{
+    size_t len = std::min(str.size(), (size_t)0xFFFF);
+    pb.push_back((len & 0xFF00) >> 8);
+    pb.push_back(len & 0xFF);
+    pb.insert(pb.end(), str.begin(), str.begin() + len);
+}
+
+std::vector<uint8_t> PlayListItemMQTT::MakePacket(uint8_t type, const std::vector<uint8_t>& body)
+{
+    std::vector<uint8_t> res;
+    res.reserve(body.size() + 5);
+    res.push_back(type);
+    AppendInt(res, (int)body.size());
+    res.insert(res.end(), body.begin(), body.end());
     return res;
 }
 
@@ -279,11 +245,7 @@ int PlayListItemMQTT::DecodeInt(uint8_t* pb, int& oldindex)
         enc = pb[index++];
         value += (enc & 127) * multiplier;
         multiplier *= 128;
-        if (multiplier > 128 * 128 * 128)
-        {
-            wxASSERT(false);
-        }
-    } while ((enc & 128) != 0);
+    } while ((enc & 128) != 0 && index < 4); // MQTT lengths are at most 4 bytes
 
     oldindex += index;
 

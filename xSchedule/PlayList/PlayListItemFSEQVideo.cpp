@@ -598,11 +598,12 @@ void PlayListItemFSEQVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_
             }
         } else {
             int brightness = 100;
-            if (_fadeInMS != 0 && (size_t)_fadeInMS < framems) {
-                brightness = (float)framems * 100.0 / (float)_fadeInMS;
-            } else if (_fadeOutMS != 0 && (long)(_stepLengthMS - (long)framems) < _fadeOutMS) {
-                brightness = (float)(_stepLengthMS - framems) * 100.0 / (float)_fadeOutMS;
+            if (_fadeInMS != 0 && adjustedMS < (long)_fadeInMS) {
+                brightness = (float)adjustedMS * 100.0 / (float)_fadeInMS;
+            } else if (_fadeOutMS != 0 && _stepLengthMS - adjustedMS < (long)_fadeOutMS) {
+                brightness = (float)(_stepLengthMS - adjustedMS) * 100.0 / (float)_fadeOutMS;
             }
+            brightness = std::clamp(brightness, 0, 100);
 
             if (_cacheVideo) {
                 if (_cachedVideoReader != nullptr) {

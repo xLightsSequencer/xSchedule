@@ -14,6 +14,8 @@
 #include <wx/wx.h>
 #include <list>
 #include <string>
+#include <vector>
+#include <cstdint>
 
 class wxXmlNode;
 class AudioManager;
@@ -41,10 +43,15 @@ protected:
     void Copy(PlayListItem* to, const bool isClone) const;
     bool IsInSlaveMode() const;
     bool IsSuppressAudioOnSlaves() const;
-    std::string ReplaceTags(const std::string s) const;
+    // unescape: turn \n, \t and \\ typed in s into newline, tab and backslash (not wanted in paths or command lines).
+    // forCommandLine: strip characters a shell or cmd.exe treats specially from substituted names and mp3 tags,
+    // which come from files rather than from the user.
+    std::string ReplaceTags(const std::string s, bool unescape = true, bool forCommandLine = false) const;
 
 public:
     static std::string GetTagHint();
+    // Turns \xAA (or \xA) into the byte 0xAA and \\ into a backslash; any other backslash is dropped.
+    static std::vector<uint8_t> DecodeEscapedData(const std::string& s);
 
 #pragma region Constructors and Destructors
     PlayListItem(wxXmlNode* node);

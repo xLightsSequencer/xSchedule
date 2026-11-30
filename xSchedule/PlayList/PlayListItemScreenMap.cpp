@@ -141,30 +141,43 @@ void PlayListItemScreenMap::Start(long stepLengthMS)
 {
     PlayListItem::Start(stepLengthMS);
 
-    auto m = xScheduleFrame::GetScheduleManager()->GetOptions()->GetMatrices();
-    for (auto it = m->begin(); it != m->end(); ++it)
-    {
-        if (wxString((*it)->GetName()).Lower() == wxString(_matrix).Lower())
-        {
-            _matrixMapper = *it;
-            spdlog::debug("PlayListItemScreenMap {} matrix {}", GetNameNoTime(), _matrixMapper->GetConfigDescription());
-            spdlog::debug("    0,0 = {}", _matrixMapper->Map(0, 0));
-            spdlog::debug("    0,{} = {}", _matrixMapper->GetHeight() - 1, _matrixMapper->Map(0, _matrixMapper->GetHeight() - 1));
-            spdlog::debug("    {},0 = {}", _matrixMapper->GetWidth() - 1, _matrixMapper->Map(_matrixMapper->GetWidth()-1, 0));
-            spdlog::debug("    {},{} = {}", _matrixMapper->GetWidth() - 1, _matrixMapper->GetHeight() - 1, _matrixMapper->Map(_matrixMapper->GetWidth() - 1, _matrixMapper->GetHeight() - 1));
-            break;
-        }
+    _matrixMapper = FindMatrix();
+    if (_matrixMapper != nullptr) {
+        spdlog::debug("PlayListItemScreenMap {} matrix {}", GetNameNoTime(), _matrixMapper->GetConfigDescription());
+        spdlog::debug("    0,0 = {}", _matrixMapper->Map(0, 0));
+        spdlog::debug("    0,{} = {}", _matrixMapper->GetHeight() - 1, _matrixMapper->Map(0, _matrixMapper->GetHeight() - 1));
+        spdlog::debug("    {},0 = {}", _matrixMapper->GetWidth() - 1, _matrixMapper->Map(_matrixMapper->GetWidth()-1, 0));
+        spdlog::debug("    {},{} = {}", _matrixMapper->GetWidth() - 1, _matrixMapper->GetHeight() - 1, _matrixMapper->Map(_matrixMapper->GetWidth() - 1, _matrixMapper->GetHeight() - 1));
     }
 }
 
 void PlayListItemScreenMap::Stop()
 {
+    _matrixMapper = nullptr;
+}
+
+// The matrices can be deleted and rebuilt (Matrices dialog, show reload) while we play, so look ours up
+// by name rather than holding on to a pointer.
+MatrixMapper* PlayListItemScreenMap::FindMatrix() const
+{
+    auto sm = xScheduleFrame::GetScheduleManager();
+    if (sm == nullptr || sm->GetOptions() == nullptr) return nullptr;
+    auto m = sm->GetOptions()->GetMatrices();
+    const wxString name = wxString(_matrix).Lower();
+    for (const auto& it : *m) {
+        if (wxString(it->GetName()).Lower() == name) {
+            return it;
+        }
+    }
+    return nullptr;
 }
 
 void PlayListItemScreenMap::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe)
 {
 
 
+    if (_matrixMapper == nullptr) return;
+    _matrixMapper = FindMatrix();
     if (_matrixMapper == nullptr) return;
 
     if (outputframe && ms > _delay)
@@ -214,7 +227,7 @@ void PlayListItemScreenMap::Frame(uint8_t* buffer, size_t size, size_t ms, size_
             {
                 size_t bl = _matrixMapper->Map(x, _matrixMapper->GetHeight() - y - 1) - 1;
 
-                if (bl < size)
+                if (bl < size && size - bl >= 3)
                 {
                     uint8_t* p = buffer + bl;
 

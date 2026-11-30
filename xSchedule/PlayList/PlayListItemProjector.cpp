@@ -31,59 +31,10 @@ std::string PlayListItemProjector::BuildSerialConfiguration()
 
 unsigned char* PlayListItemProjector::PrepareData(const std::string s, int& used)
 {
-    wxString working(s);
-
-    unsigned char* buffer = (unsigned char*)malloc(working.size());
-    used = 0;
-
-    for (int i = 0; i < (int)working.size(); i++)
-    {
-        if (working[i] == '\\')
-        {
-            if (i + 1 < (int)working.size())
-            {
-                if (working[i + 1] == '\\')
-                {
-                    buffer[used++] = working[i];
-                    ++i; // skip the second '\\'
-                }
-                if (working[i + 1] == 'x' || working[i + 1] == 'X')
-                {
-                    // up to next 2 characters if 0-F will be treated as a hex code
-                    ++i;
-                    ++i;
-                    if (i + 1 < (int)working.size() && isHexChar(working[i]) && isHexChar(working[i + 1]))
-                    {
-                        buffer[used++] = (char)HexToChar(working[i], working[i + 1]);
-                        ++i;
-                    }
-                    else if (i < (int)working.size() && isHexChar(working[i]))
-                    {
-                        buffer[used++] = (char)HexToChar(working[i]);
-                    }
-                    else
-                    {
-                        // \x was not followed by a hex digit so put in \x
-                        buffer[used++] = '\\';
-                        buffer[used++] = 'x';
-                        --i;
-                    }
-                }
-            }
-            else
-            {
-                buffer[used++] = working[i];
-            }
-        }
-        else
-        {
-            buffer[used] = working[i];
-        }
-    }
-
-    unsigned char* res = (unsigned char*)malloc(used);
-    memcpy(res, buffer, used);
-    free(buffer);
+    auto data = DecodeEscapedData(s);
+    used = (int)data.size();
+    unsigned char* res = (unsigned char*)malloc(std::max((size_t)1, data.size()));
+    if (res != nullptr && !data.empty()) memcpy(res, data.data(), data.size());
     return res;
 }
 
@@ -291,6 +242,22 @@ std::string PlayListItemProjector::GetNameNoTime() const
     }
 }
 
+// Talking to a projector takes up to a couple of seconds (connect, login, command), so it runs on its own
+// thread against a copy of the item rather than holding up the frame timer.
+class ProjectorThread : public wxThread
+{
+    PlayListItemProjector* _item;
+
+public:
+    ProjectorThread(PlayListItemProjector* item) : wxThread(wxTHREAD_DETACHED), _item(item) {}
+    virtual ~ProjectorThread() { delete _item; }
+    virtual void* Entry() override
+    {
+        _item->Execute();
+        return nullptr;
+    }
+};
+
 void PlayListItemProjector::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe)
 {
     if (ms >= _delay && !_started)
@@ -298,18 +265,29 @@ void PlayListItemProjector::Frame(uint8_t* buffer, size_t size, size_t ms, size_
         spdlog::debug("Projector executing command {}", _command);
 
         _started = true;
-        if (_ipProtocol == "PJLINK")
-        {
-            ExecutePJLinkCommand();
+        auto copy = dynamic_cast<PlayListItemProjector*>(Copy(false));
+        if (copy == nullptr) return;
+        auto thread = new ProjectorThread(copy);
+        if (thread->Run() != wxTHREAD_NO_ERROR) {
+            spdlog::error("Projector unable to start a thread for command {}.", _command);
+            delete thread;
         }
-        else if (_ipProtocol == "TCP")
-        {
-            ExecuteTCPCommand();
-        }
-        else if (_ipProtocol == "SERIAL")
-        {
-            ExecuteSerialCommand();
-        }
+    }
+}
+
+void PlayListItemProjector::Execute()
+{
+    if (_ipProtocol == "PJLINK")
+    {
+        ExecutePJLinkCommand();
+    }
+    else if (_ipProtocol == "TCP")
+    {
+        ExecuteTCPCommand();
+    }
+    else if (_ipProtocol == "SERIAL")
+    {
+        ExecuteSerialCommand();
     }
 }
 
@@ -381,7 +359,7 @@ void PlayListItemProjector::ExecuteTCPCommand()
         wxIPV4address address;
         address.Hostname(_ipAddress);
         address.Service(_port);
-        _socket = new wxSocketClient();
+        _socket = new wxSocketClient(wxSOCKET_BLOCK);
         if (_socket != nullptr)
         {
             // wait for up to 1/2 second for connection
@@ -391,24 +369,8 @@ void PlayListItemProjector::ExecuteTCPCommand()
 
                 _socket->Write(dbuffer, dbuffsize);
 
-                _socket->WaitForRead(0, 500);
-
-                wxCharBuffer buffer(100);
-                _socket->Peek(buffer.data(), buffer.length());
-
-                // wait for up to 100ms for data
-                int i = 0;
-                while (_socket->LastCount() == 0 && i < 100)
-                {
-                    wxMilliSleep(1);
-                    _socket->Peek(buffer.data(), buffer.length());
-                    ++i;
-                }
-
-                _socket->ReadMsg(buffer.data(), buffer.length());
-                int read = _socket->GetLastIOReadSize();
-                wxString response(buffer);
-                spdlog::info("Projector response '{}' len: {}.", response.ToStdString(), read);
+                std::string response = ReadResponse();
+                spdlog::info("Projector response '{}' len: {}.", response, response.size());
             }
             else
             {
@@ -450,7 +412,7 @@ bool PlayListItemProjector::PJLinkLogin()
     wxIPV4address address;
     address.Hostname(ip);
     address.Service(4352);
-    _socket = new wxSocketClient();
+    _socket = new wxSocketClient(wxSOCKET_BLOCK);
     if (_socket != nullptr)
     {
         // wait for up to 1/2 second for connection
@@ -458,33 +420,17 @@ bool PlayListItemProjector::PJLinkLogin()
         {
             spdlog::info("Projector connected.");
 
-            _socket->WaitForRead(0, 500);
-
-            wxCharBuffer buffer(100);
-            _socket->Peek(buffer.data(), buffer.length());
-
-            // wait for up to 100ms for data
-            int i = 0;
-            while (_socket->LastCount() == 0 && i < 100)
-            {
-                wxMilliSleep(1);
-                _socket->Peek(buffer.data(), buffer.length());
-                ++i;
-            }
-
-            _socket->ReadMsg(buffer.data(), buffer.length());
-            // int read = _socket->GetLastIOReadSize();
-
-            wxString response(buffer);
+            wxString response = ReadResponse();
             spdlog::info("Projector response '{}'", response.ToStdString());
 
-            if  (response.Left(8) == "Projector 0")
+            // PJLink greets with "PJLINK 0" (no security) or "PJLINK 1 <random>" (password required)
+            if (response.Upper().StartsWith("PJLINK 0"))
             {
                 // no security
                 spdlog::info("Projector No Security.");
                 return true;
             }
-            else if (response.Left(8) == "Projector 1")
+            else if (response.Upper().StartsWith("PJLINK 1"))
             {
                 wxString random = response.SubString(9, response.size());
 
@@ -526,26 +472,23 @@ bool PlayListItemProjector::SendPJLinkCommand(const std::string& command)
 
     _socket->Write(cmd.c_str(), cmd.size());
 
-    _socket->WaitForRead(0, 500);
-
-    wxCharBuffer buffer(100);
-    _socket->Peek(buffer.data(), buffer.length());
-
-    // wait for up to 100ms for data
-    int i = 0;
-    while (_socket->LastCount() == 0 && i < 100)
-    {
-        wxMilliSleep(1);
-        _socket->Peek(buffer.data(), buffer.length());
-        ++i;
-    }
-
-    _socket->ReadMsg(buffer.data(), buffer.length());
-    int read = _socket->GetLastIOReadSize();
-    wxString response(buffer);
-    spdlog::info("Projector response '{}' len: {}.", response.ToStdString(), read);
+    std::string response = ReadResponse();
+    spdlog::info("Projector response '{}' len: {}.", response, response.size());
 
     return true;
+}
+
+// Reads whatever the projector sends back within 600ms (PJLink replies are a single short line).
+std::string PlayListItemProjector::ReadResponse()
+{
+    if (_socket == nullptr) return "";
+
+    if (!_socket->WaitForRead(0, 600)) return "";
+
+    char buffer[256];
+    _socket->Read(buffer, sizeof(buffer) - 1);
+    size_t read = std::min((size_t)_socket->LastCount(), sizeof(buffer) - 1);
+    return std::string(buffer, read);
 }
 
 void PlayListItemProjector::PJLinkLogout()
