@@ -39,6 +39,9 @@ set(XS_TEST_SOURCES
     # network packet parsing
     ${XS_SRC}/OSCPacket.cpp
 
+    # log diagnostics: thread names, command sources, watchdog
+    ${XS_SRC}/Diagnostics.cpp
+
     # blending / misc
     ${XS_SRC}/Blend.cpp
     ${XS_SRC}/md5.cpp

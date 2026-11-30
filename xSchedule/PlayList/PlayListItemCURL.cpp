@@ -17,6 +17,7 @@
 #include "PlayListItemCURL.h"
 #include "PlayListItemCURLPanel.h"
 #include "utils/CurlManager.h"
+#include "../Diagnostics.h"
 
 #include <log.h>
 
@@ -33,6 +34,7 @@ public:
 
     virtual void* Entry() override
     {
+        Diagnostics::ThreadName threadName("CURL item");
         spdlog::debug("PlayListCurl in thread.");
 
         spdlog::info("Calling URL {}.", (const char*)_url.c_str());

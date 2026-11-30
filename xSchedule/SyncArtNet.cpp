@@ -19,6 +19,7 @@
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "../xlights/src-core/outputs/ArtNetOutput.h"
+#include "Diagnostics.h"
 #include <log.h>
 
 #include <chrono>
@@ -64,6 +65,7 @@ public:
     }
 
     void* Entry() override {
+        Diagnostics::ThreadName threadName("ArtNet timecode");
         std::chrono::microseconds interval;
         {
             std::lock_guard<std::mutex> lock(_lock);

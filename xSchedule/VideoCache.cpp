@@ -12,6 +12,7 @@
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "../xlights/src-core/media/VideoReader.h"
+#include "Diagnostics.h"
 
 #include <atomic>
 #include <cstring>
@@ -148,6 +149,7 @@ public:
     }
 
     virtual void* Entry() override {
+        Diagnostics::ThreadName threadName("video cache");
         _running = true;
 
 

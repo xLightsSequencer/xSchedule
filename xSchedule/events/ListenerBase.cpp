@@ -10,6 +10,7 @@
 
 #include "ListenerBase.h"
 #include "../ScheduleManager.h"
+#include "../Diagnostics.h"
 #include <log.h>
 #include <wx/wx.h>
 
@@ -44,15 +45,23 @@ void* ListenerThread::Entry() {
         return nullptr;
     }
 
+    Diagnostics::ThreadName threadName("listener " + _listener->GetType());
     _running = true;
     spdlog::info("Listener thread for {} running.", _listener->GetType());
 
     _listener->StartProcess(_localIP);
 
+    // warn once when the listener is down, not on every retry
+    bool reportedDown = false;
     while (!_stop) {
         if (_listener->IsOk() || _listener->PollsWhenNotOk()) {
             _listener->Poll();
             continue;
+        }
+
+        if (!reportedDown) {
+            spdlog::warn("Listener {} is not running. Trying to start it again every 30 s.", _listener->GetType());
+            reportedDown = true;
         }
 
         // A listener that could not start (an address not up yet at boot, a port in use, a USB adapter unplugged)
@@ -64,9 +73,13 @@ void* ListenerThread::Entry() {
         if (_stop) {
             break;
         }
-        spdlog::info("Listener {} trying to start again.", _listener->GetType());
+        spdlog::debug("Listener {} trying to start again.", _listener->GetType());
         _listener->StopProcess();
         _listener->StartProcess(_localIP);
+        if (_listener->IsOk()) {
+            spdlog::info("Listener {} started.", _listener->GetType());
+            reportedDown = false;
+        }
     }
 
     _listener->StopProcess();

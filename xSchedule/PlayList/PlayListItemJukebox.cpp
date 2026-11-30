@@ -18,6 +18,7 @@
 #include "PlayListItemJukeboxPanel.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
+#include "../Diagnostics.h"
 
 #include <log.h>
 
@@ -103,6 +104,7 @@ void PlayListItemJukebox::Frame(uint8_t* buffer, size_t size, size_t ms, size_t 
         int port = GetPort();
         int button = _jukeboxButton;
         std::thread([port, button]() {
+            Diagnostics::ThreadName threadName("jukebox");
             // an unexpected reply from xLights must not throw out of the thread
             try {
                 nlohmann::json result = xLightsRequest(port, "{\"cmd\":\"lightsOn\"}");

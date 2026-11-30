@@ -73,6 +73,8 @@ public:
     std::string _command;
     std::string _parameters;
     std::string _data;
+    // who sent the command (see Diagnostics::CommandSource)
+    std::string _source;
 };
 
 // Where the running playlist is, for threads that must not touch playlists (see GetPlaybackSnapshot)
@@ -129,6 +131,8 @@ class ScheduleManager {
     Pinger* _pinger = nullptr;
     std::unique_ptr<SyncManager> _syncManager = nullptr;
 
+    // the step last reported to Diagnostics::SetPlaying
+    PlayListStep* _diagnosticsStep = nullptr;
     void DisableRemoteOutputs();
     bool StartOutputToLights();
     std::string GetPingStatus();

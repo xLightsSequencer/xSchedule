@@ -219,6 +219,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClCompile Include="..\xlights\src-core\controllers\BaseController.cpp" />
     <ClCompile Include="..\xlights\src-core\controllers\ControllerCaps.cpp" />
     <ClCompile Include="..\xlights\src-core\controllers\Falcon.cpp" />
+    <ClCompile Include="Diagnostics.cpp" />
     <ClCompile Include="DiscoveryStub.cpp" />
     <ClCompile Include="..\xlights\src-core\utils\AnimatedImage.cpp" />
     <ClCompile Include="..\xlights\src-core\utils\xlImage.cpp" />
@@ -588,6 +589,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="ConfigureTest.h" />
     <ClInclude Include="Control.h" />
     <ClInclude Include="DeadChannelDialog.h" />
+    <ClInclude Include="Diagnostics.h" />
     <ClInclude Include="DimDialog.h" />
     <ClInclude Include="DimWhiteDialog.h" />
     <ClInclude Include="ESEQFile.h" />

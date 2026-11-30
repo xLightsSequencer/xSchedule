@@ -393,6 +393,7 @@ public:
 	// This is not a perfect solution as the race condition still exists between the check and the use but it avoids the 
 	// need to massively refactor this code
     bool IsConnectionValid(HttpConnection* connection) const;
+	size_t ConnectionCount() const { return _connections.size(); }
 
 protected:
 	// An idle websocket is dropped unless this says to keep it (e.g. its client is logged in)

@@ -19,6 +19,7 @@
 #include "PlayListStep.h"
 #include "../xlights/src-core/media/AudioManager.h"
 #include "PlayList.h"
+#include "../Diagnostics.h"
 
 #define MRDS_STARTBYTEWRITE (uint8_t)0xD6
 #define RDS_STARTBYTEREAD (uint8_t)0xD7
@@ -35,6 +36,7 @@ public:
 
     virtual void* Entry() override
     {
+        Diagnostics::ThreadName threadName("RDS item");
         spdlog::debug("PlayListRDS in thread.");
 
         spdlog::info("RDS: PS '{}' DPS '{}'.", (const char*)_stationName.c_str(), (const char*)_text.c_str());

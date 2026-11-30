@@ -23,6 +23,7 @@
 #include "../xlights/src-core/outputs/serial.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
+#include "../Diagnostics.h"
 
 std::string PlayListItemProjector::BuildSerialConfiguration()
 {
@@ -253,6 +254,7 @@ public:
     virtual ~ProjectorThread() { delete _item; }
     virtual void* Entry() override
     {
+        Diagnostics::ThreadName threadName("projector item");
         _item->Execute();
         return nullptr;
     }

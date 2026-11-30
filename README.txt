@@ -38,6 +38,10 @@ XSCHEDULE RELEASE NOTES
     -enh (jbd/dkulp)           Options > Log file: normal, errors and warnings only, or off
     -enh (jbd/dkulp)           The log is written on a background thread so a slow disk can't hold up the
                                show; repeated lines are folded
+    -enh (jbd/dkulp)           Log: each line names its thread; commands are logged with who sent them; a
+                               health line every 10 minutes; a warning when the show stops running frames
+                               for half a second or more, saying what it was busy with; a listener that
+                               can't start is reported once instead of every 30 seconds
     -enh (rdkbob)              FPP sync: send media sync for steps without an fseq (eg audio only)
     -change (jbd/dkulp)        Event editor: Trigger and Action headings with OK/Cancel at the bottom; the
                                FPP event points to FPPCommandPreset; SMS settings and simple playlist editor

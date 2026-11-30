@@ -173,6 +173,9 @@ public:
         return _pluginManager;
     }
     void RunCommand(const std::string& command);
+    void LogHealth();
+    std::chrono::steady_clock::time_point _healthStart;
+    std::chrono::steady_clock::time_point _healthNext;
     std::string GetWebPluginRequest(const std::string& request);
     wxString ProcessPluginRequest(const wxString& plugin, const wxString& command, const wxString& parameters, const wxString& data, const wxString& reference);
     void ManipulateBuffer(uint8_t* buffer, size_t bufferSize);

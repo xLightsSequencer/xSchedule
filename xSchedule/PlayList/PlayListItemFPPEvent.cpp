@@ -17,6 +17,7 @@
 #include "../xlights/src-core/outputs/IPOutput.h"
 #include "../xlights/src-core/utils/ip_utils.h"
 #include "utils/CurlManager.h"
+#include "../Diagnostics.h"
 #include <log.h>
 #include <wx/notebook.h>
 #include <wx/protocol/http.h>
@@ -82,6 +83,7 @@ public:
     }
 
     virtual void* Entry() override {
+        Diagnostics::ThreadName threadName("FPP event item");
 
         spdlog::debug("PlayListFPPEvent in thread.");
 

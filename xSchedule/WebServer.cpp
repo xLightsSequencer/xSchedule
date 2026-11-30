@@ -23,6 +23,7 @@
 #include "md5.h"
 #include "UserButton.h"
 #include "wxHTTPServer/pathutil.h"
+#include "Diagnostics.h"
 
 #include <log.h>
 #include <nlohmann/json.hpp>
@@ -171,6 +172,7 @@ wxString ProcessCommand(HttpConnection& connection, const wxString& command, con
     wxString result;
     size_t rate = 0;
     wxString msg = "";
+    Diagnostics::CommandSource source("the web interface or API (" + connection.Address().IPAddress().ToStdString() + ")");
     if (xScheduleFrame::GetScheduleManager()->Action(command, parameters, data, nullptr, nullptr, nullptr, rate, msg)) {
         wxCommandEvent event(EVT_FRAMEMS);
         event.SetInt(rate);
@@ -415,6 +417,8 @@ wxString GetPluginRequest(const wxString& request)
 
 bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
 {
+    // the path only: the query can hold a password
+    Diagnostics::Activity activity("answering a web request", request.URI().BeforeFirst('?').ToStdString());
     wxLogNull logNo; //kludge: avoid "error 0" message from wxWidgets after new file is written
 
     bool res = false;
@@ -636,6 +640,7 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
 
 void MyMessageHandler(HttpConnection& connection, WebSocketMessage& message)
 {
+    Diagnostics::Activity activity("answering a web socket message");
     wxLogNull logNo; //kludge: avoid "error 0" message from wxWidgets after new file is written
 
     xScheduleFrame::GetScheduleManager()->WebRequestReceived();

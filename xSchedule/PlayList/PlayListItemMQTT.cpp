@@ -18,6 +18,7 @@
 #include "../ScheduleManager.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
+#include "../Diagnostics.h"
 
 #include <log.h>
 
@@ -37,6 +38,7 @@ public:
 
     virtual void* Entry() override
     {
+        Diagnostics::ThreadName threadName("MQTT item");
         spdlog::debug("PlayListMQTT in thread.");
 
         wxSocketClient client(wxSOCKET_BLOCK);

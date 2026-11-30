@@ -31,6 +31,7 @@
 #include <wx/numdlg.h>
 
 #include "xScheduleMain.h"
+#include "Diagnostics.h"
 
 #include <wx/dcmemory.h>
 #include <wx/graphics.h>
@@ -1068,6 +1069,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
 void xScheduleFrame::LoadSchedule()
 {
     wxASSERT(wxThread::IsMain());
+    Diagnostics::Activity activity("loading the show folder");
 
     // reset our special options
     SpecialOptions::StashShowDir(_showDir);
@@ -1245,6 +1247,8 @@ void xScheduleFrame::AddIPs()
 xScheduleFrame::~xScheduleFrame()
 {
     spdlog::debug("xScheduleFrame destructor start.");
+    // closing down is not a stall
+    Diagnostics::FramesPaused();
 
     // stop the timers immediately
     _timer.Stop();
@@ -1964,13 +1968,41 @@ void xScheduleFrame::OnTreeCtrl_PlayListsSchedulesItemActivated(wxTreeEvent& eve
     UpdateUI(true);
 }
 
+// a line in the log every 10 minutes (the first after a minute) to show how a long running show is doing
+void xScheduleFrame::LogHealth()
+{
+    auto now = std::chrono::steady_clock::now();
+    if (_healthStart == std::chrono::steady_clock::time_point()) {
+        _healthStart = now;
+        _healthNext = now + std::chrono::minutes(1);
+    }
+    if (now < _healthNext) return;
+    _healthNext = now + std::chrono::minutes(10);
+
+    auto mins = std::chrono::duration_cast<std::chrono::minutes>(now - _healthStart).count();
+    std::string playing = "nothing";
+    if (PlayList* p = __schedule->GetRunningPlayList(); p != nullptr) {
+        playing = p->GetNameNoTime() + (p->GetRunningStep() != nullptr ? " / " + p->GetRunningStep()->GetNameNoTime() : std::string());
+    }
+    ListenerManager* listeners = __schedule->GetListenerManager();
+    spdlog::info("Health: up {}d {}h {}m; {}; {}; output to lights {}; playing {}; web connections {}; listeners {}.",
+                 mins / 1440, (mins / 60) % 24, mins % 60, Diagnostics::ProcessStats(), Diagnostics::TakeFrameStats(),
+                 __schedule->IsOutputToLights() ? "on" : "off", playing,
+                 _webServer != nullptr ? _webServer->GetConnectionCount() : 0,
+                 listeners != nullptr ? listeners->Describe() : std::string("none"));
+}
+
 void xScheduleFrame::On_timerTrigger(wxTimerEvent& event)
 {
     static int last = -1;
     static uint32_t shortFramesSkipped = 0;
     static uint32_t longFrames = 0;
 
-    if (__schedule == nullptr) return;
+    if (__schedule == nullptr) {
+        Diagnostics::FramesPaused();
+        return;
+    }
+    Diagnostics::Activity activity("running a frame");
 
     // Use a monotonic clock: local time jumps back an hour when daylight saving ends, which made every
     // tick look premature (and skipped) until the clock caught up, stopping output for an hour.
@@ -2035,6 +2067,8 @@ void xScheduleFrame::On_timerTrigger(wxTimerEvent& event)
 
     wxDateTime frameEnd = wxDateTime::UNow();
     long ms = (frameEnd - frameStart).GetMilliseconds().ToLong();
+    Diagnostics::FrameDone(ms);
+    LogHealth();
 
     if (ms > _timer.GetInterval())
     {
@@ -2059,6 +2093,7 @@ void xScheduleFrame::On_timerTrigger(wxTimerEvent& event)
 
 void xScheduleFrame::RefreshTreeStates()
 {
+    Diagnostics::Activity activity("updating the playlist tree");
     PlayList* nextpl = nullptr;
     Schedule* nextsch = nullptr;
     __schedule->GetNextScheduledPlayList(&nextpl, &nextsch);
@@ -2115,6 +2150,7 @@ void xScheduleFrame::RefreshTreeStates()
 void xScheduleFrame::UpdateSchedule()
 {
     if (__schedule == nullptr) return;
+    Diagnostics::Activity activity("checking the schedules");
 
     wxASSERT(wxThread::IsMain());
     auto logger_frame = spdlog::get("frame");
@@ -2644,6 +2680,7 @@ void xScheduleFrame::OnButton_UserClick(wxCommandEvent& event)
 
     size_t rate = _timer.GetInterval();
     wxString msg = "";
+    Diagnostics::CommandSource source("button " + ((wxButton*)event.GetEventObject())->GetLabel().ToStdString());
     __schedule->Action(((wxButton*)event.GetEventObject())->GetLabel(), playlist, step, schedule, rate, msg);
 
     CorrectTimer(rate);
@@ -2661,6 +2698,7 @@ void xScheduleFrame::RunCommand(const std::string& command)
 
     size_t rate = _timer.GetInterval();
     wxString msg = "";
+    Diagnostics::CommandSource source("the main window");
     if (!__schedule->Action(command, "", "", playlist, step, schedule, rate, msg) && msg != "") {
         SetTempMessage(msg.ToStdString());
     }
@@ -2890,6 +2928,7 @@ void xScheduleFrame::OnListView_RunningItemActivated(wxListEvent& event)
     {
         size_t rate = 0;
         wxString msg;
+        Diagnostics::CommandSource source("the main window");
         __schedule->Action("Jump to specified step in current playlist", PlayListStep::GetStepNameWithId((int)ListView_Running->GetItemData(selected)), "", p, nullptr, nullptr, rate, msg);
     }
 }
@@ -3458,6 +3497,7 @@ bool xScheduleFrame::HandleHotkeys(wxKeyEvent& event)
 
             size_t rate = _timer.GetInterval();
             wxString msg = "";
+            Diagnostics::CommandSource source("hotkey for button " + (*it)->GetLabel());
             __schedule->Action((*it)->GetLabel(), playlist, step, schedule, rate, msg);
 
             CorrectTimer(rate);
@@ -4055,6 +4095,7 @@ void xScheduleFrame::DoAction(wxCommandEvent& event)
     size_t rate = _timer.GetInterval();
     wxString msg = "";
 
+    Diagnostics::CommandSource source(amd->_source);
     __schedule->Action(amd->_command, amd->_parameters, amd->_data, playlist, step, schedule, rate, msg);
 
     delete amd;
@@ -4063,6 +4104,7 @@ void xScheduleFrame::DoAction(wxCommandEvent& event)
 void xScheduleFrame::UpdateUI(bool force)
 {
     wxASSERT(wxThread::IsMain());
+    Diagnostics::Activity activity("updating the window");
 
     wxStopWatch sw;
     auto logger_frame = spdlog::get("frame");

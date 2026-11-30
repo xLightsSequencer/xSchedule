@@ -272,6 +272,8 @@
 		<Unit filename="Control.h" />
 		<Unit filename="DeadChannelDialog.cpp" />
 		<Unit filename="DeadChannelDialog.h" />
+		<Unit filename="Diagnostics.cpp" />
+		<Unit filename="Diagnostics.h" />
 		<Unit filename="DiscoveryStub.cpp" />
 		<Unit filename="DimDialog.cpp" />
 		<Unit filename="DimDialog.h" />

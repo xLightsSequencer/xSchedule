@@ -20,6 +20,7 @@
 #include "../xlights/src-core/outputs/IPOutput.h"
 #include "../xlights/src-core/utils/ip_utils.h"
 #include "xScheduleVersion.h"
+#include "Diagnostics.h"
 
 #include <thread>
 
@@ -201,6 +202,7 @@ bool FPPHostLookup::Get(const std::string& host, unsigned short port, wxIPV4addr
             }
             _state->pending.insert(host);
             std::thread([state = _state, host]() {
+                Diagnostics::ThreadName threadName("host lookup");
                 wxIPV4address a;
                 std::string result = a.Hostname(host) ? a.IPAddress().ToStdString() : std::string();
                 std::lock_guard<std::mutex> lock(state->lock);

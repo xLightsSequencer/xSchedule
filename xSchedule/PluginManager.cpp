@@ -18,6 +18,7 @@
 #include "xScheduleApp.h"
 #include "ScheduleManager.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
+#include "Diagnostics.h"
 #include <log.h>
 
 #include <algorithm>
@@ -524,6 +525,7 @@ static bool DoPluginAction(const std::string& c, const std::wstring& p, const st
                   JSONSafe(msg.ToStdString()) + "\"}";
         }
     } else {
+        Diagnostics::CommandSource source("a plugin");
         result = sm->Action(c, p, d, nullptr, nullptr, nullptr, rate, msg);
         if (result || msg == "") {
             msg = "{\"result\":\"ok\"}";

@@ -70,6 +70,8 @@ public:
     void Stop();
     void StartListeners(const std::string& localIP);
     ListenerBase* GetSyncListener() const;
+    // "E131 ok, MQTT not running", for the health line in the log
+    std::string Describe() const;
     void SetRemoteOSC();
     void SetRemoteFPP();
     void SetRemoteCSVFPP();

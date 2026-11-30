@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "xScheduleApp.h"
+#include "Diagnostics.h"
 
 //(*AppHeaders
 #include "xScheduleMain.h"
@@ -286,7 +287,9 @@ void InitialiseLogging(bool fromMain)
         loggingInitialised = true;
         spdlog::initialize_logger(file_logger);
         spdlog::set_default_logger(file_logger);
-        spdlog::set_pattern("%Y-%m-%d %H:%M:%S.%e [%l] %v");
+        // %N is the name of the thread that logged the line (see Diagnostics::ThreadName)
+        Diagnostics::NameThread("main");
+        spdlog::set_formatter(Diagnostics::MakeFormatter("%Y-%m-%d %H:%M:%S.%e [%l] [%N] %v"));
         // warnings and errors reach the disk straight away, the rest within a few seconds
         spdlog::flush_on(spdlog::level::warn);
         spdlog::flush_every(std::chrono::seconds(3));
@@ -320,6 +323,7 @@ int xScheduleApp::OnExit()
         delete _checker;
         _checker = nullptr;
     }
+    Diagnostics::StopWatchdog();
     spdlog::info("xSchedule exiting.");
     // spdlog::shutdown() would leave a null default logger for anything still logging during teardown
     FlushLog();
@@ -340,6 +344,8 @@ bool xScheduleApp::OnInit()
 
     SetMainThreadId();
     InitialiseLogging(false);
+    // reports in the log when the main thread stops running frames
+    Diagnostics::StartWatchdog();
     spdlog::info("******* OnInit: xSchedule started.");
 
     // bootstrap FileUtils::GetResourcesDir() - the shared xLights code (eg ControllerCaps

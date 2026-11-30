@@ -54,6 +54,7 @@
 #include "PlayList/PlayListItemVideo.h"
 #include "PlayList/PlayListStep.h"
 #include "events/ListenerManager.h"
+#include "Diagnostics.h"
 #include <wx/stdpaths.h>
 
 #include <atomic>
@@ -887,6 +888,14 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
             wxPostEvent(wxGetApp().GetTopWindow(), event2);
         }
         PlayList* running = GetRunningPlayList();
+        {
+            // what was playing, for the stall watchdog's report
+            PlayListStep* step = running != nullptr ? running->GetRunningStep() : nullptr;
+            if (step != _diagnosticsStep) {
+                _diagnosticsStep = step;
+                Diagnostics::SetPlaying(step != nullptr ? running->GetNameNoTime() + " / " + step->GetNameNoTime() : std::string());
+            }
+        }
         if (running != nullptr || _xyzzy != nullptr) {
             rate = 50;
             std::string fseq = "";
@@ -908,6 +917,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
             bool done = false;
             if (running != nullptr) {
                 spdlog::debug("Frame: About to run step frame {}ms", sw.Time());
+                Diagnostics::Activity activity("playing a step");
                 done = running->Frame(_buffer, totalChannels, outputframe);
                 spdlog::debug("Frame: step frame done {}ms", sw.Time());
 
@@ -923,6 +933,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                         tsn = running->GetRunningStep()->GetTimeSource(fms)->GetNameNoTime();
                     }
 
+                    Diagnostics::Activity activity("sending sync");
                     _syncManager->SendSync(rate,
                                            running->GetRunningStep()->GetLengthMS(),
                                            running->GetRunningStep()->GetPosition(),
@@ -958,6 +969,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
             }
 
             if (_eventPlayLists.size() > 0) {
+                Diagnostics::Activity activity("playing event playlists");
                 auto it = _eventPlayLists.begin();
                 while (it != _eventPlayLists.end()) {
                     if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), outputframe)) {
@@ -1009,6 +1021,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
 
                 spdlog::debug("Frame: Listening done {}ms", sw.Time());
 
+                Diagnostics::Activity activity("sending output to the controllers");
                 _outputManager->SetManyChannels(0, _buffer, totalChannels);
 
                 spdlog::debug("Frame: Data set {}ms", sw.Time());
@@ -1649,6 +1662,7 @@ bool ScheduleManager::IsQueuedPlaylistRunning() const {
 
 // localhost/xScheduleCommand?Command=<command>&Parameters=<comma separated parameters>
 bool ScheduleManager::Action(const wxString& command, const wxString& parameters, const wxString& data, PlayList* selplaylist, PlayListStep* selplayliststep, Schedule* selschedule, size_t& rate, wxString& msg) {
+    Diagnostics::Activity activity("running a command", command.ToStdString());
     bool result = true;
     bool scheduleChanged = false;
 
@@ -1667,12 +1681,13 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
 
                 // Because of what this function can do calling it on the main thread is dangerous ... so we need to switch threads
                 ActionMessageData* amd = new ActionMessageData(command, parameters, data);
+                amd->_source = Diagnostics::GetCommandSource();
                 wxCommandEvent event(EVT_DOACTION);
                 event.SetClientData(amd);
                 wxPostEvent(wxGetApp().GetTopWindow(), event);
             } else {
-                spdlog::debug("Action '{}':'{}'.",
-                              command.ToStdString(), parameters.ToStdString());
+                const std::string source = Diagnostics::GetCommandSource();
+                spdlog::info("Command '{}' '{}' from {}.", command.ToStdString(), parameters.ToStdString(), source.empty() ? std::string("xSchedule") : source);
                 if (command == "Stop all now") {
                     // we cant stop here as this might be in the middle of playing the playlist
                     wxCommandEvent event(EVT_STOP);

@@ -18,6 +18,7 @@
 #include "../../xlights/src-core/media/AudioManager.h"
 #include "../../xlights/src-core/utils/AppCallbacks.h"
 #include "utils/ExternalHooks.h"
+#include "../Diagnostics.h"
 
 #include <log.h>
 
@@ -107,7 +108,10 @@ public:
     // call with _lock held
     void Queue(const std::shared_ptr<AudioPreload::Job>& job) {
         if (!_thread.joinable()) {
-            _thread = std::thread([this]() { Run(); });
+            _thread = std::thread([this]() {
+                Diagnostics::ThreadName threadName("audio preload");
+                Run();
+            });
         }
         _queue.push_back(job);
         _wake.notify_all();

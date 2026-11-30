@@ -47,6 +47,16 @@ ListenerManager::ListenerManager(ScheduleManager* scheduleManager) :
     StartListeners(scheduleManager->GetForceLocalIP());
 }
 
+std::string ListenerManager::Describe() const
+{
+    std::string res;
+    for (const auto& it : _listeners) {
+        if (!res.empty()) res += ", ";
+        res += it->GetType() + (it->IsOk() ? " ok" : " not running");
+    }
+    return res.empty() ? "none" : res;
+}
+
 ListenerBase* ListenerManager::GetSyncListener() const
 {
     switch (_sync)

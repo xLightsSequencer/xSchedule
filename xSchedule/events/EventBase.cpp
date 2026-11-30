@@ -12,6 +12,7 @@
 #include <wx/wx.h>
 #include <wx/xml/xml.h>
 #include "../ScheduleManager.h"
+#include "../Diagnostics.h"
 #include <log.h>
 
 int EventBase::__nextId = 0;
@@ -93,6 +94,7 @@ void EventBase::ProcessCommand(uint8_t value, ScheduleManager* scheduleManager)
 
     size_t rate = 0;
     wxString msg;
+    Diagnostics::CommandSource source("event " + GetType() + ":" + GetName());
     scheduleManager->Action(_command, parameters, "", nullptr, nullptr, nullptr, rate, msg);
     spdlog::debug("    Event processed.");
 }

@@ -15,6 +15,7 @@
 #include "../xlights/src-core/outputs/ControllerSerial.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 #include "events/ListenerManager.h"
+#include "Diagnostics.h"
 
 #include <atomic>
 #include <chrono>
@@ -57,6 +58,7 @@ public:
 #define PINGRETRIES 3
 
     virtual void* Entry() override {
+        Diagnostics::ThreadName threadName("ping " + _pinger->GetName());
         _running = true;
 
         if (_pinger->IsInactive()) {
