@@ -85,6 +85,9 @@ xSchedule supports one function which you may call if you want to to take any co
 	window's close button turn the plugin off: veto the close event, hide the window and send "Stop plugin". Asking first
 	is a good idea, since a plugin turned off by accident stays off; the Remote Falcon and SMS plugins ask, and minimize
 	the window if the answer is no.
+	Ask with a modeless window (Show, not ShowModal): your plugin runs its own copy of wxWidgets, and a modal loop
+	in it keeps xSchedule's event loop from running, so the show sends no frames until the question is answered.
+	PluginTurnOffPrompt.h, which both plugins use, does this.
 
 To setup a plugin web UI you will need to create a folder under xScheduleWeb/Plugins/<yourname>
 	Create a <yourname>.html document which will be the body of your plugin webpage.
