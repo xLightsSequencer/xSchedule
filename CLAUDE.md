@@ -46,6 +46,7 @@ On Windows, run `xlights\ci_scripts\fetch_dependencies.ps1 -Only Dependencies` f
 - Production sources compiled into the tests are listed in `tests/unit/sources.cmake`: add a file when a test needs it. Each `tests/unit/test_*.cpp` is picked up automatically.
 - To reach private logic, add a `friend struct XxxTestAccess;` to the class (see `Schedule.h`) rather than making members public.
 - Known, not-yet-fixed bugs are pinned by tests tagged `[bug][!shouldfail]` (or `[!mayfail]` when platform dependent). When fixing one, remove the tag: a `[!shouldfail]` test that starts passing fails the run. List them with `xschedule_unit_tests "[bug]"`.
+- Don't mix fixed dates with the real clock. A new `Schedule`'s last firing is two hours before now, and every-year holiday seasons are worked out from `Today()`. Pass the time in instead (`ShouldFireAt`, `CheckActiveAt`, `GetNextStartAfter`, `DidFire(when)`): a fixed-date test that reads the clock starts failing once its date has passed (PR #34).
 
 ### wxSmith Generated Code
 Some dialogs use wxSmith (wxWidgets RAD tool). Generated code is delimited by `//(* ... //*)` guards in `.cpp`/`.h` files. **Any changes within these guards MUST also be reflected in the corresponding `.wxs` file** in `xSchedule/wxsmith/`. Otherwise the changes will be overwritten the next time the `.wxs` file is opened in wxSmith.
@@ -116,6 +117,9 @@ xSchedule is a wxWidgets app and should look and behave like a native app on eac
 - **Use wxWidgets' dark mode.** Windows: `MSWEnableDarkMode()` in `OnInit`, honouring `IsSuppressDarkMode()` (plugins have their own wx copy and must do the same). Linux: follow the GTK theme. Don't build a separate dark theme.
 - **Layout belongs in wxSmith.** Add/move controls and sizers in the `.wxs` + generated code, not at runtime (no `Detach`/`Reparent`/`Replace`/`Insert` surgery on wxSmith sizers, no menu items inserted in code for wxSmith menus). Let sizers size windows: avoid fixed `SetSize`/`SetMinSize`, and use `FromDIP`/`ToDIP` when a size really must be set or saved. No global event hooks that resize or restyle every dialog.
 - **Threads.** Only touch the GUI from the main thread. Worker threads hand results back with `CallAfter`/`wxQueueEvent`, and never block the frame timer or UI thread on network, disk or process waits.
+- **The frame tick runs on the main thread** (`xLightsTimer` posts it with `CallAfter`), so a slow `PlayListItem::Frame()`, video decode or window paint holds up the output to the lights.
+- **No modal dialogs in plugins** (`ShowModal`, `wxMessageBox`). A plugin runs its own copy of wx, so a modal loop there stops xSchedule's event loop and no frames go out. Ask with a modeless window (`PluginTurnOffPrompt.h`).
+- **Open text files for the user with `OpenTextFile()`** (`OpenTextFile.h`), not the command registered for `.txt` files (issue #31).
 
 ## Release Notes (README.txt)
 
