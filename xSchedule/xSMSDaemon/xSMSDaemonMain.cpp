@@ -40,6 +40,7 @@
 
 #include <log.h>
 #include <wx/filename.h>
+#include "../JsonConfig.h"
 #include "SMSSettingsDialog.h"
 #include "SMSDaemonOptions.h"
 #include "SMSService.h"
@@ -495,15 +496,8 @@ void xSMSDaemonFrame::OnMenuItem_ViewLogSelected(wxCommandEvent& event)
 
 std::string xSMSDaemonFrame::xScheduleShowDir()
 {
-    wxString showDir = "";
-
-    wxConfig *xsconfig = new wxConfig(_("xSchedule"));
-    if (xsconfig != nullptr)
-    {
-        xsconfig->Read(_("SchedulerLastDir"), &showDir);
-    }
-
-    return showDir.ToStdString();
+    // xSchedule's show folder (on Windows this plugin has its own wxWidgets and config)
+    return ReadXScheduleSetting("SchedulerLastDir");
 }
 
 std::string xSMSDaemonFrame::xSMSDaemonShowDir()

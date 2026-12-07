@@ -49,6 +49,7 @@
 #include <wx/dir.h>
 #include <wx/snglinst.h>
 #include <wx/stdpaths.h>
+#include "JsonConfig.h"
 
 #ifdef _MSC_VER
 
@@ -344,6 +345,8 @@ bool xScheduleApp::OnInit()
 
     SetMainThreadId();
     InitialiseLogging(false);
+    // settings.json in the settings folder, copied from the registry the first time (issue #38)
+    InstallJsonConfig("settings.json", "xSchedule");
     // reports in the log when the main thread stops running frames
     Diagnostics::StartWatchdog();
     spdlog::info("******* OnInit: xSchedule started.");

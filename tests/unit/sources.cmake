@@ -32,6 +32,7 @@ set(XS_TEST_SOURCES
 
     # reading xLights' settings
     ${XS_SRC}/xScheduleConfig.cpp
+    ${XS_SRC}/JsonConfig.cpp
 
     # show backups
     ${XS_SRC}/ShowBackups.cpp

@@ -14,6 +14,8 @@
 #include "xSMSDaemonMain.h"
 #include <wx/image.h>
 //*)
+
+#include "../JsonConfig.h"
 #include <wx/filename.h>
 #include <wx/stdpaths.h>
 #include <wx/debugrpt.h>
@@ -117,8 +119,7 @@ static void WipeSettings()
     spdlog::warn("------ Wiping xSMSDaemon settings ------");
 
 #ifdef __WXMSW__
-    wxConfigBase* config = wxConfigBase::Get();
-    config->DeleteAll();
+    WipeJsonConfig("xSMSDaemon.json", "xSMSDaemon");
 #else
     // Hosted in xSchedule's wxWidgets, wxConfigBase::Get() is xSchedule's own config, which holds our settings
     // and which xSchedule has just wiped itself; DeleteAll() would also remove what xSchedule saved since.
@@ -350,14 +351,13 @@ bool xSMSDaemonApp::OnInit()
     // The plugin has its own copy of wxWidgets, so xSchedule turning dark mode on doesn't reach it. Follow
     // xSchedule: dark mode when Windows uses it, unless "Suppress Dark Mode" is ticked in xSchedule's options
     // (the SuppressDarkMode key at the root of xSchedule's config).
-    {
-        wxConfig xsconfig("xSchedule");
-        bool suppress = false;
-        xsconfig.Read("SuppressDarkMode", &suppress, false);
-        if (!suppress) {
-            MSWEnableDarkMode();
-        }
+    if (!ReadXScheduleSettingBool("SuppressDarkMode", false)) {
+        MSWEnableDarkMode();
     }
+
+    // our own settings file next to xSchedule's, copied from our registry key the first time. (On Linux the
+    // plugin runs in xSchedule's wxWidgets and keeps its settings in xSchedule's settings.json.)
+    InstallJsonConfig("xSMSDaemon.json", "xSMSDaemon");
 #endif
 
     //(*AppInitialize

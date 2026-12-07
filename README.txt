@@ -9,6 +9,9 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2026.08  ??? ??, 2026
+    -change (jbd/derwin)       Settings are kept in settings.json in %APPDATA%\xSchedule (~/.config/xSchedule
+                               on Linux) instead of the registry. The first start copies them over and leaves
+                               the registry as it was, so an older version still finds them (issue #38)
     -bug (derwin)              Remote Falcon and SMS plugins: closing the window no longer stops the show while
                                the "Turn off?" question waits for an answer
     -bug (derwin)              Schedule dialog: the fields scroll when it is taller than the screen, so Ok and

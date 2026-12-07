@@ -142,7 +142,9 @@
 		<Unit filename="../CommandManager.cpp" />
 		<Unit filename="../CommandManager.h" />
 		<Unit filename="../xScheduleConfig.cpp" />
+		<Unit filename="../JsonConfig.cpp" />
 		<Unit filename="../xScheduleConfig.h" />
+		<Unit filename="../JsonConfig.h" />
 		<Unit filename="../WindowGeometry.cpp" />
 		<Unit filename="../PluginTurnOffPrompt.h" />
 		<Unit filename="../OpenTextFile.h" />
