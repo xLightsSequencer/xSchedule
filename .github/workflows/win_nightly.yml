@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -40,7 +40,7 @@ jobs:
     runs-on: windows-2025-vs2026
     steps:
       - name: Checkout xSchedule
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: 'true'
       - name: Setup msbuild
@@ -53,7 +53,7 @@ jobs:
         working-directory: build_scripts\msw
         run: ISCC.exe xSchedule_64bit.iss
       - name: Upload Installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: xSchedule_Installer
           path: 'build_scripts\msw\output\**'
@@ -69,11 +69,11 @@ jobs:
     container:
       image: ghcr.io/xlightssequencer/xlights-build-docker:master
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: 'recursive'
       - run: build_scripts/linux/build_appimage.sh "nightly-$(git -c safe.directory='*' rev-parse --short HEAD)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: xSchedule_AppImage_${{ matrix.runner }}
           path: 'AppImage/*.AppImage'
@@ -83,18 +83,19 @@ jobs:
     needs: [ build, build-linux ]
     if: ${{ always() && github.ref == 'refs/heads/main' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: dist
           merge-multiple: true
       - run: ls -lh dist
+      # replaces the previous nightly, moving the "nightly" tag to this commit (marvinpinto/action-automatic-releases
+      # did this, but it is archived and runs on Node 12)
       - name: Create prerelease
-        uses: marvinpinto/action-automatic-releases@latest
-        with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          prerelease: true
-          automatic_release_tag: "nightly"
-          title: "xSchedule Nightly"
-          files: |
-            dist/*
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete nightly --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create nightly dist/* --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" --title "xSchedule Nightly" --notes "Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d)."
