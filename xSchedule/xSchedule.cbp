@@ -728,6 +728,7 @@
 		<Unit filename="xScheduleConfig.cpp" />
 		<Unit filename="xScheduleConfig.h" />
 		<Unit filename="WindowGeometry.cpp" />
+		<Unit filename="OpenTextFile.h" />
 		<Unit filename="WindowGeometry.h" />
 		<Unit filename="xScheduleMain.cpp" />
 		<Unit filename="xScheduleMain.h" />

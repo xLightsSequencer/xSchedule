@@ -13,13 +13,13 @@
 #include <wx/file.h>
 #include <wx/filename.h>
 #include <wx/log.h>
-#include <wx/mimetype.h>
 #include <wx/msgdlg.h>
 #include <wx/sckaddr.h>
 #include <wx/socket.h>
 #include <wx/wfstream.h>
 #include <wx/xml/xml.h>
 
+#include "OpenTextFile.h"
 #include "OutputProcess.h"
 #include "OutputProcessExcludeDim.h"
 #include "Pinger.h"
@@ -4790,14 +4790,8 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
     if (f.IsOpened()) {
         f.Close();
 
-        wxFileType* ft = wxTheMimeTypesManager->GetFileTypeFromExtension("txt");
-        if (ft) {
-            wxString command = ft->GetOpenCommand(filename);
-
+        if (OpenTextFile(filename)) {
             spdlog::debug("Viewing xSchedule Check Schedule results {}.", filename.ToStdString());
-
-            wxExecute(command);
-            delete ft;
         } else {
             spdlog::warn("Unable to view xSchedule Check Schedule results {}.", filename.ToStdString());
             wxMessageBox(_("Unable to show xSchedule Check Schedule results."), _("Error"));

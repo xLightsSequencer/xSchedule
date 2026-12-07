@@ -24,7 +24,6 @@
 #include <wx/file.h>
 #include <wx/dir.h>
 #include <wx/filename.h>
-#include <wx/mimetype.h>
 #include <wx/bitmap.h>
 #include <wx/protocol/http.h>
 #include <wx/debugrpt.h>
@@ -37,6 +36,7 @@
 #include <wx/graphics.h>
 #include "xScheduleConfig.h"
 #include "WindowGeometry.h"
+#include "OpenTextFile.h"
 #include "xScheduleApp.h"
 #include "PlayList/PlayList.h"
 #include "MyTreeItemData.h"
@@ -2892,17 +2892,9 @@ void xScheduleFrame::OnMenuItem_ViewLogSelected(wxCommandEvent& event)
         fn = wxFileName(wxGetCwd(), fileName).GetFullPath();
     }
 
-    wxFileType* ft = wxTheMimeTypesManager->GetFileTypeFromExtension("txt");
-    if (fn != "" && ft) {
-        wxString command = ft->GetOpenCommand("foo.txt");
-        command.Replace("foo.txt", fn);
-
+    if (fn != "" && OpenTextFile(fn)) {
         spdlog::debug("Viewing log file {}.", fn.ToStdString());
-
-        wxExecute(command);
-        delete ft;
-    }
-    else {
+    } else {
         spdlog::warn("Unable to view log file {}.", fn.ToStdString());
         wxMessageBox(wxString::Format("Unable to show log file '%s'.", fn), _("Error"));
     }

@@ -1235,6 +1235,7 @@
     <ClInclude Include="..\xlights\src-core\utils\xlCrashCapture.h" />
     <ClInclude Include="..\xlights\src-core\utils\xlExceptionDescribe.h" />
     <ClInclude Include="xScheduleConfig.h" />
+    <ClInclude Include="OpenTextFile.h" />
     <ClInclude Include="WindowGeometry.h" />
     <ClInclude Include="Diagnostics.h" />
     <ClInclude Include="portmidi\pminternal.h" />
