@@ -44,12 +44,12 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with:
           submodules: 'true'
 
     - name: Restore ccache
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: ${{ github.workspace }}/.ccache
         key: ccache-xs-unit-tests-${{ github.sha }}
@@ -87,7 +87,7 @@ jobs:
 
     - name: Upload results
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: results-unit-linux-x64
         path: results
@@ -97,12 +97,12 @@ jobs:
     runs-on: windows-2025-vs2026
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with:
           submodules: 'true'
 
     - name: Cache the dependency bundle
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: |
           xlights/dependencies-bundle
@@ -125,7 +125,7 @@ jobs:
 
     - name: Upload results
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: results-unit-windows-x64
         path: results
@@ -138,10 +138,10 @@ jobs:
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
 
     - name: Download the reports
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v7
       continue-on-error: true
       with:
         pattern: results-*
@@ -162,7 +162,7 @@ jobs:
           --summary "$GITHUB_STEP_SUMMARY" --json nightly-results.json
 
     - name: Upload the aggregate
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: nightly-results
         path: nightly-results.json
@@ -184,10 +184,10 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
 
     - name: Download the aggregate
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v7
       with:
         name: nightly-results
         path: .

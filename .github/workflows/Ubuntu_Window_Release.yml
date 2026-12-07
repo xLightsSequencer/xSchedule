@@ -19,7 +19,7 @@ jobs:
     container:
       image: ghcr.io/xlightssequencer/xlights-build-docker:master
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: 'recursive'
       - run: build_scripts/linux/build_appimage.sh "${{ github.ref_name }}"
@@ -35,7 +35,7 @@ jobs:
 
    steps:
     - name: Checkout xSchedule
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
           submodules: 'true'
 
