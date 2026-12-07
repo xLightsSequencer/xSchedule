@@ -12,14 +12,18 @@
 #include "Schedule.h"
 #include "Holidays.h"
 
+#include <algorithm>
 #include <vector>
 
 //(*InternalHeaders(ScheduleDialog)
+#include <wx/display.h>
 #include <wx/intl.h>
+#include <wx/settings.h>
 #include <wx/string.h>
 //*)
 
 //(*IdInit(ScheduleDialog)
+const long ScheduleDialog::ID_SCROLLEDWINDOW_FIELDS = wxNewId();
 const long ScheduleDialog::ID_CHECKBOX11 = wxNewId();
 const long ScheduleDialog::ID_STATICTEXT15 = wxNewId();
 const long ScheduleDialog::ID_TEXTCTRL3 = wxNewId();
@@ -97,6 +101,7 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 
 	//(*Initialize(ScheduleDialog)
 	wxBoxSizer* BoxSizer1;
+	wxBoxSizer* BoxSizer_Main;
 	wxFlexGridSizer* FlexGridSizer1;
 	wxFlexGridSizer* FlexGridSizer2;
 	wxFlexGridSizer* FlexGridSizer3;
@@ -110,166 +115,168 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	Create(parent, id, _("Schedule Playlist"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
 	SetClientSize(wxDefaultSize);
 	Move(wxDefaultPosition);
+	BoxSizer_Main = new wxBoxSizer(wxVERTICAL);
+	ScrolledWindow_Fields = new wxScrolledWindow(this, ID_SCROLLEDWINDOW_FIELDS, wxDefaultPosition, wxDefaultSize, wxVSCROLL, _T("ID_SCROLLEDWINDOW_FIELDS"));
 	FlexGridSizer1 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_Enabled = new wxCheckBox(this, ID_CHECKBOX11, _("Enabled"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX11"));
+	CheckBox_Enabled = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX11, _("Enabled"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX11"));
 	CheckBox_Enabled->SetValue(false);
 	FlexGridSizer1->Add(CheckBox_Enabled, 1, wxALL|wxEXPAND, 5);
-	StaticText15 = new wxStaticText(this, ID_STATICTEXT15, _("Name:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT15"));
+	StaticText15 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT15, _("Name:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT15"));
 	FlexGridSizer1->Add(StaticText15, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	TextCtrl_Name = new wxTextCtrl(this, ID_TEXTCTRL3, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL3"));
+	TextCtrl_Name = new wxTextCtrl(ScrolledWindow_Fields, ID_TEXTCTRL3, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL3"));
 	FlexGridSizer1->Add(TextCtrl_Name, 1, wxALL|wxEXPAND, 5);
-	StaticText1 = new wxStaticText(this, ID_STATICTEXT1, _("Start Date:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
+	StaticText1 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT1, _("Start Date:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
 	FlexGridSizer1->Add(StaticText1, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	DatePickerCtrl_Start = new wxDatePickerCtrl(this, ID_DATEPICKERCTRL1, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT|wxDP_SHOWCENTURY, wxDefaultValidator, _T("ID_DATEPICKERCTRL1"));
+	DatePickerCtrl_Start = new wxDatePickerCtrl(ScrolledWindow_Fields, ID_DATEPICKERCTRL1, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT|wxDP_SHOWCENTURY, wxDefaultValidator, _T("ID_DATEPICKERCTRL1"));
 	FlexGridSizer1->Add(DatePickerCtrl_Start, 1, wxALL|wxEXPAND, 5);
-	StaticText_StartHoliday = new wxStaticText(this, ID_STATICTEXT_STARTHOLIDAY, _("Or holiday:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_STARTHOLIDAY"));
+	StaticText_StartHoliday = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT_STARTHOLIDAY, _("Or holiday:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_STARTHOLIDAY"));
 	FlexGridSizer1->Add(StaticText_StartHoliday, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer7 = new wxFlexGridSizer(0, 3, 0, 0);
 	FlexGridSizer7->AddGrowableCol(0);
-	Choice_StartHoliday = new wxChoice(this, ID_CHOICE_STARTHOLIDAY, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_STARTHOLIDAY"));
+	Choice_StartHoliday = new wxChoice(ScrolledWindow_Fields, ID_CHOICE_STARTHOLIDAY, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_STARTHOLIDAY"));
 	Choice_StartHoliday->SetToolTip(_("Follow a holiday instead of a fixed date. The date is worked out again each year."));
 	FlexGridSizer7->Add(Choice_StartHoliday, 1, wxALL|wxEXPAND, 5);
-	SpinCtrl_StartHolidayOffset = new wxSpinCtrl(this, ID_SPINCTRL_STARTHOLIDAYOFFSET, _T("0"), wxDefaultPosition, wxDefaultSize, 0, -100, 100, 0, _T("ID_SPINCTRL_STARTHOLIDAYOFFSET"));
+	SpinCtrl_StartHolidayOffset = new wxSpinCtrl(ScrolledWindow_Fields, ID_SPINCTRL_STARTHOLIDAYOFFSET, _T("0"), wxDefaultPosition, wxDefaultSize, 0, -100, 100, 0, _T("ID_SPINCTRL_STARTHOLIDAYOFFSET"));
 	SpinCtrl_StartHolidayOffset->SetValue(_T("0"));
 	SpinCtrl_StartHolidayOffset->SetToolTip(_("Days after (or, if negative, before) the holiday"));
 	FlexGridSizer7->Add(SpinCtrl_StartHolidayOffset, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	StaticText_StartHolidayDays = new wxStaticText(this, ID_STATICTEXT_STARTHOLIDAYDAYS, _("days"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_STARTHOLIDAYDAYS"));
+	StaticText_StartHolidayDays = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT_STARTHOLIDAYDAYS, _("days"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_STARTHOLIDAYDAYS"));
 	FlexGridSizer7->Add(StaticText_StartHolidayDays, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer1->Add(FlexGridSizer7, 1, wxALL|wxEXPAND, 0);
-	StaticText2 = new wxStaticText(this, ID_STATICTEXT2, _("End Date:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT2"));
+	StaticText2 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT2, _("End Date:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT2"));
 	FlexGridSizer1->Add(StaticText2, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	DatePickerCtrl_End = new wxDatePickerCtrl(this, ID_DATEPICKERCTRL2, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT|wxDP_SHOWCENTURY, wxDefaultValidator, _T("ID_DATEPICKERCTRL2"));
+	DatePickerCtrl_End = new wxDatePickerCtrl(ScrolledWindow_Fields, ID_DATEPICKERCTRL2, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT|wxDP_SHOWCENTURY, wxDefaultValidator, _T("ID_DATEPICKERCTRL2"));
 	FlexGridSizer1->Add(DatePickerCtrl_End, 1, wxALL|wxEXPAND, 5);
-	StaticText_EndHoliday = new wxStaticText(this, ID_STATICTEXT_ENDHOLIDAY, _("Or holiday:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_ENDHOLIDAY"));
+	StaticText_EndHoliday = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT_ENDHOLIDAY, _("Or holiday:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_ENDHOLIDAY"));
 	FlexGridSizer1->Add(StaticText_EndHoliday, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer8 = new wxFlexGridSizer(0, 3, 0, 0);
 	FlexGridSizer8->AddGrowableCol(0);
-	Choice_EndHoliday = new wxChoice(this, ID_CHOICE_ENDHOLIDAY, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_ENDHOLIDAY"));
+	Choice_EndHoliday = new wxChoice(ScrolledWindow_Fields, ID_CHOICE_ENDHOLIDAY, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_ENDHOLIDAY"));
 	Choice_EndHoliday->SetToolTip(_("Follow a holiday instead of a fixed date. The date is worked out again each year."));
 	FlexGridSizer8->Add(Choice_EndHoliday, 1, wxALL|wxEXPAND, 5);
-	SpinCtrl_EndHolidayOffset = new wxSpinCtrl(this, ID_SPINCTRL_ENDHOLIDAYOFFSET, _T("0"), wxDefaultPosition, wxDefaultSize, 0, -100, 100, 0, _T("ID_SPINCTRL_ENDHOLIDAYOFFSET"));
+	SpinCtrl_EndHolidayOffset = new wxSpinCtrl(ScrolledWindow_Fields, ID_SPINCTRL_ENDHOLIDAYOFFSET, _T("0"), wxDefaultPosition, wxDefaultSize, 0, -100, 100, 0, _T("ID_SPINCTRL_ENDHOLIDAYOFFSET"));
 	SpinCtrl_EndHolidayOffset->SetValue(_T("0"));
 	SpinCtrl_EndHolidayOffset->SetToolTip(_("Days after (or, if negative, before) the holiday"));
 	FlexGridSizer8->Add(SpinCtrl_EndHolidayOffset, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	StaticText_EndHolidayDays = new wxStaticText(this, ID_STATICTEXT_ENDHOLIDAYDAYS, _("days"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_ENDHOLIDAYDAYS"));
+	StaticText_EndHolidayDays = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT_ENDHOLIDAYDAYS, _("days"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_ENDHOLIDAYDAYS"));
 	FlexGridSizer8->Add(StaticText_EndHolidayDays, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer1->Add(FlexGridSizer8, 1, wxALL|wxEXPAND, 0);
 	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_EveryYear = new wxCheckBox(this, ID_CHECKBOX1, _("Every year"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX1"));
+	CheckBox_EveryYear = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX1, _("Every year"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX1"));
 	CheckBox_EveryYear->SetValue(false);
 	FlexGridSizer1->Add(CheckBox_EveryYear, 1, wxALL|wxEXPAND, 5);
-	StaticText3 = new wxStaticText(this, ID_STATICTEXT3, _("Days of Week:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
+	StaticText3 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT3, _("Days of Week:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
 	FlexGridSizer1->Add(StaticText3, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer2 = new wxFlexGridSizer(2, 7, 0, 0);
-	StaticText4 = new wxStaticText(this, ID_STATICTEXT4, _("M"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT4"));
+	StaticText4 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT4, _("M"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT4"));
 	FlexGridSizer2->Add(StaticText4, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	StaticText5 = new wxStaticText(this, ID_STATICTEXT5, _("Tu"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT5"));
+	StaticText5 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT5, _("Tu"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT5"));
 	FlexGridSizer2->Add(StaticText5, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	StaticText6 = new wxStaticText(this, ID_STATICTEXT6, _("W"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT6"));
+	StaticText6 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT6, _("W"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT6"));
 	FlexGridSizer2->Add(StaticText6, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	StaticText7 = new wxStaticText(this, ID_STATICTEXT7, _("Th"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT7"));
+	StaticText7 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT7, _("Th"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT7"));
 	FlexGridSizer2->Add(StaticText7, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	StaticText8 = new wxStaticText(this, ID_STATICTEXT8, _("F"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT8"));
+	StaticText8 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT8, _("F"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT8"));
 	FlexGridSizer2->Add(StaticText8, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	StaticText9 = new wxStaticText(this, ID_STATICTEXT9, _("Sa"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT9"));
+	StaticText9 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT9, _("Sa"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT9"));
 	FlexGridSizer2->Add(StaticText9, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	StaticText10 = new wxStaticText(this, ID_STATICTEXT10, _("Su"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT10"));
+	StaticText10 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT10, _("Su"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT10"));
 	FlexGridSizer2->Add(StaticText10, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_Mon = new wxCheckBox(this, ID_CHECKBOX8, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX8"));
+	CheckBox_Mon = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX8, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX8"));
 	CheckBox_Mon->SetValue(false);
 	FlexGridSizer2->Add(CheckBox_Mon, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_Tue = new wxCheckBox(this, ID_CHECKBOX7, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX7"));
+	CheckBox_Tue = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX7, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX7"));
 	CheckBox_Tue->SetValue(false);
 	FlexGridSizer2->Add(CheckBox_Tue, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_Wed = new wxCheckBox(this, ID_CHECKBOX6, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX6"));
+	CheckBox_Wed = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX6, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX6"));
 	CheckBox_Wed->SetValue(false);
 	FlexGridSizer2->Add(CheckBox_Wed, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_Thu = new wxCheckBox(this, ID_CHECKBOX5, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX5"));
+	CheckBox_Thu = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX5, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX5"));
 	CheckBox_Thu->SetValue(false);
 	FlexGridSizer2->Add(CheckBox_Thu, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_Fri = new wxCheckBox(this, ID_CHECKBOX4, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX4"));
+	CheckBox_Fri = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX4, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX4"));
 	CheckBox_Fri->SetValue(false);
 	FlexGridSizer2->Add(CheckBox_Fri, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_Sat = new wxCheckBox(this, ID_CHECKBOX3, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX3"));
+	CheckBox_Sat = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX3, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX3"));
 	CheckBox_Sat->SetValue(false);
 	FlexGridSizer2->Add(CheckBox_Sat, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_Sun = new wxCheckBox(this, ID_CHECKBOX2, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX2"));
+	CheckBox_Sun = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX2, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX2"));
 	CheckBox_Sun->SetValue(false);
 	FlexGridSizer2->Add(CheckBox_Sun, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL|wxEXPAND, 5);
-	StaticText16 = new wxStaticText(this, ID_STATICTEXT16, _("Every nth day:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT16"));
+	StaticText16 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT16, _("Every nth day:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT16"));
 	FlexGridSizer1->Add(StaticText16, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer4 = new wxFlexGridSizer(0, 4, 0, 0);
-	SpinCtrl_NthDay = new wxSpinCtrl(this, ID_SPINCTRL3, _T("1"), wxDefaultPosition, wxDefaultSize, 0, 1, 14, 1, _T("ID_SPINCTRL3"));
+	SpinCtrl_NthDay = new wxSpinCtrl(ScrolledWindow_Fields, ID_SPINCTRL3, _T("1"), wxDefaultPosition, wxDefaultSize, 0, 1, 14, 1, _T("ID_SPINCTRL3"));
 	SpinCtrl_NthDay->SetValue(_T("1"));
 	FlexGridSizer4->Add(SpinCtrl_NthDay, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	StaticText17 = new wxStaticText(this, ID_STATICTEXT17, _("Offset"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT17"));
+	StaticText17 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT17, _("Offset"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT17"));
 	FlexGridSizer4->Add(StaticText17, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	SpinCtrl_NthDayOffset = new wxSpinCtrl(this, ID_SPINCTRL4, _T("0"), wxDefaultPosition, wxDefaultSize, 0, 0, 13, 0, _T("ID_SPINCTRL4"));
+	SpinCtrl_NthDayOffset = new wxSpinCtrl(ScrolledWindow_Fields, ID_SPINCTRL4, _T("0"), wxDefaultPosition, wxDefaultSize, 0, 0, 13, 0, _T("ID_SPINCTRL4"));
 	SpinCtrl_NthDayOffset->SetValue(_T("0"));
 	FlexGridSizer4->Add(SpinCtrl_NthDayOffset, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	StaticText_NextDay = new wxStaticText(this, ID_STATICTEXT18, _("2000-01-01"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT18"));
+	StaticText_NextDay = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT18, _("2000-01-01"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT18"));
 	FlexGridSizer4->Add(StaticText_NextDay, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer1->Add(FlexGridSizer4, 1, wxALL|wxEXPAND, 5);
-	StaticText_SkipDates = new wxStaticText(this, ID_STATICTEXT_SKIPDATES, _("Skip dates:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_SKIPDATES"));
+	StaticText_SkipDates = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT_SKIPDATES, _("Skip dates:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_SKIPDATES"));
 	FlexGridSizer1->Add(StaticText_SkipDates, 1, wxALL|wxALIGN_LEFT|wxALIGN_TOP, 5);
 	FlexGridSizer9 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer9->AddGrowableCol(0);
 	FlexGridSizer9->AddGrowableRow(0);
-	ListBox_SkipDates = new wxListBox(this, ID_LISTBOX_SKIPDATES, wxDefaultPosition, wxDLG_UNIT(this,wxSize(-1,50)), 0, 0, wxLB_EXTENDED|wxLB_SORT, wxDefaultValidator, _T("ID_LISTBOX_SKIPDATES"));
+	ListBox_SkipDates = new wxListBox(ScrolledWindow_Fields, ID_LISTBOX_SKIPDATES, wxDefaultPosition, wxDLG_UNIT(ScrolledWindow_Fields,wxSize(-1,50)), 0, 0, wxLB_EXTENDED|wxLB_SORT, wxDefaultValidator, _T("ID_LISTBOX_SKIPDATES"));
 	ListBox_SkipDates->SetToolTip(_("Nights this schedule does not run, including the hours after midnight. When the schedule repeats every year only the month and day are used."));
 	FlexGridSizer9->Add(ListBox_SkipDates, 1, wxALL|wxEXPAND, 5);
 	BoxSizer1 = new wxBoxSizer(wxVERTICAL);
-	DatePickerCtrl_Skip = new wxDatePickerCtrl(this, ID_DATEPICKERCTRL_SKIP, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT|wxDP_SHOWCENTURY, wxDefaultValidator, _T("ID_DATEPICKERCTRL_SKIP"));
+	DatePickerCtrl_Skip = new wxDatePickerCtrl(ScrolledWindow_Fields, ID_DATEPICKERCTRL_SKIP, wxDefaultDateTime, wxDefaultPosition, wxDefaultSize, wxDP_DEFAULT|wxDP_SHOWCENTURY, wxDefaultValidator, _T("ID_DATEPICKERCTRL_SKIP"));
 	BoxSizer1->Add(DatePickerCtrl_Skip, 0, wxALL|wxEXPAND, 5);
-	Button_AddSkipDate = new wxButton(this, ID_BUTTON_ADDSKIP, _("Add"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON_ADDSKIP"));
+	Button_AddSkipDate = new wxButton(ScrolledWindow_Fields, ID_BUTTON_ADDSKIP, _("Add"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON_ADDSKIP"));
 	BoxSizer1->Add(Button_AddSkipDate, 0, wxALL|wxEXPAND, 5);
-	Button_RemoveSkipDate = new wxButton(this, ID_BUTTON_REMOVESKIP, _("Remove"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON_REMOVESKIP"));
+	Button_RemoveSkipDate = new wxButton(ScrolledWindow_Fields, ID_BUTTON_REMOVESKIP, _("Remove"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON_REMOVESKIP"));
 	BoxSizer1->Add(Button_RemoveSkipDate, 0, wxALL|wxEXPAND, 5);
 	FlexGridSizer9->Add(BoxSizer1, 0, wxEXPAND, 0);
 	FlexGridSizer1->Add(FlexGridSizer9, 1, wxALL|wxEXPAND, 0);
-	StaticText12 = new wxStaticText(this, ID_STATICTEXT12, _("On Time:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT12"));
+	StaticText12 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT12, _("On Time:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT12"));
 	FlexGridSizer1->Add(StaticText12, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer5 = new wxFlexGridSizer(0, 3, 0, 0);
 	FlexGridSizer5->AddGrowableCol(0);
-	TextCtrl_OnTime = new wxTextCtrl(this, ID_TEXTCTRL2, _("19:00"), wxDefaultPosition, wxDefaultSize, wxTE_RIGHT, wxDefaultValidator, _T("ID_TEXTCTRL2"));
+	TextCtrl_OnTime = new wxTextCtrl(ScrolledWindow_Fields, ID_TEXTCTRL2, _("19:00"), wxDefaultPosition, wxDefaultSize, wxTE_RIGHT, wxDefaultValidator, _T("ID_TEXTCTRL2"));
 	TextCtrl_OnTime->SetToolTip(_("A time such as 19:30, or sunrise, sunset, dawn or dusk. Dawn and dusk are civil twilight, when the sun is 6 degrees below the horizon."));
 	FlexGridSizer5->Add(TextCtrl_OnTime, 1, wxALL|wxEXPAND, 5);
-	StaticText_OnOffsetMins = new wxStaticText(this, ID_STATICTEXT20, _("Offset Mins:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT20"));
+	StaticText_OnOffsetMins = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT20, _("Offset Mins:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT20"));
 	FlexGridSizer5->Add(StaticText_OnOffsetMins, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	SpinCtrl_OnOffsetMins = new wxSpinCtrl(this, ID_SPINCTRL5, _T("0"), wxDefaultPosition, wxDefaultSize, 0, -120, 120, 0, _T("ID_SPINCTRL5"));
+	SpinCtrl_OnOffsetMins = new wxSpinCtrl(ScrolledWindow_Fields, ID_SPINCTRL5, _T("0"), wxDefaultPosition, wxDefaultSize, 0, -120, 120, 0, _T("ID_SPINCTRL5"));
 	SpinCtrl_OnOffsetMins->SetValue(_T("0"));
 	FlexGridSizer5->Add(SpinCtrl_OnOffsetMins, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer1->Add(FlexGridSizer5, 1, wxALL|wxEXPAND, 5);
-	StaticText11 = new wxStaticText(this, ID_STATICTEXT11, _("Off Time:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT11"));
+	StaticText11 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT11, _("Off Time:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT11"));
 	FlexGridSizer1->Add(StaticText11, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer6 = new wxFlexGridSizer(0, 3, 0, 0);
 	FlexGridSizer6->AddGrowableCol(0);
-	TextCtrl_OffTime = new wxTextCtrl(this, ID_TEXTCTRL1, _("22:00"), wxDefaultPosition, wxDefaultSize, wxTE_RIGHT, wxDefaultValidator, _T("ID_TEXTCTRL1"));
+	TextCtrl_OffTime = new wxTextCtrl(ScrolledWindow_Fields, ID_TEXTCTRL1, _("22:00"), wxDefaultPosition, wxDefaultSize, wxTE_RIGHT, wxDefaultValidator, _T("ID_TEXTCTRL1"));
 	TextCtrl_OffTime->SetToolTip(_("A time such as 19:30, or sunrise, sunset, dawn or dusk. Dawn and dusk are civil twilight, when the sun is 6 degrees below the horizon."));
 	FlexGridSizer6->Add(TextCtrl_OffTime, 1, wxALL|wxEXPAND, 5);
-	StaticText_OffOffsetMins = new wxStaticText(this, ID_STATICTEXT21, _("Offset Mins:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT21"));
+	StaticText_OffOffsetMins = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT21, _("Offset Mins:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT21"));
 	FlexGridSizer6->Add(StaticText_OffOffsetMins, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	SpinCtrl_OffOffsetMins = new wxSpinCtrl(this, ID_SPINCTRL6, _T("0"), wxDefaultPosition, wxDefaultSize, 0, -120, 120, 0, _T("ID_SPINCTRL6"));
+	SpinCtrl_OffOffsetMins = new wxSpinCtrl(ScrolledWindow_Fields, ID_SPINCTRL6, _T("0"), wxDefaultPosition, wxDefaultSize, 0, -120, 120, 0, _T("ID_SPINCTRL6"));
 	SpinCtrl_OffOffsetMins->SetValue(_T("0"));
 	FlexGridSizer6->Add(SpinCtrl_OffOffsetMins, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer1->Add(FlexGridSizer6, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_GracefullyInterrupt = new wxCheckBox(this, ID_CHECKBOX12, _("Gracefully interrupt any lower priority playing schedule"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX12"));
+	CheckBox_GracefullyInterrupt = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX12, _("Gracefully interrupt any lower priority playing schedule"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX12"));
 	CheckBox_GracefullyInterrupt->SetValue(false);
 	FlexGridSizer1->Add(CheckBox_GracefullyInterrupt, 1, wxALL|wxEXPAND, 5);
-	StaticText_OffAction = new wxStaticText(this, ID_STATICTEXT_OFFACTION, _("At off time:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_OFFACTION"));
+	StaticText_OffAction = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT_OFFACTION, _("At off time:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_OFFACTION"));
 	FlexGridSizer1->Add(StaticText_OffAction, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	Choice_OffAction = new wxChoice(this, ID_CHOICE_OFFACTION, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_OFFACTION"));
+	Choice_OffAction = new wxChoice(ScrolledWindow_Fields, ID_CHOICE_OFFACTION, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE_OFFACTION"));
 	Choice_OffAction->SetSelection( Choice_OffAction->Append(_("Stop gracefully (finish the current step)")) );
 	Choice_OffAction->Append(_("Hard stop"));
 	Choice_OffAction->Append(_("Stop at the end of the playlist loop"));
 	Choice_OffAction->SetToolTip(_("What happens when the off time arrives. Stopping gracefully or at the end of the loop also plays the playlist\'s last step if it is set to play once at the end."));
 	FlexGridSizer1->Add(Choice_OffAction, 1, wxALL|wxEXPAND, 5);
-	StaticText18 = new wxStaticText(this, ID_STATICTEXT19, _("Refire frequency:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT19"));
+	StaticText18 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT19, _("Refire frequency:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT19"));
 	FlexGridSizer1->Add(StaticText18, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	Choice_FireFrequency = new wxChoice(this, ID_CHOICE1, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE1"));
+	Choice_FireFrequency = new wxChoice(ScrolledWindow_Fields, ID_CHOICE1, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE1"));
 	Choice_FireFrequency->SetSelection( Choice_FireFrequency->Append(_("Fire once")) );
 	Choice_FireFrequency->Append(_("Fire every 90 minutes"));
 	Choice_FireFrequency->Append(_("Fire every hour"));
@@ -279,39 +286,42 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	Choice_FireFrequency->Append(_("Fire every 10 minutes"));
 	FlexGridSizer1->Add(Choice_FireFrequency, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_Loop = new wxCheckBox(this, ID_CHECKBOX9, _("Loop"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX9"));
+	CheckBox_Loop = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX9, _("Loop"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX9"));
 	CheckBox_Loop->SetValue(false);
 	FlexGridSizer1->Add(CheckBox_Loop, 1, wxALL|wxEXPAND, 5);
-	StaticText13 = new wxStaticText(this, ID_STATICTEXT13, _("Max Loops:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT13"));
+	StaticText13 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT13, _("Max Loops:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT13"));
 	FlexGridSizer1->Add(StaticText13, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	SpinCtrl_MaxLoops = new wxSpinCtrl(this, ID_SPINCTRL1, _T("0"), wxDefaultPosition, wxDefaultSize, 0, 0, 100, 0, _T("ID_SPINCTRL1"));
+	SpinCtrl_MaxLoops = new wxSpinCtrl(ScrolledWindow_Fields, ID_SPINCTRL1, _T("0"), wxDefaultPosition, wxDefaultSize, 0, 0, 100, 0, _T("ID_SPINCTRL1"));
 	SpinCtrl_MaxLoops->SetValue(_T("0"));
 	FlexGridSizer1->Add(SpinCtrl_MaxLoops, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_Shuffle = new wxCheckBox(this, ID_CHECKBOX10, _("Shuffle"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX10"));
+	CheckBox_Shuffle = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX10, _("Shuffle"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX10"));
 	CheckBox_Shuffle->SetValue(false);
 	FlexGridSizer1->Add(CheckBox_Shuffle, 1, wxALL|wxEXPAND, 5);
-	StaticText14 = new wxStaticText(this, ID_STATICTEXT14, _("Priority:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT14"));
+	StaticText14 = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT14, _("Priority:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT14"));
 	FlexGridSizer1->Add(StaticText14, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	SpinCtrl_Priority = new wxSpinCtrl(this, ID_SPINCTRL2, _T("5"), wxDefaultPosition, wxDefaultSize, 0, 1, 10, 5, _T("ID_SPINCTRL2"));
+	SpinCtrl_Priority = new wxSpinCtrl(ScrolledWindow_Fields, ID_SPINCTRL2, _T("5"), wxDefaultPosition, wxDefaultSize, 0, 1, 10, 5, _T("ID_SPINCTRL2"));
 	SpinCtrl_Priority->SetValue(_T("5"));
 	FlexGridSizer1->Add(SpinCtrl_Priority, 1, wxALL|wxEXPAND, 5);
-	StaticText_NextRunsLabel = new wxStaticText(this, ID_STATICTEXT_NEXTRUNSLABEL, _("Next runs:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_NEXTRUNSLABEL"));
+	StaticText_NextRunsLabel = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT_NEXTRUNSLABEL, _("Next runs:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_NEXTRUNSLABEL"));
 	FlexGridSizer1->Add(StaticText_NextRunsLabel, 1, wxALL|wxALIGN_LEFT|wxALIGN_TOP, 5);
-	StaticText_NextRuns = new wxStaticText(this, ID_STATICTEXT_NEXTRUNS, _("-\n-\n-"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_NEXTRUNS"));
+	StaticText_NextRuns = new wxStaticText(ScrolledWindow_Fields, ID_STATICTEXT_NEXTRUNS, _("-\n-\n-"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_NEXTRUNS"));
 	StaticText_NextRuns->SetToolTip(_("The next three times this schedule starts, with the settings above"));
 	FlexGridSizer1->Add(StaticText_NextRuns, 1, wxALL|wxEXPAND, 5);
-	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	ScrolledWindow_Fields->SetSizer(FlexGridSizer1);
+	FlexGridSizer1->Fit(ScrolledWindow_Fields);
+	FlexGridSizer1->SetSizeHints(ScrolledWindow_Fields);
+	BoxSizer_Main->Add(ScrolledWindow_Fields, 1, wxEXPAND, 0);
 	FlexGridSizer3 = new wxFlexGridSizer(0, 2, 0, 0);
 	Button_Ok = new wxButton(this, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
 	Button_Ok->SetDefault();
 	FlexGridSizer3->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Cancel = new wxButton(this, ID_BUTTON2, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
 	FlexGridSizer3->Add(Button_Cancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer1->Add(FlexGridSizer3, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	SetSizer(FlexGridSizer1);
-	FlexGridSizer1->Fit(this);
-	FlexGridSizer1->SetSizeHints(this);
+	BoxSizer_Main->Add(FlexGridSizer3, 0, wxALL|wxALIGN_CENTER_HORIZONTAL, 5);
+	SetSizer(BoxSizer_Main);
+	BoxSizer_Main->Fit(this);
+	BoxSizer_Main->SetSizeHints(this);
 
 	Connect(ID_TEXTCTRL3,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&ScheduleDialog::OnTextCtrl_NameText);
 	Connect(ID_DATEPICKERCTRL1,wxEVT_DATE_CHANGED,(wxObjectEventFunction)&ScheduleDialog::OnDatePickerCtrl_StartChanged);
@@ -408,6 +418,51 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
     SetEscapeId(Button_Cancel->GetId());
 
     ValidateWindow();
+    SizeToScreen();
+}
+
+void ScheduleDialog::SetFieldsMinSize()
+{
+    // room for the scroll bar, so it never covers the fields when it shows
+    const int scrollBar = wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, this);
+    const wxSize fields = ScrolledWindow_Fields->GetSizer()->GetMinSize();
+    ScrolledWindow_Fields->SetMinSize(wxSize(fields.x + scrollBar, std::min(fields.y, FromDIP(200))));
+    GetSizer()->SetSizeHints(this);
+}
+
+void ScheduleDialog::SizeToScreen()
+{
+    // On a small or scaled screen the dialog used to run off the bottom, taking Ok and Cancel with it (issue #32).
+    // Now the fields scroll when the dialog is shorter than they need, with Ok and Cancel always showing below them.
+    ScrolledWindow_Fields->SetScrollRate(0, FromDIP(10));
+    SetFieldsMinSize();
+    ScrolledWindow_Fields->FitInside();
+
+    // the size with the fields at their full height
+    wxSize want = ClientToWindowSize(GetSizer()->GetMinSize());
+    want.y += ScrolledWindow_Fields->GetSizer()->GetMinSize().y - ScrolledWindow_Fields->GetMinSize().y;
+
+    int display = wxDisplay::GetFromWindow(GetParent() != nullptr ? GetParent() : this);
+    if (display == wxNOT_FOUND) display = 0;
+    const wxRect area = wxDisplay(display).GetClientArea();
+    SetSize(std::min(want.x, area.width), std::min(want.y, area.height));
+
+    // centred on xSchedule, but kept on the screen
+    CentreOnParent();
+    wxRect r = GetRect();
+    r.x = std::max(area.x, std::min(r.x, area.GetRight() - r.width + 1));
+    r.y = std::max(area.y, std::min(r.y, area.GetBottom() - r.height + 1));
+    Move(r.GetPosition());
+}
+
+void ScheduleDialog::LayoutFields()
+{
+    // a row shown or hidden changes how much there is to scroll, and can make the fields wider
+    SetFieldsMinSize();
+    if (GetSize().x < GetMinSize().x) SetSize(GetMinSize().x, GetSize().y);
+    ScrolledWindow_Fields->FitInside();
+    ScrolledWindow_Fields->Layout();
+    Layout();
 }
 
 ScheduleDialog::~ScheduleDialog()
@@ -479,7 +534,7 @@ void ScheduleDialog::ValidateWindow()
 		if (!StaticText_OnOffsetMins->IsShown()) {
 			StaticText_OnOffsetMins->Show();
 			SpinCtrl_OnOffsetMins->Show();
-			Layout();
+			LayoutFields();
 		}
 	}
 	else {
@@ -487,7 +542,7 @@ void ScheduleDialog::ValidateWindow()
 			StaticText_OnOffsetMins->Hide();
 			SpinCtrl_OnOffsetMins->Hide();
 			SpinCtrl_OnOffsetMins->SetValue(0);
-			Layout();
+			LayoutFields();
 		}
 	}
 
@@ -496,7 +551,7 @@ void ScheduleDialog::ValidateWindow()
 		if (!StaticText_OffOffsetMins->IsShown()) {
 			StaticText_OffOffsetMins->Show();
 			SpinCtrl_OffOffsetMins->Show();
-			Layout();
+			LayoutFields();
 		}
 	}
 	else {
@@ -504,7 +559,7 @@ void ScheduleDialog::ValidateWindow()
 			StaticText_OffOffsetMins->Hide();
 			SpinCtrl_OffOffsetMins->Hide();
 			SpinCtrl_OffOffsetMins->SetValue(0);
-			Layout();
+			LayoutFields();
 		}
 	}
 
@@ -538,7 +593,7 @@ void ScheduleDialog::UpdateNextRuns()
     }
     if (StaticText_NextRuns->GetLabel() != text) {
         StaticText_NextRuns->SetLabel(text);
-        Layout();
+        LayoutFields();
     }
 }
 
