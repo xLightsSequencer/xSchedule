@@ -122,12 +122,14 @@ bool JsonConfig::Load()
         spdlog::error("Settings file {} could not be read; it was kept as {}.", _file.string(), bad.string());
         return false;
     }
-    if (ConvertForkLayout(data)) {
-        spdlog::info("Settings file {} was converted from an earlier layout.", _file.string());
-        _dirty = true;
-    }
+    bool const converted = ConvertForkLayout(data);
     _data = std::move(data);
     _path.clear();
+    if (converted) {
+        spdlog::info("Settings file {} was converted from an earlier layout.", _file.string());
+        _dirty = true;
+        Save();
+    }
     return true;
 }
 

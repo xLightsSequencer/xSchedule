@@ -246,11 +246,14 @@ TEST_CASE("A settings.json from a pixelpropshop fork build is converted", "[conf
         CHECK(c.ReadLong("/tod/Tip", 0) == 2);
         CHECK_FALSE(c.HasGroup("_meta"));
         CHECK_FALSE(c.HasGroup("bookmarks"));
+
+        // saved in the new layout as soon as it is loaded, not only at the next change
+        auto data = FileJson(tmp.File());
+        CHECK(data["SchedulerLastDir"] == "D:\\Show");
+        CHECK(data["tod"]["Tip"] == 2);
+        CHECK_FALSE(data.contains("main"));
+        CHECK_FALSE(data.contains("_meta"));
     }
-    // saved in the new layout
-    auto data = FileJson(tmp.File());
-    CHECK(data["SchedulerLastDir"] == "D:\\Show");
-    CHECK_FALSE(data.contains("main"));
 }
 
 TEST_CASE("The shared xLights config adapter reads and writes the installed JSON config", "[config]") {
