@@ -30,6 +30,7 @@
 #include "../xScheduleVersion.h"
 #include "../WindowGeometry.h"
 #include "xSMSDaemonMain.h"
+#include "../PluginTurnOffPrompt.h"
 
 #include "../../xlights/include/xLights.xpm"
 #include "../../xlights/include/xLights-16.xpm"
@@ -878,18 +879,15 @@ void xSMSDaemonFrame::OnClose(wxCloseEvent& event)
 
     if (event.CanVeto()) {
         event.Veto();
-        // turning the plugin off by accident would stop it handling texts mid-show, so ask first; xSchedule stops
-        // the plugin once this handler has returned
-        wxMessageDialog dlg(this, "SMS will stop handling text messages until you turn it on again in xSchedule's Plugins menu.",
-                            "Turn off SMS?", wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION);
-        dlg.SetYesNoLabels("Turn off", "Keep running");
-        if (dlg.ShowModal() == wxID_YES && _action != nullptr) {
-            Hide();
-            char result[1024];
-            _action("Stop plugin", L"SMS", "", result, sizeof(result));
-        } else {
-            Iconize(true);
-        }
+        // turning the plugin off by accident would stop it handling texts mid-show, so ask first, without holding up
+        // the show; xSchedule stops the plugin once the answer's handler has returned
+        AskToTurnOffPlugin(this, "Turn off SMS?", "SMS will stop handling text messages until you turn it on again in xSchedule's Plugins menu.",
+                           [this]() {
+                               if (_action != nullptr) {
+                                   char result[1024];
+                                   _action("Stop plugin", L"SMS", "", result, sizeof(result));
+                               }
+                           });
     } else{
         event.Skip();
     }
