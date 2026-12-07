@@ -18,6 +18,7 @@
  #include <wx/dateevt.h>
  #include <wx/dialog.h>
  #include <wx/listbox.h>
+ #include <wx/scrolwin.h>
  #include <wx/sizer.h>
  #include <wx/spinctrl.h>
  #include <wx/stattext.h>
@@ -33,6 +34,12 @@ class ScheduleDialog: public wxDialog
     // copies the dialog's values to a schedule (the one being edited on OK, or a copy to check or preview)
     void ApplyTo(Schedule* schedule) const;
     void UpdateNextRuns();
+    // lays the fields out again after rows were shown or hidden, updating how far they scroll
+    void LayoutFields();
+    // the smallest the fields may be: as wide as they need, and short enough that the dialog fits on the screen
+    void SetFieldsMinSize();
+    // as tall as the fields need, but no taller than the screen
+    void SizeToScreen();
     static std::string GetHolidayId(const wxChoice* choice);
 
 	public:
@@ -65,6 +72,7 @@ class ScheduleDialog: public wxDialog
 		wxDatePickerCtrl* DatePickerCtrl_Skip;
 		wxDatePickerCtrl* DatePickerCtrl_Start;
 		wxListBox* ListBox_SkipDates;
+		wxScrolledWindow* ScrolledWindow_Fields;
 		wxSpinCtrl* SpinCtrl_EndHolidayOffset;
 		wxSpinCtrl* SpinCtrl_MaxLoops;
 		wxSpinCtrl* SpinCtrl_NthDay;
@@ -110,6 +118,7 @@ class ScheduleDialog: public wxDialog
 	protected:
 
 		//(*Identifiers(ScheduleDialog)
+		static const long ID_SCROLLEDWINDOW_FIELDS;
 		static const long ID_CHECKBOX11;
 		static const long ID_STATICTEXT15;
 		static const long ID_TEXTCTRL3;

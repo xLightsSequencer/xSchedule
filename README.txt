@@ -11,6 +11,8 @@ XSCHEDULE RELEASE NOTES
 2026.08  ??? ??, 2026
     -bug (derwin)              Remote Falcon and SMS plugins: closing the window no longer stops the show while
                                the "Turn off?" question waits for an answer
+    -bug (derwin)              Schedule dialog: the fields scroll when it is taller than the screen, so Ok and
+                               Cancel stay in view (issue #32)
 
 2026.07  Nov 30, 2026
     -enh (jbd/dkulp)           Schedules: start and end dates can follow a holiday plus an offset, with a
