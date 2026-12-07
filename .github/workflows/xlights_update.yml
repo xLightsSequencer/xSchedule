@@ -1,0 +1,136 @@
+name: Follow xLights releases
+
+# Once a week, looks for an xLights release newer than the commit the xlights submodule points at. If there is
+# one, it moves the submodule to that release on a branch, applies the release's controller definition changes to
+# our own controllers/ copy, starts the builds on the branch and opens a pull request into main. Merge it once the
+# builds pass.
+#
+# controllers/ stays a hand-maintained copy (issue #13): the changes are applied as a patch, so edits made only in
+# xSchedule survive, and a patch that doesn't apply is reported in the pull request instead of overwriting them.
+#
+# Needs "Allow GitHub Actions to create and approve pull requests" turned on (Settings > Actions > General).
+# Pull requests opened with the workflow token don't trigger other workflows, so the builds are started here, and
+# each workflow in BUILD_WORKFLOWS needs a workflow_dispatch trigger. Their runs show as checks on the pull request.
+
+on:
+  schedule:
+    - cron: '0 10 * * 1'   # Mondays 10:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+env:
+  BUILD_WORKFLOWS: Ubuntu_CI.yml win_CI.yml Unit_Tests.yml
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Look for a newer xLights release
+        id: check
+        run: |
+          git submodule update --init --filter=blob:none xlights
+          git -C xlights fetch --quiet --tags --filter=blob:none origin
+          current=$(git -C xlights rev-parse HEAD)
+          release=$(git -C xlights tag --list | grep -E '^[0-9]{4}\.[0-9]+(\.[0-9]+)?$' | sort -V | tail -1)
+          release_commit=$(git -C xlights rev-parse "$release^{commit}")
+          echo "xlights submodule: $current, latest release: $release ($release_commit)"
+          if git -C xlights merge-base --is-ancestor "$release_commit" "$current"; then
+            echo "Already at or past $release."
+            exit 0
+          fi
+          branch="xlights-update/$release"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "$branch has already been proposed."
+            exit 0
+          fi
+          {
+            echo "release=$release"
+            echo "release_commit=$release_commit"
+            echo "previous=$current"
+            echo "branch=$branch"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Move the submodule, resync controllers and open a pull request
+        if: steps.check.outputs.release != ''
+        env:
+          RELEASE: ${{ steps.check.outputs.release }}
+          RELEASE_COMMIT: ${{ steps.check.outputs.release_commit }}
+          PREVIOUS: ${{ steps.check.outputs.previous }}
+          BRANCH: ${{ steps.check.outputs.branch }}
+        run: |
+          commit() {
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "$1"
+          }
+
+          git -C xlights checkout --quiet "$RELEASE_COMMIT"
+          git checkout -b "$BRANCH"
+          git add xlights
+          commit "Update the xLights submodule to $RELEASE"
+
+          # the release's controller definition changes, applied to our copy
+          controllers=$(git -C xlights diff --name-status "$PREVIOUS" "$RELEASE_COMMIT" -- resources/controllers)
+          controllers_result="unchanged"
+          if [ -n "$controllers" ]; then
+            git -C xlights diff --binary "$PREVIOUS" "$RELEASE_COMMIT" -- resources/controllers > controllers.patch
+            if git apply -p3 --directory=controllers controllers.patch; then
+              sed -i -E "s/\(last resynced with xLights [^)]*\)/(last resynced with xLights $RELEASE)/" CLAUDE.md
+              git add controllers CLAUDE.md
+              commit "Resync controllers/ with xLights $RELEASE"
+              controllers_result="applied"
+            else
+              controllers_result="failed"
+            fi
+            rm -f controllers.patch
+          fi
+          still_differs=$(diff -rq controllers xlights/resources/controllers || true)
+
+          git push origin "$BRANCH"
+
+          for workflow in $BUILD_WORKFLOWS; do
+            gh workflow run "$workflow" --ref "$BRANCH"
+          done
+
+          old_deps=$(git -C xlights show "$PREVIOUS:ci_scripts/deps_version.txt" | tr -d '[:space:]')
+          new_deps=$(git -C xlights show "$RELEASE_COMMIT:ci_scripts/deps_version.txt" | tr -d '[:space:]')
+          {
+            echo "Moves the \`xlights\` submodule to xLights [$RELEASE](https://github.com/xLightsSequencer/xLights/releases/tag/$RELEASE)."
+            echo
+            echo "- xLights changes: https://github.com/xLightsSequencer/xLights/compare/$PREVIOUS...$RELEASE_COMMIT"
+            if [ "$old_deps" != "$new_deps" ]; then
+              echo "- Dependency bundle and wxWidgets: **$old_deps → $new_deps**"
+            else
+              echo "- Dependency bundle and wxWidgets: unchanged ($new_deps)"
+            fi
+            case "$controllers_result" in
+              unchanged)
+                echo "- Controller definitions: unchanged" ;;
+              applied)
+                echo "- Controller definitions: these changes were applied to \`controllers/\`:" ;;
+              failed)
+                echo "- Controller definitions: **the changes below didn't apply to \`controllers/\`; resync it by hand**:" ;;
+            esac
+            if [ -n "$controllers" ]; then
+              echo '```'
+              echo "$controllers"
+              echo '```'
+            fi
+            if [ -n "$still_differs" ]; then
+              echo "- \`controllers/\` still differs from \`xlights/resources/controllers\` (expected only for edits made in xSchedule):"
+              echo '```'
+              echo "$still_differs"
+              echo '```'
+            fi
+            echo
+            echo "This workflow started the builds for this branch ($BUILD_WORKFLOWS). Merge once they pass."
+          } > body.md
+          gh pr create --base main --head "$BRANCH" --title "Update xLights to $RELEASE" --body-file body.md
