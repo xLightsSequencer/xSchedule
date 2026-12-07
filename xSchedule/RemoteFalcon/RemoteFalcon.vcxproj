@@ -238,6 +238,7 @@
     <ClInclude Include="..\..\xlights\src-core\utils\xlExceptionDescribe.h" />
     <ClInclude Include="..\xScheduleConfig.h" />
     <ClInclude Include="..\PluginTurnOffPrompt.h" />
+    <ClInclude Include="..\OpenTextFile.h" />
     <ClInclude Include="..\WindowGeometry.h" />
   </ItemGroup>
   <ItemGroup>

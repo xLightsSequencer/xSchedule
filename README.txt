@@ -13,6 +13,9 @@ XSCHEDULE RELEASE NOTES
                                the "Turn off?" question waits for an answer
     -bug (derwin)              Schedule dialog: the fields scroll when it is taller than the screen, so Ok and
                                Cancel stay in view (issue #32)
+    -bug (derwin)              Check Schedule results and View Log open in your default app for the file instead
+                               of the registered Notepad command, which fails on some Windows 11 PCs with
+                               "Microsoft.UI.Windowing.Core.dll was not found" (issue #31)
 
 2026.07  Nov 30, 2026
     -enh (jbd/dkulp)           Schedules: start and end dates can follow a holiday plus an offset, with a

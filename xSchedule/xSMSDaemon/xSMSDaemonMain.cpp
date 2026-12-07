@@ -17,7 +17,6 @@
 #include <wx/string.h>
 //*)
 
-#include <wx/mimetype.h>
 #include <wx/msgdlg.h>
 #include <wx/config.h>
 #include <wx/file.h>
@@ -29,6 +28,7 @@
 
 #include "../xScheduleVersion.h"
 #include "../WindowGeometry.h"
+#include "../OpenTextFile.h"
 #include "xSMSDaemonMain.h"
 #include "../PluginTurnOffPrompt.h"
 
@@ -485,19 +485,9 @@ void xSMSDaemonFrame::OnMenuItem_ViewLogSelected(wxCommandEvent& event)
         fn = wxFileName(wxGetCwd(), fileName).GetFullPath();
     }
 
-    wxFileType *ft = wxTheMimeTypesManager->GetFileTypeFromExtension("txt");
-    if (fn != "" && ft)
-    {
-        wxString command = ft->GetOpenCommand("foo.txt");
-        command.Replace("foo.txt", fn);
-
+    if (fn != "" && OpenTextFile(fn)) {
         spdlog::debug("Viewing log file {}.", fn.ToStdString());
-
-        wxExecute(command);
-        delete ft;
-    }
-    else
-    {
+    } else {
         spdlog::warn("Unable to view log file {}.", fn.ToStdString());
         wxMessageBox(_("Unable to show log file."), _("Error"));
     }
