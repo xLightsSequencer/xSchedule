@@ -404,7 +404,9 @@ TEST_CASE("Repeating schedules time the next firing from when they fired", "[sch
     A::Times(s, 19, 21);
     s.SetFireFrequency("Fire every hour");
 
-    REQUIRE(s.ShouldFireAt(D(4, 12, 2026, 19, 0), A::LastFired(s)));
+    // a new schedule's last firing is two hours before the real time, so give it a fixed one: the real one came
+    // after 19:00 on 4 Dec 2026 once that day had passed, and the schedule then never fired
+    REQUIRE(s.ShouldFireAt(D(4, 12, 2026, 19, 0), D(4, 12, 2026, 17, 0)));
     s.DidFire(D(4, 12, 2026, 19, 0));
     CHECK(A::LastFired(s) == D(4, 12, 2026, 19, 0));
     CHECK_FALSE(s.ShouldFireAt(D(4, 12, 2026, 19, 3), A::LastFired(s)));
