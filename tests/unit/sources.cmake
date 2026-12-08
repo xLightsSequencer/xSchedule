@@ -100,6 +100,7 @@ set(XS_TEST_SOURCES
     ${XL_ROOT}/src-core/utils/AppCallbacks.cpp
     ${XL_ROOT}/src-core/utils/CurlManager.cpp
     ${XL_ROOT}/src-core/utils/FileUtils.cpp
+    ${XL_ROOT}/src-core/utils/LayoutLock.cpp
     ${XL_ROOT}/src-core/utils/ip_utils.cpp
     ${XL_ROOT}/src-core/utils/Parallel.cpp
     ${XL_ROOT}/src-core/utils/RangeWorkPool.cpp

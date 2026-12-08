@@ -17,7 +17,7 @@
 					<Add option="-Wall" />
 					<Add option="-g" />
 					<Add option="-std=gnu++20" />
-					<Add option="`wx-config --version=3.3 --cflags`" />
+					<Add option="`wx-config --version=3.4 --cflags`" />
 					<Add option="`pkg-config --cflags libavformat libavcodec libavutil libavfilter libswresample libswscale`" />
 					<Add option="`pkg-config --cflags gstreamer-1.0 gstreamer-video-1.0`" />
 					<Add option="-Winvalid-pch" />
@@ -41,7 +41,7 @@
 					<Add option="`pkg-config --libs libavformat libavcodec libavutil libavfilter libswresample libswscale`" />
 					<Add option="-lltc" />
 					<Add option="`sdl2-config --libs`" />
-					<Add option="`wx-config --version=3.3 --libs std,media,gl,aui,propgrid`" />
+					<Add option="`wx-config --version=3.4 --libs std,media,gl,aui,propgrid`" />
 					<Add option="`pkg-config --libs gstreamer-1.0 gstreamer-video-1.0`" />
 					<Add option="-lexpat" />
 					<Add option="-lporttime -lportmidi" />
@@ -59,7 +59,7 @@
 					<Add option="-O2" />
 					<Add option="-Wall" />
 					<Add option="-std=gnu++20" />
-					<Add option="`wx-config --version=3.3 --cflags`" />
+					<Add option="`wx-config --version=3.4 --cflags`" />
 					<Add option="`pkg-config --cflags gstreamer-1.0 gstreamer-video-1.0`" />
 					<Add option="`pkg-config --cflags libavformat libavcodec libavutil libavfilter libswresample libswscale`" />
 					<Add option="-Winvalid-pch" />
@@ -83,7 +83,7 @@
 					<Add option="`pkg-config --libs libavformat libavcodec libavutil libavfilter libswresample libswscale`" />
 					<Add option="-lltc" />
 					<Add option="`sdl2-config --libs`" />
-					<Add option="`wx-config --version=3.3 --libs std,media,gl,aui,propgrid`" />
+					<Add option="`wx-config --version=3.4 --libs std,media,gl,aui,propgrid`" />
 					<Add option="`pkg-config --libs gstreamer-1.0 gstreamer-video-1.0`" />
 					<Add option="-lexpat" />
 					<Add option="-lporttime -lportmidi" />
@@ -123,6 +123,8 @@
 		<Unit filename="../xlights/src-core/render/FSEQFile.h" />
 		<Unit filename="../xlights/src-core/utils/FileUtils.cpp" />
 		<Unit filename="../xlights/src-core/utils/FileUtils.h" />
+		<Unit filename="../xlights/src-core/utils/LayoutLock.cpp" />
+		<Unit filename="../xlights/src-core/utils/LayoutLock.h" />
 		<Unit filename="../xlights/src-core/utils/JobPool.cpp" />
 		<Unit filename="../xlights/src-core/utils/JobPool.h" />
 		<Unit filename="../xlights/src-core/utils/LayoutObjectId.cpp" />

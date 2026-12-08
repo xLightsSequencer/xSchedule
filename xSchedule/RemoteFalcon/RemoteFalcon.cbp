@@ -20,7 +20,7 @@
 					<Add option="-g" />
 					<Add option="-fPIC" />
 					<Add option="-std=gnu++20" />
-					<Add option="`wx-config --version=3.3 --cflags`" />
+					<Add option="`wx-config --version=3.4 --cflags`" />
 					<Add option="`pkg-config --cflags libavformat libavcodec libavutil  libswresample libswscale`" />
 					<Add option="`pkg-config --cflags gstreamer-1.0 gstreamer-video-1.0`" />
 					<Add option="`curl-config --cflags`" />
@@ -44,7 +44,7 @@
 					<Add option="-lGL -lGLU -lglut -ldl -lX11 -lz -lzstd" />
 					<Add option="`pkg-config --libs libavformat libavcodec libavutil  libswresample libswscale`" />
 					<Add option="`sdl2-config --libs`" />
-					<Add option="`wx-config --version=3.3 --libs std,media,gl,aui,propgrid`" />
+					<Add option="`wx-config --version=3.4 --libs std,media,gl,aui,propgrid`" />
 					<Add option="`pkg-config --libs gstreamer-1.0 gstreamer-video-1.0`" />
 					<Add option="`curl-config --libs`" />
 					<Add option="-lexpat" />
@@ -64,7 +64,7 @@
 					<Add option="-Wall" />
 					<Add option="-fPIC" />
 					<Add option="-std=gnu++20" />
-					<Add option="`wx-config --version=3.3 --cflags`" />
+					<Add option="`wx-config --version=3.4 --cflags`" />
 					<Add option="`pkg-config --cflags gstreamer-1.0 gstreamer-video-1.0`" />
 					<Add option="`pkg-config --cflags libavformat libavcodec libavutil  libswresample libswscale`" />
 					<Add option="`curl-config --cflags`" />
@@ -88,7 +88,7 @@
 					<Add option="-lGL -lGLU -lglut -ldl -lX11 -lz -lzstd" />
 					<Add option="`pkg-config --libs libavformat libavcodec libavutil  libswresample libswscale`" />
 					<Add option="`sdl2-config --libs`" />
-					<Add option="`wx-config --version=3.3 --libs std,media,gl,aui,propgrid`" />
+					<Add option="`wx-config --version=3.4 --libs std,media,gl,aui,propgrid`" />
 					<Add option="`pkg-config --libs gstreamer-1.0 gstreamer-video-1.0`" />
 					<Add option="`curl-config --libs`" />
 					<Add option="-lexpat" />
