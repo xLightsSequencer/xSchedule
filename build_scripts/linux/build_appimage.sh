@@ -19,6 +19,8 @@ VERSION="${1:-}"
 if [ -z "$VERSION" ]; then
     VERSION="$(gitc describe --tags 2>/dev/null || echo "0.0.0-$(gitc log --pretty=format:'%h' -n 1)")"
 fi
+# The version goes into the file name: a branch name such as fix/47-foo must not become a directory
+VERSION="${VERSION//\//-}"
 echo "Building xSchedule $VERSION $ARCH AppImage from $(gitc log --pretty=format:'%h %s' -n 1)"
 
 make -j"$(nproc)"
