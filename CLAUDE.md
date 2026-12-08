@@ -104,7 +104,7 @@ xSchedule compiles selected xLights sources directly and must provide a few thin
 - No column limit (ColumnLimit: 0)
 - Opening braces on same line (K&R style)
 
-- **Strings**: Use `std::string` instead of `wxString`. Convert at wx API boundaries with `.ToStdString()` / `wxString(str)`.
+- **Strings**: Use `std::string` instead of `wxString`. Convert at wx API boundaries with `.ToStdString()` / `wxString(str)`. A `std::string` holds UTF-8, as in xLights: on Windows `xSchedule/xSchedule.manifest` makes UTF-8 the process code page, so these conversions, `fopen` and FFmpeg all agree on file names such as "Bublé" (issue #47). Keep that manifest in the build.
 - **Collections**: Use `std::vector`, `std::map`, etc. instead of `wxArrayString`, `wxList`, etc.
 - **Exceptions**: Do NOT use `std::stoi`, `std::stol`, `std::stod` — they throw on invalid input. Use `std::strtol`, `std::strtod` instead.
 - **File existence checks**: Use `FileExists()` from `ExternalHooks.h` instead of `std::filesystem::exists()`.

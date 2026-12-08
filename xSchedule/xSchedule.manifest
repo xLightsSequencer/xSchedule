@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+    Merged into the manifest Visual Studio generates (AdditionalManifestFiles in xSchedule.vcxproj).
+
+    Run with UTF-8 as the process code page, as xLights does. The shared xLights code and FFmpeg treat
+    std::string file names as UTF-8, while wx converts with the ANSI code page: without this a
+    name such as "Michael Bublé" is passed in the wrong encoding and the file can't be opened (issue #47).
+    The plugins run in xSchedule's process, so they get it too.
+-->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3" manifestVersion="1.0">
+    <asmv3:application>
+        <asmv3:windowsSettings>
+            <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+        </asmv3:windowsSettings>
+    </asmv3:application>
+</assembly>
