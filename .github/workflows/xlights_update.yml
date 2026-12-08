@@ -23,7 +23,9 @@ permissions:
   actions: write
 
 env:
-  BUILD_WORKFLOWS: Ubuntu_CI.yml win_CI.yml Unit_Tests.yml
+  # docker_manual.yml builds the AppImages in the container the release uses. Ubuntu CI builds wxWidgets itself, so
+  # it doesn't catch a container that moved to a newer wxWidgets.
+  BUILD_WORKFLOWS: Ubuntu_CI.yml win_CI.yml Unit_Tests.yml docker_manual.yml
 
 jobs:
   update:
@@ -77,6 +79,18 @@ jobs:
           git add xlights
           commit "Update the xLights submodule to $RELEASE"
 
+          # follow xLights to a new wxWidgets major.minor: the .cbp files ask wx-config for it by version
+          old_wx=$(grep -oE -m1 'wx-config --version=[0-9]+\.[0-9]+' xSchedule/xSchedule.cbp | cut -d= -f2)
+          new_wx=$(git -C xlights show "$RELEASE_COMMIT:xLights/xLights.cbp" | grep -oE -m1 'wx-config --version=[0-9]+\.[0-9]+' | cut -d= -f2)
+          wx_result=""
+          if [ -n "$old_wx" ] && [ -n "$new_wx" ] && [ "$old_wx" != "$new_wx" ]; then
+            sed -i "s/wx-config --version=$old_wx/wx-config --version=$new_wx/g" xSchedule/xSchedule.cbp xSchedule/RemoteFalcon/RemoteFalcon.cbp xSchedule/xSMSDaemon/xSMSDaemon.cbp
+            sed -i "s/find_package(wxWidgets $old_wx /find_package(wxWidgets $new_wx /" tests/unit/CMakeLists.txt
+            git add xSchedule/xSchedule.cbp xSchedule/RemoteFalcon/RemoteFalcon.cbp xSchedule/xSMSDaemon/xSMSDaemon.cbp tests/unit/CMakeLists.txt
+            commit "Build against wxWidgets $new_wx, as xLights $RELEASE does"
+            wx_result="$old_wx → $new_wx"
+          fi
+
           # the release's controller definition changes, applied to our copy
           controllers=$(git -C xlights diff --name-status "$PREVIOUS" "$RELEASE_COMMIT" -- resources/controllers)
           controllers_result="unchanged"
@@ -110,6 +124,9 @@ jobs:
               echo "- Dependency bundle and wxWidgets: **$old_deps → $new_deps**"
             else
               echo "- Dependency bundle and wxWidgets: unchanged ($new_deps)"
+            fi
+            if [ -n "$wx_result" ]; then
+              echo "- wxWidgets version: **$wx_result**. \`wx-config --version\` in the \`.cbp\` files and \`find_package\` in \`tests/unit/CMakeLists.txt\` were moved with it; check the \"wxWidgets\" wording in CLAUDE.md, and build locally without \`WXWIDGETS_ROOT\` (it would point at the old wx)."
             fi
             case "$controllers_result" in
               unchanged)
