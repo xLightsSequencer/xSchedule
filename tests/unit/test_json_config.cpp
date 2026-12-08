@@ -1,0 +1,273 @@
+// JsonConfig: xSchedule's settings in a JSON file instead of the registry (issue #38).
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include "JsonConfig.h"
+#include "settings/XLightsConfigAdapter.h"
+
+#include <wx/datetime.h>
+#include <wx/fileconf.h>
+#include <wx/utils.h>
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <set>
+#include <string>
+
+namespace fs = std::filesystem;
+using nlohmann::json;
+
+namespace {
+
+std::string ReadAll(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+void WriteAll(const fs::path& file, const std::string& content) {
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    out << content;
+}
+
+json FileJson(const fs::path& file) {
+    return json::parse(ReadAll(file));
+}
+
+// a fresh, empty folder that is removed afterwards
+struct TempDir {
+    fs::path dir;
+    TempDir() {
+        // ctest runs test cases in parallel as separate processes, often in the same millisecond
+        static int count = 0;
+        dir = fs::temp_directory_path() / ("xschedule_jsonconfig_" + std::to_string(wxGetProcessId()) + "_" + std::to_string(++count) + "_" +
+                                           std::to_string(wxDateTime::UNow().GetValue().GetValue()));
+        std::error_code ec;
+        fs::remove_all(dir, ec);
+        fs::create_directories(dir);
+    }
+    ~TempDir() {
+        std::error_code ec;
+        fs::remove_all(dir, ec);
+    }
+    fs::path File() const { return dir / "settings.json"; }
+};
+
+std::set<std::string> Entries(wxConfigBase& c) {
+    std::set<std::string> res;
+    wxString name;
+    long index = 0;
+    for (bool more = c.GetFirstEntry(name, index); more; more = c.GetNextEntry(name, index)) {
+        res.insert(name.ToStdString());
+    }
+    return res;
+}
+
+std::set<std::string> Groups(wxConfigBase& c) {
+    std::set<std::string> res;
+    wxString name;
+    long index = 0;
+    for (bool more = c.GetFirstGroup(name, index); more; more = c.GetNextGroup(name, index)) {
+        res.insert(name.ToStdString());
+    }
+    return res;
+}
+
+} // namespace
+
+TEST_CASE("Settings keep their type in the file and read back", "[config]") {
+    TempDir tmp;
+    {
+        JsonConfig c(tmp.File(), "xSchedule");
+        CHECK_FALSE(c.Load()); // no file yet
+        c.Write("Name", wxString("My show"));
+        c.Write("Count", 42L);
+        c.Write("On", true);
+        c.Write("Scale", 1.5);
+        c.Write("Unicode", wxString::FromUTF8("Caf\xC3\xA9 \xE2\x9C\x93"));
+    }
+
+    // written straight away (no event loop here), with their types
+    auto data = FileJson(tmp.File());
+    CHECK(data["Name"] == "My show");
+    CHECK(data["Count"].is_number_integer());
+    CHECK(data["Count"] == 42);
+    CHECK(data["On"] == true);
+    CHECK(data["Scale"].is_number_float());
+
+    JsonConfig c(tmp.File(), "xSchedule");
+    REQUIRE(c.Load());
+    CHECK(c.Read("Name", "") == "My show");
+    CHECK(c.ReadLong("Count", 0) == 42);
+    CHECK(c.ReadBool("On", false));
+    CHECK_THAT(c.ReadDouble("Scale", 0.0), Catch::Matchers::WithinAbs(1.5, 1e-9));
+    CHECK(c.Read("Unicode", "").utf8_string() == "Caf\xC3\xA9 \xE2\x9C\x93");
+    CHECK(c.GetEntryType("Count") == wxConfigBase::Type_Integer);
+    CHECK(c.GetEntryType("On") == wxConfigBase::Type_Boolean);
+    CHECK(c.GetEntryType("Scale") == wxConfigBase::Type_Float);
+    CHECK(c.GetEntryType("Name") == wxConfigBase::Type_String);
+    CHECK(c.GetEntryType("Missing") == wxConfigBase::Type_Unknown);
+    CHECK(c.ReadLong("Missing", 7) == 7);
+    CHECK(c.Read("Missing", "def") == "def");
+}
+
+TEST_CASE("Values kept as text read as numbers and flags", "[config]") {
+    TempDir tmp;
+    WriteAll(tmp.File(), R"({"Long":"12","Double":"2.5","Flag":"1","Word":"true","Bad":"x12","Int":3})");
+    JsonConfig c(tmp.File(), "xSchedule");
+    REQUIRE(c.Load());
+    CHECK(c.ReadLong("Long", 0) == 12);
+    CHECK_THAT(c.ReadDouble("Double", 0.0), Catch::Matchers::WithinAbs(2.5, 1e-9));
+    CHECK(c.ReadBool("Flag", false));
+    CHECK(c.ReadBool("Word", false));
+    CHECK(c.ReadLong("Bad", -1) == -1);
+    CHECK(c.Read("Int", "") == "3");
+    CHECK(c.ReadBool("Int", false));
+}
+
+TEST_CASE("Groups are JSON objects, reached by absolute and relative paths", "[config]") {
+    TempDir tmp;
+    JsonConfig c(tmp.File(), "xSchedule");
+    c.Write("/tod/Tip", 3L);
+    c.Write("/a/b/c", wxString("deep"));
+    c.Write("Top", 1L);
+
+    auto data = FileJson(tmp.File());
+    CHECK(data["tod"]["Tip"] == 3);
+    CHECK(data["a"]["b"]["c"] == "deep");
+
+    c.SetPath("/a");
+    CHECK(c.GetPath() == "/a");
+    CHECK(c.Read("b/c", "") == "deep");
+    CHECK(c.Read("../Top", "") == "1");
+    CHECK(c.Read("/tod/Tip", "") == "3");
+    c.SetPath("b");
+    CHECK(c.GetPath() == "/a/b");
+    CHECK(c.Read("c", "") == "deep");
+    c.SetPath("/");
+    CHECK(c.GetPath() == "");
+
+    CHECK(Entries(c) == std::set<std::string>{ "Top" });
+    CHECK(Groups(c) == std::set<std::string>{ "a", "tod" });
+    CHECK(c.GetNumberOfEntries() == 1);
+    CHECK(c.GetNumberOfEntries(true) == 3);
+    CHECK(c.GetNumberOfGroups() == 2);
+    CHECK(c.GetNumberOfGroups(true) == 3);
+    CHECK(c.HasGroup("a"));
+    CHECK(c.HasGroup("/a/b"));
+    CHECK_FALSE(c.HasGroup("Top"));
+    CHECK(c.HasEntry("Top"));
+    CHECK(c.HasEntry("/a/b/c"));
+    CHECK_FALSE(c.HasEntry("a"));
+    // an entry can't take the name of a group
+    CHECK_FALSE(c.Write("a", 1L));
+}
+
+TEST_CASE("Deleting and renaming", "[config]") {
+    TempDir tmp;
+    JsonConfig c(tmp.File(), "xSchedule");
+    c.Write("/g/only", 1L);
+    c.Write("/h/one", 1L);
+    c.Write("/h/two", 2L);
+    c.Write("Keep", 1L);
+    c.Write("Old", 5L);
+
+    // the last entry of a group takes the group with it
+    CHECK(c.DeleteEntry("/g/only"));
+    CHECK_FALSE(c.HasGroup("g"));
+    CHECK(c.DeleteEntry("/h/one", false));
+    CHECK(c.HasGroup("h"));
+    CHECK_FALSE(c.DeleteEntry("Missing"));
+
+    CHECK(c.RenameEntry("Old", "New"));
+    CHECK(c.ReadLong("New", 0) == 5);
+    CHECK_FALSE(c.HasEntry("Old"));
+    CHECK_FALSE(c.RenameEntry("New", "Keep")); // taken
+    CHECK(c.RenameGroup("h", "hh"));
+    CHECK(c.ReadLong("/hh/two", 0) == 2);
+
+    CHECK(c.DeleteGroup("hh"));
+    CHECK_FALSE(c.HasGroup("hh"));
+    CHECK(FileJson(tmp.File()) == json({ { "Keep", 1 }, { "New", 5 } }));
+
+    // wiping leaves an empty file, so the next start doesn't import the registry again
+    CHECK(c.DeleteAll());
+    CHECK(FileJson(tmp.File()) == json::object());
+    JsonConfig again(tmp.File(), "xSchedule");
+    CHECK(again.Load());
+}
+
+TEST_CASE("Settings from an older version are imported with their groups and types", "[config]") {
+    TempDir tmp;
+    // stands in for the registry: wxConfig is wxRegConfig on Windows and wxFileConfig on Linux
+    auto ini = tmp.dir / "legacy.ini";
+    {
+        wxFileConfig legacy("xSchedule", "", ini.string(), "", wxCONFIG_USE_LOCAL_FILE);
+        legacy.Write("SchedulerLastDir", wxString("C:\\Show"));
+        legacy.Write("SuppressDarkMode", true);
+        legacy.Write("xsW", 800L);
+        legacy.Write("/tod/Tip", 4L);
+        legacy.Flush();
+    }
+    wxFileConfig legacy("xSchedule", "", ini.string(), "", wxCONFIG_USE_LOCAL_FILE);
+
+    JsonConfig c(tmp.File(), "xSchedule");
+    c.ImportFrom(legacy);
+    CHECK(c.Save());
+
+    JsonConfig loaded(tmp.File(), "xSchedule");
+    REQUIRE(loaded.Load());
+    CHECK(loaded.Read("SchedulerLastDir", "") == "C:\\Show");
+    CHECK(loaded.ReadBool("SuppressDarkMode", false));
+    CHECK(loaded.ReadLong("xsW", 0) == 800);
+    CHECK(loaded.ReadLong("/tod/Tip", 0) == 4);
+    // the source is left as it was
+    CHECK(legacy.Read("SchedulerLastDir", "") == "C:\\Show");
+}
+
+TEST_CASE("A settings file that can't be read is kept aside", "[config]") {
+    TempDir tmp;
+    WriteAll(tmp.File(), "{ not json");
+    JsonConfig c(tmp.File(), "xSchedule");
+    CHECK_FALSE(c.Load());
+    CHECK_FALSE(fs::exists(tmp.File()));
+    CHECK(ReadAll(tmp.dir / "settings.json.bad") == "{ not json");
+}
+
+TEST_CASE("A settings.json from a pixelpropshop fork build is converted", "[config]") {
+    TempDir tmp;
+    WriteAll(tmp.File(), R"({"main":{"SchedulerLastDir":"D:\\Show","xsW":900},"tod":{"Tip":2},"bookmarks":{},"_meta":{"migrated":true}})");
+    {
+        JsonConfig c(tmp.File(), "xSchedule");
+        REQUIRE(c.Load());
+        CHECK(c.Read("SchedulerLastDir", "") == "D:\\Show");
+        CHECK(c.ReadLong("xsW", 0) == 900);
+        CHECK(c.ReadLong("/tod/Tip", 0) == 2);
+        CHECK_FALSE(c.HasGroup("_meta"));
+        CHECK_FALSE(c.HasGroup("bookmarks"));
+
+        // saved in the new layout as soon as it is loaded, not only at the next change
+        auto data = FileJson(tmp.File());
+        CHECK(data["SchedulerLastDir"] == "D:\\Show");
+        CHECK(data["tod"]["Tip"] == 2);
+        CHECK_FALSE(data.contains("main"));
+        CHECK_FALSE(data.contains("_meta"));
+    }
+}
+
+TEST_CASE("The shared xLights config adapter reads and writes the installed JSON config", "[config]") {
+    TempDir tmp;
+    auto* c = new JsonConfig(tmp.File(), "xSchedule");
+    delete wxConfigBase::Set(c);
+
+    GetXLightsConfig()->Write("FromAdapter", 9L);
+    GetXLightsTODConfig()->Write("Tip", 3L);
+    CHECK(GetXLightsConfig()->ReadLong("FromAdapter", 0) == 9);
+
+    auto data = FileJson(tmp.File());
+    CHECK(data["FromAdapter"] == 9);
+    CHECK(data["tod"]["Tip"] == 3);
+
+    delete wxConfigBase::Set(nullptr);
+}

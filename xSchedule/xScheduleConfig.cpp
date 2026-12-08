@@ -8,8 +8,8 @@
 // Shared xLights code (wxUtilities window position helpers, the xlBaseApp crash
 // handler, ...) reads and writes settings through GetXLightsConfig(). xLights
 // backs that with its own settings.json; xSchedule must not write into xLights'
-// settings, so here the adapter is backed by xSchedule's own wxConfig store
-// (wxConfigBase::Get()), exactly where these settings lived before.
+// settings, so here the adapter is backed by xSchedule's own config
+// (wxConfigBase::Get(), the JsonConfig installed at startup: see JsonConfig.h).
 //
 // The log path functions likewise point at xSchedule's own log file so crash
 // reports attach the right log.

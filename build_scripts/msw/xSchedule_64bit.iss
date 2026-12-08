@@ -72,3 +72,7 @@ Filename: "{app}\xSchedule.exe"; Description: "Launch application"; Flags: posti
 Root: HKCU; Subkey: "Software\xSchedule"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\xSMSDaemon"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\RemoteFalcon"; Flags: uninsdeletekey
+
+[UninstallDelete]
+; settings.json and the plugins' settings files (issue #38)
+Type: filesandordirs; Name: "{userappdata}\xSchedule"

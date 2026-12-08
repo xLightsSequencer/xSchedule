@@ -211,6 +211,7 @@
     <ClCompile Include="..\..\xlights\src-core\utils\xlCrashCapture.cpp" />
     <ClCompile Include="..\..\xlights\src-core\utils\xlExceptionDescribe.cpp" />
     <ClCompile Include="..\xScheduleConfig.cpp" />
+    <ClCompile Include="..\JsonConfig.cpp" />
     <ClCompile Include="..\WindowGeometry.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -237,6 +238,7 @@
     <ClInclude Include="..\..\xlights\src-core\utils\xlCrashCapture.h" />
     <ClInclude Include="..\..\xlights\src-core\utils\xlExceptionDescribe.h" />
     <ClInclude Include="..\xScheduleConfig.h" />
+    <ClInclude Include="..\JsonConfig.h" />
     <ClInclude Include="..\PluginTurnOffPrompt.h" />
     <ClInclude Include="..\OpenTextFile.h" />
     <ClInclude Include="..\WindowGeometry.h" />
