@@ -16,6 +16,8 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Check Schedule results and View Log open in your default app for the file instead
                                of the registered Notepad command, which fails on some Windows 11 PCs with
                                "Microsoft.UI.Windowing.Core.dll was not found" (issue #31)
+    -bug (derwin)              Windows: audio and video files with accented characters in their names
+                               (e.g. Michael Bublé) now play (issue #47)
 
 2026.07  Nov 30, 2026
     -enh (jbd/dkulp)           Schedules: start and end dates can follow a holiday plus an offset, with a
