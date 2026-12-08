@@ -8,7 +8,7 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 
 XSCHEDULE RELEASE NOTES
 ---------------------------------
-2026.08  ??? ??, 2026
+2026.08  Dec 8, 2026
     -change (jbd/derwin)       Settings are kept in settings.json in %APPDATA%\xSchedule (~/.config/xSchedule
                                on Linux) instead of the registry. The first start copies them over and leaves
                                the registry as it was, so an older version still finds them (issue #38)
