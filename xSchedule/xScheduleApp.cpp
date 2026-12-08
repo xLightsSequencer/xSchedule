@@ -52,6 +52,9 @@
 #include "JsonConfig.h"
 
 #ifdef _MSC_VER
+// Taken from wx/version.h (as xLights does), so the library names follow
+// whichever wxWidgets the dependency bundle ships.
+#define WXWIDGETS_VERSION wxSTRINGIZE(wxMAJOR_VERSION) wxSTRINGIZE(wxMINOR_VERSION)
 
     #pragma warning(push)
     #pragma warning(disable : 4081)

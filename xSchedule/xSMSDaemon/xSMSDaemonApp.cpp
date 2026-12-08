@@ -41,6 +41,9 @@
 #include "../../xlights/src-core/xLightsVersion.h"
 
 #ifdef _MSC_VER
+// Taken from wx/version.h (as xLights does), so the library names follow
+// whichever wxWidgets the dependency bundle ships.
+#define WXWIDGETS_VERSION wxSTRINGIZE(wxMAJOR_VERSION) wxSTRINGIZE(wxMINOR_VERSION)
 #ifdef _DEBUG
 #pragma comment(lib, "wxbase" WXWIDGETS_VERSION "ud.lib")
 #pragma comment(lib, "wxbase" WXWIDGETS_VERSION "ud_net.lib")

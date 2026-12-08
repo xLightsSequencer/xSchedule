@@ -61,7 +61,7 @@ if(WIN32)
     endif()
 endif()
 
-find_package(wxWidgets 3.3 REQUIRED COMPONENTS core base xml net)
+find_package(wxWidgets 3.4 REQUIRED COMPONENTS core base xml net)
 include(${wxWidgets_USE_FILE})
 if(WIN32)
     link_directories(${wxWidgets_LIB_DIR})  # the wx static libs pull in their own deps (wxwebp, ...) by name

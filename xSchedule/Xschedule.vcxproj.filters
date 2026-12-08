@@ -604,6 +604,7 @@
     <ClCompile Include="..\xlights\src-core\models\Pixels.cpp" />
     <ClCompile Include="..\xlights\src-core\utils\AppCallbacks.cpp" />
     <ClCompile Include="..\xlights\src-core\utils\FileUtils.cpp" />
+    <ClCompile Include="..\xlights\src-core\utils\LayoutLock.cpp" />
     <ClCompile Include="..\xlights\src-core\utils\LayoutObjectId.cpp" />
     <ClCompile Include="..\xlights\src-core\utils\LayoutRenameLog.cpp" />
     <ClCompile Include="..\xlights\src-core\utils\RangeWorkPool.cpp" />
@@ -1228,6 +1229,7 @@
     <ClInclude Include="..\xlights\src-core\models\Pixels.h" />
     <ClInclude Include="..\xlights\src-core\utils\AppCallbacks.h" />
     <ClInclude Include="..\xlights\src-core\utils\FileUtils.h" />
+    <ClInclude Include="..\xlights\src-core\utils\LayoutLock.h" />
     <ClInclude Include="..\xlights\src-core\utils\LayoutObjectId.h" />
     <ClInclude Include="..\xlights\src-core\utils\LayoutRenameLog.h" />
     <ClInclude Include="..\xlights\src-core\utils\RangeWorkPool.h" />

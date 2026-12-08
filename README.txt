@@ -21,6 +21,8 @@ XSCHEDULE RELEASE NOTES
                                "Microsoft.UI.Windowing.Core.dll was not found" (issue #31)
     -bug (derwin)              Windows: audio and video files with accented characters in their names
                                (e.g. Michael Bublé) now play (issue #47)
+    -change (derwin)           Built against xLights 2026.22 and wxWidgets 3.4; controller definitions
+                               resynced with it
 
 2026.07  Nov 30, 2026
     -enh (jbd/dkulp)           Schedules: start and end dates can follow a holiday plus an offset, with a

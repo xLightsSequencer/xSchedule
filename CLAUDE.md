@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 xSchedule is a show scheduler and player for lighting control. It plays FSEQ sequences, manages playlists, responds to events, and outputs to controllers via multiple protocols (E1.31, Art-Net, DDP, DMX, etc.). Includes a web UI, plugin system, and REST API.
 
-Built on wxWidgets 3.3 (custom fork).
+Built on wxWidgets 3.4 (custom fork).
 
 **Supported platforms:** Linux (Ubuntu 24.04 or newer; FFmpeg 6+ is required, so Debian 12 is not supported), Windows 10+.
 
@@ -161,9 +161,9 @@ After the release, the next README section (`2026.08  ??? ??, 2026`) is started 
 
 ## Key Dependencies
 
-wxWidgets 3.3 (custom fork `xLightsSequencer/wxWidgets`; tag pinned by `xlights/ci_scripts/deps_version.txt`, used by both the Linux Makefile and the Windows dependency bundle), spdlog, libcurl, pugixml, FFmpeg, SDL2, PortMIDI, libltc, zstd, nlohmann/json.
+wxWidgets 3.4 (custom fork `xLightsSequencer/wxWidgets`; tag pinned by `xlights/ci_scripts/deps_version.txt`, used by both the Linux Makefile and the Windows dependency bundle), spdlog, libcurl, pugixml, FFmpeg, SDL2, PortMIDI, libltc, zstd, nlohmann/json.
 
 ## Maintenance Notes
 
-- **`controllers/` is a hand-maintained duplicate of `xlights/resources/controllers/`.** It was added (2026-08) to fix a standalone-install bug (xSchedule issue #13: installer never packaged a `controllers` folder, so `ControllerCaps::LoadControllers()` logged "Controllers folder not found" and every controller showed disconnected). Deliberately NOT sourced from the `xlights` submodule at install/build time, to avoid depending on upstream xLights changes/PRs for an xSchedule-only bug fix. Consequence: when upstream xLights adds a new controller vendor or edits an existing `.xcontroller` file, this copy will NOT pick it up automatically — periodically diff `controllers/` against `xlights/resources/controllers/` and re-copy as needed, especially before cutting an xSchedule release (last resynced with xLights 2026.21). The Windows installer and Linux `make install` both ship this folder.
+- **`controllers/` is a hand-maintained duplicate of `xlights/resources/controllers/`.** It was added (2026-08) to fix a standalone-install bug (xSchedule issue #13: installer never packaged a `controllers` folder, so `ControllerCaps::LoadControllers()` logged "Controllers folder not found" and every controller showed disconnected). Deliberately NOT sourced from the `xlights` submodule at install/build time, to avoid depending on upstream xLights changes/PRs for an xSchedule-only bug fix. Consequence: when upstream xLights adds a new controller vendor or edits an existing `.xcontroller` file, this copy will NOT pick it up automatically — periodically diff `controllers/` against `xlights/resources/controllers/` and re-copy as needed, especially before cutting an xSchedule release (last resynced with xLights 2026.22). The Windows installer and Linux `make install` both ship this folder.
 - **The web/API documentation lives at `xSchedule/API Documentation.txt`** (next to `Plugin Documentation.txt`). It was moved from the `xlights` submodule's `documentation/xSchedule API Documentation.txt`, which is no longer maintained for xSchedule — don't edit or reference that copy. Update our copy whenever commands (`CommandManager.cpp`), queries (`ScheduleManager::Query`/`IsQuery`), stash/login/plugin endpoints or websocket handling (`WebServer.cpp`) or their JSON replies change. Neither the Windows installer nor `make install` ships it.
