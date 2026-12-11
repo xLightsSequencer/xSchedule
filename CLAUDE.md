@@ -138,6 +138,12 @@ Write the entry for the user, not for the diff: describe what changed for someon
 
 **Don't log fixes to unreleased work.** Users only see released versions. A bug in a feature or code path that first appears in the current, unreleased section never reached them, so its fix gets **no** `-bug` entry. Fix it, and if needed reword that feature's existing entry so it describes the finished behaviour. Before adding a `-bug` entry, check that the bug exists in the last release (`git log <release commit>..HEAD` to see whether the code is new). The same goes for a `-change` that only adjusts something new this release: fold it into that feature's entry instead. A fix that is partly to old behaviour and partly to new work gets an entry covering only the old part.
 
+## User Manual (wiki)
+
+The user manual is the GitHub wiki, https://github.com/xLightsSequencer/xSchedule/wiki. It is a separate git repo (`https://github.com/xLightsSequencer/xSchedule.wiki.git`, branch `master`); a push there is public at once. The pages are written for show owners, not developers: exact UI labels, no source paths. `_Sidebar.md` is the navigation and `Home.md` the index; add a new page to both.
+
+When a change alters something a user sees (a dialog field, menu item, command, query, playlist item, event, option or default), update the matching wiki page as part of the same work, alongside the README.txt entry. A pure refactor or a fix that only makes the app match what the wiki already says needs no wiki edit. The wiki has no branches, so draft the edit with the change and push it once the PR merges. If a known bug makes a page wrong, add a short "Known problem" note linking the issue and remove it once fixed. Several open issues name the page to update when they are fixed. Commands and queries are also documented in `xSchedule/API Documentation.txt` (see Maintenance Notes); keep that and the wiki's Commands and REST-API pages in step.
+
 ## Cutting a Release
 
 Versions are `YYYY.NN` (e.g. `2026.07`). The same string must appear in all of these, or the update check misfires (2026.06 shipped still reporting 2026.05.1, so installed copies kept offering an update):
