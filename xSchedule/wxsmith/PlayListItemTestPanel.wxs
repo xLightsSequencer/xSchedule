@@ -39,7 +39,7 @@
 						<item>A-B-C</item>
 						<item>A-B-C-All</item>
 						<item>None-A-B-C</item>
-						<item>Node-A-B-C-All</item>
+						<item>None-A-B-C-All</item>
 					</content>
 					<selection>1</selection>
 					<handler function="OnChoice_ModeSelect" entry="EVT_CHOICE" />

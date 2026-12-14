@@ -37,13 +37,23 @@ PlayListItemTest::~PlayListItemTest()
 void PlayListItemTest::Load(wxXmlNode* node)
 {
     PlayListItem::Load(node);
-    _mode = node->GetAttribute("Mode", "");
+    _mode = NormaliseMode(node->GetAttribute("Mode", "").ToStdString());
     _startChannel = node->GetAttribute("StartChannel", "1").ToStdString();
     _channels = wxAtoi(node->GetAttribute("Channels", "1000"));
     _value1 = wxAtoi(node->GetAttribute("Value1", "0"));
     _value2 = wxAtoi(node->GetAttribute("Value2", "255"));
     _duration = wxAtol(node->GetAttribute("Duration", "60000"));
     _frameDuration = wxAtol(node->GetAttribute("FrameDuration", "500"));
+}
+
+std::string PlayListItemTest::NormaliseMode(const std::string& mode)
+{
+    // the names the Mode list shows. Value 1, Value 2 and None-A-B-C-All (listed as "Node-A-B-C-All") used to be
+    // compared with other spellings and so output nothing; accept every spelling a playlist may have saved (issue #57)
+    if (mode == "Value1") return "Value 1";
+    if (mode == "Value2") return "Value 2";
+    if (mode == "Node-A-B-C-All") return "None-A-B-C-All";
+    return mode;
 }
 
 PlayListItemTest::PlayListItemTest(OutputManager* outputManager) : PlayListItem()
@@ -128,11 +138,11 @@ void PlayListItemTest::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
     if (outputframe && toset > 0)
     {
 
-        if (_mode == "Value1")
+        if (_mode == "Value 1")
         {
             memset(buffer + sc - 1, _value1, toset);
         }
-        else if (_mode == "Value2")
+        else if (_mode == "Value 2")
         {
             memset(buffer + sc - 1, _value2, toset);
         }

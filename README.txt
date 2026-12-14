@@ -9,6 +9,8 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2026.09  ??? ??, 2026
+    -bug (derwin)              Test playlist item: the Value 1, Value 2 (the default) and None-A-B-C-All modes
+                               output their pattern instead of nothing (issue #57)
     -bug (derwin)              Schedule dialog: typing a new On or Off time no longer shrinks the dialog and
                                scrolls the field out of reach (issue #69)
 
