@@ -427,7 +427,9 @@ void ScheduleDialog::SetFieldsMinSize()
     const int scrollBar = wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, this);
     const wxSize fields = ScrolledWindow_Fields->GetSizer()->GetMinSize();
     ScrolledWindow_Fields->SetMinSize(wxSize(fields.x + scrollBar, std::min(fields.y, FromDIP(200))));
-    GetSizer()->SetSizeHints(this);
+    // only the minimum: wxSizer::SetSizeHints() would also shrink the dialog to it, so typing in a field that
+    // shows or hides a row, or changes the next runs, collapsed the dialog and scrolled the field away (issue #69)
+    SetMinClientSize(GetSizer()->ComputeFittingClientSize(this));
 }
 
 void ScheduleDialog::SizeToScreen()

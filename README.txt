@@ -8,6 +8,10 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 
 XSCHEDULE RELEASE NOTES
 ---------------------------------
+2026.09  ??? ??, 2026
+    -bug (derwin)              Schedule dialog: typing a new On or Off time no longer shrinks the dialog and
+                               scrolls the field out of reach (issue #69)
+
 2026.08  Dec 8, 2026
     -change (jbd/derwin)       Settings are kept in settings.json in %APPDATA%\xSchedule (~/.config/xSchedule
                                on Linux) instead of the registry. The first start copies them over and leaves
