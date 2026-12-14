@@ -178,7 +178,11 @@ OutputProcessingDialog::OutputProcessingDialog(wxWindow* parent, OutputManager* 
     {
         ListView_Processes->InsertItem(i, it->GetType());
         ListView_Processes->SetItem(i, 1, it->GetStartChannel());
-        ListView_Processes->SetItem(i, 2, wxString::Format(wxT("%ld"), (long)it->GetP1()));
+        if (it->GetType() == "Remap") {
+            ListView_Processes->SetItem(i, 2, ((OutputProcessRemap*)it)->GetTo()); // may be #universe:channel etc
+        } else {
+            ListView_Processes->SetItem(i, 2, wxString::Format(wxT("%ld"), (long)it->GetP1()));
+        }
         if (it->GetType() == "Gamma")
         {
             ListView_Processes->SetItem(i, 3, ((OutputProcessGamma*)it)->GetGammaSettings());
@@ -389,7 +393,7 @@ void OutputProcessingDialog::OnButton_OkClick(wxCommandEvent& event)
             op = new OutputProcessDeadChannel(_outputManager, ListView_Processes->GetItemText(i, 1).ToStdString(), wxAtol(ListView_Processes->GetItemText(i, 2)), ListView_Processes->GetItemText(i, 4).ToStdString());
         }
         else if (type == "Remap") {
-            op = new OutputProcessRemap(_outputManager, ListView_Processes->GetItemText(i, 1).ToStdString(), wxAtol(ListView_Processes->GetItemText(i, 2)), wxAtol(ListView_Processes->GetItemText(i, 3)), ListView_Processes->GetItemText(i, 4).ToStdString());
+            op = new OutputProcessRemap(_outputManager, ListView_Processes->GetItemText(i, 1).ToStdString(), ListView_Processes->GetItemText(i, 2).ToStdString(), wxAtol(ListView_Processes->GetItemText(i, 3)), ListView_Processes->GetItemText(i, 4).ToStdString());
         }
         else if (type == "Color Order") {
             op = new OutputProcessColourOrder(_outputManager, ListView_Processes->GetItemText(i, 1).ToStdString(), wxAtol(ListView_Processes->GetItemText(i, 2)), wxAtol(ListView_Processes->GetItemText(i, 3)), ListView_Processes->GetItemText(i, 4).ToStdString());
