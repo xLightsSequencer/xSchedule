@@ -115,18 +115,20 @@ ButtonDetailsDialog::ButtonDetailsDialog(wxWindow* parent, CommandManager* comma
         }
     }
 
-    for (int i = (int)'A'; i <= (int)'Z'; i++) {
-        Choice_Hotkey->AppendString((char)i);
+    // each entry carries the key it saves: '~' is no hotkey, as UserButton stores it (issue #58)
+    auto addHotkey = [this](const wxString& label, char key) { Choice_Hotkey->Append(label, (void*)(intptr_t)key); };
+    addHotkey(_("(none)"), '~');
+    for (char c = 'A'; c <= 'Z'; c++) {
+        addHotkey(wxString(c), c);
     }
-
-    for (int i = (int)'0'; i <= (int)'9'; i++) {
-        Choice_Hotkey->AppendString((char)i);
+    for (char c = '0'; c <= '9'; c++) {
+        addHotkey(wxString(c), c);
     }
+    addHotkey(_("Space"), ' ');
 
-    Choice_Hotkey->AppendString(' ');
-
-    for (size_t i = 0; i < Choice_Hotkey->GetCount(); i++) {
-        if (Choice_Hotkey->GetString(i)[0] == hotkey) {
+    Choice_Hotkey->SetSelection(0);
+    for (unsigned int i = 0; i < Choice_Hotkey->GetCount(); i++) {
+        if ((char)(intptr_t)Choice_Hotkey->GetClientData(i) == hotkey) {
             Choice_Hotkey->SetSelection(i);
             break;
         }
@@ -152,11 +154,8 @@ void ButtonDetailsDialog::OnButton_OkClick(wxCommandEvent& event) {
     _parameter = TextCtrl_Parameters->GetValue();
     _command = Choice_Command->GetStringSelection();
     _color = Choice1->GetStringSelection();
-    if (Choice_Hotkey->GetStringSelection() == "") {
-        _hotkey = '~';
-    } else {
-        _hotkey = Choice_Hotkey->GetStringSelection()[0];
-    }
+    const int sel = Choice_Hotkey->GetSelection();
+    _hotkey = sel == wxNOT_FOUND ? '~' : (char)(intptr_t)Choice_Hotkey->GetClientData(sel);
     EndDialog(wxID_OK);
 }
 
