@@ -204,7 +204,7 @@ void EventMIDI::ProcessMIDICommand(uint8_t data1, uint8_t data2, ScheduleManager
     // Scale value from 0-255 to 0-100
     p1.Replace("%DATA1100%", wxString::Format("%d", d1100));
     p2.Replace("%DATA1100%", wxString::Format("%d", d1100));
-    p3.Replace("%DATA2100%", wxString::Format("%d", d1100));
+    p3.Replace("%DATA1100%", wxString::Format("%d", d1100));
     p1.Replace("%DATA2100%", wxString::Format("%d", d2100));
     p2.Replace("%DATA2100%", wxString::Format("%d", d2100));
     p3.Replace("%DATA2100%", wxString::Format("%d", d2100));
