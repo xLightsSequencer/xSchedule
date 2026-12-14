@@ -9,6 +9,9 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2026.09  ??? ??, 2026
+    -bug (derwin)              SMS plugin: the blacklist, phone blacklist and whitelist load however xSchedule
+                               is started. Copies in the show folder are used first, and Linux now installs
+                               them (issue #62)
     -bug (derwin)              Schedule dialog: typing a new On or Off time no longer shrinks the dialog and
                                scrolls the field out of reach (issue #69)
 
