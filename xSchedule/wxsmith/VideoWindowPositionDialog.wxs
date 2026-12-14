@@ -36,7 +36,7 @@
 					</object>
 					<object class="sizeritem">
 						<object class="wxCheckBox" name="ID_CHECKBOX1" variable="CheckBox_SetSizeBasedOnMatrix" member="yes">
-							<label>Set size basd on matrix size</label>
+							<label>Set size based on matrix size</label>
 							<handler function="OnCheckBox_SetSizeBasedOnMatrixClick" entry="EVT_CHECKBOX" />
 						</object>
 						<flag>wxEXPAND</flag>

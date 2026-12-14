@@ -55,7 +55,7 @@ VideoWindowPositionDialog::VideoWindowPositionDialog(wxWindow* parent, ScheduleO
 	FlexGridSizer1->Add(StaticText_Position, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer2 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer2->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	CheckBox_SetSizeBasedOnMatrix = new wxCheckBox(this, ID_CHECKBOX1, _("Set size basd on matrix size"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX1"));
+	CheckBox_SetSizeBasedOnMatrix = new wxCheckBox(this, ID_CHECKBOX1, _("Set size based on matrix size"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX1"));
 	CheckBox_SetSizeBasedOnMatrix->SetValue(false);
 	FlexGridSizer2->Add(CheckBox_SetSizeBasedOnMatrix, 0, wxEXPAND, 5);
 	StaticText2 = new wxStaticText(this, ID_STATICTEXT3, _("Size Multiplier:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
