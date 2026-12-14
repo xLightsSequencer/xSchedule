@@ -115,11 +115,11 @@ ButtonDetailsDialog::ButtonDetailsDialog(wxWindow* parent, CommandManager* comma
         }
     }
 
-    for (int i = (int)'A'; i < (int)'Z'; i++) {
+    for (int i = (int)'A'; i <= (int)'Z'; i++) {
         Choice_Hotkey->AppendString((char)i);
     }
 
-    for (int i = (int)'0'; i < (int)'9'; i++) {
+    for (int i = (int)'0'; i <= (int)'9'; i++) {
         Choice_Hotkey->AppendString((char)i);
     }
 
