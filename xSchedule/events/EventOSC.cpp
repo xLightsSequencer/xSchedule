@@ -86,7 +86,7 @@ void EventOSC::Process(const std::string& path, const std::string& p1, const std
     pp2.Replace("%P2I255%", pi255);
     pp3.Replace("%P2I255%", pi255);
     i = wxAtoi(p3);
-    pi100 = wxString::Format("%d", i * 255 / 100);
+    pi255 = wxString::Format("%d", i * 255 / 100);
     pp1.Replace("%P3I255%", pi255);
     pp2.Replace("%P3I255%", pi255);
     pp3.Replace("%P3I255%", pi255);
@@ -118,7 +118,7 @@ void EventOSC::Process(const std::string& path, const std::string& p1, const std
     pp2.Replace("%P2F255%", pf255);
     pp3.Replace("%P2F255%", pf255);
     f = wxAtof(p3);
-    pf100 = wxString::Format("%d", (int)(f * 255));
+    pf255 = wxString::Format("%d", (int)(f * 255));
     pp1.Replace("%P3F255%", pf255);
     pp2.Replace("%P3F255%", pf255);
     pp3.Replace("%P3F255%", pf255);
