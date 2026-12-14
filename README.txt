@@ -9,6 +9,8 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2026.09  ??? ??, 2026
+    -bug (derwin)              Output processing: unticking Enabled now turns off Remap, Reverse, Set, Sustain
+                               and Exclude Dim, as it already did for the others (issue #55)
     -bug (derwin)              Schedule dialog: typing a new On or Off time no longer shrinks the dialog and
                                scrolls the field out of reach (issue #69)
 

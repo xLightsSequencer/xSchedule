@@ -48,6 +48,8 @@ wxXmlNode* OutputProcessSustain::Save()
 
 void OutputProcessSustain::Frame(uint8_t* buffer, size_t size, std::list<OutputProcess*>& processes)
 {
+    if (!_enabled) return;
+
     size_t off;
     if (!GetBufferOffset(size, off)) return;
     size_t chs = std::min(_channels, size - off);

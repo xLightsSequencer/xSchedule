@@ -44,6 +44,7 @@ wxXmlNode* OutputProcessReverse::Save()
 
 void OutputProcessReverse::Frame(uint8_t* buffer, size_t size, std::list<OutputProcess*>& processes)
 {
+    if (!_enabled) return;
     if (_nodes < 2) return;
 
     size_t off;
