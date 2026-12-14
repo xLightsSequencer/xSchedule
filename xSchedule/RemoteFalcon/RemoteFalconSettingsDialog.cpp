@@ -144,9 +144,10 @@ RemoteFalconSettingsDialog::RemoteFalconSettingsDialog(wxWindow* parent, RemoteF
 
 	SetEscapeId(ID_BUTTON2);
 
-	Choice_OverlayEffectMode->AppendString("Immediate");
-    Choice_OverlayEffectMode->AppendString("Immediate Looped");
+    // in EFFECT_MODE order: the selection is saved as the mode (issue #53: Looped and If Idle were swapped)
+    Choice_OverlayEffectMode->AppendString("Immediate");
     Choice_OverlayEffectMode->AppendString("Immediate If Idle");
+    Choice_OverlayEffectMode->AppendString("Immediate Looped");
 
 	int sel = -1;
 	_playlists = xSchedule::GetPlaylists();

@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+// saved as a number and used as the settings dialog's list index: keep the order, and the dialog's labels in step
 enum class EFFECT_MODE {
     EM_PLAY_IMMEDIATELY,
     EM_PLAY_ONLY_IF_IDLE,
