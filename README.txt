@@ -9,6 +9,8 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2026.09  ??? ??, 2026
+    -bug (derwin)              Button hotkeys: Z and 9 can be picked, "(none)" removes a hotkey, and the blank
+                               entry is now labelled Space, the key it sets (issue #58)
     -bug (derwin)              SMS plugin: the blacklist, phone blacklist and whitelist load however xSchedule
                                is started. Copies in the show folder are used first, and Linux now installs
                                them (issue #62)
