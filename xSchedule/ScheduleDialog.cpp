@@ -515,6 +515,7 @@ void ScheduleDialog::ValidateWindow()
 
     if (TextCtrl_Name->GetValue() != "" &&
         datesOk &&
+        TimesOk() &&
         (CheckBox_Mon->GetValue() ||
             CheckBox_Tue->GetValue() ||
             CheckBox_Wed->GetValue() ||
@@ -573,6 +574,12 @@ void ScheduleDialog::ValidateWindow()
     UpdateNextRuns();
 }
 
+bool ScheduleDialog::TimesOk() const
+{
+    return Schedule::IsValidTime(TextCtrl_OnTime->GetValue().ToStdString()) &&
+           Schedule::IsValidTime(TextCtrl_OffTime->GetValue().ToStdString());
+}
+
 // the next three start times with the values in the dialog
 void ScheduleDialog::UpdateNextRuns()
 {
@@ -580,7 +587,12 @@ void ScheduleDialog::UpdateNextRuns()
     ApplyTo(&preview);
 
     wxString text;
-    if (!preview.GetEnabled()) {
+    if (!Schedule::IsValidTime(TextCtrl_OnTime->GetValue().ToStdString())) {
+        // an unreadable time leaves the old one in place, so the runs below would show a time that isn't in the field
+        text = _("Enter an On Time such as 19:00, or sunset");
+    } else if (!Schedule::IsValidTime(TextCtrl_OffTime->GetValue().ToStdString())) {
+        text = _("Enter an Off Time such as 22:00, or sunrise");
+    } else if (!preview.GetEnabled()) {
         text = _("Not enabled");
     } else {
         wxDateTime from = wxDateTime::Now();

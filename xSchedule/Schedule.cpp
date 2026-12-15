@@ -96,6 +96,20 @@ bool Schedule::IsSunTime(const std::string& time)
     return time == "sunrise" || time == "sunset" || time == "sunup" || time == "sundown" || time == "dawn" || time == "dusk";
 }
 
+bool Schedule::IsValidTime(const std::string& time)
+{
+    const wxString t = wxString(time).Lower();
+    if (IsSunTime(t.ToStdString())) return true;
+
+    // SetStartTime()/SetEndTime() keep the previous time when they can't read the text as a time
+    for (const wxString format : { wxString("%H:%M"), wxString("%H:%M:%S") }) {
+        wxDateTime dt;
+        wxString::const_iterator end;
+        if (dt.ParseFormat(t, format, &end) && end == t.end()) return true;
+    }
+    return false;
+}
+
 Schedule::Schedule(wxXmlNode* node)
 {
     _lastFired = wxDateTime::Now() - wxTimeSpan(2, 0, 0, 0); // set the last time at least 2 hours ago
