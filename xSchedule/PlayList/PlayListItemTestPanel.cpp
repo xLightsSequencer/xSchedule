@@ -70,7 +70,7 @@ PlayListItemTestPanel::PlayListItemTestPanel(wxWindow* parent, OutputManager* ou
 	Choice_Mode->Append(_("A-B-C"));
 	Choice_Mode->Append(_("A-B-C-All"));
 	Choice_Mode->Append(_("None-A-B-C"));
-	Choice_Mode->Append(_("Node-A-B-C-All"));
+	Choice_Mode->Append(_("None-A-B-C-All"));
 	FlexGridSizer1->Add(Choice_Mode, 1, wxALL|wxEXPAND, 5);
 	StaticText3 = new wxStaticText(this, ID_STATICTEXT3, _("Value 1:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
 	FlexGridSizer1->Add(StaticText3, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);

@@ -623,7 +623,7 @@ void OptionsDialog::OnButton_ButtonAddClick(wxCommandEvent& event) {
         ListView_Buttons->InsertItem(row, label);
         ListView_Buttons->SetItem(row, 1, command);
         ListView_Buttons->SetItem(row, 2, parameter);
-        ListView_Buttons->SetItem(row, 3, hotkey);
+        ListView_Buttons->SetItem(row, 3, hotkey == '~' ? wxString() : wxString(hotkey));
         ListView_Buttons->SetItem(row, 4, color);
     }
 
@@ -655,7 +655,8 @@ void OptionsDialog::EditButton(int row) {
         ListView_Buttons->SetItemText(row, label);
         ListView_Buttons->SetItem(row, 1, command);
         ListView_Buttons->SetItem(row, 2, parameter);
-        ListView_Buttons->SetItem(row, 3, hotkey);
+        // an empty cell is no hotkey ('~'), as when the buttons are listed
+        ListView_Buttons->SetItem(row, 3, hotkey == '~' ? wxString() : wxString(hotkey));
         ListView_Buttons->SetItem(row, 4, color);
     }
 
