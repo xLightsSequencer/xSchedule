@@ -16,6 +16,7 @@
 //*)
 
 #include "../JsonConfig.h"
+#include "settings/XLightsConfigAdapter.h"
 #include <wx/filename.h>
 #include <wx/stdpaths.h>
 #include <wx/debugrpt.h>
@@ -154,7 +155,7 @@ static void InitialiseLogging(bool fromMain)
         std::string const logFilePath = std::string(dir.c_str()) + "/Library/Logs/" + logFileName;
     #endif
     #ifdef __LINUX__
-        std::string const logFilePath = "/tmp/" + logFileName;
+        std::string const logFilePath = (GetLogFileFolder() / logFileName).string(); // xSchedule's log folder
     #endif
 
         // wxStandardPaths::Get().Get()

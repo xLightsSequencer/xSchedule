@@ -63,7 +63,19 @@ std::filesystem::path GetLogFileFolder() {
     const char* home = std::getenv("HOME");
     return std::filesystem::path(home && *home ? home : ".") / "Library" / "Logs";
 #else
-    return std::filesystem::path("/tmp");
+    // not /tmp: it is emptied at reboot (and by systemd-tmpfiles), taking the log that explains a bad night with it.
+    // XDG_STATE_HOME is the XDG spec's place for logs that should outlive a restart (issue #46).
+    std::filesystem::path dir;
+    const char* xdgState = std::getenv("XDG_STATE_HOME");
+    if (xdgState != nullptr && *xdgState) {
+        dir = std::filesystem::path(xdgState) / "xSchedule";
+    } else {
+        const char* home = std::getenv("HOME");
+        dir = std::filesystem::path(home && *home ? home : ".") / ".local" / "state" / "xSchedule";
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    return dir;
 #endif
 }
 

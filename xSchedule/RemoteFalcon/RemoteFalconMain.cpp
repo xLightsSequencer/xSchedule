@@ -29,6 +29,7 @@
 #include "../xScheduleVersion.h"
 #include "../WindowGeometry.h"
 #include "../OpenTextFile.h"
+#include "settings/XLightsConfigAdapter.h"
 #include "RemoteFalconMain.h"
 #include "RemoteFalconSettingsDialog.h"
 #include "RemoteFalconOptions.h"
@@ -420,13 +421,19 @@ void RemoteFalconFrame::OnMenuItem_ViewLogSelected(wxCommandEvent& event)
     wxString filename = dir + wxFileName::GetPathSeparator() + fileName;
 #endif
 #ifdef __LINUX__
-    wxString filename = "/tmp/" + fileName;
+    wxString filename = wxString::FromUTF8((GetLogFileFolder() / fileName.ToStdString()).string());
 #endif
     wxString fn = "";
     if (wxFile::Exists(filename))
     {
         fn = filename;
     }
+#ifdef __LINUX__
+    else if (wxFile::Exists("/tmp/" + fileName))
+    {
+        fn = "/tmp/" + fileName; // where versions before 2026.09 logged
+    }
+#endif
     else if (wxFile::Exists(wxFileName(_showDir, fileName).GetFullPath()))
     {
         fn = wxFileName(_showDir, fileName).GetFullPath();
