@@ -172,7 +172,7 @@ function populateUI() {
     }
   }
   if (uiSettings.navbuttons[0].outputtolights == true)
-    $('#toggleButtonContainer').append(`<button onclick="runCommand('Toggle output to lights')"" class="btn btn-danger glyphicon glyphicon-eye-open" id="outputtolights" title="Toggle Ouput to lights" type="button"></button>`);
+    $('#toggleButtonContainer').append(`<button onclick="runCommand('Toggle output to lights')" class="btn btn-danger glyphicon glyphicon-eye-open" id="outputtolights" title="Toggle Output to lights" type="button"></button>`);
   if (uiSettings.navbuttons[0].toggleMute == true)
     $('#toggleButtonContainer').append(`<button onclick="runCommand('Toggle mute')" class="btn btn-danger glyphicon glyphicon-eye-open" id="toggleMute"  title="Toggle Mute " type="button"></button>`);
 
