@@ -126,6 +126,38 @@ TEST_CASE("Dim honours every exclusion range regardless of the order they were a
     CHECK(b == Buf{ 100, 200, 100, 100, 200, 100, 100, 100 });
 }
 
+TEST_CASE("A disabled process leaves the channels alone", "[outputprocess]") {
+    // issue #55: Remap, Reverse, Set and Sustain used to run with Enabled unticked
+    std::vector<std::unique_ptr<OutputProcess>> all;
+    all.emplace_back(new OutputProcessDim(&OM(), "1", 6, 50, ""));
+    all.emplace_back(new OutputProcessDimWhite(&OM(), "1", 2, 50, ""));
+    all.emplace_back(new OutputProcessThreeToFour(&OM(), "1", 1, "RGBW", ""));
+    all.emplace_back(new OutputProcessSet(&OM(), "2", 3, 99, ""));
+    all.emplace_back(new OutputProcessSustain(&OM(), "1", 6, ""));
+    all.emplace_back(new OutputProcessRemap(&OM(), "1", 4, 2, ""));
+    all.emplace_back(new OutputProcessReverse(&OM(), "1", 2, 0, ""));
+    all.emplace_back(new OutputProcessColourOrder(&OM(), "1", 2, 321, ""));
+    all.emplace_back(new OutputProcessGamma(&OM(), "1", 2, 2.2f, 1.0f, 1.0f, 1.0f, ""));
+    all.emplace_back(new OutputProcessDeadChannel(&OM(), "1", 1, ""));
+    for (auto& op : all) {
+        CAPTURE(op->GetType());
+        op->Enable(false);
+        Buf b{ 10, 20, 30, 40, 50, 60 };
+        const Buf before = b;
+        Run(*op, b);
+        CHECK(b == before);
+    }
+}
+
+TEST_CASE("A disabled exclusion doesn't stop dimming", "[outputprocess][excludedim]") {
+    Buf b(6, 200);
+    OutputProcessDim dim(&OM(), "1", 6, 50, "");
+    OutputProcessExcludeDim ex(&OM(), "3", 2, "");
+    ex.Enable(false);
+    Run(dim, b, { &ex });
+    CHECK(b == Buf(6, 100));
+}
+
 TEST_CASE("Dim white only dims white pixels", "[outputprocess]") {
     Buf b{ 200, 200, 200,   200, 100, 200,   80, 80, 80 };
     OutputProcessDimWhite op(&OM(), "1", 3, 50, "");

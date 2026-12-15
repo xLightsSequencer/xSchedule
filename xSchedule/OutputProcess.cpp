@@ -91,7 +91,7 @@ std::list<OutputProcessExcludeDim*> OutputProcess::GetExcludeDim(std::list<Outpu
 
     for (const auto& it : processes) {
         auto ed = dynamic_cast<OutputProcessExcludeDim*>(it);
-        if (ed != nullptr) {
+        if (ed != nullptr && ed->IsEnabled()) { // a disabled exclusion no longer protects its channels from dimming
             if (ed->Contains(sc, ec)) {
                 res.push_back(ed);
             }
