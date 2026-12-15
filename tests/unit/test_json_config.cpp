@@ -271,3 +271,41 @@ TEST_CASE("The shared xLights config adapter reads and writes the installed JSON
 
     delete wxConfigBase::Set(nullptr);
 }
+
+TEST_CASE("The log file is xschedule_spdlog.log in the log folder", "[config][log]") {
+    CHECK(GetLogFilePath() == GetLogFileFolder() / "xschedule_spdlog.log");
+}
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+namespace {
+// sets an environment variable for one test and puts the old value back afterwards
+struct ScopedEnv {
+    std::string name;
+    bool had;
+    wxString old;
+    ScopedEnv(const std::string& n, const char* value) : name(n), had(wxGetEnv(n, &old)) {
+        if (value != nullptr) wxSetEnv(name, value); else wxUnsetEnv(name);
+    }
+    ~ScopedEnv() {
+        if (had) wxSetEnv(name, old); else wxUnsetEnv(name);
+    }
+};
+} // namespace
+
+TEST_CASE("Linux keeps the log out of /tmp", "[config][log]") {
+    // issue #46: /tmp is emptied at reboot, taking the log that would explain a bad night with it
+    TempDir tmp;
+
+    SECTION("in XDG_STATE_HOME when it is set, creating the folder") {
+        ScopedEnv state("XDG_STATE_HOME", (tmp.dir / "state").string().c_str());
+        CHECK(GetLogFileFolder() == tmp.dir / "state" / "xSchedule");
+        CHECK(fs::is_directory(tmp.dir / "state" / "xSchedule"));
+    }
+    SECTION("in ~/.local/state otherwise") {
+        ScopedEnv state("XDG_STATE_HOME", nullptr);
+        ScopedEnv home("HOME", tmp.dir.string().c_str());
+        CHECK(GetLogFileFolder() == tmp.dir / ".local" / "state" / "xSchedule");
+        CHECK(fs::is_directory(tmp.dir / ".local" / "state" / "xSchedule"));
+    }
+}
+#endif

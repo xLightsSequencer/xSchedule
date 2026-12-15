@@ -9,6 +9,8 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2026.09  ??? ??, 2026
+    -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or
+                               $XDG_STATE_HOME/xSchedule) instead of /tmp, so the logs survive a reboot (issue #46)
     -bug (derwin)              Output processing: Remap's To Channel works in any start channel format, such
                                as #2:1 or >Controller:1, not only as a plain channel number (issue #56)
     -bug (derwin)              Output processing: unticking Enabled now turns off Remap, Reverse, Set, Sustain
