@@ -9,6 +9,8 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2026.09  ??? ??, 2026
+    -bug (derwin)              SMS plugin: a magic word with capital letters now matches, and a text matches
+                               whatever its case, spaces or closing ".", "!" or "?" (issue #61)
     -bug (derwin)              Remote Falcon: the effect modes "Immediate Looped" and "Immediate If Idle" were
                                labelled the wrong way round. A saved mode keeps doing what it did, so check the
                                setting if you picked one of these two (issue #53)
