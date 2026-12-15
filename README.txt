@@ -12,6 +12,15 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              SMS plugin: the blacklist, phone blacklist and whitelist load however xSchedule
                                is started. Copies in the show folder are used first, and Linux now installs
                                them (issue #62)
+    -bug (derwin)              SMS plugin: a magic word with capital letters now matches, and a text matches
+                               whatever its case, spaces or closing ".", "!" or "?" (issue #61)
+    -bug (derwin)              Remote Falcon: the effect modes "Immediate Looped" and "Immediate If Idle" were
+                               labelled the wrong way round. A saved mode keeps doing what it did, so check the
+                               setting if you picked one of these two (issue #53)
+    -bug (derwin)              Remote Falcon: "Clear Remote Falcon queue on start" is remembered, instead of
+                               turning itself back on each time the plugin starts (issue #54)
+    -bug (derwin)              Schedule dialog: Ok stays greyed out while the On or Off time is empty or not a
+                               time, instead of quietly keeping the old time
     -bug (derwin)              Schedule dialog: typing a new On or Off time no longer shrinks the dialog and
                                scrolls the field out of reach (issue #69)
 
