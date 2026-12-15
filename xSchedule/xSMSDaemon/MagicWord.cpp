@@ -81,10 +81,24 @@ void MagicWord::Fire()
 
 }
 
+namespace {
+// compared without case, surrounding spaces or closing punctuation, so "Snow" matches a text of "snow!"
+wxString MatchForm(const std::string& text)
+{
+    wxString s = wxString::FromUTF8(text).Lower();
+    s.Trim(true).Trim(false);
+    while (!s.empty() && wxString(".!?").Find(s.Last()) != wxNOT_FOUND) {
+        s.RemoveLast();
+        s.Trim(true);
+    }
+    return s;
+}
+}
+
 bool MagicWord::CheckMessage(const SMSMessage& msg)
 {
-    auto m = Lower(msg._message);
-    if (m == _name) {
+    const wxString name = MatchForm(_name);
+    if (!name.empty() && MatchForm(msg._message) == name) {
         spdlog::debug("Magic word {} found.", _name);
         Fire();
         return true;

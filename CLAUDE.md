@@ -20,7 +20,7 @@ make                          # Full build (wxWidgets + xSchedule + plugins)
 make debug                    # Debug build
 make clean                    # Clean all
 # Output binaries go to bin/
-# `make install` puts the web UI and controllers/ under $(PREFIX)/share/xSchedule
+# `make install` puts the web UI, controllers/ and the SMS plugin's word/number lists under $(PREFIX)/share/xSchedule
 ```
 
 Build uses Code::Blocks .cbp project files converted to makefiles via cbp2make. Object files go to `.objs_debug/` or `.objs_release/`.
