@@ -34,6 +34,8 @@ class ScheduleDialog: public wxDialog
     // copies the dialog's values to a schedule (the one being edited on OK, or a copy to check or preview)
     void ApplyTo(Schedule* schedule) const;
     void UpdateNextRuns();
+    // the On and Off times are each a time such as 19:00 or a sun time; anything else would leave the old time in place
+    bool TimesOk() const;
     // lays the fields out again after rows were shown or hidden, updating how far they scroll
     void LayoutFields();
     // the smallest the fields may be: as wide as they need, and short enough that the dialog fits on the screen
