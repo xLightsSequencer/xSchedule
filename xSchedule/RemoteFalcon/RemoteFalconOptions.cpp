@@ -30,6 +30,7 @@ void RemoteFalconOptions::Load()
     _playDuring = config->Read(_("RemoteFalconPlayDuring"), wxEmptyString).ToStdString();
     _playlist = config->ReadLong(_("RemoteFalconPlaylist"), -1);
     _immediatelyInterrupt = config->ReadBool(_("RemoteFalconImmediatelyInterrupt"), true);
+    _clearQueueOnStart = config->ReadBool(_("RemoteFalconClearQueueOnStart"), true);
     _sendEnableDisable = config->ReadBool(_("RemoteFalconSendEnableDisable"), true);
     _leadTime = config->ReadLong(_("RemoteFalconLeadTime"), 5);
     _effectPlaylist = config->ReadBool(_("RemoteFalconEffectPlaylist"), false);
@@ -47,6 +48,7 @@ void RemoteFalconOptions::Save()
     config->Write(_("RemoteFalconPlaylist"), _playlist);
     config->Write(_("RemoteFalconLeadTime"), _leadTime);
     config->Write(_("RemoteFalconImmediatelyInterrupt"), _immediatelyInterrupt);
+    config->Write(_("RemoteFalconClearQueueOnStart"), _clearQueueOnStart);
     config->Write(_("RemoteFalconSendEnableDisable"), _sendEnableDisable);
     config->Write(_("RemoteFalconEffectPlaylist"), _effectPlaylist);
     config->Write(_("RemoteFalconEffectMode"), (int)_effectMode);
