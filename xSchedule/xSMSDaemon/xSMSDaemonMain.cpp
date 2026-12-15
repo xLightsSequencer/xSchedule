@@ -572,6 +572,7 @@ void xSMSDaemonFrame::SaveShowDir() const
 
 void xSMSDaemonFrame::LoadOptions()
 {
+    SMSMessage::SetShowDir(_showDir);
     _options.Load(_showDir);
 
     if (_smsService != nullptr)

@@ -38,9 +38,15 @@ class SMSMessage
     static std::set<std::string> _phoneBlacklist;
     static std::set<std::string> _blacklist;
     static std::set<std::string> _whitelist;
+    static std::string _showDir;
     static int __nextId;
 
     public:
+    // list files in the show folder are used before the ones installed with xSchedule; a new folder reloads them
+    static void SetShowDir(const std::string& showDir);
+    // where a list file such as Blacklist.txt is found, or an empty name when it is nowhere
+    static wxFileName FindList(const std::string& name);
+
     int _id;
     wxDateTime _timestamp;
 	std::string _rawMessage;
@@ -177,13 +183,8 @@ class SMSMessage
     {
         if (_blacklist.size() > 0) return;
 
-        wxFileName fn("Blacklist.txt");
-
-        if (!fn.Exists())
-        {
-            spdlog::error("Blacklist file not found {}.", fn.GetFullPath().ToStdString());
-            return;
-        }
+        wxFileName fn = FindList("Blacklist.txt");
+        if (!fn.IsOk()) return;
 
         LoadList(_blacklist, fn);
     }
@@ -192,13 +193,8 @@ class SMSMessage
     {
         if (_phoneBlacklist.size() > 0) return;
 
-        wxFileName fn("PhoneBlacklist.txt");
-
-        if (!fn.Exists())
-        {
-            spdlog::error("Phone Blacklist file not found {}.", fn.GetFullPath().ToStdString());
-            return;
-        }
+        wxFileName fn = FindList("PhoneBlacklist.txt");
+        if (!fn.IsOk()) return;
 
         LoadList(_phoneBlacklist, fn);
     }
@@ -207,13 +203,8 @@ class SMSMessage
     {
         if (_whitelist.size() > 0) return;
 
-        wxFileName fn("Whitelist.txt");
-
-        if (!fn.Exists())
-        {
-            spdlog::error("Whitelist file not found {}.", fn.GetFullPath().ToStdString());
-            return;
-        }
+        wxFileName fn = FindList("Whitelist.txt");
+        if (!fn.IsOk()) return;
 
         LoadList(_whitelist, fn);
     }

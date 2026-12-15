@@ -68,6 +68,7 @@ install:
 	cp -r bin/xScheduleWeb/* $(DESTDIR)/${PREFIX}/share/xSchedule/xScheduleWeb
 	install -d -m 755 $(DESTDIR)/${PREFIX}/share/xSchedule/controllers
 	install -m 644 controllers/*.xcontroller $(DESTDIR)/${PREFIX}/share/xSchedule/controllers
+	install -m 644 xSchedule/xSMSDaemon/Blacklist.txt xSchedule/xSMSDaemon/PhoneBlacklist.txt xSchedule/xSMSDaemon/Whitelist.txt $(DESTDIR)/${PREFIX}/share/xSchedule
 	$(foreach size, $(ICON_SIZES), install -D -m 644 images/icons/$(size).png $(DESTDIR)/${PREFIX}/share/icons/hicolor/$(size)/apps/xschedule.png ; )
 
 uninstall:
@@ -77,6 +78,7 @@ uninstall:
 	-$(DEL_FILE) $(DESTDIR)/${PREFIX}/share/applications/xschedule.desktop
 	-$(DEL_FILE) $(DESTDIR)/${PREFIX}/share/applications/xsmsdaemon.desktop
 	-rm -rf $(DESTDIR)/${PREFIX}/share/xSchedule/controllers
+	-$(DEL_FILE) $(DESTDIR)/${PREFIX}/share/xSchedule/Blacklist.txt $(DESTDIR)/${PREFIX}/share/xSchedule/PhoneBlacklist.txt $(DESTDIR)/${PREFIX}/share/xSchedule/Whitelist.txt
 	$(foreach size, $(ICON_SIZES), $(DEL_FILE) $(DESTDIR)/${PREFIX}/share/icons/hicolor/$(size)/apps/xschedule.png ; )
 
 #############################################################################
