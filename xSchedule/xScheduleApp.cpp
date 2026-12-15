@@ -431,7 +431,7 @@ bool xScheduleApp::OnInit()
         { wxCMD_LINE_OPTION, "s", "show", "specify show directory" },
         { wxCMD_LINE_OPTION, "p", "playlist", "specify the playlist to play" },
         { wxCMD_LINE_SWITCH, "w", "wipe", "wipe settings clean" },
-        { wxCMD_LINE_SWITCH, "x", "exit", "exit silently if another instance is runnning" },
+        { wxCMD_LINE_SWITCH, "x", "exit", "exit silently if another instance is running" },
         { wxCMD_LINE_NONE }
     };
 
