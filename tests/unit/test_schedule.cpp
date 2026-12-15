@@ -168,6 +168,32 @@ TEST_CASE("Start and end times as strings", "[schedule]") {
     CHECK_FALSE(s.IsDirty());
 }
 
+TEST_CASE("Which On/Off times the schedule dialog accepts", "[schedule]") {
+    CHECK(Schedule::IsValidTime("19:00"));
+    CHECK(Schedule::IsValidTime("7:05"));
+    CHECK(Schedule::IsValidTime("00:00"));
+    CHECK(Schedule::IsValidTime("23:59:30"));  // what the On Time field shows after seconds are cleared
+    CHECK(Schedule::IsValidTime("sunset"));
+    CHECK(Schedule::IsValidTime("Dusk"));
+
+    CHECK_FALSE(Schedule::IsValidTime(""));     // issue #69: an empty field kept the old time
+    CHECK_FALSE(Schedule::IsValidTime("1"));    // part way through typing
+    CHECK_FALSE(Schedule::IsValidTime("17:"));
+    CHECK_FALSE(Schedule::IsValidTime("24:00"));
+    CHECK_FALSE(Schedule::IsValidTime("12:60"));
+    CHECK_FALSE(Schedule::IsValidTime("7pm"));
+    CHECK_FALSE(Schedule::IsValidTime("19:00x"));
+}
+
+TEST_CASE("An unreadable time keeps the previous one", "[schedule]") {
+    // why the dialog won't let one through: the schedule would quietly keep running at the old time
+    Schedule s;
+    s.SetStartTime("");
+    CHECK(s.GetStartTimeAsString() == "19:00");
+    s.SetStartTime("17:00");
+    CHECK(s.GetStartTimeAsString() == "17:00");
+}
+
 TEST_CASE("Defaults when loading an empty node", "[schedule]") {
     auto n = Node({});
     Schedule s(n.get());

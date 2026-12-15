@@ -89,6 +89,8 @@ class Schedule
         static void SetLocation(const ShowLocation& location);
         // sunrise, sunset, dawn or dusk (sunup and sundown are older names for sunrise and sunset)
         static bool IsSunTime(const std::string& time);
+        // a time of day as hh:mm (or hh:mm:ss), or a sun time such as sunset
+        static bool IsValidTime(const std::string& time);
         wxUint32 GetId() const { return _id; }
         bool operator<(const Schedule& rhs) const { return _priority < rhs._priority; }
         // the order the scheduler ranks active schedules in: a higher priority plays first. Between equal priorities
