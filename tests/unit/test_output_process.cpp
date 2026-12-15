@@ -16,6 +16,7 @@
 #include "OutputProcessSustain.h"
 #include "OutputProcessThreeToFour.h"
 
+#include "outputs/ControllerEthernet.h"
 #include "outputs/OutputManager.h"
 
 #include <wx/xml/xml.h>
@@ -289,6 +290,38 @@ TEST_CASE("Output processes survive save and reload", "[outputprocess][xml]") {
         CHECK(back->GetP2() == op->GetP2());
         CHECK_FALSE(back->IsEnabled());
     }
+}
+
+TEST_CASE("Remap To takes any start channel format", "[outputprocess][xml]") {
+    // issue #56: To was stored as a number, so "#1:5" became 0 and the remap did nothing
+    OutputManager om;
+    om.AddController(new ControllerEthernet(&om)); // one E1.31 universe, #1
+    om.SomethingChanged();                         // works out the start channels, as loading the networks does
+    REQUIRE(om.DecodeStartChannel("#1:5") == 5);
+
+    OutputProcessRemap op(&om, "1", std::string("#1:5"), 2, "");
+    Buf b = Ramp(8);
+    Run(op, b);
+    CHECK(b == Buf{ 10, 11, 12, 13, 10, 11, 16, 17 });
+
+    std::unique_ptr<wxXmlNode> node(op.Save());
+    CHECK(node->GetAttribute("To") == "#1:5");
+    std::unique_ptr<OutputProcess> back(OutputProcess::CreateFromXml(&om, node.get()));
+    REQUIRE(back != nullptr);
+    CHECK(static_cast<OutputProcessRemap*>(back.get())->GetTo() == "#1:5");
+}
+
+TEST_CASE("Remap To saved as a plain number still loads", "[outputprocess][xml]") {
+    wxXmlNode node(nullptr, wxXML_ELEMENT_NODE, "OPRemap");
+    node.AddAttribute("StartChannel", "1");
+    node.AddAttribute("Channels", "2");
+    node.AddAttribute("To", "4");
+    std::unique_ptr<OutputProcess> op(OutputProcess::CreateFromXml(&OM(), &node));
+    REQUIRE(op != nullptr);
+    CHECK(op->GetP1() == 4);
+    Buf b = Ramp(6);
+    Run(*op, b);
+    CHECK(b == Buf{ 10, 11, 12, 10, 11, 15 });
 }
 
 TEST_CASE("Unknown output process node", "[outputprocess][xml]") {

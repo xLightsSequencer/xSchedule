@@ -9,6 +9,8 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2026.09  ??? ??, 2026
+    -bug (derwin)              Output processing: Remap's To Channel works in any start channel format, such
+                               as #2:1 or >Controller:1, not only as a plain channel number (issue #56)
     -bug (derwin)              Output processing: unticking Enabled now turns off Remap, Reverse, Set, Sustain
                                and Exclude Dim, as it already did for the others (issue #55)
     -bug (derwin)              Test playlist item: the Value 1, Value 2 (the default) and None-A-B-C-All modes

@@ -9,12 +9,14 @@
  **************************************************************/
 
 #include "OutputProcessRemap.h"
+#include "../xlights/src-core/outputs/OutputManager.h"
 #include <wx/xml/xml.h>
 
 OutputProcessRemap::OutputProcessRemap(OutputManager* outputManager, wxXmlNode* node) : OutputProcess(outputManager, node)
 {
     _channels = wxAtol(node->GetAttribute("Channels", "1"));
-    _to = wxAtol(node->GetAttribute("To", "1"));
+    // older versions saved a plain number, which still decodes to the same channel
+    _to = node->GetAttribute("To", "1").ToStdString();
 }
 
 OutputProcessRemap::OutputProcessRemap(const OutputProcessRemap& op) : OutputProcess(op)
@@ -23,16 +25,31 @@ OutputProcessRemap::OutputProcessRemap(const OutputProcessRemap& op) : OutputPro
     _to = op._to;
 }
 
-OutputProcessRemap::OutputProcessRemap(OutputManager* outputManager, std::string startChannel, size_t p1, size_t p2, const std::string& description) : OutputProcess(outputManager, startChannel, description)
+OutputProcessRemap::OutputProcessRemap(OutputManager* outputManager, std::string startChannel, const std::string& to, size_t p2, const std::string& description) : OutputProcess(outputManager, startChannel, description)
 {
-    _to = p1;
+    _to = to;
     _channels = p2;
+}
+
+OutputProcessRemap::OutputProcessRemap(OutputManager* outputManager, std::string startChannel, size_t p1, size_t p2, const std::string& description) :
+    OutputProcessRemap(outputManager, startChannel, std::to_string(p1), p2, description)
+{
 }
 
 OutputProcessRemap::OutputProcessRemap(OutputManager* outputManager) : OutputProcess(outputManager)
 {
     _channels = 1;
-    _to = 1;
+    _to = "1";
+}
+
+size_t OutputProcessRemap::GetToAsNumber()
+{
+    // decoded on first use, like the start channel: the controllers may not be loaded when the process is
+    if (_toChannel == 0) {
+        const int32_t to = _outputManager->DecodeStartChannel(_to);
+        _toChannel = to > 0 ? (size_t)to : 0;
+    }
+    return _toChannel;
 }
 
 wxXmlNode* OutputProcessRemap::Save()
@@ -40,7 +57,7 @@ wxXmlNode* OutputProcessRemap::Save()
     wxXmlNode* res = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, "OPRemap");
 
     res->AddAttribute("Channels", wxString::Format(wxT("%ld"), (long)_channels));
-    res->AddAttribute("To", wxString::Format(wxT("%ld"), (long)_to));
+    res->AddAttribute("To", _to);
 
     OutputProcess::Save(res);
 
@@ -55,13 +72,14 @@ void OutputProcessRemap::Frame(uint8_t* buffer, size_t size, std::list<OutputPro
     if (!GetBufferOffset(size, off)) return;
     size_t sc = off + 1;
 
-    if (_to == 0 || _to > size) return;
-    if (sc == _to) return;
+    const size_t to = GetToAsNumber();
+    if (to == 0 || to > size) return;
+    if (sc == to) return;
 
     size_t chs1 = std::min(_channels, size - (sc - 1));
-    size_t chs2 = std::min(_channels, size - (_to - 1));
+    size_t chs2 = std::min(_channels, size - (to - 1));
     size_t chs = std::min(chs1, chs2);
 
     // the source and target ranges can overlap
-    memmove(buffer + _to - 1, buffer + sc - 1, chs);
+    memmove(buffer + to - 1, buffer + sc - 1, chs);
 }
