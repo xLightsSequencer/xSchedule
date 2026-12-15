@@ -9,6 +9,8 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2026.09  ??? ??, 2026
+    -bug (derwin)              Test playlist item: the Value 1, Value 2 (the default) and None-A-B-C-All modes
+                               output their pattern instead of nothing (issue #57)
     -bug (derwin)              Button hotkeys: Z and 9 can be picked, "(none)" removes a hotkey, and the blank
                                entry is now labelled Space, the key it sets (issue #58)
     -bug (derwin)              SMS plugin: the blacklist, phone blacklist and whitelist load however xSchedule

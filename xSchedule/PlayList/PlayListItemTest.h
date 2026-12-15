@@ -47,6 +47,8 @@ public:
     void SetDuration(size_t duration) { if (_duration != duration) { _duration = duration; _changeCount++; } }
     void SetFrameDuration(size_t duration) { if (_frameDuration != duration) { _frameDuration = duration; _changeCount++; } }
     virtual std::string GetNameNoTime() const override;
+    // the Mode list's name for a mode, from any spelling an older playlist saved
+    static std::string NormaliseMode(const std::string& mode);
     void SetMode(const std::string& mode) { if (_mode != mode) { _mode = mode; _changeCount++; } };
     void SetValue1(const size_t value1) { if (_value1 != value1) { _value1 = value1; _changeCount++; } };
     void SetValue2(const size_t value2) { if (_value2 != value2) { _value2 = value2; _changeCount++; } };
