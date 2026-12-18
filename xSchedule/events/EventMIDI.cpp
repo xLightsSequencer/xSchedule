@@ -284,5 +284,5 @@ int EventMIDI::GetDeviceId() const
 
 std::string EventMIDI::GetParmToolTip()
 {
-    return "Available:\n\n   %DATA1% - Data 1 value\n   %DATA2% - Data 2 vale\n   %DATAx100% - Scale data x value from 0-127 to 0-100\n   %DATAx255% - Scale data x value from 0-127 to 0-255\n";
+    return "Available:\n\n   %DATA1% - Data 1 value\n   %DATA2% - Data 2 value\n   %DATAx100% - Scale data x value from 0-127 to 0-100\n   %DATAx255% - Scale data x value from 0-127 to 0-255\n";
 }
