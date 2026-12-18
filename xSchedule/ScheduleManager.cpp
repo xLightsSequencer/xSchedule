@@ -1826,7 +1826,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             }
                         } else {
                             result = false;
-                            msg = "Playlist not started as it is already runnning.";
+                            msg = "Playlist not started as it is already running.";
                         }
                     }
                     scheduleChanged = true;
@@ -1966,7 +1966,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             }
                         } else {
                             result = false;
-                            msg = "Playlist not started as something is already runnning.";
+                            msg = "Playlist not started as something is already running.";
                         }
                     }
                     scheduleChanged = true;
@@ -4158,8 +4158,8 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
 
     LogAndWrite(f, "");
     LogAndWrite(f, "Full host name: " + wxGetFullHostName().ToStdString());
-    LogAndWrite(f, "IP Address we are outputing data from: " + addr.IPAddress().ToStdString());
-    LogAndWrite(f, "If your PC has multiple network connections (such as wired and wireless) this should be the IP Address of the adapter your controllers are connected to. If it isnt your controllers may not receive output data.");
+    LogAndWrite(f, "IP Address we are outputting data from: " + addr.IPAddress().ToStdString());
+    LogAndWrite(f, "If your PC has multiple network connections (such as wired and wireless) this should be the IP Address of the adapter your controllers are connected to. If it isn't, your controllers may not receive output data.");
     LogAndWrite(f, "If you are experiencing this problem you may need to set the local IP address to use.");
 
     if (testSocket == nullptr || !testSocket->IsOk() || testSocket->Error()) {
