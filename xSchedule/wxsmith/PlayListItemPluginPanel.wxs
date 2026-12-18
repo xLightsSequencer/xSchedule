@@ -46,7 +46,9 @@
 				<option>1</option>
 			</object>
 			<object class="sizeritem">
-				<object class="wxChoice" name="ID_CHOICE1" variable="Choice_Action" member="yes" />
+				<object class="wxChoice" name="ID_CHOICE1" variable="Choice_Action" member="yes">
+					<handler function="OnChoice_ActionSelect" entry="EVT_CHOICE" />
+				</object>
 				<flag>wxALL|wxEXPAND</flag>
 				<border>5</border>
 				<option>1</option>
@@ -60,9 +62,7 @@
 				<option>1</option>
 			</object>
 			<object class="sizeritem">
-				<object class="wxTextCtrl" name="ID_TEXTCTRL4" variable="TextCtrl_EventParm" member="yes">
-					<handler function="OnTextCtrl_FNameText" entry="EVT_TEXT" />
-				</object>
+				<object class="wxTextCtrl" name="ID_TEXTCTRL4" variable="TextCtrl_EventParm" member="yes" />
 				<flag>wxALL|wxEXPAND</flag>
 				<border>5</border>
 				<option>1</option>

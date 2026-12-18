@@ -65,7 +65,7 @@ wxXmlNode* PlayListItemPlugin::Save()
     wxXmlNode * node = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, GetType());
 
     node->AddAttribute("Plugin", _plugin);
-	node->AddAttribute("EventParm", _eventParm);
+    node->AddAttribute("EventParm", _eventParm);
     node->AddAttribute("Action", _action);
 
     PlayListItem::Save(node);

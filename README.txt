@@ -8,6 +8,10 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 
 XSCHEDULE RELEASE NOTES
 ---------------------------------
+2026.10  ??? ??, 2026
+    -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
+                               filled in as soon as Event is picked as the Action
+
 2026.09  Dec 15, 2026
     -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or
                                $XDG_STATE_HOME/xSchedule) instead of /tmp, so the logs survive a reboot (issue #46)
