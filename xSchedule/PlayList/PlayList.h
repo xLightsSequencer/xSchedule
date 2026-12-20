@@ -267,6 +267,23 @@ public:
     long GetStepStartTimeMS(size_t index) const;
     // the start of the index-th step of steps, counting only the steps that are not "every step" steps: the total
     // length of the steps before it. Past the last step it is the length of them all.
+    // the step (not counting "every step" steps) playing ms into the playlist, and how far into it that is; none for a
+    // position before the start (negative: the sync control codes are -1 to -3) or past the end
+    template <typename Steps>
+    static auto StepAtTime(const Steps& steps, long ms, long& newMS) -> typename Steps::value_type {
+        if (ms < 0) return nullptr;
+        long at = 0;
+        for (const auto& it : steps) {
+            if (!it->GetEveryStep()) {
+                if (at + (long)it->GetLengthMS() > ms) {
+                    newMS = ms - at;
+                    return it;
+                }
+                at += it->GetLengthMS();
+            }
+        }
+        return nullptr;
+    }
     template <typename Steps>
     static long StepStartTimeMS(const Steps& steps, size_t index) {
         long ms = 0;

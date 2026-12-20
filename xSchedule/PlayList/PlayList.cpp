@@ -1399,22 +1399,8 @@ std::string PlayList::GetActiveSyncItemMedia() {
 }
 
 PlayListStep* PlayList::GetStepAtTime(long ms, long& newMS) {
-    long at = 0;
-
-    {
-        ReentrancyCounter rec(_reentrancyCounter);
-        for (const auto& it : _steps) {
-            if (!it->GetEveryStep()) {
-                if (at + (long)it->GetLengthMS() > ms) {
-                    newMS = ms - at;
-                    return it;
-                }
-                at += it->GetLengthMS();
-            }
-        }
-    }
-
-    return nullptr;
+    ReentrancyCounter rec(_reentrancyCounter);
+    return StepAtTime(_steps, ms, newMS);
 }
 
 // Returns the position within the playlist summing up all steps prior to the current step and the position within the current step
