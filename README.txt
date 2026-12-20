@@ -11,6 +11,10 @@ XSCHEDULE RELEASE NOTES
 2026.10  ??? ??, 2026
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
+                               selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
+    -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer
+                               fire them, and they act on the selected schedule's playlist like the button (issue #105)
 
 2026.09  Dec 15, 2026
     -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or
