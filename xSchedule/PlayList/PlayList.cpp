@@ -727,11 +727,10 @@ PlayListStep* PlayList::NextStepIgnoringBranches(bool& didloop, bool peek) {
         }
 
         // this will contain a step name if this is to be our forced next step
+        // (a name, or the step's id from "id:<id>" in a command)
         if (_forceNextStep != "") {
-            for (auto it = _steps.begin(); it != _steps.end(); ++it) {
-                if (wxString((*it)->GetNameNoTime()).Lower() == wxString(_forceNextStep).Lower()) {
-                    return *it;
-                }
+            if (PlayListStep* forced = GetStep(_forceNextStep); forced != nullptr) {
+                return forced;
             }
         }
 

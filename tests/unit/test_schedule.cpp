@@ -784,3 +784,16 @@ TEST_CASE("Dusk at a custom location", "[schedule][location]") {
     CHECK(A::ActiveAt(s, dusk + wxTimeSpan(0, 15)));
     CHECK_FALSE(A::ActiveAt(s, dusk + wxTimeSpan(0, 45)));
 }
+
+TEST_CASE("Commands match a schedule's name without regard to case", "[schedule]") {
+    // issue #110: Activate/Deactivate specified schedule matched case-sensitively, unlike Restart named schedule
+    Schedule s;
+    s.SetName("Evening Show");
+    CHECK(s.IsNamed("Evening Show"));
+    CHECK(s.IsNamed("evening show"));
+    CHECK(s.IsNamed("EVENING SHOW"));
+    CHECK_FALSE(s.IsNamed("Evening"));
+    CHECK_FALSE(s.IsNamed(""));
+    // "id:<id>" is decoded to the name before it gets here
+    CHECK_FALSE(s.IsNamed("id:" + std::to_string(s.GetId())));
+}
