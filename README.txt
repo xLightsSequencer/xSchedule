@@ -11,6 +11,8 @@ XSCHEDULE RELEASE NOTES
 2026.10  ??? ??, 2026
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
+                               Messages no longer stops the show while the window is open (issue #98)
 
 2026.09  Dec 15, 2026
     -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or

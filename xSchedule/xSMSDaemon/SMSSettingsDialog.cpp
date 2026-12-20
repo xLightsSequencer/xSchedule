@@ -1,5 +1,6 @@
 #include "SMSSettingsDialog.h"
 #include "MagicWordsDialog.h"
+#include "../PluginDialogs.h"
 
 //(*InternalHeaders(SMSSettingsDialog)
 #include <wx/intl.h>
@@ -438,7 +439,7 @@ void SMSSettingsDialog::OnChoice_SMSServiceSelect(wxCommandEvent& event)
 
 void SMSSettingsDialog::OnButton_MagicWordsClick(wxCommandEvent& event)
 {
-	MagicWordsDialog dlg(this, _options);
-	dlg.ShowModal();
-	ValidateWindow();
+	ShowPluginDialog(new MagicWordsDialog(this, _options), wxID_NONE, [this](bool) {
+		ValidateWindow();
+	});
 }

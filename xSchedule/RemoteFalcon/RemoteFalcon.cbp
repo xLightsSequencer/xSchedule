@@ -144,6 +144,7 @@
 		<Unit filename="../xScheduleConfig.h" />
 		<Unit filename="../JsonConfig.h" />
 		<Unit filename="../WindowGeometry.cpp" />
+		<Unit filename="../PluginDialogs.h" />
 		<Unit filename="../PluginTurnOffPrompt.h" />
 		<Unit filename="../OpenTextFile.h" />
 		<Unit filename="../WindowGeometry.h" />

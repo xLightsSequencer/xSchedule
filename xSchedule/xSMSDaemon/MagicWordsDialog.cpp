@@ -12,6 +12,7 @@
 #include "MagicWordDialog.h"
 #include "SMSDaemonOptions.h"
 #include "MagicWord.h"
+#include "../PluginDialogs.h"
 
 //(*InternalHeaders(MagicWordsDialog)
 #include <wx/intl.h>
@@ -139,30 +140,24 @@ void MagicWordsDialog::EditSelected()
 
     if (e != nullptr)
     {
-        MagicWordDialog dlg(this, e);
-        if (dlg.ShowModal() == wxID_OK)
-        {
-            // update should have occurred in the dialog
-        }
+        // the dialog updates the magic word itself
+        ShowPluginDialog(new MagicWordDialog(this, e), wxID_NONE, [this](bool) {
+            LoadList();
+            ValidateWindow();
+        });
     }
-
-    LoadList();
-
-    ValidateWindow();
 }
 
 void MagicWordsDialog::OnButton_AddClick(wxCommandEvent& event)
 {
-    MagicWordDialog dlg(this, nullptr);
-    if (dlg.ShowModal() == wxID_OK)
-    {
-        // update should have occurred in the dialog
-        _options->GetMagicWords().push_back(dlg.GetMagicWord());
-    }
-
-    LoadList();
-
-    ValidateWindow();
+    auto* dlg = new MagicWordDialog(this, nullptr);
+    ShowPluginDialog(dlg, dlg->Button_Ok->GetId(), [this, dlg](bool ok) {
+        if (ok) {
+            _options->GetMagicWords().push_back(dlg->GetMagicWord());
+        }
+        LoadList();
+        ValidateWindow();
+    });
 }
 
 void MagicWordsDialog::ValidateWindow()
