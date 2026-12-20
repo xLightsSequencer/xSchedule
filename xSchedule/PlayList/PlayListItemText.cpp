@@ -14,6 +14,7 @@
 #include <wx/wfstream.h>
 #include <wx/txtstrm.h>
 #include <wx/regex.h>
+#include <chrono>
 #include "PlayListItemTextPanel.h"
 #include <log.h>
 #include <wx/font.h>
@@ -221,6 +222,7 @@ void PlayListItemText::Start(long stepLengthMS)
 
     _lastTwitterTime = 0;
     _lastTwitter = "";
+    _fileText.Reset();
     _matrixMapper = FindMatrix();
     if (_matrixMapper != nullptr) {
         spdlog::debug("PlayListItemText {} matrix {}", GetNameNoTime(), _matrixMapper->GetConfigDescription());
@@ -351,15 +353,9 @@ wxString PlayListItemText::GetText(size_t ms)
     }
     else if (_texttype == "File Read")
     {
-        wxFileInputStream input(_text);
-        wxTextInputStream text(input);
-        wxString fileData;
-        while (input.IsOk() && !input.Eof())
-        {
-            fileData += text.ReadLine();
-        }
-        fileData = fileData.Trim().Trim(false);
-        working.Replace("%FILE_DATA%", fileData);
+        // read on a worker thread at most once a second: this runs on every frame, on the main thread
+        auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        working.Replace("%FILE_DATA%", wxString::FromUTF8(_fileText.Get(_text.ToStdString(), now)));
     }
 
     working = ReplaceTags(working);

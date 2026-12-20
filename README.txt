@@ -11,6 +11,8 @@ XSCHEDULE RELEASE NOTES
 2026.10  ??? ??, 2026
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
+                               on every frame, which could hold up the lights on a slow or network drive (issue #113)
 
 2026.09  Dec 15, 2026
     -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or

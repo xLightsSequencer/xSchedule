@@ -986,6 +986,9 @@
     <ClInclude Include="PlayList\PlayListItemText.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\PolledFileText.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="PlayList\PlayListItemTextPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
