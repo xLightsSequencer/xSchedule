@@ -11,6 +11,10 @@ XSCHEDULE RELEASE NOTES
 2026.10  ??? ??, 2026
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
+                               set the physical port now work, and universe 0 can be chosen (issue #100)
+    -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
+                               dropped (issue #101)
 
 2026.09  Dec 15, 2026
     -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or
