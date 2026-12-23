@@ -132,7 +132,8 @@ void ListenerARTNet::Poll() {
                     int mode = buffer[18];
                     _lastMode = mode;
 
-                    long stepIndex = _listenerManager->GetStepMMSSIndex(hours, _listenerManager->GetScheduleManager()->GetOptions()->GetMIDITimecodeOffset() / 3600000);
+                    const bool stop = hours == 0 && mins == 0 && secs == 0 && frames == 0;
+                    long stepIndex = _listenerManager->GetStepMMSSIndex(hours);
 
                     long ms = ((hours * 60 + mins) * 60 + secs) * 1000;
                     switch (mode) {
@@ -158,7 +159,7 @@ void ListenerARTNet::Poll() {
 
                     // logger_base.debug("Timecode packet mode %d %d:%d:%d.%d => %ldms", mode, hours, mins, secs, frames, ms);
 
-                    if (ms == 0 && (stepIndex == ListenerManager::NO_STEP || stepIndex == 0)) {
+                    if (stop) {
                         // This is a stop
                         _listenerManager->Sync("", 0xFFFFFFFF, GetType());
                     } else {

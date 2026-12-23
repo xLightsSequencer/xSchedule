@@ -11,10 +11,12 @@
  **************************************************************/
 
 #include <wx/wx.h>
+#include <algorithm>
 #include <list>
 #include <map>
 #include <mutex>
 #include <optional>
+#include <vector>
 
 #include "BranchCondition.h"
 #include "../UnknownXmlNodes.h"
@@ -144,7 +146,7 @@ public:
     // in the show file from those ids
     void ResolveBranchTargets(const std::list<PlayList*>& playlists);
     uint32_t GetRunningStepIndex() {
-        return GetPos(_currentStep);
+        return GetStepIndex(_currentStep);
     }
     std::list<PlayListStep*> GetSteps() const {
         return _steps;
@@ -262,9 +264,53 @@ public:
     void ClearStopAtEndOfThisLoop() {
         _lastLoop = false;
     }
+    // the steps shuffling can choose: not the excluded or branch steps, nor a first or last step that plays only once
+    template <typename Steps>
+    static std::vector<typename Steps::value_type> RandomSteps(const Steps& steps, bool firstOnlyOnce, bool lastOnlyOnce) {
+        std::vector<typename Steps::value_type> res;
+        for (const auto& it : steps) {
+            if (it->GetExcludeFromRandom() || it->GetBranch() != nullptr) continue;
+            if (firstOnlyOnce && it == steps.front()) continue;
+            if (lastOnlyOnce && it == steps.back()) continue;
+            res.push_back(it);
+        }
+        return res;
+    }
+    // One of steps (at least two) that hasn't played since the last reset, and isn't the current one so nothing plays
+    // twice in a row. It is added to played, which starts again once there are none left.
+    template <typename Step>
+    static Step* PickRandomStep(const std::vector<Step*>& steps, std::list<wxUint32>& played, const Step* current, unsigned int random) {
+        std::vector<Step*> choices;
+        auto choose = [&]() {
+            for (const auto& it : steps) {
+                if (it != current && std::find(played.begin(), played.end(), it->GetId()) == played.end()) choices.push_back(it);
+            }
+        };
+        choose();
+        if (choices.empty()) {
+            played.clear();
+            choose();
+        }
+        Step* res = choices[random % choices.size()];
+        played.push_back(res->GetId());
+        return res;
+    }
     std::string GetStepStartTime(PlayListStep* step) const;
     std::string GetStepRemoteStartTime(PlayListStep* step) const;
     long GetStepStartTimeMS(size_t index) const;
+    // the number of a step, counting from 0 the steps that are not "every step" steps (as StepStartTimeMS does); -1
+    // if it isn't one of them
+    int GetStepIndex(const PlayListStep* step) const;
+    template <typename Steps, typename Step>
+    static int StepIndex(const Steps& steps, const Step* step) {
+        int index = 0;
+        for (const auto& it : steps) {
+            if (it->GetEveryStep()) continue;
+            if (it == step) return index;
+            ++index;
+        }
+        return -1;
+    }
     // the start of the index-th step of steps, counting only the steps that are not "every step" steps: the total
     // length of the steps before it. Past the last step it is the length of them all.
     // the step (not counting "every step" steps) playing ms into the playlist, and how far into it that is; none for a

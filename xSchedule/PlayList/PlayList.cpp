@@ -1249,25 +1249,9 @@ PlayListStep* PlayList::GetStep(wxUint32 step) {
 }
 
 bool PlayList::SupportsRandom() {
-    int count = _steps.size();
-
-    {
-        ReentrancyCounter rec(_reentrancyCounter);
-        for (const auto& it : _steps) {
-            if (_steps.front()->GetId() == it->GetId() && _firstOnlyOnce) {
-                --count;
-            } else if (_steps.back()->GetId() == it->GetId() && _lastOnlyOnce) {
-                --count;
-            } else {
-                if (it->GetExcludeFromRandom() || it->GetBranch() != nullptr) {
-                    --count;
-                }
-            }
-        }
-    }
-
-    // 3 is the minimum number of eligible steps to support random
-    return (count > 3);
+    ReentrancyCounter rec(_reentrancyCounter);
+    // at least 4 eligible steps are needed to support random
+    return RandomSteps(_steps, _firstOnlyOnce, _lastOnlyOnce).size() > 3;
 }
 
 void PlayList::SetPosition(long secs) {
@@ -1289,62 +1273,13 @@ void PlayList::SetPosition(long secs) {
 PlayListStep* PlayList::GetRandomStep() {
 
     {
-        int actualsteps = _steps.size();
-        if (_firstOnlyOnce)
-            --actualsteps;
-        if (_lastOnlyOnce)
-            --actualsteps;
-        for (const auto& it : _steps) {
-            if (it->GetExcludeFromRandom() || it->GetBranch() != nullptr) {
-                --actualsteps;
-            }
-        }
-        if (actualsteps < 0)
-            actualsteps = 0;
-        int availablesteps = actualsteps - _played.size();
-        if (availablesteps <= 0) {
-            spdlog::debug("Resetting random after {} steps were played of an eligible {} steps in a playlist of size {}",
-                              _played.size(), actualsteps, _steps.size());
-            _played.clear();
-            availablesteps = actualsteps;
-        }
-
         ReentrancyCounter rec(_reentrancyCounter);
-        if (SupportsRandom() && availablesteps > 0) {
-            int selected = rand() % availablesteps;
+        if (SupportsRandom()) {
+            PlayListStep* next = PickRandomStep(RandomSteps(_steps, _firstOnlyOnce, _lastOnlyOnce), _played, _currentStep, rand());
 
-            auto it = _steps.begin();
-            int i = -1;
+            spdlog::info("Playlist {} randomly chose step {} ({} played of {} steps).", GetName(), next->GetNameNoTime(), _played.size(), _steps.size());
 
-            do {
-                bool eligible = !(*it)->GetExcludeFromRandom() && (*it)->GetBranch() == nullptr &&
-                                !(_firstOnlyOnce && (*it)->GetId() == _steps.front()->GetId()) &&
-                                !(_lastOnlyOnce && (*it)->GetId() == _steps.back()->GetId()) &&
-                                std::find(_played.begin(), _played.end(), (*it)->GetId()) == _played.end();
-
-                if (eligible) {
-                    ++i;
-                    if (i != selected) {
-                        ++it;
-                    }
-                } else {
-                    ++it;
-                }
-            } while (i != selected && it != _steps.end());
-
-            wxASSERT(it != _steps.end());
-
-            // There is a risk after we reset the list of played step that we will get a repeat step so prevent that
-            if (_currentStep != nullptr && (*it)->GetId() == _currentStep->GetId()) {
-                wxASSERT(_played.size() == 0);
-                return GetRandomStep();
-            }
-
-            _played.push_back((*it)->GetId());
-
-            spdlog::info("Playlist {} randomly chose step {} of {}.", (const char*)GetName().c_str(), selected, _steps.size());
-
-            return *it;
+            return next;
         } else {
             spdlog::info("Playlist {} random wont work as there are not at least 4 eligible steps. Just taking next available.", (const char*)GetName().c_str());
             bool didloop;
@@ -1470,6 +1405,10 @@ long PlayList::GetStepStartTimeMS(size_t index) const {
     return StepStartTimeMS(_steps, index);
 }
 
+int PlayList::GetStepIndex(const PlayListStep* step) const {
+    return StepIndex(_steps, step);
+}
+
 bool PlayList::IsSimple() {
     {
         ReentrancyCounter rec(_reentrancyCounter);
@@ -1573,10 +1512,7 @@ bool PlayList::IsLastStepPlaying() {
 // Consolidate the everyday steps into the main steps list
 // Used when editing the playlist
 void PlayList::ConsolidateEveryDay() {
-    while (_everySteps.size() > 0) {
-        _steps.push_front(_everySteps.back());
-        _everySteps.pop_front();
-    }
+    _steps.splice(_steps.begin(), _everySteps); // in front of the others, in the same order
 }
 
 // Extracts the everyday tagged steps into the right list

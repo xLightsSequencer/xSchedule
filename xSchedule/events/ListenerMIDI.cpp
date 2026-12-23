@@ -12,6 +12,7 @@
 #include "ListenerManager.h"
 #include "../ScheduleManager.h"
 #include "../ScheduleOptions.h"
+#include "../StepTimecode.h"
 #include "../wxMIDI/src/wxMidi.h"
 #include "../xScheduleMain.h"
 #include <log.h>
@@ -197,7 +198,7 @@ void ListenerMIDI::Poll() {
 void ListenerMIDI::DoSync(int mode, int hours, int mins, int secs, int frames) {
     long& lastms = _lastSyncLogMS;
 
-    long stepIndex = _listenerManager->GetStepMMSSIndex(hours, _listenerManager->GetScheduleManager()->GetOptions()->GetMIDITimecodeOffset() / 3600000);
+    long stepIndex = _listenerManager->GetStepMMSSIndex(hours);
 
     long ms = ((hours * 60 + mins) * 60 + secs) * 1000;
 
@@ -221,7 +222,9 @@ void ListenerMIDI::DoSync(int mode, int hours, int mins, int secs, int frames) {
         break;
     }
 
-    ms -= _listenerManager->GetScheduleManager()->GetOptions()->GetMIDITimecodeOffset();
+    const long offset = _listenerManager->GetScheduleManager()->GetOptions()->GetMIDITimecodeOffset();
+    // the step number has already had the offset's whole hours taken off
+    ms -= stepIndex == ListenerManager::NO_STEP ? offset : StepTimecode::OffsetWithinStep(offset);
 
     if (ms - lastms > 10000 || ms < lastms) {
         spdlog::debug("MIDI DoSync MS: {}, Mode: {}, hours: {}, Mins: {}, Sec: {}, Frames: {}.", ms, mode, hours, mins, secs, frames);

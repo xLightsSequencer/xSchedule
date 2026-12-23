@@ -285,7 +285,7 @@ TEST_CASE("Nth day of zero means every day", "[schedule]") {
     s.SetNthDay(0);
     CHECK(A::OkNthDay(s, D(3, 1, 2020)));
     CHECK(A::OkNthDay(s, D(4, 1, 2020)));
-    CHECK(Schedule::GetNextNthDay(0, 0) != "Unknown");
+    CHECK(s.GetNextNthDay(D(3, 1, 2020)) == "2020-01-03");
 }
 
 TEST_CASE("Loaded schedule starts inactive", "[schedule]") {
@@ -796,4 +796,104 @@ TEST_CASE("Commands match a schedule's name without regard to case", "[schedule]
     CHECK_FALSE(s.IsNamed(""));
     // "id:<id>" is decoded to the name before it gets here
     CHECK_FALSE(s.IsNamed("id:" + std::to_string(s.GetId())));
+}
+
+TEST_CASE("Next fire time every 90 minutes past midnight", "[schedule]") {
+    // issue #93: after midnight it was counted from the coming night's start
+    Schedule s;
+    A::Times(s, 23, 3);
+    s.SetFireFrequency("Fire every 90 minutes");
+    CHECK(s.GetNextFireTime(D(4, 12, 2026, 23, 0)) == D(5, 12, 2026, 0, 30));
+    CHECK(s.GetNextFireTime(D(5, 12, 2026, 0, 10)) == D(5, 12, 2026, 0, 30));
+    CHECK(s.GetNextFireTime(D(5, 12, 2026, 0, 30)) == D(5, 12, 2026, 2, 0));
+    CHECK(s.GetNextFireTime(D(5, 12, 2026, 2, 15)) == D(5, 12, 2026, 3, 30)); // past the end: shown as Done
+
+    // a window within the day, and other frequencies, are as they were
+    A::Times(s, 18, 22);
+    CHECK(s.GetNextFireTime(D(4, 12, 2026, 20, 0)) == D(4, 12, 2026, 21, 0));
+    A::Times(s, 23, 3);
+    s.SetFireFrequency("Fire every 30 minutes");
+    CHECK(s.GetNextFireTime(D(5, 12, 2026, 0, 10)) == D(5, 12, 2026, 0, 30));
+}
+
+TEST_CASE("Every Nth day keeps its pattern over New Year", "[schedule]") {
+    // issue #92: the count restarted on 1 January
+    for (bool everyYear : { true, false }) {
+        for (int offset : { 0, 1 }) {
+            Schedule s;
+            A::Dates(s, D(20, 11, 2025), D(15, 1, 2026));
+            A::Times(s, 19, 1);
+            s.SetEveryYear(everyYear);
+            s.SetNthDay(2);
+            s.SetNthDayOffset(offset);
+            INFO("every year " << everyYear << " offset " << offset);
+            // up to New Year the nights are the ones they always were (day of the year % n)
+            CHECK(A::OkNthDay(s, D(20, 11, 2025)) == (D(20, 11, 2025).GetDayOfYear() % 2 == offset));
+            for (wxDateTime d = D(20, 11, 2025); d < D(15, 1, 2026); d += wxDateSpan::Day()) {
+                INFO(d.FormatISODate().ToStdString());
+                CHECK(A::OkNthDay(s, d) != A::OkNthDay(s, d + wxDateSpan::Day()));
+                CHECK(A::ActiveAt(s, d + wxTimeSpan(20)) == A::OkNthDay(s, d));
+            }
+        }
+    }
+
+    // the date the dialog shows: before the season, its first matching night
+    Schedule s;
+    A::Dates(s, D(20, 11, 2025), D(15, 1, 2026));
+    s.SetEveryYear(true);
+    s.SetNthDay(2);
+    CHECK(s.GetNextNthDay(D(1, 9, 2025, 15, 0)) == "2025-11-20"); // day 324
+    CHECK(s.GetNextNthDay(D(31, 12, 2025, 15, 0)) == "2026-01-01");
+    s.SetNthDay(1);
+    CHECK(s.GetNextNthDay(D(31, 12, 2025, 15, 0)) == "2025-12-31");
+}
+
+TEST_CASE("End time shown for a window past midnight", "[schedule]") {
+    // issue #91: after midnight it was a day late
+    Schedule s;
+    A::Dates(s, D(1, 12, 2026), D(31, 12, 2026));
+    A::Times(s, 19, 1);
+    REQUIRE(A::ActiveAt(s, D(5, 12, 2026, 20, 0)));
+    CHECK(s.GetNextEndTime(D(5, 12, 2026, 20, 0)) == "2026-12-06 01:00");
+    REQUIRE(A::ActiveAt(s, D(6, 12, 2026, 0, 30)));
+    CHECK(s.GetNextEndTime(D(6, 12, 2026, 0, 30)) == "2026-12-06 01:00");
+    A::Times(s, 18, 22);
+    REQUIRE(A::ActiveAt(s, D(5, 12, 2026, 20, 0)));
+    CHECK(s.GetNextEndTime(D(5, 12, 2026, 20, 0)) == "2026-12-05 22:00");
+    A::Times(s, 18, 18); // all day
+    REQUIRE(A::ActiveAt(s, D(5, 12, 2026, 20, 0)));
+    CHECK(s.GetNextEndTime(D(5, 12, 2026, 20, 0)) == "2026-12-31 18:00");
+}
+
+TEST_CASE("How late a schedule starts its playlist", "[schedule]") {
+    // issue #90: repeating schedules were timed from the start of the window
+    Schedule s;
+    A::Times(s, 19, 23);
+    auto late = [&s](const wxDateTime& now) { return s.GetTimeSinceDue(now).GetSeconds().ToLong(); };
+    s.SetFireFrequency("Fire once");
+    CHECK(late(D(4, 12, 2026, 21, 20)) == 140 * 60);
+    s.SetFireFrequency("Fire every hour");
+    CHECK(late(D(4, 12, 2026, 22, 0)) == 0);
+    CHECK(late(D(4, 12, 2026, 22, 0) + wxTimeSpan::Seconds(20)) == 20);
+    s.SetFireFrequency("Fire every 90 minutes");
+    CHECK(late(D(4, 12, 2026, 22, 0)) == 0);
+    s.SetFireFrequency("Fire every 15 minutes");
+    CHECK(late(D(4, 12, 2026, 20, 45)) == 0);
+    A::Times(s, 23, 3);
+    s.SetFireFrequency("Fire every 90 minutes");
+    CHECK(late(D(5, 12, 2026, 2, 0)) == 0);
+}
+
+TEST_CASE("Every 90 minutes fires only at its own times when started late", "[schedule]") {
+    Schedule s;
+    A::Times(s, 19, 23);
+    s.SetFireFrequency("Fire every 90 minutes");
+    const wxDateTime before = D(4, 12, 2026, 12, 0);
+    CHECK(s.ShouldFireAt(D(4, 12, 2026, 19, 0), before));
+    CHECK(s.ShouldFireAt(D(4, 12, 2026, 20, 30), before));
+    CHECK_FALSE(s.ShouldFireAt(D(4, 12, 2026, 21, 30), before));
+    CHECK(s.ShouldFireAt(D(4, 12, 2026, 22, 0), before));
+    A::Times(s, 23, 3);
+    CHECK(s.ShouldFireAt(D(5, 12, 2026, 0, 30), before));
+    CHECK_FALSE(s.ShouldFireAt(D(5, 12, 2026, 1, 30), before));
 }

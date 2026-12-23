@@ -14,6 +14,8 @@
 #include <memory>
 #include <string>
 
+#include "StepTimecode.h"
+
 class ScheduleOptions;
 class ScheduleManager;
 
@@ -57,11 +59,12 @@ protected:
     SYNCMODE _mode = SYNCMODE::STANDALONE;
     REMOTEMODE _remoteMode = REMOTEMODE::DISABLED;
     bool _useStepMMSSFormat = false;
+    long _stepOffsetMS = 0; // the timecode offset, for the step number in the hours
     ScheduleManager* _scheduleManager = nullptr;
 
     uint32_t GetHours(uint32_t ms, uint32_t step, int overrideBaseTime) const {
         if (overrideBaseTime < 0 && _useStepMMSSFormat && _supportsStepMMSSFormat) {
-            return step;
+            return (uint32_t)StepTimecode::HoursForStep((long)step, _stepOffsetMS);
         }
         return ms / 3600000;
     }

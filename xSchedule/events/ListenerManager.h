@@ -90,6 +90,6 @@ public:
     void SetFrameMS(int frameMS);
     // For step/MM:SS timecode: the step number the hours give (NO_STEP if that format is off), and hours set to 0.
     // Pass the result to Sync, which adds that step's start time on the main thread.
-    long GetStepMMSSIndex(int& hours, long hradj) const;
+    long GetStepMMSSIndex(int& hours) const;
     ListenerBase* GetListener(const std::string listener) const;
 };

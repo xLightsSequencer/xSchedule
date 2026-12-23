@@ -99,7 +99,7 @@ void ListenerSMPTE::Poll() {
 void ListenerSMPTE::DoSync(int mode, int hours, int mins, int secs, int frames) {
     static long lastms = -99999;
 
-    long stepIndex = _listenerManager->GetStepMMSSIndex(hours, _listenerManager->GetScheduleManager()->GetOptions()->GetMIDITimecodeOffset() / 3600000);
+    long stepIndex = _listenerManager->GetStepMMSSIndex(hours);
 
     long ms = ((hours * 60 + mins) * 60 + secs) * 1000;
     double fps = 0;

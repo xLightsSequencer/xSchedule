@@ -4,6 +4,7 @@
 
 #include "UnknownXmlNodes.h"
 #include "PlayList/PlayList.h"
+#include "StepTimecode.h"
 
 #include <wx/sstream.h>
 #include <wx/xml/xml.h>
@@ -188,4 +189,65 @@ TEST_CASE("The step at a timecode position", "[playlist][sync]") {
         CHECK(PlayList::StepAtTime(steps, ms, into) == nullptr);
         CHECK(into == -99);
     }
+}
+
+TEST_CASE("Step numbers in timecode agree between master and remote", "[playlist][sync]") {
+    // issue #109
+    std::vector<const FakeStep*> steps;
+    FakeStep every{ 500, true }, a{ 1000, false }, b{ 2000, false };
+    steps = { &every, &a, &b };
+    CHECK(PlayList::StepIndex(steps, &a) == 0);
+    CHECK(PlayList::StepIndex(steps, &b) == 1);
+    CHECK(PlayList::StepIndex(steps, &every) == -1);
+    CHECK(PlayList::StepStartTimeMS(steps, PlayList::StepIndex(steps, &b)) == 1000);
+
+    for (long offset : { 0L, 5000L, 3600000L, 3700000L }) {
+        for (long step : { 0L, 1L, 7L }) {
+            INFO(offset << " " << step);
+            CHECK(StepTimecode::StepForHours(StepTimecode::HoursForStep(step, offset), offset) == step);
+        }
+    }
+    CHECK(StepTimecode::HoursForStep(2, 3700000) == 3);
+    CHECK(StepTimecode::OffsetWithinStep(3700000) == 100000);
+    CHECK(StepTimecode::StepForHours(0, 3600000) == -1); // before the first step
+}
+
+namespace {
+struct ShuffleStep {
+    unsigned int id;
+    bool excluded = false;
+    bool branch = false;
+    unsigned int GetId() const { return id; }
+    bool GetExcludeFromRandom() const { return excluded; }
+    const ShuffleStep* GetBranch() const { return branch ? this : nullptr; }
+};
+} // namespace
+
+TEST_CASE("Shuffle plays every eligible step", "[playlist][shuffle]") {
+    // issue #89: a first or last step that plays once and is excluded was taken off twice, so a song never played
+    ShuffleStep first{ 1, true }, a{ 2 }, b{ 3 }, c{ 4 }, d{ 5 }, out{ 6, true }, last{ 7, false, true };
+    const std::list<ShuffleStep*> steps{ &first, &a, &b, &c, &d, &out, &last };
+    CHECK(PlayList::RandomSteps(steps, false, false) == std::vector<ShuffleStep*>{ &a, &b, &c, &d });
+    const auto eligible = PlayList::RandomSteps(steps, true, true);
+    REQUIRE(eligible == std::vector<ShuffleStep*>{ &a, &b, &c, &d });
+    first.excluded = false;
+    CHECK(PlayList::RandomSteps(steps, true, true).size() == 4);
+    CHECK(PlayList::RandomSteps(steps, false, true).size() == 5);
+
+    std::list<wxUint32> played;
+    const ShuffleStep* current = &first;
+    for (int pass = 0; pass < 200; ++pass) {
+        std::set<unsigned int> seen;
+        for (int i = 0; i < 4; ++i) {
+            auto next = PlayList::PickRandomStep(eligible, played, current, (unsigned int)(pass * 7919 + i * 104729));
+            CHECK(next != current); // never twice in a row, also from one pass to the next
+            seen.insert(next->GetId());
+            current = next;
+        }
+        CHECK(seen.size() == 4);
+    }
+
+    // the only one left is already playing (jumped to by hand): start again
+    played = { 2, 3, 4 };
+    CHECK(PlayList::PickRandomStep(eligible, played, static_cast<const ShuffleStep*>(&d), 0u) == &a);
 }

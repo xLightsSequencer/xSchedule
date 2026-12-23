@@ -19,6 +19,7 @@
 
 #include <wx/datetime.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -26,9 +27,24 @@ class Schedule;
 
 namespace ScheduleCalendar {
 
+// What a branch step does (see PlayListItemBranch): it never plays, but picks the step that does
+struct Branch {
+    enum class Condition { TimeOfDay, Loop, Always };
+    Condition condition = Condition::Always;
+    int startTime = 0; // minutes after midnight
+    int endTime = 0;
+    int loopEvery = 1;
+    int loopFrom = 1;
+    // indexes into PlayListInfo::steps; -1 carries on with the step after the branch
+    int trueStep = -1;
+    int falseStep = -1;
+    int truePlayList = -1; // index into Show::playlists: when true, play this and then carry on
+};
+
 struct Step {
     std::string name;
     long long lengthMS = 0;
+    std::optional<Branch> branch;
 };
 
 struct PlayListInfo {
@@ -116,7 +132,8 @@ std::string Describe(const Show& show, const Finding& finding);
 // it (the highest ranked active schedule whose playlist is running, or that should fire again), a higher priority
 // suspends a lower one (at the end of the step when it interrupts gracefully) which later resumes, and at a window's
 // end the playlist is hard stopped, finishes its loop or finishes its step and plays its last step. It is an
-// estimate: random orders are taken in order and the minute the scheduler checks on is not modelled.
+// estimate: random orders are taken in order, a playlist played by a branch is taken in order as part of the
+// playlist that called it, and the minute the scheduler checks on is not modelled.
 // Bounded: at most maxPlays rows, and nothing more than two days after the night.
 // The findings, by time, go in findings when it is given.
 std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t maxPlays = 2000, std::vector<Finding>* findings = nullptr);

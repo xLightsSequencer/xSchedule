@@ -478,7 +478,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			Moves the position within the current step forward (or backward if negative) by n seconds
 
 		Set step position <pos>
-			Set the position in a song where pos is a number between 0 and 255
+			Set the position in a song where pos is a number between 0 and 255. Values outside that range are taken as 0 or 255.
 
 		Set step position ms <pos>
 			Set the position in a song where pos is the millisecond position

@@ -566,8 +566,6 @@ void ScheduleDialog::ValidateWindow()
 		}
 	}
 
-    StaticText_NextDay->SetLabel(Schedule::GetNextNthDay(SpinCtrl_NthDay->GetValue(), SpinCtrl_NthDayOffset->GetValue()));
-
     wxArrayInt selected;
     Button_RemoveSkipDate->Enable(ListBox_SkipDates->GetSelections(selected) > 0);
 
@@ -585,6 +583,8 @@ void ScheduleDialog::UpdateNextRuns()
 {
     Schedule preview(*_schedule);
     ApplyTo(&preview);
+
+    StaticText_NextDay->SetLabel(preview.GetNextNthDay());
 
     wxString text;
     if (!Schedule::IsValidTime(TextCtrl_OnTime->GetValue().ToStdString())) {

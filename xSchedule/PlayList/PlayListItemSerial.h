@@ -28,8 +28,6 @@ protected:
     bool _started;
     #pragma endregion Member Variables
 
-    unsigned char* PrepareData(const std::string s, int& size);
-
 public:
 
     #pragma region Constructors and Destructors
