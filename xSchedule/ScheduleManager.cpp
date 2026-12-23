@@ -163,6 +163,8 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
         }
     } else {
         spdlog::error("Problem loading xml file {}.", (showDir + "/" + GetScheduleFile()));
+        // no file is a new show; a file that doesn't load is a damaged one the user must hear about
+        _showFileUnreadable = FileExists(showDir + "/" + GetScheduleFile());
     }
 
     // branch steps name the steps and playlists they go to: match them up now everything is loaded
@@ -654,6 +656,7 @@ bool ScheduleManager::Save() {
         return false;
     }
     ClearDirty();
+    _showFileUnreadable = false;
     spdlog::info("Saved Schedule to {}.", file);
     return true;
 }
