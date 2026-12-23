@@ -1,10 +1,12 @@
-// Parsing of packets that arrive from the network (OSC, MQTT): malformed or truncated input must never read
+// Parsing of packets that arrive from the network or a serial port (OSC, MQTT, Art-Net, serial DMX): malformed or truncated input must never read
 // outside what was received.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "OSCPacket.h"
+#include "events/ListenerARTNet.h"
 #include "events/ListenerMQTT.h"
+#include "events/ListenerSerial.h"
 
 #include <cstring>
 #include <string>
@@ -212,5 +214,103 @@ TEST_CASE("MQTT publish packets", "[mqtt]") {
         REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
         CHECK(p.type == 9);
         CHECK(p.length == 5);
+    }
+}
+
+namespace {
+// an ArtDmx packet laid out as xLights' ArtNetOutput writes one
+Bytes ArtDmx(int universe, uint8_t physical = 0) {
+    Bytes b(18 + 512, 0);
+    const char id[] = "Art-Net";
+    memcpy(b.data(), id, sizeof(id));
+    b[8] = 0x00;
+    b[9] = 0x50; // OpDmx
+    b[11] = 14;  // protocol version
+    b[13] = physical;
+    b[14] = universe & 0xFF;
+    b[15] = (universe >> 8) & 0xFF;
+    b[16] = 0x02; // length 512, high byte first
+    b[17] = 0x00;
+    return b;
+}
+
+// a serial DMX packet laid out as xLights' DMXOutput writes one: start code then the channels
+Bytes SerialDMX(const Bytes& channels, uint8_t label = 6) {
+    const size_t len = channels.size() + 1;
+    Bytes b{ 0x7E, label, (uint8_t)(len & 0xFF), (uint8_t)(len >> 8), 0x00 };
+    b.insert(b.end(), channels.begin(), channels.end());
+    b.push_back(0xE7);
+    return b;
+}
+} // namespace
+
+TEST_CASE("Art-Net DMX universe", "[artnet]") {
+    CHECK(ArtNetDmxUniverse(ArtDmx(0).data()) == 0);
+    CHECK(ArtNetDmxUniverse(ArtDmx(1).data()) == 1);
+    CHECK(ArtNetDmxUniverse(ArtDmx(255).data()) == 255);
+    // Net 1, SubUni 0
+    CHECK(ArtNetDmxUniverse(ArtDmx(256).data()) == 256);
+    CHECK(ArtNetDmxUniverse(ArtDmx(32767).data()) == 32767);
+    // the Physical port byte is not part of the universe
+    CHECK(ArtNetDmxUniverse(ArtDmx(5, 3).data()) == 5);
+}
+
+TEST_CASE("Serial DMX packets", "[serial]") {
+    using R = SerialDMXPacket::Result;
+    const size_t capacity = 2048;
+
+    SECTION("a full universe as xLights sends it") {
+        Bytes channels(512);
+        for (size_t i = 0; i < channels.size(); i++) channels[i] = (uint8_t)(i + 1);
+        auto b = SerialDMX(channels);
+        auto p = ParseSerialDMXPacket(b.data(), b.size(), capacity);
+        REQUIRE(p.result == R::PACKET);
+        CHECK(p.length == b.size());
+        REQUIRE(p.channels == 512);
+        CHECK(b[p.channelsAt] == 1);                      // channel 1
+        CHECK(b[p.channelsAt + p.channels - 1] == (512 & 0xFF)); // channel 512, not the end byte
+    }
+    SECTION("a few channels") {
+        auto b = SerialDMX({ 10, 20, 30 });
+        auto p = ParseSerialDMXPacket(b.data(), b.size(), capacity);
+        REQUIRE(p.result == R::PACKET);
+        REQUIRE(p.channels == 3);
+        CHECK(b[p.channelsAt] == 10);
+        CHECK(b[p.channelsAt + 2] == 30);
+    }
+    SECTION("a received DMX packet has a status byte before the start code") {
+        Bytes b{ 0x7E, 5, 5, 0, 0x00 /* status */, 0x00 /* start code */, 7, 8, 9, 0xE7 };
+        auto p = ParseSerialDMXPacket(b.data(), b.size(), capacity);
+        REQUIRE(p.result == R::PACKET);
+        REQUIRE(p.channels == 3);
+        CHECK(b[p.channelsAt] == 7);
+    }
+    SECTION("a packet split across reads waits for the rest") {
+        auto b = SerialDMX(Bytes(100, 0x55));
+        for (size_t n = 0; n < b.size(); n++) {
+            CAPTURE(n);
+            CHECK(ParseSerialDMXPacket(b.data(), n, capacity).result == R::INCOMPLETE);
+        }
+    }
+    SECTION("two packets in one read") {
+        auto b = SerialDMX({ 1, 2 });
+        auto b2 = SerialDMX({ 3 });
+        b.insert(b.end(), b2.begin(), b2.end());
+        auto p = ParseSerialDMXPacket(b.data(), b.size(), capacity);
+        REQUIRE(p.result == R::PACKET);
+        CHECK(p.channels == 2);
+        auto p2 = ParseSerialDMXPacket(b.data() + p.length, b.size() - p.length, capacity);
+        REQUIRE(p2.result == R::PACKET);
+        CHECK(p2.channels == 1);
+        CHECK(b[p.length + p2.channelsAt] == 3);
+    }
+    SECTION("no end byte where the length says") {
+        auto b = SerialDMX({ 1, 2, 3 });
+        b.back() = 0x00;
+        CHECK(ParseSerialDMXPacket(b.data(), b.size(), capacity).result == R::RESYNC);
+    }
+    SECTION("longer than the buffer can hold") {
+        Bytes b{ 0x7E, 6, 0xFF, 0xFF, 0x00 };
+        CHECK(ParseSerialDMXPacket(b.data(), b.size(), capacity).result == R::RESYNC);
     }
 }

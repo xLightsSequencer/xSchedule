@@ -3723,7 +3723,11 @@ bool ScheduleManager::StoreData(const wxString& key, const wxString& data, wxStr
     wxFile dataFile(filename, wxFile::write);
 
     if (dataFile.IsOpened()) {
-        dataFile.Write(data.c_str(), data.size());
+        // as UTF-8, all of it: size() counts characters, not bytes. RetrieveData reads it back with wxConvAuto.
+        if (!dataFile.Write(data, wxConvUTF8)) {
+            result = false;
+            msg = "Unable to write file " + filename;
+        }
     } else {
         result = false;
         msg = "Unable to create file " + filename;
