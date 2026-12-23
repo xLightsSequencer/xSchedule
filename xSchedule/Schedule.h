@@ -100,6 +100,8 @@ class Schedule
         int GetPriority() const { return _priority; }
         void SetPriority(int priority) { if (_priority != priority) { _priority = priority; _changeCount++; } }
         std::string GetName() const { return _name; }
+        // whether name names this schedule: commands match schedule names without regard to case
+        bool IsNamed(const std::string& name) const { return !name.empty() && wxString(_name).IsSameAs(wxString(name), false); }
         void SetName(const std::string& name) { if (_name != name) { _name = name; _changeCount++; } }
         std::string GetStartTimeAsString() const { if (_startTimeString == "") return _startTime.Format("%H:%M").ToStdString(); else return _startTimeString; }
         std::string GetEndTimeAsString() const { if (_endTimeString == "") return _endTime.Format("%H:%M").ToStdString(); else return _endTimeString; }

@@ -142,32 +142,24 @@ void ListenerSerial::Poll()
         memmove(_buffer, (_buffer + i), sizeof(_buffer) - i);
         _valid -= i;
 
-        // At this point the start byte is at the start of the buffer
-        if (_valid < 5) return;
+        // At this point the start byte is at the start of the buffer. The data comes off the wire on the listener
+        // thread, so it is checked rather than asserted.
+        SerialDMXPacket packet = ParseSerialDMXPacket(_buffer, _valid, sizeof(_buffer));
+        if (packet.result == SerialDMXPacket::Result::INCOMPLETE) return;
 
-        int len = (_buffer[2] << 8) + _buffer[3];
-
-        if (len + 5 + 1 > (int)sizeof(_buffer)) {
-            // can't be a packet we can hold; drop this start byte and look for the next one
+        if (packet.result == SerialDMXPacket::Result::RESYNC) {
+            // not a whole packet we can hold; drop this start byte and look for the next one
+            spdlog::debug("Serial DMX packet without its end byte or too long; resyncing.");
             memmove(_buffer, _buffer + 1, sizeof(_buffer) - 1);
             _valid -= 1;
             return;
         }
 
-        if (_valid < len + 5 + 1) return;
-
-        // the data comes off the wire on the listener thread, so check it rather than assert
-        if (_buffer[5 + len] != 0xE7) {
-            // not a whole packet; drop this start byte and look for the next one
-            spdlog::debug("Serial DMX packet without its end byte; resyncing.");
-            memmove(_buffer, _buffer + 1, sizeof(_buffer) - 1);
-            _valid -= 1;
-            return;
+        if (packet.channels > 0) {
+            _listenerManager->ProcessPacket(GetType(), _commPort, &_buffer[packet.channelsAt], (long)packet.channels, 0);
         }
-
-        _listenerManager->ProcessPacket(GetType(), _commPort, &_buffer[5], len, 0);
-        memmove(_buffer, _buffer + 5 + len + 1, sizeof(_buffer) -5 - len - 1);
-        _valid -= (5 + len + 1);
+        memmove(_buffer, _buffer + packet.length, sizeof(_buffer) - packet.length);
+        _valid -= (int)packet.length;
     }
     else if (_protocol == "OpenDMX")
     {
