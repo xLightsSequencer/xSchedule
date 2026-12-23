@@ -1155,6 +1155,27 @@ void xScheduleFrame::LoadSchedule()
                                __schedule->GetOptions()->GetPassword(), __schedule->GetOptions()->GetPasswordTimeout(),
                                __schedule->GetOptions()->GetAllowUnauth(), __schedule->GetOptions()->GetDefaultPage());
 
+    UpdateShowDirLabel();
+
+    spdlog::debug("Adding IPs to ping.");
+    AddIPs();
+
+    spdlog::debug("Update the playlist tree.");
+    UpdateTree();
+
+    spdlog::debug("Creating buttons.");
+    CreateButtons();
+
+    if (__schedule->IsShowFileUnreadable()) {
+        // new options and the default buttons count as changes: don't offer to save them over the damaged file
+        __schedule->ClearDirty();
+    }
+
+    spdlog::debug("Schedule loaded.");
+}
+
+void xScheduleFrame::UpdateShowDirLabel()
+{
     if (wxFile::Exists(_showDir + "/xlights_networks.xml"))
     {
         StaticText_ShowDir->SetLabel(_showDir);
@@ -1184,16 +1205,15 @@ void xScheduleFrame::LoadSchedule()
         MenuItem_UsexLightsFolder->Enable(true);
     }
 
-    spdlog::debug("Adding IPs to ping.");
-    AddIPs();
-
-    spdlog::debug("Update the playlist tree.");
-    UpdateTree();
-
-    spdlog::debug("Creating buttons.");
-    CreateButtons();
-
-    spdlog::debug("Schedule loaded.");
+    if (__schedule->IsShowFileUnreadable())
+    {
+        const std::string problem = ScheduleManager::GetScheduleFile() + " could not be read. Use File > Restore from Backup.";
+        StaticText_ShowDir->SetLabel(problem);
+        StaticText_ShowDir->SetToolTip(_showDir + "\n" + problem);
+        StaticText_ShowDir->SetForegroundColour(RedOrLightRed());
+        StaticText_ShowDir->SetFont(wxFont(14, wxFONTFAMILY_DEFAULT, wxFONTSTYLE_NORMAL,
+            wxFONTWEIGHT_BOLD, false, wxEmptyString, wxFONTENCODING_DEFAULT));
+    }
 }
 
 void xScheduleFrame::RebuildPluginsMenu()
@@ -1719,7 +1739,18 @@ void xScheduleFrame::OnTreeCtrl_PlayListsSchedulesKeyDown(wxTreeEvent& event)
 
 bool xScheduleFrame::SaveSchedule()
 {
+    const bool unreadable = __schedule->IsShowFileUnreadable();
+    if (unreadable &&
+        wxMessageBox(ScheduleManager::GetScheduleFile() + " could not be read when this show was opened, so its playlists and schedules are not loaded. "
+                     "Saving now replaces the file with what is open in xSchedule.\n\n"
+                     "To get the show back, choose No and use File > Restore from Backup.\n\nReplace the file?",
+                     "Show file could not be read", wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this) != wxYES) {
+        return false;
+    }
     if (__schedule->Save()) {
+        if (unreadable) {
+            UpdateShowDirLabel();
+        }
         return true;
     }
     wxMessageBox("The schedule could not be saved to " + __schedule->GetShowDir() + ".\n\nCheck the folder is writable and has free space. "

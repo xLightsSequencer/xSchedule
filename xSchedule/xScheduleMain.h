@@ -108,6 +108,8 @@ class xScheduleFrame : public xlFrame {
     void ShowCalendarNightMenu(const wxDateTime& night);
     void RefreshTreeStates();
     bool SaveSchedule();
+    // shows the show folder on the main window, or what is wrong with it
+    void UpdateShowDirLabel();
     // offers to save unsaved changes before the schedule is unloaded; false if the user chose to keep it (canCancel only)
     bool PromptToSaveSchedule(bool canCancel);
     void GetActionSelection(PlayList*& playlist, PlayListStep*& step, Schedule*& schedule);

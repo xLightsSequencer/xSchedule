@@ -92,6 +92,7 @@ class ScheduleManager {
     bool _testMode = false;
     int _manualOTL = 0;
     std::string _showDir;
+    bool _showFileUnreadable = false; // the show file exists but didn't load, so an empty show is open
     int _lastSavedChangeCount = 0;
     int _changeCount = 0;
     std::list<PlayList*> _playLists;
@@ -223,6 +224,10 @@ public:
     std::list<PlayListItem*> GetPlayListIps() const;
     bool GetWebRequestToggle();
     bool IsDirty();
+    // true until the show is saved over the file: ask before doing that
+    bool IsShowFileUnreadable() const {
+        return _showFileUnreadable;
+    }
     void SetDirty();
     void ClearDirty();
     size_t GetTotalChannels() const;
