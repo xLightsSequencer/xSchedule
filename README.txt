@@ -11,6 +11,25 @@ XSCHEDULE RELEASE NOTES
 2026.10  ??? ??, 2026
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its
+                               end and keeps to its loop count, instead of playing forever (issue #88)
+    -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no
+                               longer cut short (issue #96)
+    -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
+                               set the physical port now work, and universe 0 can be chosen (issue #100)
+    -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
+                               dropped (issue #101)
+    -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
+                               selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
+    -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer
+                               fire them, and they act on the selected schedule's playlist like the button (issue #105)
+    -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
+                               instead of jumping into the first song or starting the first playlist (issue #108)
+    -bug (derwin)              Jump to specified step accepts id:<id> instead of stopping the playlist, and
+                               Activate/Deactivate specified schedule accept id:<id> and any case (issue #110)
+    -bug (derwin)              Clear playlist queue no longer stops sync remotes when the queue isn't playing (issue #111)
+    -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
+                               Messages no longer stops the show while the window is open (issue #98)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
                                on every frame, which could hold up the lights on a slow or network drive (issue #113)
 

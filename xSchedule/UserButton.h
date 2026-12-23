@@ -10,9 +10,20 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include <cctype>
 #include <string>
 #include <wx/wx.h>
 #include "CommandManager.h"
+
+// Whether a key press fires a button with this hotkey. keyCode is a wxEVT_CHAR_HOOK/KEY_DOWN key code, which for a
+// letter is the uppercase letter on every platform (the raw key code is not: on GTK it is the lowercase keyval).
+// Only a plain press counts: Shift is allowed, Ctrl, Alt and Cmd are not, so menu accelerators don't fire hotkeys.
+inline bool HotkeyMatches(char hotkey, int keyCode, int modifiers)
+{
+    if (hotkey == '~') return false; // no hotkey
+    if ((modifiers & (wxMOD_ALT | wxMOD_CONTROL | wxMOD_META | wxMOD_RAW_CONTROL)) != 0) return false;
+    return keyCode == std::toupper((unsigned char)hotkey);
+}
 
 class wxXmlNode;
 class Command;

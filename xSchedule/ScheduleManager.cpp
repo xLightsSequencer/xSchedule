@@ -307,8 +307,17 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
         // dont touch the playlist but need to work out which step should be playing
         long stepMS = 0;
         PlayListStep* shouldberunning = pl->GetStepAtTime(ms, stepMS);
-        ms = stepMS;
-        if (shouldberunning != nullptr) {
+        if (ms == 0xFFFFFFFF || ms == -1) {
+            // timecode stop: as an FPP stop does
+            spdlog::debug("Remote sync with no filename ... stop.");
+            wxCommandEvent event(EVT_STOP);
+            event.SetInt(pl->GetId());
+            if (!GetOptions()->IsRemoteAllOff()) {
+                event.SetString("sustain");
+            }
+            wxPostEvent(wxGetApp().GetTopWindow(), event);
+        } else if (shouldberunning != nullptr) {
+            ms = stepMS;
             if (shouldberunning != pl->GetRunningStep()) {
                 spdlog::debug("Remote sync with no filename ... wrong step was running '{}' switching to '{}' at {}ms.", pl->GetRunningStep() != nullptr ? pl->GetRunningStep()->GetNameNoTime() : std::string(), shouldberunning->GetNameNoTime(), ms);
                 pl->JumpToStep(shouldberunning->GetNameNoTime());
@@ -323,6 +332,8 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
                 pl->Suspend(true);
             } else if (ms == 0xFFFFFFFD || ms == -3) {
                 pl->Suspend(false);
+            } else if (ms < 0) {
+                spdlog::debug("Remote sync with no filename ... sync position {}ms is before the start of the playlist.", ms);
             } else {
                 spdlog::debug("Remote sync with no filename ... playlist was not sufficiently long for received sync position {}.", ms);
                 pl->Stop();
@@ -2459,12 +2470,16 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     }
                     scheduleChanged = true;
                 } else if (command == "Clear playlist queue") {
+                    // the remotes only stop if the queue was what they were following, not another playlist
+                    const bool queuePlaying = IsQueuedPlaylistRunning();
                     if (_queuedSongs->IsRunning()) {
                         _queuedSongs->Stop();
                     }
 
                     _queuedSongs->RemoveAllSteps();
-                    _syncManager->SendStop();
+                    if (queuePlaying) {
+                        _syncManager->SendStop();
+                    }
 
                     wxCommandEvent event(EVT_DOCHECKSCHEDULE);
                     wxPostEvent(wxGetApp().GetTopWindow(), event);
@@ -2556,16 +2571,25 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                 } else if (command == "Jump to specified step in current playlist") {
                     PlayList* p = GetRunningPlayList();
 
-                    if (p != nullptr) {
-                        p->JumpToStep(parameters);
-                        rate = 25; // always start fast                        }
+                    // the step may be given as id:<id>. An unknown step would stop the playlist.
+                    const std::string step = DecodeStep(parameters.ToStdString());
+                    if (p != nullptr && p->GetStep(step) != nullptr) {
+                        p->JumpToStep(step);
+                        rate = 25; // always start fast
+                    } else if (p != nullptr) {
+                        result = false;
+                        msg = "Unknown step.";
                     }
                     scheduleChanged = true;
                 } else if (command == "Jump to specified step in current playlist at the end of current step") {
                     PlayList* p = GetRunningPlayList();
 
-                    if (p != nullptr) {
-                        p->JumpToStepAtEndOfCurrentStep(parameters);
+                    const std::string step = DecodeStep(parameters.ToStdString());
+                    if (p != nullptr && p->GetStep(step) != nullptr) {
+                        p->JumpToStepAtEndOfCurrentStep(step);
+                    } else if (p != nullptr) {
+                        result = false;
+                        msg = "Unknown step.";
                     }
                     scheduleChanged = true;
                 } else if (command == "Jump to random step in current playlist") {
@@ -2766,25 +2790,41 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     wxPostEvent(wxGetApp().GetTopWindow(), event);
                     scheduleChanged = true;
                 } else if (command == "Activate specified schedule") {
+                    // by name (any case) or id:<id>, as "Restart named schedule"
+                    const std::string name = DecodeSchedule(parameters.ToStdString());
+                    bool found = false;
                     for (const auto& it : _playLists) {
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
-                            if (it2->GetName() == parameters) {
+                            if (it2->IsNamed(name)) {
                                 it2->SetEnabled(true);
+                                found = true;
                             }
                         }
+                    }
+                    if (!found) {
+                        result = false;
+                        msg = "Unknown schedule.";
                     }
                     wxCommandEvent event(EVT_DOCHECKSCHEDULE);
                     wxPostEvent(wxGetApp().GetTopWindow(), event);
                     scheduleChanged = true;
                 } else if (command == "Deactivate specified schedule") {
+                    // by name (any case) or id:<id>, as "Restart named schedule"
+                    const std::string name = DecodeSchedule(parameters.ToStdString());
+                    bool found = false;
                     for (const auto& it : _playLists) {
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
-                            if (it2->GetName() == parameters) {
+                            if (it2->IsNamed(name)) {
                                 it2->SetEnabled(false);
+                                found = true;
                             }
                         }
+                    }
+                    if (!found) {
+                        result = false;
+                        msg = "Unknown schedule.";
                     }
                     wxCommandEvent event(EVT_DOCHECKSCHEDULE);
                     wxPostEvent(wxGetApp().GetTopWindow(), event);
@@ -3712,7 +3752,11 @@ bool ScheduleManager::StoreData(const wxString& key, const wxString& data, wxStr
     wxFile dataFile(filename, wxFile::write);
 
     if (dataFile.IsOpened()) {
-        dataFile.Write(data.c_str(), data.size());
+        // as UTF-8, all of it: size() counts characters, not bytes. RetrieveData reads it back with wxConvAuto.
+        if (!dataFile.Write(data, wxConvUTF8)) {
+            result = false;
+            msg = "Unable to write file " + filename;
+        }
     } else {
         result = false;
         msg = "Unable to create file " + filename;

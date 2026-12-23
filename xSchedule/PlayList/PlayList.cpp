@@ -727,11 +727,10 @@ PlayListStep* PlayList::NextStepIgnoringBranches(bool& didloop, bool peek) {
         }
 
         // this will contain a step name if this is to be our forced next step
+        // (a name, or the step's id from "id:<id>" in a command)
         if (_forceNextStep != "") {
-            for (auto it = _steps.begin(); it != _steps.end(); ++it) {
-                if (wxString((*it)->GetNameNoTime()).Lower() == wxString(_forceNextStep).Lower()) {
-                    return *it;
-                }
+            if (PlayListStep* forced = GetStep(_forceNextStep); forced != nullptr) {
+                return forced;
             }
         }
 
@@ -775,7 +774,8 @@ PlayListStep* PlayList::StepAfter(PlayListStep* from, bool& didloop, bool peek) 
         // get the last step in the playlist
         PlayListStep* last = _steps.back();
 
-        if (IsRandom() && !_lastLoop) {
+        // too few steps to shuffle: carry on in order below, so the playlist still ends and counts its loops
+        if (IsRandom() && !_lastLoop && SupportsRandom()) {
             if (peek) {
                 return nullptr; // choosing a random step records it as played
             }
@@ -1399,22 +1399,8 @@ std::string PlayList::GetActiveSyncItemMedia() {
 }
 
 PlayListStep* PlayList::GetStepAtTime(long ms, long& newMS) {
-    long at = 0;
-
-    {
-        ReentrancyCounter rec(_reentrancyCounter);
-        for (const auto& it : _steps) {
-            if (!it->GetEveryStep()) {
-                if (at + (long)it->GetLengthMS() > ms) {
-                    newMS = ms - at;
-                    return it;
-                }
-                at += it->GetLengthMS();
-            }
-        }
-    }
-
-    return nullptr;
+    ReentrancyCounter rec(_reentrancyCounter);
+    return StepAtTime(_steps, ms, newMS);
 }
 
 // Returns the position within the playlist summing up all steps prior to the current step and the position within the current step
