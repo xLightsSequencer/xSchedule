@@ -30,6 +30,8 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Clear playlist queue no longer stops sync remotes when the queue isn't playing (issue #111)
     -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
                                Messages no longer stops the show while the window is open (issue #98)
+    -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
+                               on every frame, which could hold up the lights on a slow or network drive (issue #113)
 
 2026.09  Dec 15, 2026
     -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or
