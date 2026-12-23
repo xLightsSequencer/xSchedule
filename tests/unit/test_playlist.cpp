@@ -163,3 +163,29 @@ TEST_CASE("Step start times skip every step steps", "[playlist]") {
     std::vector<const FakeStep*> empty;
     CHECK(PlayList::StepStartTimeMS(empty, 3) == 0);
 }
+
+TEST_CASE("The step at a timecode position", "[playlist][sync]") {
+    std::vector<const FakeStep*> steps;
+    FakeStep a{ 1000, false }, every{ 500, true }, b{ 2000, false };
+    steps = { &a, &every, &b };
+
+    long into = -99;
+    CHECK(PlayList::StepAtTime(steps, 0, into) == &a);
+    CHECK(into == 0);
+    CHECK(PlayList::StepAtTime(steps, 999, into) == &a);
+    CHECK(into == 999);
+    // the "every step" step takes no time in the playlist
+    CHECK(PlayList::StepAtTime(steps, 1000, into) == &b);
+    CHECK(into == 0);
+    CHECK(PlayList::StepAtTime(steps, 2999, into) == &b);
+    CHECK(into == 1999);
+    CHECK(PlayList::StepAtTime(steps, 3000, into) == nullptr);
+
+    // issue #108: the sync control codes (-1 stop, -2 pause, -3 continue) and a position before the start (timecode
+    // before the MIDI offset) are no step, not a position in the first one
+    for (long ms : { -1L, -2L, -3L, -500L }) {
+        into = -99;
+        CHECK(PlayList::StepAtTime(steps, ms, into) == nullptr);
+        CHECK(into == -99);
+    }
+}
