@@ -11,6 +11,10 @@ XSCHEDULE RELEASE NOTES
 2026.10  ??? ??, 2026
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its
+                               end and keeps to its loop count, instead of playing forever (issue #88)
+    -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no
+                               longer cut short (issue #96)
     -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
                                set the physical port now work, and universe 0 can be chosen (issue #100)
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
