@@ -12,6 +12,7 @@
 
 #include "PlayListItem.h"
 #include "../Blend.h"
+#include "PolledFileText.h"
 #include <string>
 
 class wxXmlNode;
@@ -36,6 +37,7 @@ protected:
     std::string _movement;
     std::string _parameter1; // %TWITTER_FOLLOWERS% this is the twitter account
     bool _newlySet = false;
+    PolledFileText _fileText; // File Read: the file is read off the frame tick (issue #113)
     long _msAdj = 0;
     wxFont* _font;
     int _x;

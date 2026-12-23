@@ -3494,8 +3494,23 @@ void xScheduleFrame::CreateDebugReport(xlCrashHandler* crashHandler)
     crashHandler->ProcessCrashReport(sendOption);
 }
 
+// whether the keyboard focus is in a text field (such as the tree filter box), where keys are typing
+static bool IsTypingInTextField()
+{
+    for (wxWindow* w = wxWindow::FindFocus(); w != nullptr && !w->IsTopLevel(); w = w->GetParent()) {
+        if (dynamic_cast<wxTextEntryBase*>(w) != nullptr) return true;
+    }
+    return false;
+}
+
 void xScheduleFrame::OnKeyDown(wxKeyEvent& event)
 {
+    // the frame sees every key before the focused control: leave keys typed into a text field to it
+    if (IsTypingInTextField()) {
+        event.Skip();
+        return;
+    }
+
     if (HandleSpecialKeys(event) || HandleHotkeys(event))
     {
         UpdateUI();
@@ -3543,34 +3558,13 @@ bool xScheduleFrame::HandleHotkeys(wxKeyEvent& event)
 
     for (auto it = bs.begin(); it != bs.end(); ++it)
     {
-        auto hk = (*it)->GetHotkey();
-        if (hk == (char)event.GetRawKeyCode())
+        if (HotkeyMatches((*it)->GetHotkey(), event.GetKeyCode(), event.GetModifiers()))
         {
+            // the same playlist, step and schedule as clicking the button
             PlayList* playlist = nullptr;
-            Schedule* schedule = nullptr;
-
-            wxTreeItemId treeitem = TreeCtrl_PlayListsSchedules->GetSelection();
-
-            if (IsPlayList(treeitem))
-            {
-                playlist = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
-            }
-            else if (IsSchedule(treeitem))
-            {
-                schedule = (Schedule*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
-            }
-            if (playlist == nullptr && __schedule->GetRunningPlayList() != nullptr) playlist = __schedule->GetPlayList(__schedule->GetRunningPlayList()->GetId());
-
             PlayListStep* step = nullptr;
-            if (playlist != nullptr) {
-                int selected = ListView_Running->GetFirstSelected();
-                if (selected >= 0) {
-                    int stepid = (int)ListView_Running->GetItemData(selected);
-                    if (stepid >= 0) {
-                        step = playlist->GetStep(stepid);
-                    }
-                }
-            }
+            Schedule* schedule = nullptr;
+            GetActionSelection(playlist, step, schedule);
 
             size_t rate = _timer.GetInterval();
             wxString msg = "";

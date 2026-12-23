@@ -32,6 +32,7 @@
 #include "settings/XLightsConfigAdapter.h"
 #include "xSMSDaemonMain.h"
 #include "../PluginTurnOffPrompt.h"
+#include "../PluginDialogs.h"
 
 #include "../../xlights/include/xLights.xpm"
 #include "../../xlights/include/xLights-16.xpm"
@@ -388,7 +389,7 @@ void xSMSDaemonFrame::OnQuit(wxCommandEvent& event)
 void xSMSDaemonFrame::OnAbout(wxCommandEvent& event)
 {
     auto about = wxString::Format(wxT("xSMSDaemon v%s."), GetXScheduleDisplayVersionString());
-    wxMessageBox(about, _("Welcome to..."));
+    ShowPluginMessage(this, about, _("Welcome to..."));
 }
 
 void xSMSDaemonFrame::ValidateWindow()
@@ -414,17 +415,19 @@ void xSMSDaemonFrame::ValidateWindow()
 
 void xSMSDaemonFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
 {
-    SMSSettingsDialog dlg(this, &_options);
+    auto* dlg = new SMSSettingsDialog(this, &_options);
 
     Stop();
-    if (dlg.ShowModal() == wxID_OK)
-    {
-        SaveOptions();
-        LoadOptions();
-    }
-    Start();
+    // not modal: a modal loop in the plugin would stop the show (issue #98)
+    ShowPluginDialog(dlg, dlg->Button_Ok->GetId(), [this](bool ok) {
+        if (ok) {
+            SaveOptions();
+            LoadOptions();
+        }
+        Start();
 
-    ValidateWindow();
+        ValidateWindow();
+    });
 }
 
 void xSMSDaemonFrame::OnButton_CloseClick(wxCommandEvent& event)
@@ -497,7 +500,7 @@ void xSMSDaemonFrame::OnMenuItem_ViewLogSelected(wxCommandEvent& event)
         spdlog::debug("Viewing log file {}.", fn.ToStdString());
     } else {
         spdlog::warn("Unable to view log file {}.", fn.ToStdString());
-        wxMessageBox(_("Unable to show log file."), _("Error"));
+        ShowPluginMessage(this, _("Unable to show log file."), _("Error"));
     }
 }
 
@@ -760,16 +763,17 @@ void xSMSDaemonFrame::OnMenuItem_InsertTestMessagesSelected(wxCommandEvent& even
 {
     if (_smsService != nullptr)
     {
-        TestMessagesDialog dlg(this);
+        auto* dlg = new TestMessagesDialog(this);
 
-        if (dlg.ShowModal() == wxID_OK)
-        {
-            auto msgs = dlg.TextCtrl_Messages->GetValue();
+        ShowPluginDialog(dlg, dlg->Button_Ok->GetId(), [this, dlg](bool ok) {
+            // the service may have been stopped while the dialog was open
+            if (!ok || _smsService == nullptr) return;
+            auto msgs = dlg->TextCtrl_Messages->GetValue();
             auto ms = wxSplit(msgs, '\n');
             spdlog::debug("Inserting {} test messages.", (int)ms.size());
             _smsService->AddTestMessages(ms, true);
             RefreshList();
-        }
+        });
     }
 }
 

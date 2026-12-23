@@ -485,6 +485,7 @@
 		<Unit filename="PlayList/PlayListItemTestPanel.h" />
 		<Unit filename="PlayList/PlayListItemText.cpp" />
 		<Unit filename="PlayList/PlayListItemText.h" />
+		<Unit filename="PlayList/PolledFileText.h" />
 		<Unit filename="PlayList/PlayListItemTextPanel.cpp" />
 		<Unit filename="PlayList/PlayListItemTextPanel.h" />
 		<Unit filename="PlayList/PlayListItemVideo.cpp" />
