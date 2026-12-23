@@ -32,6 +32,8 @@ XSCHEDULE RELEASE NOTES
                                Messages no longer stops the show while the window is open (issue #98)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
                                on every frame, which could hold up the lights on a slow or network drive (issue #113)
+    -bug (derwin)              Windows: MIDI events, MIDI timecode and MIDI playlist items no longer crash
+                               xSchedule when the MIDI device is opened (issue #119)
 
 2026.09  Dec 15, 2026
     -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or
