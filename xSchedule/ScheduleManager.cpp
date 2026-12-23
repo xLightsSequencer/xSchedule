@@ -307,8 +307,17 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
         // dont touch the playlist but need to work out which step should be playing
         long stepMS = 0;
         PlayListStep* shouldberunning = pl->GetStepAtTime(ms, stepMS);
-        ms = stepMS;
-        if (shouldberunning != nullptr) {
+        if (ms == 0xFFFFFFFF || ms == -1) {
+            // timecode stop: as an FPP stop does
+            spdlog::debug("Remote sync with no filename ... stop.");
+            wxCommandEvent event(EVT_STOP);
+            event.SetInt(pl->GetId());
+            if (!GetOptions()->IsRemoteAllOff()) {
+                event.SetString("sustain");
+            }
+            wxPostEvent(wxGetApp().GetTopWindow(), event);
+        } else if (shouldberunning != nullptr) {
+            ms = stepMS;
             if (shouldberunning != pl->GetRunningStep()) {
                 spdlog::debug("Remote sync with no filename ... wrong step was running '{}' switching to '{}' at {}ms.", pl->GetRunningStep() != nullptr ? pl->GetRunningStep()->GetNameNoTime() : std::string(), shouldberunning->GetNameNoTime(), ms);
                 pl->JumpToStep(shouldberunning->GetNameNoTime());
@@ -323,6 +332,8 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
                 pl->Suspend(true);
             } else if (ms == 0xFFFFFFFD || ms == -3) {
                 pl->Suspend(false);
+            } else if (ms < 0) {
+                spdlog::debug("Remote sync with no filename ... sync position {}ms is before the start of the playlist.", ms);
             } else {
                 spdlog::debug("Remote sync with no filename ... playlist was not sufficiently long for received sync position {}.", ms);
                 pl->Stop();
@@ -3741,7 +3752,11 @@ bool ScheduleManager::StoreData(const wxString& key, const wxString& data, wxStr
     wxFile dataFile(filename, wxFile::write);
 
     if (dataFile.IsOpened()) {
-        dataFile.Write(data.c_str(), data.size());
+        // as UTF-8, all of it: size() counts characters, not bytes. RetrieveData reads it back with wxConvAuto.
+        if (!dataFile.Write(data, wxConvUTF8)) {
+            result = false;
+            msg = "Unable to write file " + filename;
+        }
     } else {
         result = false;
         msg = "Unable to create file " + filename;
