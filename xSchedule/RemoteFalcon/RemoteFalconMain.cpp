@@ -36,6 +36,7 @@
 #include "xSchedule.h"
 #include "RemoteFalcon.h"
 #include "../PluginTurnOffPrompt.h"
+#include "../PluginDialogs.h"
 
 #include <nlohmann/json.hpp>
 
@@ -352,7 +353,7 @@ void RemoteFalconFrame::OnQuit(wxCommandEvent& event)
 void RemoteFalconFrame::OnAbout(wxCommandEvent& event)
 {
     auto about = wxString::Format(wxT("RemoteFalcon v%s."), GetXScheduleDisplayVersionString());
-    wxMessageBox(about, _("Welcome to..."));
+    ShowPluginMessage(this, about, _("Welcome to..."));
 }
 
 void RemoteFalconFrame::ValidateWindow()
@@ -369,26 +370,28 @@ void RemoteFalconFrame::ValidateWindow()
 
 void RemoteFalconFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
 {
-    RemoteFalconSettingsDialog dlg(this, &_options);
+    auto* dlg = new RemoteFalconSettingsDialog(this, &_options);
 
     Stop();
-    if (dlg.ShowModal() == wxID_OK)
-    {
-        SaveOptions();
-        LoadOptions();
+    // not modal: a modal loop in the plugin would stop the show (issue #98)
+    ShowPluginDialog(dlg, dlg->Button_Ok->GetId(), [this](bool ok) {
+        if (ok) {
+            SaveOptions();
+            LoadOptions();
 
-        if (_remoteFalcon != nullptr) {
-            _remoteFalcon->SetToken(_options.GetToken());
+            if (_remoteFalcon != nullptr) {
+                _remoteFalcon->SetToken(_options.GetToken());
+            }
+
+            _playlist = xSchedule::DecodePlayList(_options.GetPlaylist());
+            AddMessage(MESSAGE_LEVEL::ML_INFO, "Playlist selected: " + _playlist);
+
+            SendPlaylists();
         }
+        Start();
 
-        _playlist = xSchedule::DecodePlayList(_options.GetPlaylist());
-        AddMessage(MESSAGE_LEVEL::ML_INFO, "Playlist selected: " + _playlist);
-
-        SendPlaylists();
-    }
-    Start();
-
-    ValidateWindow();
+        ValidateWindow();
+    });
 }
 
 void RemoteFalconFrame::OnButton_CloseClick(wxCommandEvent& event)
@@ -447,7 +450,7 @@ void RemoteFalconFrame::OnMenuItem_ViewLogSelected(wxCommandEvent& event)
         spdlog::debug("Viewing log file {}.", (const char*)fn.c_str());
     } else {
         spdlog::warn("Unable to view log file {}.", (const char*)fn.c_str());
-        wxMessageBox(_("Unable to show log file."), _("Error"));
+        ShowPluginMessage(this, _("Unable to show log file."), _("Error"));
     }
 }
 

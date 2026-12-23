@@ -28,6 +28,8 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Jump to specified step accepts id:<id> instead of stopping the playlist, and
                                Activate/Deactivate specified schedule accept id:<id> and any case (issue #110)
     -bug (derwin)              Clear playlist queue no longer stops sync remotes when the queue isn't playing (issue #111)
+    -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
+                               Messages no longer stops the show while the window is open (issue #98)
 
 2026.09  Dec 15, 2026
     -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or
