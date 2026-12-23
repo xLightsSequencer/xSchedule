@@ -225,6 +225,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClCompile Include="..\xlights\src-core\controllers\Falcon.cpp" />
     <ClCompile Include="Diagnostics.cpp" />
     <ClCompile Include="DiscoveryStub.cpp" />
+    <ClCompile Include="..\xlights\src-core\utils\BackgroundRelease.cpp" />
     <ClCompile Include="..\xlights\src-core\utils\AnimatedImage.cpp" />
     <ClCompile Include="..\xlights\src-core\utils\xlImage.cpp" />
     <ClCompile Include="..\xlights\src-core\render\FSEQFile.cpp" />
@@ -536,6 +537,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="..\xlights\src-core\controllers\ControllerCaps.h" />
     <ClInclude Include="..\xlights\src-core\controllers\Falcon.h" />
     <ClInclude Include="..\xlights\src-core\discovery\Discovery.h" />
+    <ClInclude Include="..\xlights\src-core\utils\BackgroundRelease.h" />
     <ClInclude Include="..\xlights\src-core\utils\AnimatedImage.h" />
     <ClInclude Include="..\xlights\src-core\utils\xlImage.h" />
     <ClInclude Include="..\xlights\src-core\utils\ExternalHooks.h" />

@@ -2,6 +2,9 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="..\xlights\src-core\media\AudioManager.cpp" />
+    <ClCompile Include="..\xlights\src-core\utils\BackgroundRelease.cpp">
+      <Filter>OutputProcessing</Filter>
+    </ClCompile>
     <ClCompile Include="..\xlights\src-core\utils\JobPool.cpp" />
     <ClCompile Include="..\xlights\src-core\media\kiss_fft\kiss_fft.c" />
     <ClCompile Include="..\xlights\src-core\media\kiss_fft\tools\kiss_fftr.c" />
@@ -662,6 +665,9 @@
     <ClInclude Include="VirtualMatricesDialog.h" />
     <ClInclude Include="VirtualMatrix.h" />
     <ClInclude Include="Control.h" />
+    <ClInclude Include="..\xlights\src-core\utils\BackgroundRelease.h">
+      <Filter>OutputProcessing</Filter>
+    </ClInclude>
     <ClInclude Include="..\xlights\src-core\utils\AnimatedImage.h" />
     <ClInclude Include="..\xlights\src-core\utils\xlImage.h" />
     <ClInclude Include="..\xlights\src-core\xLightsVersion.h" />
