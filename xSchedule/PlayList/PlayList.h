@@ -144,7 +144,7 @@ public:
     // in the show file from those ids
     void ResolveBranchTargets(const std::list<PlayList*>& playlists);
     uint32_t GetRunningStepIndex() {
-        return GetPos(_currentStep);
+        return GetStepIndex(_currentStep);
     }
     std::list<PlayListStep*> GetSteps() const {
         return _steps;
@@ -265,6 +265,19 @@ public:
     std::string GetStepStartTime(PlayListStep* step) const;
     std::string GetStepRemoteStartTime(PlayListStep* step) const;
     long GetStepStartTimeMS(size_t index) const;
+    // the number of a step, counting from 0 the steps that are not "every step" steps (as StepStartTimeMS does); -1
+    // if it isn't one of them
+    int GetStepIndex(const PlayListStep* step) const;
+    template <typename Steps, typename Step>
+    static int StepIndex(const Steps& steps, const Step* step) {
+        int index = 0;
+        for (const auto& it : steps) {
+            if (it->GetEveryStep()) continue;
+            if (it == step) return index;
+            ++index;
+        }
+        return -1;
+    }
     // the start of the index-th step of steps, counting only the steps that are not "every step" steps: the total
     // length of the steps before it. Past the last step it is the length of them all.
     // the step (not counting "every step" steps) playing ms into the playlist, and how far into it that is; none for a

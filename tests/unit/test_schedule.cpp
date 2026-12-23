@@ -797,3 +797,21 @@ TEST_CASE("Commands match a schedule's name without regard to case", "[schedule]
     // "id:<id>" is decoded to the name before it gets here
     CHECK_FALSE(s.IsNamed("id:" + std::to_string(s.GetId())));
 }
+
+TEST_CASE("Next fire time every 90 minutes past midnight", "[schedule]") {
+    // issue #93: after midnight it was counted from the coming night's start
+    Schedule s;
+    A::Times(s, 23, 3);
+    s.SetFireFrequency("Fire every 90 minutes");
+    CHECK(s.GetNextFireTime(D(4, 12, 2026, 23, 0)) == D(5, 12, 2026, 0, 30));
+    CHECK(s.GetNextFireTime(D(5, 12, 2026, 0, 10)) == D(5, 12, 2026, 0, 30));
+    CHECK(s.GetNextFireTime(D(5, 12, 2026, 0, 30)) == D(5, 12, 2026, 2, 0));
+    CHECK(s.GetNextFireTime(D(5, 12, 2026, 2, 15)) == D(5, 12, 2026, 3, 30)); // past the end: shown as Done
+
+    // a window within the day, and other frequencies, are as they were
+    A::Times(s, 18, 22);
+    CHECK(s.GetNextFireTime(D(4, 12, 2026, 20, 0)) == D(4, 12, 2026, 21, 0));
+    A::Times(s, 23, 3);
+    s.SetFireFrequency("Fire every 30 minutes");
+    CHECK(s.GetNextFireTime(D(5, 12, 2026, 0, 10)) == D(5, 12, 2026, 0, 30));
+}

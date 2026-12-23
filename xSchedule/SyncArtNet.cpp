@@ -216,7 +216,8 @@ void SyncArtNet::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t step
         ms = stepMS;
     }
 
-    if (ms == 0xFFFFFFFF) {
+    const bool stop = playlistMS == 0xFFFFFFFF; // sent as all zeros
+    if (stop) {
         ms = 0;
     }
 
@@ -225,7 +226,7 @@ void SyncArtNet::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t step
     }
 
     // hours
-    buffer[17] = GetHours(ms, stepno, overridetimeSecs);
+    buffer[17] = stop ? 0 : GetHours(ms, stepno, overridetimeSecs);
     // minutes
     buffer[16] = GetMinutes(ms);
     // secs

@@ -764,6 +764,8 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="SetDialog.h" />
     <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="StashKey.h" />
+    <ClInclude Include="StepTimecode.h" />
+    <ClInclude Include="CommandLimits.h" />
     <ClInclude Include="SustainDialog.h" />
     <ClInclude Include="SyncArtNet.h" />
     <ClInclude Include="FPPSyncTracker.h" />

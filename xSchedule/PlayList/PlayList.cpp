@@ -1470,6 +1470,10 @@ long PlayList::GetStepStartTimeMS(size_t index) const {
     return StepStartTimeMS(_steps, index);
 }
 
+int PlayList::GetStepIndex(const PlayListStep* step) const {
+    return StepIndex(_steps, step);
+}
+
 bool PlayList::IsSimple() {
     {
         ReentrancyCounter rec(_reentrancyCounter);

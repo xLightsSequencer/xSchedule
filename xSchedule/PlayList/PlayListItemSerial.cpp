@@ -18,7 +18,15 @@
 #include "../xlights/src-core/outputs/SerialOutput.h"
 #include "../xlights/src-core/outputs/serial.h"
 
+#include "../Diagnostics.h"
+
 #include <log.h>
+
+#include <deque>
+#include <map>
+#include <mutex>
+#include <string>
+#include <vector>
 
 PlayListItemSerial::PlayListItemSerial(wxXmlNode* node) :
     PlayListItem(node) {
@@ -92,79 +100,125 @@ std::string PlayListItemSerial::GetTooltip() {
     return "Use \\xAA to enter binary values where AA is a hexadecimal value.\n\n" + GetTagHint();
 }
 
-unsigned char* PlayListItemSerial::PrepareData(const std::string s, int& used)
-{
-    auto data = DecodeEscapedData(ReplaceTags(s));
-    used = (int)data.size();
-    unsigned char* res = (unsigned char*)malloc(std::max((size_t)1, data.size()));
-    if (res != nullptr && !data.empty()) memcpy(res, data.data(), data.size());
-    return res;
-}
+namespace {
+
+struct SerialJob {
+    int speed = 0;
+    std::string configuration;
+    std::vector<unsigned char> data;
+};
+
+// Opening, writing and closing a port can take a while, or hang, so each port in use has a thread of its own rather than
+// holding up the frame timer. One thread per port keeps what is sent to a port in order, and stops two items that fire
+// together both trying to open it.
+class SerialThread : public wxThread {
+    static constexpr size_t MAX_WAITING = 100;
+
+    // never destroyed: a thread can still be running when xSchedule exits
+    static std::mutex& Lock() {
+        static auto* lock = new std::mutex();
+        return *lock;
+    }
+    // the jobs waiting for each port that has a thread
+    static std::map<std::string, std::deque<SerialJob>>& Waiting() {
+        static auto* waiting = new std::map<std::string, std::deque<SerialJob>>();
+        return *waiting;
+    }
+
+    std::string _port;
+
+    static void Write(const std::string& port, SerialJob& job) {
+        spdlog::debug("Opening serial port {}. Baud rate = {}. Config = {}.", port, job.speed, job.configuration);
+
+        SerialPort serial;
+        int errcode = serial.Open(port, job.speed, job.configuration.c_str());
+        if (errcode < 0) {
+            std::string available;
+            for (const auto& it : SerialOutput::GetAvailableSerialPorts()) {
+                if (!available.empty()) available += ", ";
+                available += it;
+            }
+            spdlog::warn("Unable to open serial port {}. Error code = {}. Available ports: {}", port, errcode, available);
+            return;
+        }
+        spdlog::debug("    Serial port {} open.", port);
+
+        if (serial.IsOpen()) {
+            serial.Write((char*)job.data.data(), job.data.size());
+
+            int i = 0;
+            while (serial.WaitingToWrite() != 0 && (i < 10)) {
+                wxMilliSleep(5);
+                ++i;
+            }
+            serial.Close();
+            spdlog::debug("    Serial port {} closed.", port);
+        }
+    }
+
+public:
+    explicit SerialThread(const std::string& port) :
+        wxThread(wxTHREAD_DETACHED), _port(port) {}
+
+    static void Send(const std::string& port, SerialJob&& job) {
+        std::lock_guard<std::mutex> lock(Lock());
+        auto it = Waiting().find(port);
+        if (it != Waiting().end()) {
+            if (it->second.size() >= MAX_WAITING) {
+                spdlog::warn("Serial port {} is not responding. Data not sent.", port);
+                return;
+            }
+            it->second.push_back(std::move(job));
+            return;
+        }
+        Waiting()[port].push_back(std::move(job));
+        auto thread = new SerialThread(port);
+        if (thread->Run() != wxTHREAD_NO_ERROR) {
+            spdlog::error("Unable to start a thread to send to serial port {}.", port);
+            Waiting().erase(port);
+            delete thread;
+        }
+    }
+
+    virtual void* Entry() override {
+        Diagnostics::ThreadName threadName("serial item");
+        while (true) {
+            SerialJob job;
+            {
+                std::lock_guard<std::mutex> lock(Lock());
+                auto it = Waiting().find(_port);
+                if (it->second.empty()) {
+                    Waiting().erase(it);
+                    return nullptr;
+                }
+                job = std::move(it->second.front());
+                it->second.pop_front();
+            }
+            Write(_port, job);
+        }
+    }
+};
+
+} // namespace
 
 void PlayListItemSerial::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) {
     if (ms >= _delay && !_started) {
         _started = true;
 
-        int dbuffsize;
-        unsigned char* dbuffer = PrepareData(_data, dbuffsize);
+        // tags are filled in here: they read the playing playlist
+        const auto data = DecodeEscapedData(ReplaceTags(_data));
 
-        if (dbuffer != nullptr) {
-            spdlog::info("Sending serial {}.", (const char*)_data.c_str());
+        spdlog::info("Sending serial {}.", _data);
 
-            if (_commPort == "NotConnected") {
-                spdlog::warn("Serial port {} not opened for {} as it is tagged as not connected.", (const char*)_commPort.c_str(), (const char*)GetNameNoTime().c_str());
-                // dont set ok to false ... while this is not really open it is not an error as the user meant it to be not connected.
-            } else {
-                SerialPort* serial = new SerialPort();
-
-                spdlog::debug("Opening serial port {}. Baud rate = {}. Config = {}.", (const char*)_commPort.c_str(), _speed, (const char*)_configuration.c_str());
-
-                int errcode = serial->Open(_commPort, _speed, _configuration.c_str());
-                if (errcode < 0) {
-                    delete serial;
-                    serial = nullptr;
-
-                    spdlog::warn("Unable to open serial port {}. Error code = {}", (const char*)_commPort.c_str(), errcode);
-
-                    std::string p = "";
-                    auto ports = SerialOutput::GetAvailableSerialPorts();
-                    for (auto it = ports.begin(); it != ports.end(); ++it) {
-                        if (p != "")
-                            p += ", ";
-                        p += *it;
-                    }
-
-                    [[maybe_unused]] wxString msg = wxString::Format(_("Error occurred while connecting to %s (Available Ports %s) \n\n") +
-                                                        _("Things to check:\n") +
-                                                        _("1. Are all required cables plugged in?\n") +
-                                                        _("2. Is there another program running that is accessing the port (like the LOR Control Panel)? If so, then you must close the other program and then restart xLights.\n") +
-                                                        _("3. If this is a USB dongle, are the FTDI Virtual COM Port drivers loaded?\n\n") +
-                                                        _("Unable to open serial port %s. Error code = %d"),
-                                                    (const char*)GetCommPort().c_str(),
-                                                    (const char*)p.c_str(),
-                                                    (const char*)_commPort.c_str(),
-                                                    errcode);
-                    // wxMessageBox(msg, _("Communication Error"), wxOK);
-                } else {
-                    spdlog::debug("    Serial port {} open.", (const char*)_commPort.c_str());
-                }
-
-                if (serial != nullptr && serial->IsOpen()) {
-                    serial->Write((char*)dbuffer, dbuffsize);
-
-                    int i = 0;
-                    while (serial->WaitingToWrite() != 0 && (i < 10)) {
-                        wxMilliSleep(5);
-                        ++i;
-                    }
-                    serial->Close();
-                    delete serial;
-                    serial = nullptr;
-                    spdlog::debug("    Serial port {} closed.", (const char*)_commPort.c_str());
-                }
-            }
-
-            free(dbuffer);
+        if (_commPort == "NotConnected") {
+            spdlog::warn("Serial port {} not opened for {} as it is tagged as not connected.", _commPort, GetNameNoTime());
+            // dont set ok to false ... while this is not really open it is not an error as the user meant it to be not connected.
+        } else {
+            SerialJob job;
+            job.speed = _speed;
+            job.configuration = _configuration;
+            job.data.assign(data.begin(), data.end());
+            SerialThread::Send(_commPort, std::move(job));
         }
     }
 }

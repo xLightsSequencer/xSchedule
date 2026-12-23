@@ -156,7 +156,8 @@ class Schedule
         wxDateTime GetStartDate() const { return _startDate; }
         wxDateTime GetEndDate() const { return _endDate; }
         wxDateTime GetStartTime() const;
-        wxDateTime GetNextFireTime() const;
+        // when a repeating schedule that is active at now next fires
+        wxDateTime GetNextFireTime(const wxDateTime& now = wxDateTime::Now()) const;
         wxTimeSpan GetTimeSinceStartTime() const;
         void SetStartDate(const wxDateTime& start) { if (_startDate != start) { _startDate = start; _changeCount++; } }
         void SetEndDate(const wxDateTime& end) { if (_endDate != end) { _endDate = end; _changeCount++; } }

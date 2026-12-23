@@ -1110,6 +1110,8 @@
     <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="StashKey.h" />
+    <ClInclude Include="StepTimecode.h" />
+    <ClInclude Include="CommandLimits.h" />
     <ClInclude Include="PlayList\PlayListItemMIDIPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>

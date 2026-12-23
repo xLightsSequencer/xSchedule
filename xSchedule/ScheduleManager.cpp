@@ -29,6 +29,7 @@
 #include "ScheduleOptions.h"
 #include "Holidays.h"
 #include "StashKey.h"
+#include "CommandLimits.h"
 #include "ShowBackups.h"
 #include "UserButton.h"
 #include "Xyzzy.h"
@@ -48,6 +49,7 @@
 #include "xScheduleVersion.h"
 #include "PlayList/PlayList.h"
 #include "PlayList/PlayListItemAudio.h"
+#include "PlayList/PlayListItemBranch.h"
 #include "PlayList/PlayListItemFSEQ.h"
 #include "PlayList/PlayListItemFSEQVideo.h"
 #include "PlayList/PlayListItemText.h"
@@ -242,6 +244,49 @@ std::list<PlayList*> ScheduleManager::GetPlayLists() {
     return _playLists;
 }
 
+// a branch step as the calendar follows it, with its targets found as PlayList::FindBranchStep and PlayBranchPlayList do
+std::optional<ScheduleCalendar::Branch> ScheduleManager::CalendarBranch(PlayList* playlist, PlayListStep* step) {
+    const PlayListItemBranch* item = step->GetBranch();
+    if (item == nullptr) return std::nullopt;
+
+    auto stepIndex = [playlist](const BranchTarget& t) {
+        PlayListStep* target = t.id.has_value() ? playlist->GetStep((wxUint32)*t.id) : nullptr;
+        if (target == nullptr && !t.name.empty()) target = playlist->GetStep(t.name);
+        return target == nullptr ? -1 : playlist->GetStepIndex(target);
+    };
+
+    ScheduleCalendar::Branch branch;
+    switch (item->GetCondition()) {
+    case PlayListItemBranch::Condition::TimeOfDay:
+        branch.condition = ScheduleCalendar::Branch::Condition::TimeOfDay;
+        break;
+    case PlayListItemBranch::Condition::Loop:
+        branch.condition = ScheduleCalendar::Branch::Condition::Loop;
+        break;
+    case PlayListItemBranch::Condition::Always:
+        branch.condition = ScheduleCalendar::Branch::Condition::Always;
+        break;
+    }
+    branch.startTime = item->GetStartTime();
+    branch.endTime = item->GetEndTime();
+    branch.loopEvery = item->GetLoopEvery();
+    branch.loopFrom = item->GetLoopFrom();
+    branch.falseStep = stepIndex(item->GetFalseStep());
+    if (item->PlaysPlayList()) {
+        const BranchTarget& t = item->GetTruePlayList();
+        PlayList* target = t.id.has_value() ? GetPlayList((int)*t.id) : nullptr;
+        if (target == nullptr && !t.name.empty()) target = GetPlayList(t.name);
+        int index = 0;
+        for (const auto& pl : _playLists) {
+            if (pl == target && pl != playlist) branch.truePlayList = index;
+            ++index;
+        }
+    } else {
+        branch.trueStep = stepIndex(item->GetTrueStep());
+    }
+    return branch;
+}
+
 ScheduleCalendar::Show ScheduleManager::GetCalendarShow() {
     ScheduleCalendar::Show show;
     for (const auto& pl : _playLists) {
@@ -251,7 +296,7 @@ ScheduleCalendar::Show ScheduleManager::GetCalendarShow() {
         info.lastOnce = pl->GetLastOnce();
         for (const auto& step : pl->GetSteps()) {
             if (step->GetEveryStep()) continue; // plays alongside the others, as PlayList::GetLengthMS counts it
-            info.steps.push_back({ step->GetNameNoTime(), (long long)step->GetLengthMS() });
+            info.steps.push_back({ step->GetNameNoTime(), (long long)step->GetLengthMS(), CalendarBranch(pl, step) });
         }
         const int index = (int)show.playlists.size();
         show.playlists.push_back(std::move(info));
@@ -1761,13 +1806,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     } else {
                         rate = 2 * rate;
                     }
-                    rate += wxAtoi(parameters);
-                    if (rate != 0) {
-                        if (rate < 15)
-                            rate = 15;
-                        if (rate > 10000)
-                            rate = 10000;
-                    }
+                    rate = (size_t)CommandLimits::FrameInterval((long long)rate + wxAtoi(parameters));
                     if (rate == 0) {
                         _overrideMS = 0;
                         if (GetRunningPlayList() != nullptr) {
@@ -1779,13 +1818,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         spdlog::debug("Frame rate adjusted by {}ms to {}ms", wxAtoi(parameters), rate);
                     }
                 } else if (command == "Set frame interval to ms") {
-                    rate = wxAtoi(parameters);
-                    if (rate != 0) {
-                        if (rate < 15)
-                            rate = 15;
-                        if (rate > 10000)
-                            rate = 10000;
-                    }
+                    rate = (size_t)CommandLimits::FrameInterval(wxAtoi(parameters));
                     if (rate == 0) {
                         _overrideMS = 0;
                         if (GetRunningPlayList() != nullptr) {
@@ -2541,7 +2574,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     if (p != nullptr) {
                         PlayListStep* s = p->GetRunningStep();
                         if (s != nullptr) {
-                            long ms = wxAtoi(parameters) * s->GetLengthMS() / 255;
+                            long long ms = CommandLimits::StepPositionMS(wxAtoi(parameters), (long long)s->GetLengthMS());
                             s->SetSyncPosition((size_t)ms, GetOptions()->GetRemoteAcceptableJitter(), true);
                         } else {
                             result = false;
@@ -2855,8 +2888,16 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         std::string c = b->GetCommand();
                         std::string p = b->GetParameters();
 
-                        if (c != "") {
+                        // a button can press another, but buttons that end up pressing themselves would never finish
+                        static constexpr int MAX_BUTTON_PRESSES = 10;
+                        if (_buttonPresses >= MAX_BUTTON_PRESSES) {
+                            spdlog::warn("Button {} not pressed: the buttons press each other in a loop.", b->GetLabel());
+                            result = false;
+                            msg = "Buttons press each other in a loop.";
+                        } else if (c != "") {
+                            ++_buttonPresses;
                             result = Action(c, p, "", selplaylist, selplayliststep, selschedule, rate, msg);
+                            --_buttonPresses;
                         }
                     } else {
                         result = false;

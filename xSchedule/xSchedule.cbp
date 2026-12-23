@@ -535,6 +535,8 @@
 		<Unit filename="ShowBackups.cpp" />
 		<Unit filename="ShowBackups.h" />
 		<Unit filename="StashKey.h" />
+		<Unit filename="StepTimecode.h" />
+		<Unit filename="CommandLimits.h" />
 		<Unit filename="SustainDialog.cpp" />
 		<Unit filename="SustainDialog.h" />
 		<Unit filename="SyncArtNet.cpp" />

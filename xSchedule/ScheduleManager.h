@@ -93,6 +93,7 @@ class ScheduleManager {
     int _manualOTL = 0;
     std::string _showDir;
     bool _showFileUnreadable = false; // the show file exists but didn't load, so an empty show is open
+    int _buttonPresses = 0; // PressButton commands being run, one inside another
     int _lastSavedChangeCount = 0;
     int _changeCount = 0;
     std::list<PlayList*> _playLists;
@@ -254,6 +255,7 @@ public:
     std::list<PlayList*> GetPlayLists();
     // a snapshot of the playlists and schedules for ScheduleCalendar; main thread
     ScheduleCalendar::Show GetCalendarShow();
+    std::optional<ScheduleCalendar::Branch> CalendarBranch(PlayList* playlist, PlayListStep* step);
     // a schedule by its id, or nullptr
     Schedule* GetScheduleById(wxUint32 id);
     std::list<Command*> GetCommands() const {

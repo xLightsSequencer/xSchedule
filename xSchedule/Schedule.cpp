@@ -126,11 +126,11 @@ wxDateTime Schedule::GetStartTime() const
     return res;
 }
 
-wxDateTime Schedule::GetNextFireTime() const
+wxDateTime Schedule::GetNextFireTime(const wxDateTime& now) const
 {
     // note if the next fire time is outside the current active window this isnt going to return a valid answer
-    wxDateTime start = GetStartTime();
-    wxDateTime now = wxDateTime::Now();
+    wxDateTime start = now;
+    SetTime(start, _startTime, _startTimeString, _onOffsetMins);
     wxDateTime res = now;
 
     // int minute = now.GetMinute();
@@ -138,7 +138,12 @@ wxDateTime Schedule::GetNextFireTime() const
     res.SetMinute(start.GetMinute());
 
     if (_fireFrequency == "Fire every 90 minutes") {
-        res.SetHour(start.GetHour());
+        // counted from the start of the window: after midnight in one that runs past it, that was yesterday
+        if (start > now) {
+            start = now - wxDateSpan::Day();
+            SetTime(start, _startTime, _startTimeString, _onOffsetMins);
+        }
+        res = start;
         while (res <= now) {
             res.Add(wxTimeSpan(1, 30));
         }

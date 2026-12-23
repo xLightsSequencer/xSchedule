@@ -406,3 +406,105 @@ TEST_CASE("Checking a season", "[calendar]") {
     CHECK(late->nights == 9);
     CHECK(late->worstMS == 20 * 60000LL);
 }
+
+namespace {
+
+Branch LoopBranch(int every, int from, int trueStep, int falseStep = -1) {
+    Branch b;
+    b.condition = Branch::Condition::Loop;
+    b.loopEvery = every;
+    b.loopFrom = from;
+    b.trueStep = trueStep;
+    b.falseStep = falseStep;
+    return b;
+}
+
+// "19:00 A" for each step that plays
+std::vector<std::string> StepsOf(const std::vector<Play>& plays) {
+    std::vector<std::string> res;
+    for (const auto& p : plays) {
+        if (p.kind == Play::Kind::Step) res.push_back(HM(p.start) + " " + p.step);
+    }
+    return res;
+}
+
+using Steps = std::vector<std::string>;
+
+} // namespace
+
+TEST_CASE("Play-by-play follows branch steps", "[calendar][branch]") {
+    // issue #95: branch steps were shown as steps of their own and never followed
+    TestShow t;
+    const wxDateTime night = D(4, 12, 2026);
+    auto steps = [&t](int pl) -> std::vector<Step>& { return t.show.playlists[pl].steps; };
+
+    SECTION("carrying on") {
+        int pl = t.Playlist("Show", { { "A", 10 }, { "Branch", 0 }, { "B", 10 } });
+        steps(pl)[1].branch = LoopBranch(2, 2, 0);
+        t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "20:00" } });
+        CHECK(StepsOf(PlayByPlay(t.show, night)) == Steps{ "19:00 A", "19:10 B" });
+    }
+    SECTION("by loop, counting the pass about to start") {
+        int pl = t.Playlist("Show", { { "Branch", 0 }, { "A", 10 }, { "B", 10 } });
+        steps(pl)[0].branch = LoopBranch(2, 2, 2); // every second pass goes straight to B
+        t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "20:00" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
+        CHECK(StepsOf(PlayByPlay(t.show, night)) == Steps{ "19:00 A", "19:10 B", "19:20 B", "19:30 A", "19:40 B", "19:50 B" });
+    }
+    SECTION("by time of day, at the time the branch is reached") {
+        int pl = t.Playlist("Show", { { "A", 10 }, { "Branch", 0 }, { "Early", 10 }, { "Late", 10 } });
+        Branch b;
+        b.condition = Branch::Condition::TimeOfDay;
+        b.startTime = 19 * 60 + 30;
+        b.endTime = 23 * 60;
+        b.trueStep = 3;
+        steps(pl)[1].branch = b;
+        t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "20:00" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
+        CHECK(StepsOf(PlayByPlay(t.show, night)) == Steps{ "19:00 A", "19:10 Early", "19:20 Late", "19:30 A", "19:40 Late", "19:50 A" });
+    }
+    SECTION("playing a playlist, then carrying on") {
+        int other = t.Playlist("Other", { { "X", 5 }, { "Y", 5 } });
+        int pl = t.Playlist("Show", { { "A", 10 }, { "Branch", 0 }, { "B", 10 } });
+        steps(pl)[1].branch = Branch{};
+        steps(pl)[1].branch->truePlayList = other;
+        t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "20:00" } });
+        auto plays = PlayByPlay(t.show, night);
+        CHECK(StepsOf(plays) == Steps{ "19:00 A", "19:10 X", "19:15 Y", "19:20 B" });
+        REQUIRE(plays.size() == 4);
+        CHECK(plays[1].note.find("from playlist Other") != std::string::npos);
+        CHECK(plays[3].note.empty());
+    }
+    SECTION("playing a playlist as the last thing") {
+        int other = t.Playlist("Other", { { "X", 5 } });
+        int pl = t.Playlist("Show", { { "A", 10 }, { "Branch", 0 } });
+        steps(pl)[1].branch = Branch{};
+        steps(pl)[1].branch->truePlayList = other;
+        t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "20:00" } });
+        CHECK(StepsOf(PlayByPlay(t.show, night)) == Steps{ "19:00 A", "19:10 X" });
+    }
+    SECTION("to a first or last step that only plays once") {
+        int pl = t.Playlist("Show", { { "Intro", 5 }, { "A", 10 }, { "Branch", 0 }, { "B", 10 }, { "End", 5 } }, true, true);
+        SECTION("the last ends the playlist") {
+            steps(pl)[2].branch = LoopBranch(1, 1, 4);
+            t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "20:00" }, { "Loop", "TRUE" } });
+            CHECK(StepsOf(PlayByPlay(t.show, night)) == Steps{ "19:00 Intro", "19:05 A", "19:15 End" });
+        }
+        SECTION("the first plays again") {
+            steps(pl)[2].branch = LoopBranch(100, 2, 0);
+            t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "19:45" }, { "Loop", "TRUE" }, { "HardStop", "TRUE" } });
+            CHECK(StepsOf(PlayByPlay(t.show, night)) == Steps{ "19:00 Intro", "19:05 A", "19:15 B", "19:25 A", "19:35 Intro", "19:40 A" });
+        }
+    }
+    SECTION("branches that only lead to each other end the playlist") {
+        int pl = t.Playlist("Show", { { "One", 0 }, { "Two", 0 } });
+        steps(pl)[0].branch = LoopBranch(1, 1, 1);
+        steps(pl)[1].branch = LoopBranch(1, 1, 0);
+        t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "20:00" }, { "Loop", "TRUE" } });
+        CHECK(StepsOf(PlayByPlay(t.show, night)).empty());
+    }
+    SECTION("shuffling passes over them") {
+        int pl = t.Playlist("Show", { { "A", 10 }, { "Branch", 0 }, { "B", 10 } });
+        steps(pl)[1].branch = LoopBranch(1, 1, 0);
+        t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "20:00" }, { "Random", "TRUE" } });
+        CHECK(StepsOf(PlayByPlay(t.show, night)) == Steps{ "19:00 A", "19:10 B" });
+    }
+}

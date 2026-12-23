@@ -11,6 +11,7 @@
 #include "ScheduleCalendar.h"
 
 #include "Holidays.h"
+#include "PlayList/BranchCondition.h"
 #include "Schedule.h"
 
 #include <algorithm>
@@ -103,6 +104,7 @@ namespace {
 struct Run {
     int entry = -1;
     const Schedule* schedule = nullptr;
+    const Show* show = nullptr;
     const PlayListInfo* playlist = nullptr;
     long long start = 0;
     long long end = 0;
@@ -117,6 +119,10 @@ struct Run {
     size_t index = 0;
     long long offset = 0; // how far into the step
     bool lastStep = false;
+    const PlayListInfo* called = nullptr; // a playlist a branch plays before this one carries on
+    std::vector<int> calledSteps;
+    size_t calledIndex = 0;
+    bool finishAfterCalled = false; // the branch was the last thing in this playlist
     long long lastFired = 0;   // Schedule::DidFire: when the schedule last fired (started its playlist)
     std::string pendingNote; // for the next row this run opens
     long long waitFrom = -1;   // when it was first held back by a step finishing before a graceful interruption
@@ -127,9 +133,12 @@ struct Run {
     long long StepLength() const {
         // a step always takes some time (PlayListStep::GetLengthMS is at least a frame), which also keeps an empty
         // looping playlist from spinning here
-        return std::max(50LL, playlist->steps[sequence[index]].lengthMS);
+        return std::max(50LL, Current().lengthMS);
     }
-    const std::string& StepName() const { return playlist->steps[sequence[index]].name; }
+    const Step& Current() const {
+        return called != nullptr ? called->steps[calledSteps[calledIndex]] : playlist->steps[sequence[index]];
+    }
+    const std::string& StepName() const { return Current().name; }
 
     void BuildPass() {
         sequence.clear();
@@ -150,12 +159,20 @@ struct Run {
         pass = 0;
         offset = 0;
         lastStep = false;
+        called = nullptr;
+        finishAfterCalled = false;
         BuildPass();
         if (schedule->GetRandom()) pendingNote = "Random order: shown in playlist order";
         if (sequence.empty()) ToEnd();
+        FollowBranches(when);
     }
 
     void Finish() {
+        if (called != nullptr) {
+            finishAfterCalled = true;
+            sequence.clear();
+            return;
+        }
         running = false;
         sequence.clear();
         if (state == State::Ending || FireOnce()) state = State::Done;
@@ -174,8 +191,87 @@ struct Run {
         }
     }
 
-    void StepDone() {
+    // the step that played finished at when
+    void StepDone(long long when) {
         offset = 0;
+        if (called != nullptr) {
+            if (++calledIndex < calledSteps.size()) return;
+            called = nullptr;
+            if (finishAfterCalled) Finish();
+            return;
+        }
+        Advance();
+        FollowBranches(when);
+    }
+
+    // As PlayList::FollowBranches: replaces a branch step by the step it picks
+    void FollowBranches(long long when) {
+        static constexpr int MAX_BRANCH_HOPS = 16;
+        const wxDateTime now = At(when);
+        const int minuteOfDay = now.GetHour() * 60 + now.GetMinute();
+        for (int hops = 0; running && !sequence.empty() && playlist->steps[sequence[index]].branch.has_value(); ++hops) {
+            if (hops >= MAX_BRANCH_HOPS) {
+                Finish();
+                return;
+            }
+            const Branch& branch = *playlist->steps[sequence[index]].branch;
+            int target = -1;
+            // shuffling passes over branches
+            if (!schedule->GetRandom()) {
+                const bool result = IsTrue(branch, minuteOfDay, pass + 1);
+                target = result ? branch.trueStep : branch.falseStep;
+                if (result && branch.truePlayList >= 0 && called == nullptr) Call(branch.truePlayList);
+            }
+            if (target >= 0) {
+                GoTo(target);
+            } else {
+                Advance();
+            }
+        }
+    }
+
+    static bool IsTrue(const Branch& branch, int minuteOfDay, int loop) {
+        switch (branch.condition) {
+        case Branch::Condition::TimeOfDay:
+            return BranchCondition::IsInTimeWindow(minuteOfDay, branch.startTime, branch.endTime);
+        case Branch::Condition::Loop:
+            return BranchCondition::IsNthLoop(loop, branch.loopEvery, branch.loopFrom);
+        case Branch::Condition::Always:
+            return true;
+        }
+        return false;
+    }
+
+    // play another playlist through once before carrying on
+    void Call(int index) {
+        const PlayListInfo& p = show->playlists[index];
+        calledSteps.clear();
+        calledIndex = 0;
+        for (int i = 0; i < (int)p.steps.size(); ++i) {
+            if (!p.steps[i].branch.has_value()) calledSteps.push_back(i);
+        }
+        if (!calledSteps.empty()) called = &p;
+    }
+
+    void GoTo(int step) {
+        const int n = (int)playlist->steps.size();
+        if (lastStep) BuildPass();
+        lastStep = n > 1 && playlist->lastOnce && step == n - 1;
+        if (lastStep) {
+            sequence = { step };
+            index = 0;
+            return;
+        }
+        auto it = std::find(sequence.begin(), sequence.end(), step);
+        if (it == sequence.end()) {
+            // the first step, when it only plays once: a branch can still go back to it
+            it = sequence.insert(sequence.begin(), step);
+        }
+        index = it - sequence.begin();
+    }
+
+    // on to the step after the current one
+    void Advance() {
         if (lastStep) {
             Finish();
             return;
@@ -223,6 +319,7 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
             Run r;
             r.entry = w.entry;
             r.schedule = e.schedule;
+            r.show = &show;
             r.playlist = &show.playlists[e.playlist];
             r.start = Ms(w.start);
             r.end = Ms(w.end);
@@ -360,8 +457,9 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
                 auto& r = runs[current];
                 p.entry = r.entry;
                 p.step = r.StepName();
-                if (r.lastStep) AddNote(p.note, "Last step");
+                if (r.lastStep && r.called == nullptr) AddNote(p.note, "Last step");
                 if (r.state == Run::State::Ending) AddNote(p.note, "After the end time");
+                if (r.called != nullptr) AddNote(p.note, "Branch: from playlist " + r.called->name);
                 AddNote(p.note, r.pendingNote);
                 r.pendingNote.clear();
             } else {
@@ -391,7 +489,7 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
             r.offset += next - t;
             if (r.offset >= r.StepLength()) {
                 close(next, "");
-                r.StepDone();
+                r.StepDone(next);
                 if (!r.running) current = -1;
             }
         }

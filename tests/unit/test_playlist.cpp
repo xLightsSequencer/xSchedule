@@ -4,6 +4,7 @@
 
 #include "UnknownXmlNodes.h"
 #include "PlayList/PlayList.h"
+#include "StepTimecode.h"
 
 #include <wx/sstream.h>
 #include <wx/xml/xml.h>
@@ -188,4 +189,25 @@ TEST_CASE("The step at a timecode position", "[playlist][sync]") {
         CHECK(PlayList::StepAtTime(steps, ms, into) == nullptr);
         CHECK(into == -99);
     }
+}
+
+TEST_CASE("Step numbers in timecode agree between master and remote", "[playlist][sync]") {
+    // issue #109
+    std::vector<const FakeStep*> steps;
+    FakeStep every{ 500, true }, a{ 1000, false }, b{ 2000, false };
+    steps = { &every, &a, &b };
+    CHECK(PlayList::StepIndex(steps, &a) == 0);
+    CHECK(PlayList::StepIndex(steps, &b) == 1);
+    CHECK(PlayList::StepIndex(steps, &every) == -1);
+    CHECK(PlayList::StepStartTimeMS(steps, PlayList::StepIndex(steps, &b)) == 1000);
+
+    for (long offset : { 0L, 5000L, 3600000L, 3700000L }) {
+        for (long step : { 0L, 1L, 7L }) {
+            INFO(offset << " " << step);
+            CHECK(StepTimecode::StepForHours(StepTimecode::HoursForStep(step, offset), offset) == step);
+        }
+    }
+    CHECK(StepTimecode::HoursForStep(2, 3700000) == 3);
+    CHECK(StepTimecode::OffsetWithinStep(3700000) == 100000);
+    CHECK(StepTimecode::StepForHours(0, 3600000) == -1); // before the first step
 }

@@ -12,6 +12,7 @@
 #include <wx/wx.h>
 #include "../ScheduleManager.h"
 #include "../ScheduleOptions.h"
+#include "../StepTimecode.h"
 #include <log.h>
 #include "EventBase.h"
 #include "EventSerial.h"
@@ -815,8 +816,15 @@ void ListenerManager::DoSync(const std::string& filename, long ms, const std::st
     if (_stop) return;
 
     if (stepIndex != NO_STEP) {
-        // the step's start time comes from the running playlist, which only the main thread may read
-        auto pl = _scheduleManager->GetRunningPlayList();
+        if (stepIndex < 0) return; // before the first step
+
+        // the step's start time comes from the running playlist, which only the main thread may read. With none running
+        // ScheduleManager::DoSync starts the first playlist.
+        PlayList* pl = _scheduleManager->GetRunningPlayList();
+        if (pl == nullptr) {
+            const auto playLists = _scheduleManager->GetPlayLists();
+            if (!playLists.empty()) pl = playLists.front();
+        }
         if (pl != nullptr) {
             ms += pl->GetStepStartTimeMS((size_t)stepIndex);
         }
@@ -843,14 +851,14 @@ void ListenerManager::DoSync(const std::string& filename, long ms, const std::st
     }
 }
 
-long ListenerManager::GetStepMMSSIndex(int& hours, long hradj) const
+long ListenerManager::GetStepMMSSIndex(int& hours) const
 {
     if (!_scheduleManager->GetOptions()->IsUseStepMMSSTimecodeFormat()) {
         return NO_STEP;
     }
 
     // the hours are a step number; the step's start time is added in DoSync and the hours must not count as time
-    long step = (long)hours - hradj;
+    long step = StepTimecode::StepForHours(hours, _scheduleManager->GetOptions()->GetMIDITimecodeOffset());
     hours = 0;
     return step;
 }

@@ -36,6 +36,15 @@ XSCHEDULE RELEASE NOTES
                                xSchedule when the MIDI device is opened (issue #119)
     -bug (derwin)              A show file that can't be read is reported on the main window, and xSchedule asks
                                before saving over it, instead of quietly opening an empty show (issue #102)
+    -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of
+                               listing them as steps of their own (issue #95)
+    -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
+    -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
+                               hangs (issue #97)
+    -bug (derwin)              Song#:MM:SS timecode: a remote plays the same song as the master when the MIDI timecode
+                               offset is an hour or more (issue #109)
+    -bug (derwin)              Set step position and the frame interval commands keep negative or too large values within
+                               their limits, and buttons that press each other no longer crash xSchedule (issue #112)
 
 2026.09  Dec 15, 2026
     -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or

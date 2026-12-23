@@ -222,4 +222,5 @@ SyncBase::SyncBase(SYNCMODE mode, REMOTEMODE remoteMode, const ScheduleOptions& 
 void SyncBase::ReloadOptions()
 {
     _useStepMMSSFormat = _scheduleManager->GetOptions()->IsUseStepMMSSTimecodeFormat();
+    _stepOffsetMS = _scheduleManager->GetOptions()->GetMIDITimecodeOffset();
 }
