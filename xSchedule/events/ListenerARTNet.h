@@ -11,10 +11,18 @@
  **************************************************************/
 
 #include "ListenerBase.h"
+#include <cstdint>
 #include <string>
 #include <wx/wx.h>
 
 class wxDatagramSocket;
+
+// The universe (15 bit Port-Address) of an ArtDmx packet: SubUni at byte 14, Net at byte 15. Byte 13 is the
+// Physical input port, which says nothing about the universe.
+inline int ArtNetDmxUniverse(const uint8_t* packet)
+{
+    return packet[14] | ((packet[15] & 0x7F) << 8);
+}
 
 class ListenerARTNet : public ListenerBase
 {

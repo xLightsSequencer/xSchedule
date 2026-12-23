@@ -115,7 +115,7 @@ void ListenerARTNet::Poll() {
                     long size = ((buffer[16] << 8) + buffer[17]) & 0x0FFF;
                     size = std::min(size, readSize - ARTNET_PACKET_HEADERLEN);
                     size = std::min(size, 512L);
-                    int universe = (buffer[13] << 8) + buffer[14];
+                    int universe = ArtNetDmxUniverse(buffer);
                     if (size > 0) {
                         _listenerManager->ProcessPacket(GetType(), universe, &buffer[ARTNET_PACKET_HEADERLEN], size);
                     }

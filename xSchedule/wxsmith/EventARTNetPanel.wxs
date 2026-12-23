@@ -17,8 +17,8 @@
 			<object class="sizeritem">
 				<object class="wxSpinCtrl" name="ID_SPINCTRL1" variable="SpinCtrl_Universe" member="yes">
 					<value>1</value>
-					<min>1</min>
-					<max>64000</max>
+					<min>0</min>
+					<max>32767</max>
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
 				<border>5</border>
