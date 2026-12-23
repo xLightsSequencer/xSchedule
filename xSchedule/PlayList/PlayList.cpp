@@ -775,7 +775,8 @@ PlayListStep* PlayList::StepAfter(PlayListStep* from, bool& didloop, bool peek) 
         // get the last step in the playlist
         PlayListStep* last = _steps.back();
 
-        if (IsRandom() && !_lastLoop) {
+        // too few steps to shuffle: carry on in order below, so the playlist still ends and counts its loops
+        if (IsRandom() && !_lastLoop && SupportsRandom()) {
             if (peek) {
                 return nullptr; // choosing a random step records it as played
             }
