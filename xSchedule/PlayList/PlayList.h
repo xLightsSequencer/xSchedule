@@ -11,10 +11,12 @@
  **************************************************************/
 
 #include <wx/wx.h>
+#include <algorithm>
 #include <list>
 #include <map>
 #include <mutex>
 #include <optional>
+#include <vector>
 
 #include "BranchCondition.h"
 #include "../UnknownXmlNodes.h"
@@ -261,6 +263,37 @@ public:
     }
     void ClearStopAtEndOfThisLoop() {
         _lastLoop = false;
+    }
+    // the steps shuffling can choose: not the excluded or branch steps, nor a first or last step that plays only once
+    template <typename Steps>
+    static std::vector<typename Steps::value_type> RandomSteps(const Steps& steps, bool firstOnlyOnce, bool lastOnlyOnce) {
+        std::vector<typename Steps::value_type> res;
+        for (const auto& it : steps) {
+            if (it->GetExcludeFromRandom() || it->GetBranch() != nullptr) continue;
+            if (firstOnlyOnce && it == steps.front()) continue;
+            if (lastOnlyOnce && it == steps.back()) continue;
+            res.push_back(it);
+        }
+        return res;
+    }
+    // One of steps (at least two) that hasn't played since the last reset, and isn't the current one so nothing plays
+    // twice in a row. It is added to played, which starts again once there are none left.
+    template <typename Step>
+    static Step* PickRandomStep(const std::vector<Step*>& steps, std::list<wxUint32>& played, const Step* current, unsigned int random) {
+        std::vector<Step*> choices;
+        auto choose = [&]() {
+            for (const auto& it : steps) {
+                if (it != current && std::find(played.begin(), played.end(), it->GetId()) == played.end()) choices.push_back(it);
+            }
+        };
+        choose();
+        if (choices.empty()) {
+            played.clear();
+            choose();
+        }
+        Step* res = choices[random % choices.size()];
+        played.push_back(res->GetId());
+        return res;
     }
     std::string GetStepStartTime(PlayListStep* step) const;
     std::string GetStepRemoteStartTime(PlayListStep* step) const;

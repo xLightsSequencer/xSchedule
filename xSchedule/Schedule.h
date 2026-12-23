@@ -60,6 +60,10 @@ class Schedule
     // set when both times are sun times and the sun stays on one side all day: whether the window is the whole day
     std::optional<bool> SunWindowAllDay(const wxDateTime& date) const;
     void SetTime(wxDateTime& toset, const wxDateTime& time, const std::string& timeString, int offset) const;
+    // the latest start time at or before now, whether or not the schedule ran then
+    wxDateTime GetLastStartTime(const wxDateTime& now) const;
+    // minutes between firings, 0 for Fire once
+    int GetFireIntervalMinutes() const;
     bool IsOkDOW(const wxDateTime& date) const;
     bool IsOkNthDay(const wxDateTime& date) const;
     bool IsSkipDate(const wxDateTime& night) const;
@@ -158,7 +162,8 @@ class Schedule
         wxDateTime GetStartTime() const;
         // when a repeating schedule that is active at now next fires
         wxDateTime GetNextFireTime(const wxDateTime& now = wxDateTime::Now()) const;
-        wxTimeSpan GetTimeSinceStartTime() const;
+        // how long ago the schedule was due to start its playlist: for a repeating one, its latest firing time
+        wxTimeSpan GetTimeSinceDue(const wxDateTime& now = wxDateTime::Now()) const;
         void SetStartDate(const wxDateTime& start) { if (_startDate != start) { _startDate = start; _changeCount++; } }
         void SetEndDate(const wxDateTime& end) { if (_endDate != end) { _endDate = end; _changeCount++; } }
         bool IsDirty() const { return _lastSavedChangeCount != _changeCount; }
@@ -182,10 +187,11 @@ class Schedule
         // show it; check GetEnabled() and skipped before treating it as one that runs.
         bool GetWindowStartingOn(const wxDateTime& night, wxDateTime& start, wxDateTime& end, bool& skipped) const;
         std::string GetNextTriggerTime();
-        std::string GetNextEndTime();
+        std::string GetNextEndTime(const wxDateTime& now = wxDateTime::Now()) const;
         void AddMinsToEndTime(int mins);
         wxDateTime GetNextTriggerDateTime();
-        static std::string GetNextNthDay(int nthDay, int nthDayOffset);
+        // the next date, from the given one, that every nth day matches
+        std::string GetNextNthDay(const wxDateTime& from = wxDateTime::Now()) const;
         bool ShouldFire() const;
         // whether a schedule that is active at now should (re)start its playlist, given when it last did
         bool ShouldFireAt(const wxDateTime& now, const wxDateTime& lastFired) const;

@@ -1488,7 +1488,7 @@ int ScheduleManager::CheckSchedule() {
                     rs->GetSchedule()->DidFire();
 
                     if (_scheduleOptions->IsLateStartingScheduleUsesTime()) {
-                        long late = rs->GetSchedule()->GetTimeSinceStartTime().GetSeconds().ToLong();
+                        long late = rs->GetSchedule()->GetTimeSinceDue().GetSeconds().ToLong();
                         if (late > 5) {
                             spdlog::debug("Schedule {} started {} seconds late so jumping ahead.", rs->GetSchedule()->GetName(), late);
                             rs->GetPlayList()->SetPosition(late);

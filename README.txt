@@ -45,6 +45,15 @@ XSCHEDULE RELEASE NOTES
                                offset is an hour or more (issue #109)
     -bug (derwin)              Set step position and the frame interval commands keep negative or too large values within
                                their limits, and buttons that press each other no longer crash xSchedule (issue #112)
+    -bug (derwin)              Every nth day keeps its pattern through New Year, by counting from the year the season
+                               started. Check the offset of a schedule whose dates started in an earlier year (issue #92)
+    -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
+                               midnight (issue #91)
+    -bug (derwin)              Late starting scheduled sequence uses time: repeating schedules that fire on time start
+                               at the beginning, and every 90 minutes keeps to its times if xSchedule starts late (issue #90)
+    -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
+                               also excluded from random (issue #89)
+    -bug (derwin)              Editing a playlist with two or more "every step" steps no longer loses one of them
 
 2026.09  Dec 15, 2026
     -change (derwin)           Linux: xSchedule and its plugins log to ~/.local/state/xSchedule (or

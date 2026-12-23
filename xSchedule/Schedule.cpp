@@ -13,6 +13,7 @@
 #include <wx/xml/xml.h>
 #include <wx/tokenzr.h>
 #include <algorithm>
+#include <cmath>
 #include <mutex>
 #include <log.h>
 #include "City.h"
@@ -139,11 +140,7 @@ wxDateTime Schedule::GetNextFireTime(const wxDateTime& now) const
 
     if (_fireFrequency == "Fire every 90 minutes") {
         // counted from the start of the window: after midnight in one that runs past it, that was yesterday
-        if (start > now) {
-            start = now - wxDateSpan::Day();
-            SetTime(start, _startTime, _startTimeString, _onOffsetMins);
-        }
-        res = start;
+        res = GetLastStartTime(now);
         while (res <= now) {
             res.Add(wxTimeSpan(1, 30));
         }
@@ -201,22 +198,34 @@ wxDateTime Schedule::GetNextFireTime(const wxDateTime& now) const
     return res;
 }
 
-wxTimeSpan Schedule::GetTimeSinceStartTime() const
+wxDateTime Schedule::GetLastStartTime(const wxDateTime& now) const
 {
-    wxDateTime now = wxDateTime::Now();
-    wxDateTime st = GetStartTime();
-    wxDateTime start = wxDateTime(now.GetDay(), now.GetMonth(), now.GetYear(), st.GetHour(), st.GetMinute(), 0);
-
-    spdlog::debug("last start time {}.", (const char*)start.FormatISOCombined().c_str());
-    spdlog::debug("now {}.", (const char*)now.FormatISOCombined().c_str());
-
+    wxDateTime start = now;
+    SetTime(start, _startTime, _startTimeString, _onOffsetMins);
     if (start > now)
     {
-        start -= wxDateSpan::Day();
-        spdlog::debug("last start time adjusted by 24 hrs {}.", (const char*)start.FormatISOCombined().c_str());
+        start = now - wxDateSpan::Day();
+        SetTime(start, _startTime, _startTimeString, _onOffsetMins);
     }
+    start.SetSecond(0);
+    start.SetMillisecond(0);
+    return start;
+}
 
-    return now - start;
+int Schedule::GetFireIntervalMinutes() const
+{
+    static const std::string EVERY = "Fire every ";
+    if (_fireFrequency == EVERY + "hour") return 60;
+    if (_fireFrequency.compare(0, EVERY.size(), EVERY) != 0) return 0;
+    return (int)std::strtol(_fireFrequency.c_str() + EVERY.size(), nullptr, 10);
+}
+
+wxTimeSpan Schedule::GetTimeSinceDue(const wxDateTime& now) const
+{
+    const wxTimeSpan since = now - GetLastStartTime(now);
+    const int interval = GetFireIntervalMinutes();
+    if (interval <= 0) return since;
+    return wxTimeSpan::Seconds(since.GetSeconds() % (interval * 60));
 }
 
 void Schedule::Load(wxXmlNode* node)
@@ -529,7 +538,8 @@ bool Schedule::ShouldFireAt(const wxDateTime& now, const wxDateTime& lastFired) 
     } 
     else if (_fireFrequency == "Fire every 90 minutes") {
         fire = false;
-        if ((minute == start.GetMinute() || minute == (start.GetMinute() + 90) % 60) &&
+        // only every other half hour is one of its times, so the minute alone isn't enough
+        if ((now - GetLastStartTime(now)).GetMinutes() % 90 == 0 &&
             gap.IsLongerThan(wxTimeSpan(0, 89, 59, 0)) &&
             gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 89, 59, 0)))) {
             fire = true;
@@ -613,7 +623,14 @@ bool Schedule::IsOkNthDay(const wxDateTime& date) const
     if (_nthDay < 1) {
         return true; // every day; also guards against a bad value in the file
     }
-    return ((date.GetDayOfYear() % _nthDay) - _nthDayOffset == 0);
+    // Days are counted from 1 January of the year the season started, so a season that runs past New Year keeps its
+    // pattern.
+    wxDateTime start;
+    wxDateTime end;
+    GetDateRange(date, start, end);
+    const wxDateTime first(1, wxDateTime::Jan, start.GetYear());
+    const long day = std::lround(date.GetDateOnly().GetJDN() - first.GetJDN()) + 1;
+    return ((day % _nthDay) + _nthDay) % _nthDay == _nthDayOffset;
 }
 
 bool Schedule::IsSkipDate(const wxDateTime& night) const
@@ -1015,20 +1032,29 @@ wxDateTime Schedule::GetNextTriggerDateTime()
     return GetNextStartAfter(now);
 }
 
-std::string Schedule::GetNextNthDay(int nthDay, int nthDayOffset)
+std::string Schedule::GetNextNthDay(const wxDateTime& from) const
 {
-    wxDateTime now = wxDateTime::Now();
-    if (nthDay < 1) {
-        return now.FormatISODate().ToStdString();
-    }
-
-    for (int i = 0; i < 15; i++)
+    // the days are counted by season, so before one starts look from its first day
+    wxDateTime day = from.GetDateOnly();
+    wxDateTime start;
+    wxDateTime end;
+    if (_everyYear)
     {
-        if ((now.GetDayOfYear() % nthDay) - nthDayOffset == 0)
+        GetCurrentOrNextSeason(day, start, end);
+    }
+    else
+    {
+        GetDateRange(day, start, end);
+    }
+    if (start.GetDateOnly() > day) day = start.GetDateOnly();
+
+    for (int i = 0; i < 31; i++)
+    {
+        if (IsOkNthDay(day))
         {
-            return now.FormatISODate().ToStdString();
+            return day.FormatISODate().ToStdString();
         }
-        now += wxDateSpan::Day();
+        day += wxDateSpan::Day();
     }
 
     return "Unknown";
@@ -1074,42 +1100,28 @@ void Schedule::AddMinsToEndTime(int mins)
     }
 }
 
-std::string Schedule::GetNextEndTime()
+std::string Schedule::GetNextEndTime(const wxDateTime& now) const
 {
     if (!_active) return "N/A";
 
-    wxDateTime e1 = wxDateTime::Now();
-    SetTime(e1, _endTime, _endTimeString, _offOffsetMins);
-    wxDateTime s1 = wxDateTime::Now();
-    SetTime(s1, _startTime, _startTimeString, _onOffsetMins);
+    wxDateTime start = now;
+    SetTime(start, _startTime, _startTimeString, _onOffsetMins);
+    wxDateTime end = now;
+    SetTime(end, _endTime, _endTimeString, _offOffsetMins);
 
     // when end and start are the same we play 24 hours a day
-    if (s1 == e1)
+    if (start == end)
     {
-        wxDateTime start;
-        wxDateTime end;
-        GetDateRange(wxDateTime::Now(), start, end);
-
+        GetDateRange(now, start, end);
         SetTime(end, _endTime, _endTimeString, _offOffsetMins);
-        end.SetSecond(0);
-
-        return end.Format("%Y-%m-%d %H:%M").ToStdString();
     }
-    else
+    else if (end < start && now >= end)
     {
-        wxDateTime end = wxDateTime::Now();
+        // it ends tomorrow, unless this is already the part of the night after midnight
+        end += wxDateSpan::Day();
         SetTime(end, _endTime, _endTimeString, _offOffsetMins);
-        wxDateTime start = wxDateTime::Now();
-        SetTime(start, _startTime, _startTimeString, _onOffsetMins);
-
-        if (end < start)
-        {
-            end += wxDateSpan::Day();
-        }
-
-        SetTime(end, _endTime, _endTimeString, _offOffsetMins);
-        end.SetSecond(0);
-
-        return end.Format("%Y-%m-%d %H:%M").ToStdString();
     }
+    end.SetSecond(0);
+
+    return end.Format("%Y-%m-%d %H:%M").ToStdString();
 }
