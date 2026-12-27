@@ -726,8 +726,8 @@ bool Schedule::ActiveAt(const wxDateTime& now, bool honourEnabledAndSkips) const
         e = s;
     }
 
-    // a window that runs past midnight belongs to the night it started on, for the day of week too: a Friday and
-    // Saturday 17:00-00:30 show runs into early Saturday and early Sunday, not early Friday
+    // a window that runs past midnight belongs to the night it started on, for the day of week and the season too: a
+    // Friday and Saturday 17:00-00:30 show runs into early Saturday and early Sunday, not early Friday
     wxDateTime night = now;
     if (e < s && now < e)
     {
@@ -746,7 +746,7 @@ bool Schedule::ActiveAt(const wxDateTime& now, bool honourEnabledAndSkips) const
 
     wxDateTime start;
     wxDateTime end;
-    GetDateRange(now, start, end);
+    GetDateRange(night, start, end);
 
     start.SetHour(s.GetHour());
     start.SetMinute(s.GetMinute());

@@ -98,6 +98,10 @@ TEST_CASE("Calendar windows agree with IsActiveAt", "[calendar]") {
         CheckAgreesWithIsActiveAt(*s, D(1, 12, 2026), D(4, 12, 2026));
         Schedule::SetLocation(ShowLocation());
     }
+    SECTION("New Year's Eve of a whole year, past midnight") {
+        auto s = MakeSchedule({ { "StartTime", "17:00" }, { "EndTime", "01:00" }, { "EveryYear", "TRUE" }, { "StartDate", "2026-01-01" }, { "EndDate", "2026-12-31" } });
+        CheckAgreesWithIsActiveAt(*s, D(30, 12, 2026), D(3, 1, 2027));
+    }
     SECTION("the season's last night runs past midnight") {
         auto s = MakeSchedule({ { "StartTime", "20:00" }, { "EndTime", "01:00" }, { "EndDate", "2026-12-31" } });
         CheckAgreesWithIsActiveAt(*s, D(30, 12, 2026), D(2, 1, 2027));

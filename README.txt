@@ -43,6 +43,8 @@ XSCHEDULE RELEASE NOTES
                                first song was slow to open (issue #135)
     -bug (ryanbuzzanca)        Changing only a schedule's days of the week is saved: xSchedule asks about it on exit,
                                as for any other change (issue #136)
+    -bug (ryanbuzzanca)        A schedule for the whole of every year that runs past midnight no longer stops at
+                               midnight on New Year's Eve (issue #145)
     -bug (ryanbuzzanca)        Repeating schedules that start at sunset or another sun time keep their interval after
                                midnight instead of missing a firing (issue #148)
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)

@@ -983,3 +983,32 @@ TEST_CASE("Changing the days of the week is a change to save", "[schedule]") {
     CHECK_FALSE(s.IsOnDOW("Mon"));
     CHECK(s.IsOnDOW("Sun"));
 }
+
+TEST_CASE("A season's last night runs past midnight into the next season", "[schedule]") {
+    // issue #145: at midnight on New Year's Eve the new year's season applied, which starts that evening
+    Schedule s;
+    A::Dates(s, D(1, 1, 2026), D(31, 12, 2026));
+    A::Times(s, 17, 1);
+    s.SetEveryYear(true);
+    CHECK(A::ActiveAt(s, D(31, 12, 2026, 23, 59)));
+    CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 0)));
+    CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 30)));
+    CHECK_FALSE(A::ActiveAt(s, D(1, 1, 2027, 1, 0)));
+    CHECK_FALSE(A::ActiveAt(s, D(1, 1, 2027, 16, 59)));
+    CHECK(A::ActiveAt(s, D(1, 1, 2027, 17, 0)));
+
+    SECTION("a season with a gap after it") {
+        A::Dates(s, D(1, 12, 2026), D(5, 1, 2027));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 12, 2026, 0, 30))); // the night of 30 November
+        CHECK(A::ActiveAt(s, D(2, 12, 2026, 0, 30)));
+        CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 30)));
+        CHECK(A::ActiveAt(s, D(6, 1, 2027, 0, 30)));
+        CHECK_FALSE(A::ActiveAt(s, D(7, 1, 2027, 0, 30)));
+    }
+    SECTION("not every year") {
+        s.SetEveryYear(false);
+        CHECK_FALSE(A::ActiveAt(s, D(1, 1, 2026, 0, 30)));
+        CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 30)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 1, 2027, 17, 0)));
+    }
+}
