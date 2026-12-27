@@ -34,6 +34,8 @@ XSCHEDULE RELEASE NOTES
                                on every frame, which could hold up the lights on a slow or network drive (issue #113)
     -bug (derwin)              Windows: MIDI events, MIDI timecode and MIDI playlist items no longer crash
                                xSchedule when the MIDI device is opened (issue #119)
+    -bug (ryanbuzzanca)        Check Schedule reports an FSEQ & Video item whose sequence is damaged or in use, instead
+                               of crashing (issue #155)
     -bug (derwin)              A show file that can't be read is reported on the main window, and xSchedule asks
                                before saving over it, instead of quietly opening an empty show (issue #102)
     -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of
