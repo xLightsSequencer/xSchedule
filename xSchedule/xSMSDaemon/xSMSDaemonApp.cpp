@@ -202,16 +202,18 @@ static void InitialiseLogging(bool fromMain)
 
     bool xSMSDaemon_xSchedule_HandleWeb(const char* command, const wchar_t* parameters, const wchar_t* data, const wchar_t* reference, wchar_t* response, size_t responseSize) {
         // responseSize counts wchar_t elements, not bytes (wchar_t is 4 bytes on Linux)
-        if (response == nullptr || responseSize == 0) return false;
+        if (response == nullptr || responseSize < 2) return false;
         response[0] = 0;
         if (__frame == nullptr) return false;
+        // one for the terminating 0, and xSchedule takes an answer that fills the rest as cut off
+        const size_t maxChars = responseSize - 2;
         std::wstring resp;
-        bool res = __frame->Action(std::string(command), std::wstring(parameters), std::wstring(data), std::wstring(reference), resp, responseSize - 1);
-        if (resp.size() >= responseSize) {
+        bool res = __frame->Action(std::string(command), std::wstring(parameters), std::wstring(data), std::wstring(reference), resp, maxChars);
+        if (resp.size() > maxChars) {
             // cut off it would not be valid JSON
             res = false;
             resp = L"{\"result\":\"failed\",\"message\":\"The answer is too long.\"}";
-            if (resp.size() >= responseSize) return false;
+            if (resp.size() > maxChars) return false;
         }
         wmemcpy(response, resp.c_str(), resp.size() + 1);
         return res;

@@ -13,10 +13,11 @@
 #include <string>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include <wx/string.h>
 
 #include "xSchedulePlugin.h"
-#include "../xlights/src-core/utils/UtilFunctions.h"
 
 namespace PluginWebAnswer {
 
@@ -24,8 +25,7 @@ namespace PluginWebAnswer {
 constexpr size_t MAX_CHARS = 256 * 1024;
 
 // A plugin that has more to say than fits cuts its answer off and may still report success. An answer that fills the
-// buffer is taken as cut off. Older plugins took the size as bytes and
-// used half of it.
+// buffer is taken as cut off. Older plugins took the size as bytes and used half of it.
 inline bool IsCutOff(size_t length)
 {
     return length >= MAX_CHARS - 1 || length == MAX_CHARS / 2 - 1;
@@ -41,9 +41,10 @@ inline bool Get(p_xSchedule_HandleWeb handleWeb, const std::string& action, cons
     resp[MAX_CHARS - 1] = 0;
     response = std::wstring(resp.data());
     if (IsCutOff(response.size())) {
-        response = wxString::FromUTF8("{\"result\":\"failed\",\"reference\":\"" + JSONSafe(wxString(reference).utf8_string()) +
-                                      "\",\"message\":\"The plugin's answer is too long.\"}")
-                       .ToStdWstring();
+        const nlohmann::json failed = { { "result", "failed" },
+                                        { "reference", wxString(reference).utf8_string() },
+                                        { "message", "The plugin's answer is too long." } };
+        response = wxString::FromUTF8(failed.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)).ToStdWstring();
         return false;
     }
     return res;
