@@ -95,20 +95,22 @@ namespace {
 }
 
 // Reads a whole settings file. Another program (a backup or virus scanner, say) can have it open for a moment, so
-// this tries for about a second before giving up.
-static bool ReadSettingsFile(const std::filesystem::path& file, std::string& content)
+// this tries for about a second (0.1 s per extra attempt) before giving up.
+static bool ReadSettingsFile(const std::filesystem::path& file, std::string& content, int attempts = 11)
 {
-    static constexpr int ATTEMPTS = 11;
-    for (int i = 0; i < ATTEMPTS; ++i) {
+    for (int i = 0; i < attempts; ++i) {
         if (i > 0) std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        std::error_code ec;
-        auto const size = std::filesystem::file_size(file, ec);
-        if (ec) continue;
         std::ifstream in(file, std::ios::binary);
         if (!in.is_open()) continue;
-        content.resize((size_t)size);
-        in.read(content.data(), (std::streamsize)size);
-        if (in.gcount() == (std::streamsize)size) return true;
+        content.clear();
+        char buffer[16384];
+        while (in.read(buffer, sizeof(buffer)) || in.gcount() > 0) {
+            content.append(buffer, (size_t)in.gcount());
+        }
+        // a read that failed, or a file that was replaced meanwhile, must not pass for a complete one
+        std::error_code ec;
+        auto const size = std::filesystem::file_size(file, ec);
+        if (!ec && !in.bad() && content.size() == size) return true;
     }
     return false;
 }
@@ -718,8 +720,13 @@ std::string ReadXScheduleSetting(const std::string& key, const std::string& def)
     std::error_code ec;
     if (std::filesystem::exists(file, ec)) {
         std::string content;
-        json data;
-        if (ReadSettingsFile(file, content)) data = json::parse(content, nullptr, false);
+        // The plugins ask on the main thread, also during a show, so this doesn't wait for a file that is in use. The
+        // old settings below could be years old: better the default.
+        if (!ReadSettingsFile(file, content, 1)) {
+            spdlog::warn("Settings file {} could not be read; the default for {} is used.", file.string(), key);
+            return def;
+        }
+        json data = json::parse(content, nullptr, false);
         if (data.is_object()) {
             ConvertForkLayout(data);
             std::string value;

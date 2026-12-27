@@ -273,7 +273,7 @@ TEST_CASE("A settings file is kept when the new one can't be written", "[config]
     REQUIRE(c.Load());
     {
         FailingWrites full(newFile);
-        CHECK_FALSE(c.Save());
+        REQUIRE_FALSE(c.Save()); // the file could be a link to /dev/full now, which has no end
     }
     CHECK(ReadAll(tmp.File()) == before);
     CHECK_FALSE(fs::exists(newFile));
