@@ -34,13 +34,14 @@ public:
 
 class SMSService
 {
-    // _threadLock guards _messages and _lastRetrieved, which the UI and web handlers use; it is never held across a
-    // network call. _addLock serialises AddMessage (which filters and censors over the network) and guards
+    // _threadLock guards _messages, _earlierMessages and _lastRetrieved, which the UI and web handlers use; it is never
+    // held across a network call. _addLock serialises AddMessage (which filters and censors over the network) and guards
     // _rejectedMessages and _countedMessages, which only AddMessage uses. Order: _addLock first.
     std::recursive_mutex _threadLock;
     std::recursive_mutex _addLock;
     RetrieveThread* _thread = nullptr;
     std::vector<SMSMessage> _messages;
+    std::vector<SMSMessage> _earlierMessages; // taken off the list, but they can be retrieved again
     std::vector<SMSMessage> _rejectedMessages;
     wxDateTime _lastRetrieved = wxInvalidDateTime;
     std::map<std::string, std::vector<SMSMessage>> _countedMessages; // by phone, for the maximum per phone
@@ -57,6 +58,21 @@ class SMSService
     {
         const int maxAgeMins = _options->GetMaxMsgAgeMinsForResponse();
         return maxAgeMins == 0 || msg.GetAgeMins() < maxAgeMins;
+    }
+
+    // takes messages off the list and remembers what happened to them; _threadLock must be held
+    template <typename F>
+    void TakeOffTheList(F which)
+    {
+        for (const auto& it : _messages)
+        {
+            if (which(it))
+            {
+                std::erase(_earlierMessages, it);
+                _earlierMessages.push_back(it);
+            }
+        }
+        std::erase_if(_messages, which);
     }
 
     protected:
@@ -182,10 +198,7 @@ class SMSService
             std::lock_guard<std::recursive_mutex> lock(_threadLock);
 
             // remove any messages that are too old
-            _messages.erase(std::remove_if(_messages.begin(),
-                _messages.end(),
-                [maxAgeMins](SMSMessage& x) {return maxAgeMins != 0 && x.GetAgeMins() >= maxAgeMins; }),
-                _messages.end());
+            TakeOffTheList([maxAgeMins](const SMSMessage& x) { return maxAgeMins != 0 && x.GetAgeMins() >= maxAgeMins; });
 
             // put the next one to display at the front
             std::sort(_messages.begin(), _messages.end());
@@ -218,7 +231,7 @@ class SMSService
             std::lock_guard<std::recursive_mutex> lock(_threadLock);
             _options = options;
             // the messages that aren't too old are retrieved again, except test messages
-            _messages.clear();
+            TakeOffTheList([](const SMSMessage&) { return true; });
             if (_thread != nullptr)
             {
                 _thread->SetInterval(GetRetrieveIntervalMS());
@@ -240,9 +253,19 @@ class SMSService
         virtual bool RetrieveMessages() = 0;
         void SendSuccessMessage(const SMSMessage& msg, const wxString& successMessage)
         {
-            if (successMessage != "" && IsRecentEnoughForResponse(msg))
+            // one reply for each message, also when it is retrieved again
+            if (!msg._answered && successMessage != "" && IsRecentEnoughForResponse(msg))
             {
                 _replies.Add(msg, successMessage);
+
+                std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                for (auto* messages : { &_messages, &_earlierMessages })
+                {
+                    for (auto& it : *messages)
+                    {
+                        if (it == msg) it._answered = true;
+                    }
+                }
             }
         }
         bool Moderate(int id, bool moderate)
@@ -283,7 +306,7 @@ class SMSService
         }
         void SendRejectMessage(const SMSMessage& msg, const wxString& rejectMessage)
         {
-            if (rejectMessage != "" && IsRecentEnoughForResponse(msg))
+            if (!msg._answered && rejectMessage != "" && IsRecentEnoughForResponse(msg))
             {
                 _replies.Add(msg, rejectMessage);
             }
@@ -305,6 +328,10 @@ class SMSService
                 const int adjustMins = _options->GetTimezoneAdjust();
                 const auto isOld = [maxAgeMins, adjustMins](const SMSMessage& m) { return m.GetAgeMins(adjustMins) >= maxAgeMins + 2 * 780; };
                 std::erase_if(_rejectedMessages, isOld);
+                {
+                    std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                    std::erase_if(_earlierMessages, isOld);
+                }
                 // with a maximum per phone the old ones go on counting, and there are never more than that
                 if (_options->GetMaximumMessagesPerPhone() == 0)
                 {
@@ -342,6 +369,15 @@ class SMSService
                 }
                 if (!found)
                 {
+                    {
+                        std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                        const auto earlier = std::find(_earlierMessages.begin(), _earlierMessages.end(), msg);
+                        if (earlier != _earlierMessages.end())
+                        {
+                            msg.ContinueFrom(*earlier);
+                        }
+                    }
+
                     if (!_options->GetUsePhoneBlacklist() || msg.PassesPhoneBlacklist())
                     {
                         const int maxPerPhone = _options->GetMaximumMessagesPerPhone();

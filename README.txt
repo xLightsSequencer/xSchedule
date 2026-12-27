@@ -21,6 +21,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        SMS plugin: a comma in the Default Message, and accents there and in the parameters of
                                magic words, work. Message length counts most emoji as one character (issue #193)
     -bug (ryanbuzzanca)        SMS plugin: a new Message Retrieve Interval is used as soon as you press Ok (issue #194)
+    -bug (ryanbuzzanca)        SMS plugin: Ok in Options no longer answers visitors a second time, and messages you
+                               allowed stay allowed (issue #217)
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its

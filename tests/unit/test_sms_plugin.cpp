@@ -599,6 +599,131 @@ TEST_CASE("Allowing an SMS queues the reply", "[sms]") {
     CHECK(service.sent[0] == "+1001 Thanks");
 }
 
+TEST_CASE("Ok in the SMS options keeps what happened to a message", "[sms]") {
+    SMSDaemonOptions options;
+    options.SetMaxMessageAge(120);
+    options.SetMaxMsgAgeMinsForResponse(0);
+    options.SetSuccessMessage("Thanks");
+    CountingService service(&options);
+    const auto msg = Text("+1001", "hello there", 5);
+    // the message is retrieved again after each Ok
+    auto ok = [&] {
+        service.Reset(&options);
+        Receive(service, msg);
+    };
+    auto allow = [&](bool allowed) {
+        const auto messages = service.GetMessages();
+        REQUIRE(messages.size() == 1);
+        return service.Moderate(messages[0].GetId(), allowed);
+    };
+    auto replies = [&](size_t expected) {
+        WaitFor([&] { return service.Sent() >= expected; });
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        return service.Sent();
+    };
+
+    SECTION("one reply, however often Ok is pressed") {
+        Receive(service, msg);
+        for (int i = 0; i < 3; ++i) {
+            ok();
+            CHECK(service.GetMessages().size() == 1);
+        }
+        CHECK(replies(1) == 1);
+        // a new message with the same text gets its own
+        Receive(service, Text("+1001", "hello there"));
+        CHECK(replies(2) == 2);
+    }
+    SECTION("also when Ok is pressed twice before it is retrieved") {
+        Receive(service, msg);
+        service.Reset(&options);
+        ok();
+        CHECK(replies(1) == 1);
+    }
+    SECTION("also with another Timezone Adjust") {
+        Receive(service, msg);
+        options.SetTimezoneAdjust(60);
+        service.Reset(&options);
+        Receive(service, Adjusted(msg, 60));
+        CHECK(service.GetMessages().size() == 1);
+        CHECK(replies(1) == 1);
+    }
+    SECTION("also when it was too old for a while") {
+        Receive(service, msg);
+        service.PrepareMessages(4);
+        REQUIRE(service.GetMessages().empty());
+        ok();
+        CHECK(service.GetMessages().size() == 1);
+        CHECK(replies(1) == 1);
+    }
+    SECTION("also when it was over a lower limit for a while") {
+        options.SetMaximumMessagesPerPhone(2);
+        Receive(service, Text("+1001", "first"));
+        Receive(service, msg);
+        for (int limit : { 1, 2 }) {
+            options.SetMaximumMessagesPerPhone(limit);
+            ok();
+            CHECK(service.GetMessages().size() == (size_t)limit - 1);
+        }
+        CHECK(replies(2) == 2);
+    }
+    SECTION("no Reject Response after the Success Response") {
+        options.SetRejectMessage("Sorry");
+        Receive(service, msg);
+        options.SetAcceptOneWordOnly(true);
+        ok();
+        CHECK(service.GetMessages().empty());
+        CHECK(replies(1) == 1);
+    }
+    SECTION("no reply is lost: it is sent when there wasn't one to send before") {
+        options.SetSuccessMessage("");
+        Receive(service, msg);
+        options.SetSuccessMessage("Thanks");
+        ok();
+        ok();
+        CHECK(replies(1) == 1);
+    }
+    SECTION("moderation") {
+        options.SetManualModeration(true);
+        Receive(service, msg);
+        SECTION("an allowed message stays allowed") {
+            REQUIRE(allow(true));
+            ok();
+            CHECK(service.GetModeratedMessages().size() == 1);
+            CHECK(replies(1) == 1);
+        }
+        SECTION("one that was hidden again stays hidden") {
+            REQUIRE(allow(true));
+            REQUIRE(allow(false));
+            ok();
+            CHECK(service.GetModeratedMessages().empty());
+            REQUIRE(allow(true));
+            CHECK(replies(1) == 1);
+        }
+        SECTION("one that wasn't allowed still has to be") {
+            ok();
+            CHECK(service.GetModeratedMessages().empty());
+            REQUIRE(allow(true));
+            CHECK(replies(1) == 1);
+        }
+    }
+    SECTION("moderation is turned on after the reply") {
+        Receive(service, msg);
+        options.SetManualModeration(true);
+        ok();
+        CHECK(service.GetModeratedMessages().empty());
+        REQUIRE(allow(true));
+        CHECK(replies(1) == 1);
+    }
+    SECTION("the number of times it was shown") {
+        Receive(service, msg);
+        service.Display(service.GetMessages()[0]);
+        ok();
+        REQUIRE(service.GetMessages().size() == 1);
+        CHECK(service.GetMessages()[0]._displayCount == 1);
+        CHECK(service.IsDisplayed(service.GetMessages()[0].GetId()));
+    }
+}
+
 TEST_CASE("An SMS reply that waited too long isn't sent", "[sms]") {
     SMSDaemonOptions options;
     options.SetMaxMessageAge(0);
