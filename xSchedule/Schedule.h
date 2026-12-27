@@ -45,6 +45,7 @@ class Schedule
     std::string _fireFrequency;
     int _onOffsetMins = 0;
     int _offOffsetMins = 0;
+    int _addedMins = 0; // by AddMinsToEndTime, already in the off time
     bool _hardStop = false;
     bool _stopAtEndOfLoop = false; // at the off time finish the playlist's current loop rather than its current step
     // nights the schedule does not run (dates only, sorted); month and day only when it repeats every year
@@ -191,6 +192,8 @@ class Schedule
         std::string GetNextTriggerTime();
         std::string GetNextEndTime(const wxDateTime& now = wxDateTime::Now()) const;
         void AddMinsToEndTime(int mins);
+        // for the copy a running show keeps: take over the settings of the schedule it was made from, edited since
+        void UpdateFrom(const Schedule& edited);
         wxDateTime GetNextTriggerDateTime();
         // the next date, from the given one, that every nth day matches
         std::string GetNextNthDay(const wxDateTime& from = wxDateTime::Now()) const;

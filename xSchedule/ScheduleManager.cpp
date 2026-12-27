@@ -1536,9 +1536,16 @@ int ScheduleManager::CheckSchedule() {
         }
     }
 
+    bool deactivated = false;
     for (const auto& it : todelete) {
+        if (!it->GetSchedule()->GetEnabled()) deactivated = true;
         _activeSchedules.remove(it);
         delete it;
+    }
+    if (deactivated) {
+        // it may have been activated again while it finished: start it now rather than at the next schedule check
+        wxCommandEvent event(EVT_DOCHECKSCHEDULE);
+        wxPostEvent(wxGetApp().GetTopWindow(), event);
     }
 
     if (todelete.size() > 0 && _activeSchedules.size() == 0) {
@@ -2812,7 +2819,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     for (const auto& it : _playLists) {
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
-                            it2->SetEnabled(false);
+                            SetScheduleEnabled(it2, false);
                         }
                     }
                     wxCommandEvent event(EVT_DOCHECKSCHEDULE);
@@ -2822,7 +2829,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     for (const auto& it : _playLists) {
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
-                            it2->SetEnabled(true);
+                            SetScheduleEnabled(it2, true);
                         }
                     }
                     wxCommandEvent event(EVT_DOCHECKSCHEDULE);
@@ -2836,7 +2843,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
                             if (it2->IsNamed(name)) {
-                                it2->SetEnabled(true);
+                                SetScheduleEnabled(it2, true);
                                 found = true;
                             }
                         }
@@ -2856,7 +2863,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
                             if (it2->IsNamed(name)) {
-                                it2->SetEnabled(false);
+                                SetScheduleEnabled(it2, false);
                                 found = true;
                             }
                         }
@@ -3934,6 +3941,16 @@ bool ScheduleManager::IsScheduleActive(Schedule* schedule) {
     }
 
     return false;
+}
+
+void ScheduleManager::SetScheduleEnabled(Schedule* schedule, bool enabled) {
+    schedule->SetEnabled(enabled);
+    // A running show has its own copy of the schedule: once that is off, the next schedule check ends the show as at
+    // its off time. Switched on again while it finishes, the show starts afresh after that.
+    if (!enabled) {
+        RunningSchedule* rs = GetRunningSchedule(schedule);
+        if (rs != nullptr) rs->GetSchedule()->SetEnabled(false);
+    }
 }
 
 RunningSchedule* ScheduleManager::GetRunningSchedule(Schedule* schedule) const {

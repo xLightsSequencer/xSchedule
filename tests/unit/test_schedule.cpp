@@ -1089,3 +1089,50 @@ TEST_CASE("All day from 00:00 to 00:00 includes the end date", "[schedule]") {
         CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 0)));
     }
 }
+
+TEST_CASE("A running schedule follows an edit", "[schedule]") {
+    // issue #147: a running show keeps its own copy of the schedule
+    Schedule schedule;
+    A::Dates(schedule, D(1, 12, 2026), D(31, 12, 2026));
+    A::Times(schedule, 17, 23);
+    Schedule running(schedule);
+    running.DidFire(D(4, 12, 2026, 17, 0));
+
+    SECTION("off time, days and enabled") {
+        schedule.SetEndTime("21:00");
+        running.UpdateFrom(schedule);
+        CHECK(running.GetId() == schedule.GetId());
+        CHECK(running.GetEndTimeAsString() == "21:00");
+        CHECK(A::LastFired(running) == D(4, 12, 2026, 17, 0));
+        CHECK_FALSE(running.IsActiveAt(D(4, 12, 2026, 21, 30)));
+        schedule.SetEnabled(false);
+        running.UpdateFrom(schedule);
+        CHECK_FALSE(running.IsActiveAt(D(4, 12, 2026, 20, 0)));
+    }
+    SECTION("minutes added to the running show") {
+        running.AddMinsToEndTime(20);
+        running.AddMinsToEndTime(10);
+        schedule.SetPriority(9);
+        running.UpdateFrom(schedule);
+        CHECK(running.GetPriority() == 9);
+        CHECK(running.GetEndTimeAsString() == "23:30"); // kept
+        schedule.SetEndTime("22:00");
+        running.UpdateFrom(schedule);
+        CHECK(running.GetEndTimeAsString() == "22:00"); // a new off time wins
+        schedule.SetPriority(8);
+        running.UpdateFrom(schedule);
+        CHECK(running.GetEndTimeAsString() == "22:00");
+    }
+    SECTION("minutes added to a sun based off time") {
+        schedule.SetEndTime("sunrise");
+        schedule.SetOffOffsetMins(5);
+        running.UpdateFrom(schedule);
+        running.AddMinsToEndTime(30);
+        CHECK(running.GetOffOffsetMins() == 35);
+        running.UpdateFrom(schedule);
+        CHECK(running.GetOffOffsetMins() == 35);
+        schedule.SetOffOffsetMins(-10);
+        running.UpdateFrom(schedule);
+        CHECK(running.GetOffOffsetMins() == -10);
+    }
+}

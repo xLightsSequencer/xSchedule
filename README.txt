@@ -47,6 +47,8 @@ XSCHEDULE RELEASE NOTES
                                midnight on New Year's Eve (issue #145)
     -bug (ryanbuzzanca)        Schedules that start or end on 29 February keep their off time and dates in other years,
                                where they start or end on 28 February (issue #146)
+    -bug (ryanbuzzanca)        Editing or deactivating a schedule while it plays now takes effect on the running show:
+                               past its new off time, or deactivated, the show ends as at its off time (issue #147)
     -bug (ryanbuzzanca)        Repeating schedules that start at sunset or another sun time keep their interval after
                                midnight instead of missing a firing (issue #148)
     -bug (ryanbuzzanca)        Schedules on from 00:00 to 00:00 also run on their end date, so a one day schedule

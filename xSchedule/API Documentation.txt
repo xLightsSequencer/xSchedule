@@ -358,13 +358,13 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			Sets all schedules to enabled
 
 		Deactivate all schedules
-			Sets all schedules to disabled
+			Sets all schedules to disabled. A schedule that is playing ends as it does at its off time
 
 		Activate specified schedule <schedule name>
 			Sets all instances of schedules with the specified name to enabled
 
 		Deactivate specified schedule <schedule name>
-			Sets all instances of schedules with the specified name to disabled
+			Sets all instances of schedules with the specified name to disabled. One that is playing ends as it does at its off time
 
 		PressButton <button label>
 			This api is designed to allow web pages to expose the user defined buttons on their UI and is sent to the scheduler when the user presses the button. It runs the button's command. It requires that the user uniquely label their buttons (or use id:<id> from GetButtons).

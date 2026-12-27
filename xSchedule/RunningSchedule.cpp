@@ -56,6 +56,15 @@ void RunningSchedule::Reset()
     }
 }
 
+void RunningSchedule::Update(const Schedule& edited)
+{
+    _schedule->UpdateFrom(edited);
+    // one that is now past its off time isn't started again: the next check of the schedules finishes it
+    if (_schedule->CheckActive()) {
+        Reset();
+    }
+}
+
 void RunningSchedule::Stop()
 {
     _stop = true;

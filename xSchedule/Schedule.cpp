@@ -336,6 +336,7 @@ Schedule::Schedule(const Schedule& schedule, bool newid)
     _loops = schedule._loops;
     _onOffsetMins = schedule._onOffsetMins;
     _offOffsetMins = schedule._offOffsetMins;
+    _addedMins = schedule._addedMins;
     _hardStop = schedule._hardStop;
     _everyYear = schedule._everyYear;
     _gracefullyInterrupt = schedule._gracefullyInterrupt;
@@ -957,8 +958,23 @@ std::string Schedule::GetNextTriggerTime()
     return next.Format("%Y-%m-%d %H:%M").ToStdString();
 }
 
+void Schedule::UpdateFrom(const Schedule& edited)
+{
+    // minutes added to the running show stay, unless the off time itself was changed
+    const int added = _addedMins;
+    AddMinsToEndTime(-added);
+    const bool sameEnd = GetEndTimeAsString() == edited.GetEndTimeAsString() && _offOffsetMins == edited._offOffsetMins;
+    const wxDateTime lastFired = _lastFired;
+
+    *this = edited;
+
+    _lastFired = lastFired;
+    if (sameEnd) AddMinsToEndTime(added);
+}
+
 void Schedule::AddMinsToEndTime(int mins)
 {
+    _addedMins += mins;
     // a sun based end time is worked out again each time it is used, so its offset is what has to move
     if (_endTimeString != "")
     {

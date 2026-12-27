@@ -2723,7 +2723,7 @@ void xScheduleFrame::EditScheduleById(wxUint32 id)
     if (schedule == nullptr) return;
     if (schedule->Configure(this) != nullptr) {
         auto rs = __schedule->GetRunningSchedule(schedule);
-        if (rs != nullptr) rs->Reset();
+        if (rs != nullptr) rs->Update(*schedule);
     }
     UpdateSchedule();
     UpdateCalendar(true);
@@ -4086,9 +4086,10 @@ void xScheduleFrame::EditSelectedItem(bool forceadvanced)
         Schedule* schedule = (Schedule*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
         if (schedule->Configure(this) != nullptr)
         {
-            TreeCtrl_PlayListsSchedules->SetItemText(treeitem, GetScheduleName(schedule, __schedule->GetRunningSchedules()));
             auto rs = __schedule->GetRunningSchedule(schedule);
-            if (rs != nullptr) rs->Reset();
+            if (rs != nullptr) rs->Update(*schedule);
+            TreeCtrl_PlayListsSchedules->SetItemText(treeitem, GetScheduleName(schedule, __schedule->GetRunningSchedules()));
+            UpdateSchedule();
         }
     }
 
