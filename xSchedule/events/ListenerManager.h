@@ -65,7 +65,8 @@ public:
     void ProcessPacket(const std::string& source, int deviceId, uint8_t status, uint8_t channel, uint8_t data1, uint8_t data2);
     void ProcessPacket(const std::string& source, const std::string& id);
     void ProcessPacket(const std::string& source, const std::string& path, const std::string& p1, const std::string& p2, const std::string& p3);
-    void ProcessPacket(const std::string& source, bool result, const std::string& ip);
+    // name: of the controller that was pinged, empty when it isn't a controller
+    void ProcessPacket(const std::string& source, bool result, const std::string& ip, const std::string& name);
     void ProcessPacket(const std::string& source, const std::string& topic, const std::string& data);
     void Stop();
     void StartListeners(const std::string& localIP);

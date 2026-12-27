@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "OSCPacket.h"
+#include "events/EventPing.h"
 #include "events/ListenerARTNet.h"
 #include "events/ListenerMQTT.h"
 #include "events/ListenerSerial.h"
@@ -253,6 +254,32 @@ TEST_CASE("Art-Net DMX universe", "[artnet]") {
     CHECK(ArtNetDmxUniverse(ArtDmx(32767).data()) == 32767);
     // the Physical port byte is not part of the universe
     CHECK(ArtNetDmxUniverse(ArtDmx(5, 3).data()) == 5);
+}
+
+TEST_CASE("Ping events match one controller", "[ping]") {
+    const std::string ip = "192.168.1.5";
+    const std::string name = "Mega Tree";
+
+    // as saved now
+    CHECK(IsPingEventFor("192.168.1.5", ip, name));
+    CHECK(IsPingEventFor("COM3", "COM3", "Dongle"));
+    // as saved by older versions
+    CHECK(IsPingEventFor("Mega Tree", ip, name));
+    CHECK(IsPingEventFor("Mega Tree (Inactive)", ip, name));
+    CHECK(IsPingEventFor("Mega Tree (Down)", ip, name));
+    CHECK(IsPingEventFor("Mega Tree (Inactive) (Down)", ip, name));
+    CHECK(IsPingEventFor("192.168.1.5 Mega Tree", ip, "Renamed"));
+
+    // another controller whose address or name begins the same
+    CHECK_FALSE(IsPingEventFor("192.168.1.50", ip, name));
+    CHECK_FALSE(IsPingEventFor("192.168.1.50 Arch", ip, name));
+    CHECK_FALSE(IsPingEventFor("Mega Tree 2", ip, name));
+    CHECK_FALSE(IsPingEventFor("Mega Tree 2 (Down)", ip, name));
+    CHECK_FALSE(IsPingEventFor("Mega", ip, name));
+    CHECK_FALSE(IsPingEventFor("tree left", "tree", "Right"));
+    // nothing to go by
+    CHECK_FALSE(IsPingEventFor("Mega Tree", "", ""));
+    CHECK_FALSE(IsPingEventFor("", "", ""));
 }
 
 TEST_CASE("Serial DMX packets", "[serial]") {
