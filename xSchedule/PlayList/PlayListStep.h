@@ -188,12 +188,12 @@ public:
     static bool IsFarOut(long posDiff, size_t acceptableJitter) {
         return std::abs(posDiff) > (long)(acceptableJitter * 2);
     }
-    // the frame that is one closer to the master. Counted from the position, not from the item's frame count or from
-    // the master's frame: with sound, the position is where the step is and need not be a whole number of frames.
+    // where a small correction goes: the next start of a frame in the direction of the master, which can be less than
+    // a frame past it. Counted from the position, not from the item's frame count: with sound, the position is where
+    // the step is and need not be a whole number of frames.
     static size_t CorrectedFrame(size_t positionMS, long posDiff, size_t frameLenMS) {
-        const size_t frame = positionMS / frameLenMS;
-        if (posDiff < 0) return frame + 1;
-        return frame == 0 ? 0 : frame - 1;
+        if (posDiff < 0) return positionMS / frameLenMS + 1;
+        return positionMS == 0 ? 0 : (positionMS - 1) / frameLenMS;
     }
     // how far the step's other sounds may be from the item the step is timed by. Moving a sound can be heard, so
     // unless that item jumped they are left alone until they are clearly off.

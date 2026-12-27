@@ -65,12 +65,14 @@ TEST_CASE("A step far from where it should be jumps, forward as well as back", "
     CHECK(PlayListStep::IsFarOut(-1, 0));
 }
 
-TEST_CASE("A small correction goes one frame towards the master", "[playlist][sync]") {
+TEST_CASE("A small correction goes to the next frame start in the direction of the master", "[playlist][sync]") {
     CHECK(PlayListStep::CorrectedFrame(20000, -60, 50) == 401);
     CHECK(PlayListStep::CorrectedFrame(20050, 30, 50) == 400);
+    CHECK(PlayListStep::CorrectedFrame(20049, 30, 50) == 400); // to the start of the frame it is in, not past the master
     // behind, but in the same frame as the master: with sound the position is not a whole number of frames
     CHECK(PlayListStep::CorrectedFrame(20005, -44, 50) == 401);
     CHECK(PlayListStep::CorrectedFrame(30, 25, 50) == 0);
+    CHECK(PlayListStep::CorrectedFrame(0, 25, 50) == 0);
 }
 
 TEST_CASE("A separate sound follows a jump closely, and otherwise only when it is clearly off", "[playlist][sync]") {
@@ -130,6 +132,20 @@ TEST_CASE("The sound starts on the first frame at or after its delay", "[playlis
         CHECK(audio.playing);
         CHECK(audio.pos == 400);
     }
+}
+
+TEST_CASE("A sound that is over is not played again", "[playlist][sync]") {
+    FakeAudio audio;
+    DelayedAudio sound;
+    sound.Start(audio, 0);
+    audio.pos = audio.LengthMS();
+    // a longer step goes on, and a remote gets its position at every sync
+    for (size_t ms : { 60000, 60050, 100000, 100500 }) {
+        sound.SetPosition(audio, ms, 0);
+        CHECK(audio.pos == 60000);
+    }
+    sound.SetPosition(audio, 30000, 0);
+    CHECK(audio.pos == 30000);
 }
 
 TEST_CASE("Resuming during the delay doesn't start the sound", "[playlist][delay]") {

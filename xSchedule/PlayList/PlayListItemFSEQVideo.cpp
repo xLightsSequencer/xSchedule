@@ -810,8 +810,8 @@ bool PlayListItemFSEQVideo::SetPosition(size_t frame, size_t ms) {
     // wxASSERT(abs((long)frame * _msPerFrame - (long)ms) < _msPerFrame);
     bool res = false;
 
-    frame = std::min(frame, PlayListStep::LastFrameMS(GetDurationMS(), _msPerFrame) / _msPerFrame);
-    _currentFrame = frame;
+    // the sound gets the position itself: when the step goes on after this item, a sound that is over has to stay over
+    _currentFrame = std::min(frame, PlayListStep::LastFrameMS(GetDurationMS(), _msPerFrame) / _msPerFrame);
     _frameClock.Reset();
     if (_audioManager != nullptr) {
         _sound.SetPosition(*_audioManager, frame * _msPerFrame, _delay);

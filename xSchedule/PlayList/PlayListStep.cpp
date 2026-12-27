@@ -854,6 +854,7 @@ void PlayListStep::SetSyncPosition(size_t ms, size_t acceptableJitter, bool forc
     bool handled = false;
     std::string fseq = GetActiveSyncItemFSEQ();
     const size_t soundJitter = acceptableJitter; // the one below is doubled at times
+    bool jumped = false;
 
     {
         ReentrancyCounter rec(_reentrancyCounter);
@@ -880,6 +881,7 @@ void PlayListStep::SetSyncPosition(size_t ms, size_t acceptableJitter, bool forc
 
                                 if (IsFarOut(posDiff, acceptableJitter)) {
                                     pli->SetPosition(frame, ms);
+                                    jumped = true;
                                     spdlog::debug("Way OFF!! Need to SKIP ({}).", timeDiff); // Add time to current position
                                 }
                                 else {
@@ -920,7 +922,7 @@ void PlayListStep::SetSyncPosition(size_t ms, size_t acceptableJitter, bool forc
                             }
                         }
                     }
-                    if (force) MoveOtherSounds(pli, SoundTolerance(IsFarOut(posDiff, acceptableJitter), soundJitter, pli->GetFrameMS()));
+                    if (force) MoveOtherSounds(pli, SoundTolerance(jumped, soundJitter, pli->GetFrameMS()));
                     break;
                 }
             }
@@ -942,6 +944,7 @@ void PlayListStep::SetSyncPosition(size_t ms, size_t acceptableJitter, bool forc
                             long timeDiff = (long)frame * (long)pli->GetFrameMS() - (long)pli->GetPositionMS();
                             spdlog::debug("Sync: Position was {}:{} - should be {}:{}: {}. FORCED.", pli->GetCurrentFrame(), pli->GetPositionMS(), frame, frame * pli->GetFrameMS(), timeDiff);
                             pli->SetPosition(frame, ms);
+                            jumped = timeDiff != 0 && IsFarOut(posDiff, acceptableJitter); // it is moved for less too
                             if (xScheduleFrame::GetScheduleManager() != nullptr)
                                 xScheduleFrame::GetScheduleManager()->SetTimerAdjustment(0);
                         }
@@ -965,7 +968,7 @@ void PlayListStep::SetSyncPosition(size_t ms, size_t acceptableJitter, bool forc
                                 xScheduleFrame::GetScheduleManager()->SetTimerAdjustment(adjustment);
                         }
                     }
-                    if (force) MoveOtherSounds(pli, SoundTolerance(IsFarOut(posDiff, acceptableJitter), soundJitter, pli->GetFrameMS()));
+                    if (force) MoveOtherSounds(pli, SoundTolerance(jumped, soundJitter, pli->GetFrameMS()));
                     break;
                 }
             }

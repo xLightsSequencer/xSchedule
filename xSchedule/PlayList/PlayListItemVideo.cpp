@@ -125,7 +125,7 @@ bool PlayListItemVideo::SetPosition(size_t frame, size_t ms)
     _currentFrame = frame;
 
     if (_frame != nullptr) {
-        _frame->Seek(frame * _msPerFrame);
+        _frame->Seek(ms > _delay ? ms - _delay : 0);
     }
 
     return res;
@@ -243,7 +243,7 @@ void PlayListItemVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fr
     //logger_base.debug("Video rendering frame %ld for video %s.", (long)ms, (const char *)GetNameNoTime().c_str());
 
     if (ms < _delay) {
-        // dont display anything, also after moving back into the delay
+        // not started yet, or moved back into the delay: the window stays, with the video standing at its start
         if (_frame != nullptr && _frame->GetState() == wxMEDIASTATE_PLAYING) {
             _frame->Pause();
             _frame->Seek(0);
