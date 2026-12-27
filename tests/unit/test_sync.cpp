@@ -1,10 +1,37 @@
-// What sync masters send and what remotes do with it: MIDI timecode.
+// What sync masters send and what remotes do with it: Art-Net timecode and MIDI timecode.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "MIDIQuarterFrames.h"
+#include "events/ListenerARTNet.h"
 
-#include <cstdint>
+#include <vector>
+
+TEST_CASE("Art-Net timecode is all zeros only for a stop", "[artnet][sync]") {
+    std::vector<uint8_t> packet(19, 0);
+    CHECK(IsArtNetTimecodeStop(packet.data()));
+
+    // the first frame of a playlist
+    KeepArtNetTimecodePlaying(packet.data());
+    CHECK_FALSE(IsArtNetTimecodeStop(packet.data()));
+    CHECK(packet[14] == 1);
+
+    // any other time goes out as it is
+    for (int at = 14; at <= 17; at++) {
+        CAPTURE(at);
+        std::vector<uint8_t> other(19, 0);
+        other[at] = 2;
+        const auto before = other;
+        CHECK_FALSE(IsArtNetTimecodeStop(other.data()));
+        KeepArtNetTimecodePlaying(other.data());
+        CHECK(other == before);
+    }
+
+    // the frame rate at byte 18 is not part of the time
+    std::vector<uint8_t> rate(19, 0);
+    rate[18] = 3;
+    CHECK(IsArtNetTimecodeStop(rate.data()));
+}
 
 namespace {
 struct Timecode {
