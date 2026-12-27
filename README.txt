@@ -17,6 +17,9 @@ XSCHEDULE RELEASE NOTES
                                still in its time window, instead of black lights (issue #143)
     -bug (ryanbuzzanca)        Setting Local IP back to blank in Options no longer crashes xSchedule or turns off
                                output to lights (issue #144)
+    -bug (ryanbuzzanca)        The lights no longer blink black when a schedule ends while something else is playing,
+                               or when a playlist is told to stop at the end of its step. A playlist started by hand
+                               carries on when a schedule of the same playlist ends (issue #154)
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its
                                end and keeps to its loop count, instead of playing forever (issue #88)
     -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no

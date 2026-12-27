@@ -1515,9 +1515,12 @@ int ScheduleManager::CheckSchedule() {
                 if (!it->GetPlayList()->IsFinishingUp()) {
                     if (it->GetSchedule()->IsHardStop()) {
                         spdlog::info("   Scheduler telling playlist {} due to schedule {} it is time to hard stop.", it->GetPlayList()->GetNameNoTime(), it->GetSchedule()->GetName());
-                        // This looks weird but i need to do it this way
+                        // only the schedule's own copy ends: anything else playing, even the same playlist started by
+                        // hand, carries on without a black frame
                         it->Stop();
-                        StopPlayList(it->GetPlayList(), false);
+                        if (GetRunningPlayList() == nullptr) {
+                            AllOff();
+                        }
                         todelete.push_back(it);
                     } else if (it->GetSchedule()->IsStopAtEndOfLoop()) {
                         // finish the current pass through the playlist (and its end steps) then stop
@@ -1540,8 +1543,8 @@ int ScheduleManager::CheckSchedule() {
         delete it;
     }
 
-    if (todelete.size() > 0 && _activeSchedules.size() == 0) {
-        // Last active schedule removed ... lets blank the show
+    if (todelete.size() > 0 && _activeSchedules.size() == 0 && GetRunningPlayList() == nullptr) {
+        // Last active schedule removed and nothing else is playing ... lets blank the show
         AllOff();
     }
 
@@ -3252,7 +3255,8 @@ void ScheduleManager::StopRunningPlayList(PlayList* playlist, bool atendofcurren
         }
     }
 
-    if (!sustain) {
+    // not while something plays: another playlist, or this one until the end of its step
+    if (!sustain && GetRunningPlayList() == nullptr) {
         if (!IsSlave() || GetOptions()->IsRemoteAllOff()) {
             AllOff();
         }
