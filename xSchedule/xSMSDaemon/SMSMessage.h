@@ -59,7 +59,7 @@ class SMSMessage
     bool _filtered = false;
     bool _moderatedOk = false;
     int _moderatedOkCount = 0;
-    bool _answered = false; // with the Success Response
+    bool _answered = false; // with the Success Response, which can still be on its way
 
     SMSMessage()
     {
@@ -84,7 +84,6 @@ class SMSMessage
     void ContinueFrom(const SMSMessage& earlier)
     {
         _displayCount = earlier._displayCount;
-        _displayed = earlier._displayed;
         _moderatedOk = earlier._moderatedOk;
         _moderatedOkCount = earlier._moderatedOkCount;
         _answered = earlier._answered;

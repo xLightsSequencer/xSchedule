@@ -2,6 +2,7 @@
 #define SMSSERVICE_H
 
 #include <algorithm>
+#include <iterator>
 #include <vector>
 #include <atomic>
 #include <mutex>
@@ -47,10 +48,20 @@ class SMSService
     std::map<std::string, std::vector<SMSMessage>> _countedMessages; // by phone, for the maximum per phone
     SMSReplyQueue _replies{ [this](const SMSMessage& to, const std::string& reply) {
         // again, as it can have waited for the ones before it
-        if (IsRecentEnoughForResponse(to)) {
-            SendSMS(to._from, reply);
-        } else {
+        if (!IsRecentEnoughForResponse(to)) {
             spdlog::info("Reply not sent, the message is too old by now: {}", to.GetLog().ToStdString());
+            SetAnswered(to, false);
+            return;
+        }
+        // a reply that isn't sent, for example because the options are wrong, can be sent after Ok in Options
+        try {
+            if (!SendSMS(to._from, reply)) {
+                spdlog::warn("Reply not sent: {}", to.GetLog().ToStdString());
+                SetAnswered(to, false);
+            }
+        } catch (...) {
+            SetAnswered(to, false);
+            throw;
         }
     } };
 
@@ -64,15 +75,33 @@ class SMSService
     template <typename F>
     void TakeOffTheList(F which)
     {
-        for (const auto& it : _messages)
+        const auto off = std::stable_partition(_messages.begin(), _messages.end(), [&which](const SMSMessage& m) { return !which(m); });
+        // test messages are never retrieved again
+        std::copy_if(off, _messages.end(), std::back_inserter(_earlierMessages), [](const SMSMessage& m) { return m._from != "TEST"; });
+        _messages.erase(off, _messages.end());
+    }
+
+    static bool IsSame(const SMSMessage& a, const SMSMessage& b)
+    {
+        return a == b && a._from == b._from;
+    }
+
+    // what is remembered of a message that is retrieved again, if anything; _threadLock must be held
+    std::vector<SMSMessage>::iterator FindEarlier(const SMSMessage& msg)
+    {
+        return std::find_if(_earlierMessages.begin(), _earlierMessages.end(), [&msg](const SMSMessage& m) { return IsSame(m, msg); });
+    }
+
+    void SetAnswered(const SMSMessage& msg, bool answered)
+    {
+        std::lock_guard<std::recursive_mutex> lock(_threadLock);
+        for (auto* messages : { &_messages, &_earlierMessages })
         {
-            if (which(it))
+            for (auto& it : *messages)
             {
-                std::erase(_earlierMessages, it);
-                _earlierMessages.push_back(it);
+                if (IsSame(it, msg)) it._answered = answered;
             }
         }
-        std::erase_if(_messages, which);
     }
 
     protected:
@@ -256,16 +285,8 @@ class SMSService
             // one reply for each message, also when it is retrieved again
             if (!msg._answered && successMessage != "" && IsRecentEnoughForResponse(msg))
             {
+                SetAnswered(msg, true); // first, as sending it can fail at once
                 _replies.Add(msg, successMessage);
-
-                std::lock_guard<std::recursive_mutex> lock(_threadLock);
-                for (auto* messages : { &_messages, &_earlierMessages })
-                {
-                    for (auto& it : *messages)
-                    {
-                        if (it == msg) it._answered = true;
-                    }
-                }
             }
         }
         bool Moderate(int id, bool moderate)
@@ -372,7 +393,7 @@ class SMSService
                 {
                     {
                         std::lock_guard<std::recursive_mutex> lock(_threadLock);
-                        const auto earlier = std::find(_earlierMessages.begin(), _earlierMessages.end(), msg);
+                        const auto earlier = FindEarlier(msg);
                         if (earlier != _earlierMessages.end())
                         {
                             msg.ContinueFrom(*earlier);
@@ -474,6 +495,13 @@ class SMSService
                                                 } else {
                                                     {
                                                         std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                                                        // again, as its reply can have failed in the meantime
+                                                        const auto earlier = FindEarlier(msg);
+                                                        if (earlier != _earlierMessages.end())
+                                                        {
+                                                            msg.ContinueFrom(*earlier);
+                                                            _earlierMessages.erase(earlier);
+                                                        }
                                                         _messages.push_back(msg);
                                                     }
                                                     added = true;
