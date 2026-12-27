@@ -9,6 +9,16 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2026.10  ??? ??, 2026
+    -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command
+                               items and commands that take one name (issue #125)
+    -bug (ryanbuzzanca)        Run command at end of current step keeps a comma written as \, and no longer drops
+                               commands whose parameters contain a | (issue #126)
+    -bug (ryanbuzzanca)        Refresh current playlist no longer crashes xSchedule while a schedule is active but
+                               nothing is playing (issue #123)
+    -bug (ryanbuzzanca)        Set current text: movement= changes the movement instead of the orientation, which made
+                               the text disappear (issue #129)
+    -bug (ryanbuzzanca)        The time left shows 0, not a huge number, when a step runs past its length (issue #131)
+    -bug (ryanbuzzanca)        An abandoned game closes after 15 seconds also while a web page is open (issue #132)
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its

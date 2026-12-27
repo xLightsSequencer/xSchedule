@@ -9,8 +9,10 @@
  **************************************************************/
 
 #include <wx/wx.h>
+#include <limits>
 
 #include "CommandManager.h"
+#include "CommandParameters.h"
 #ifndef EXCLUDE_COMMAND_VALIDATION
 #include "ScheduleManager.h"
 #include "PlayList/PlayList.h"
@@ -235,6 +237,14 @@ Command* CommandManager::GetCommand(std::string name) const
     }
 
     return nullptr;
+}
+
+std::string CommandManager::JoinParameters(const std::string& command, const std::string& p1, const std::string& p2, const std::string& p3) const
+{
+    const Command* cmd = GetCommand(command);
+    // -1: any number of parameters
+    const size_t most = cmd == nullptr || cmd->_parms == -1 ? std::numeric_limits<size_t>::max() : std::get<1>(cmd->GetMandatoryParametersCount());
+    return CommandParameters::JoinEntered(p1, p2, p3, most);
 }
 
 std::string CommandManager::GetCommandParametersTip(const std::string command) const

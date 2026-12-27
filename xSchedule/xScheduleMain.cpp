@@ -30,6 +30,7 @@
 #include <wx/numdlg.h>
 
 #include "xScheduleMain.h"
+#include "CommandParameters.h"
 #include "Diagnostics.h"
 
 #include <wx/dcmemory.h>
@@ -2432,12 +2433,12 @@ void xScheduleFrame::StatusMsgNotification(wxCommandEvent& event)
 
 void xScheduleFrame::RunAction(wxCommandEvent& event)
 {
-    wxArrayString a = wxSplit(event.GetString(), '|');
+    const auto [command, parameters] = CommandParameters::SplitAction(event.GetString());
 
-    if (a.Count() == 2) {
+    if (!command.empty()) {
         size_t rate = 0;
         wxString msg;
-        __schedule->Action(a[0], a[1], "", nullptr, nullptr, nullptr, rate, msg);
+        __schedule->Action(command, parameters, "", nullptr, nullptr, nullptr, rate, msg);
         if (msg != "") {
             SetTempMessage(msg);
         }
@@ -4621,7 +4622,7 @@ void xScheduleFrame::SendStatus()
             {
                 if (__schedule->IsXyzzy())
                 {
-                    __schedule->DoXyzzy("q", "", result, "");
+                    __schedule->GetXyzzyStatus(result);
                 }
 
                 _webServer->SendMessageToAllWebSockets(result);

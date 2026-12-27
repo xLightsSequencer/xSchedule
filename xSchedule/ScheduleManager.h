@@ -334,13 +334,17 @@ public:
     bool ToggleCurrentPlayListLoop(wxString& msg);
     bool ToggleCurrentPlayListStepLoop(wxString& msg);
     bool IsOutputToLights() const;
+    // false when nothing is playing, also while a schedule whose playlist has finished is still active
     bool IsCurrentPlayListScheduled() const {
-        return _immediatePlay == nullptr && GetRunningPlayList() != _queuedSongs;
+        const PlayList* running = GetRunningPlayList();
+        return _immediatePlay == nullptr && running != nullptr && running != _queuedSongs;
     }
     void SetOutputToLights(xScheduleFrame* frame, bool otl, bool interactive);
     void CheckScheduleIntegrity(bool display);
     void ImportxLightsSchedule(const std::string& filename);
     bool DoXyzzy(const wxString& command, const wxString& parameters, wxString& result, const wxString& reference);
+    // the state of a running game for the open web pages; doesn't count as somebody playing, so an abandoned game closes
+    void GetXyzzyStatus(wxString& result);
     PlayListStep* GetStepContainingPlayListItem(wxUint32 id) const;
     std::string FindStepForFSEQ(const std::string& fseq) const;
     std::string DecodePlayList(const std::string& playlistparameter);

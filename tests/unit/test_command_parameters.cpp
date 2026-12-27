@@ -1,0 +1,77 @@
+// How a command's parameters are joined and split: a comma or | that is part of a value must survive.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "CommandParameters.h"
+#include "PlayList/PlayListStep.h"
+
+#include <limits>
+
+namespace {
+wxArrayString Split(const wxString& parameters) {
+    return wxSplit(parameters, ','); // as Command::IsValid and the commands do
+}
+} // namespace
+
+TEST_CASE("Names with a comma stay one parameter", "[command]") {
+    CHECK(CommandParameters::Join({ "Main", "Song 1" }) == "Main,Song 1");
+
+    const auto split = Split(CommandParameters::Join({ "Kids, Early", "Joy, Peace and Love" }));
+    REQUIRE(split.size() == 2);
+    CHECK(split[0] == "Kids, Early");
+    CHECK(split[1] == "Joy, Peace and Love");
+
+    CHECK(Split(CommandParameters::Join({ "", "b" })).size() == 2);
+}
+
+TEST_CASE("A command with one parameter gets it without the escaping", "[command]") {
+    CHECK(CommandParameters::Single("Kids\\, Early") == "Kids, Early");
+    CHECK(CommandParameters::Single("Main") == "Main");
+    CHECK(CommandParameters::Single("C:\\Shows\\2026") == "C:\\Shows\\2026");
+    CHECK(CommandParameters::Single("") == "");
+}
+
+TEST_CASE("Parameters are counted as they are split", "[command]") {
+    for (const std::string p : { "", "a", "a,b", "a,,b", "a,", ",a", ",", "a\\,b", "a\\,b,c", "Caf\xC3\xA9, late" }) {
+        INFO(p);
+        CHECK(CommandParameters::Count(p) == Split(wxString::FromUTF8(p)).size());
+    }
+}
+
+TEST_CASE("Event and Run Command parameters with a comma", "[command]") {
+    // a playlist picked from the list, for a command that takes one
+    CHECK(CommandParameters::JoinEntered("Kids, Early", "", "", 1) == "Kids\\, Early");
+    CHECK(CommandParameters::JoinEntered("Kids, Early", "Song 1", "", 2) == "Kids\\, Early,Song 1");
+
+    // as typed when that fits the command: several values in one box, or already escaped
+    CHECK(CommandParameters::JoinEntered("Main", "Song 1", "", 2) == "Main,Song 1");
+    CHECK(CommandParameters::JoinEntered("Main,Song 1", "", "", 2) == "Main,Song 1");
+    CHECK(CommandParameters::JoinEntered("Kids\\, Early", "", "", 1) == "Kids\\, Early");
+    CHECK(CommandParameters::JoinEntered("Enqueue playlist step", "Main,Song 1", "", std::numeric_limits<size_t>::max()) == "Enqueue playlist step,Main,Song 1");
+    CHECK(CommandParameters::JoinEntered("", "", "", 0) == "");
+}
+
+TEST_CASE("A command run at the end of a step keeps its parameters as written", "[command]") {
+    auto [command, parameters] = CommandParameters::SplitCommand("Enqueue playlist step,Songs,Joy\\, Peace and Love");
+    CHECK(command == "Enqueue playlist step");
+    CHECK(parameters == "Songs,Joy\\, Peace and Love");
+
+    std::tie(command, parameters) = CommandParameters::SplitCommand("Stop all now");
+    CHECK(command == "Stop all now");
+    CHECK(parameters == "");
+
+    std::tie(command, parameters) = CommandParameters::SplitAction("Set current text|Sign,Hi,color=red|speed=5");
+    CHECK(command == "Set current text");
+    CHECK(parameters == "Sign,Hi,color=red|speed=5");
+
+    std::tie(command, parameters) = CommandParameters::SplitAction("Stop all now|");
+    CHECK(command == "Stop all now");
+    CHECK(parameters == "");
+}
+
+TEST_CASE("Nothing is left of a step that runs past its length", "[playlist][step]") {
+    CHECK(PlayListStep::GetTimeLeft(1000, 0) == 1000);
+    CHECK(PlayListStep::GetTimeLeft(1000, 400) == 600);
+    CHECK(PlayListStep::GetTimeLeft(1000, 1000) == 0);
+    CHECK(PlayListStep::GetTimeLeft(1000, 5000) == 0); // used to wrap around to a huge number
+}
