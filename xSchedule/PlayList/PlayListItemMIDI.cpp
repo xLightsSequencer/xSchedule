@@ -18,6 +18,7 @@
 
 #include <log.h>
 #include "../wxMIDI/src/wxMidi.h"
+#include "../MIDIDeviceName.h"
 
 PlayListItemMIDI::PlayListItemMIDI(wxXmlNode* node) : PlayListItem(node)
 {
@@ -103,7 +104,16 @@ void PlayListItemMIDI::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
 	{
 		_started = true;
 
-		auto midi = new wxMidiOutDevice(wxAtoi(wxString(_device).AfterLast(' ')));
+		// Not another device when this one is unplugged: it would get a message that isn't for it. An item saved
+		// without a device uses the first one, as it always has.
+		int id = _device.empty() ? 0 : FindMIDIDevice(_device, GetDevices());
+		if (id < 0)
+		{
+			spdlog::error("PlayListItemMIDI MIDI device {} is not available.", _device);
+			return;
+		}
+
+		auto midi = new wxMidiOutDevice(id);
 		if (midi->IsOutputPort())
 		{
 			wxMidiError err = midi->Open(0);

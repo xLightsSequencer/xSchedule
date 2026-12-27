@@ -41,6 +41,10 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
     -bug (ryanbuzzanca)        The Change show folder command no longer stops the show with a question when there
                                are unsaved changes: it saves them, with the usual backup (issue #127)
+    -bug (ryanbuzzanca)        MIDI timecode master: when the MIDI device isn't there, the show starts without a
+                               message box, nothing is sent to another device, and xSchedule tries again every
+                               30 seconds. A device whose number changed is found by its name, also by MIDI
+                               playlist items (issue #140)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)
     -bug (derwin)              Song#:MM:SS timecode: a remote plays the same song as the master when the MIDI timecode
