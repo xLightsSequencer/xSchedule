@@ -23,6 +23,8 @@ XSCHEDULE RELEASE NOTES
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
     -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer
                                fire them, and they act on the selected schedule's playlist like the button (issue #105)
+    -bug (ryanbuzzanca)        MIDI timecode master: the time is no longer a minute ahead for a moment when the minute
+                               changes (issue #139)
     -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
                                instead of jumping into the first song or starting the first playlist (issue #108)
     -bug (derwin)              Jump to specified step accepts id:<id> instead of stopping the playlist, and

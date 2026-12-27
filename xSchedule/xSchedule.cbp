@@ -330,6 +330,7 @@
 		<Unit filename="MatricesDialog.h" />
 		<Unit filename="MatrixDialog.cpp" />
 		<Unit filename="MatrixDialog.h" />
+		<Unit filename="MIDIQuarterFrames.h" />
 		<Unit filename="MatrixMapper.cpp" />
 		<Unit filename="MatrixMapper.h" />
 		<Unit filename="OSCPacket.cpp" />
