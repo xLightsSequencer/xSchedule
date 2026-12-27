@@ -68,7 +68,7 @@ TEST_CASE("A step far from where it should be jumps, forward as well as back", "
 TEST_CASE("A small correction goes to the next frame start in the direction of the master", "[playlist][sync]") {
     CHECK(PlayListStep::CorrectedFrame(20000, -60, 50) == 401);
     CHECK(PlayListStep::CorrectedFrame(20050, 30, 50) == 400);
-    CHECK(PlayListStep::CorrectedFrame(20049, 30, 50) == 400); // to the start of the frame it is in, not past the master
+    CHECK(PlayListStep::CorrectedFrame(20049, 30, 50) == 400); // to the start of the frame it is in, less than a frame past the master
     // behind, but in the same frame as the master: with sound the position is not a whole number of frames
     CHECK(PlayListStep::CorrectedFrame(20005, -44, 50) == 401);
     CHECK(PlayListStep::CorrectedFrame(30, 25, 50) == 0);
