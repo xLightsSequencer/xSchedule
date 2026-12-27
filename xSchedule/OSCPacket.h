@@ -54,7 +54,13 @@ public:
     std::string GetTimingName() const {
         return _timingName;
     }
-    int GetMS(int lengthMS) const;
+    int GetMS() const {
+        return _ms;
+    }
+    // how far through the step, from 0 to 1. Negative when the packet gives a time (GetMS) instead.
+    float GetProgress() const {
+        return _progress;
+    }
     virtual ~OSCPacket();
     uint8_t* GetBuffer() const {
         return _buffer;

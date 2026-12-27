@@ -27,6 +27,11 @@ XSCHEDULE RELEASE NOTES
                                their playlists has (issue #137)
     -bug (ryanbuzzanca)        FPP remotes ignore a stop for a song that is not playing, instead of showing that song
                                for a moment or stopping the next one (issue #153)
+    -bug (ryanbuzzanca)        OSC remotes read the time that an xSchedule master sends, instead of jumping to the
+                               start of the song or stopping (issue #138)
+    -bug (ryanbuzzanca)        OSC remotes follow a master that sends Progress (issue #172)
+    -bug (ryanbuzzanca)        OSC remotes with the /Timecode/%TIMINGITEM% path find the step by its timing item, also
+                               when the step has a name of its own (issue #174)
     -bug (ryanbuzzanca)        Art-Net timecode master: a looping playlist no longer tells remotes to stop each time it
                                starts again (issue #173)
     -bug (ryanbuzzanca)        MIDI timecode master: the time is no longer a minute ahead for a moment when the minute

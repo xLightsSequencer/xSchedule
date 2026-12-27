@@ -84,6 +84,9 @@ public:
     // Called from listener threads; the sync itself happens on the main thread. stepIndex is from GetStepMMSSIndex:
     // the start time of that step in the running playlist is added to ms.
     int Sync(const std::string& filename, long ms, const std::string& type, long stepIndex = NO_STEP);
+    // For OSC, whose master names the step or its timing item, and may send how far through the step it is (0 to 1)
+    // instead of a time. A negative progress means ms is the position. The main thread works out the step and position.
+    int SyncOSCStep(const std::string& stepName, const std::string& timingName, long ms, float progress, const std::string& type);
     ScheduleManager* GetScheduleManager() const {
         return _scheduleManager;
     }

@@ -1,19 +1,121 @@
-// What sync masters send and what remotes do with it: FPP, Art-Net timecode and MIDI timecode.
+// What sync masters send and what remotes do with it: OSC, FPP, Art-Net timecode and MIDI timecode.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "MIDIQuarterFrames.h"
+#include "OSCPacket.h"
 #include "RemoteSync.h"
+#include "ScheduleOptions.h"
 #include "events/ListenerARTNet.h"
 
+#include <cmath>
+#include <cstdlib>
+#include <limits>
 #include <string>
 #include <vector>
+
+// ScheduleOptions.cpp needs most of the application, so the tests don't link it. These definitions take the place of its
+// OSCOptions: the defaults, and a format given by its number instead of its name in the dialog.
+OSCOptions::OSCOptions() {
+    _masterPath = "/Timecode/%STEPNAME%";
+    _remotePath = "/Timecode/%STEPNAME%";
+    _time = OSCTIME::TIME_SECONDS;
+    _frame = OSCFRAME::FRAME_DEFAULT;
+    _time_not_frames = true;
+    _serverport = 9000;
+    _clientport = 9000;
+    _changeCount = 0;
+    _lastSavedChangeCount = 0;
+}
+
+OSCFRAME OSCOptions::EncodeFrame(std::string frame) const {
+    return static_cast<OSCFRAME>(std::strtol(frame.c_str(), nullptr, 10));
+}
+
+OSCTIME OSCOptions::EncodeTime(std::string time) const {
+    return static_cast<OSCTIME>(std::strtol(time.c_str(), nullptr, 10));
+}
 
 namespace {
 constexpr long STOP = 0xFFFFFFFF; // as the listeners pass it
 constexpr long PAUSE = 0xFFFFFFFE;
 constexpr long RESUME = 0xFFFFFFFD;
+
+void Use(OSCOptions& options, OSCTIME time) {
+    options.SetTime();
+    options.SetTime(std::to_string((int)time));
+}
+
+void Use(OSCOptions& options, OSCFRAME frame) {
+    options.SetFrames();
+    options.SetFrame(std::to_string((int)frame));
+}
+
+// a packet as the OSC master sends it, read by the remote
+OSCPacket Receive(const OSCPacket& sent, OSCOptions& options, int frameMS = 50) {
+    return OSCPacket(sent.GetBuffer(), sent.GetBuffSize(), &options, frameMS);
+}
 } // namespace
+
+TEST_CASE("OSC remote reads the numbers its master sends", "[osc][sync]") {
+    OSCOptions options;
+
+    SECTION("the bytes are big endian, as OSC has them") {
+        Use(options, OSCTIME::TIME_MILLISECONDS);
+        std::vector<uint8_t> b{ '/', 'T', 'i', 'm', 'e', 'c', 'o', 'd', 'e', '/', 'A', 0, ',', 'i', 0, 0, 0x00, 0x00, 0x4E, 0x20 };
+        OSCPacket p(b.data(), (int)b.size(), &options, 50);
+        REQUIRE(p.IsSync());
+        CHECK(p.GetStepName() == "A");
+        CHECK(p.GetMS() == 20000);
+        CHECK(p.GetProgress() < 0);
+    }
+    SECTION("seconds") {
+        Use(options, OSCTIME::TIME_SECONDS);
+        auto p = Receive(OSCPacket("/Timecode/Song 1", 20.5f), options);
+        REQUIRE(p.IsSync());
+        CHECK(p.GetStepName() == "Song 1");
+        CHECK(p.GetMS() == 20500);
+    }
+    SECTION("frames") {
+        struct Format { OSCFRAME format; int32_t frame; };
+        for (const Format& f : { Format{ OSCFRAME::FRAME_DEFAULT, 400 }, Format{ OSCFRAME::FRAME_24, 480 }, Format{ OSCFRAME::FRAME_25, 500 }, Format{ OSCFRAME::FRAME_30, 600 }, Format{ OSCFRAME::FRAME_60, 1200 } }) {
+            CAPTURE(f.frame);
+            Use(options, f.format);
+            CHECK(Receive(OSCPacket("/Timecode/A", f.frame), options).GetMS() == 20000);
+        }
+        Use(options, OSCFRAME::FRAME_2997);
+        CHECK(std::abs(Receive(OSCPacket("/Timecode/A", (int32_t)599), options).GetMS() - 20000) < 40);
+    }
+    SECTION("the timing item path") {
+        options.SetRemotePath("/Timecode/%TIMINGITEM%");
+        auto p = Receive(OSCPacket("/Timecode/carol", 1.0f), options);
+        REQUIRE(p.IsSync());
+        CHECK(p.GetStepName() == "");
+        CHECK(p.GetTimingName() == "carol");
+    }
+}
+
+TEST_CASE("OSC progress is a part of the step", "[osc][sync]") {
+    OSCOptions options;
+    Use(options, OSCFRAME::FRAME_PROGRESS);
+
+    auto half = Receive(OSCPacket("/Timecode/A", 0.5f), options);
+    REQUIRE(half.IsSync());
+    REQUIRE(half.GetProgress() == 0.5f);
+    CHECK(RemoteSync::PositionForProgress(half.GetProgress(), 180000) == 90000);
+    CHECK(Receive(OSCPacket("/Timecode/A", 0.0f), options).GetProgress() == 0.0f);
+
+    // no usable progress: a whole number, or less than nothing
+    CHECK_FALSE(Receive(OSCPacket("/Timecode/A", (int32_t)5), options).IsSync());
+    CHECK_FALSE(Receive(OSCPacket("/Timecode/A", -0.25f), options).IsSync());
+
+    CHECK(RemoteSync::PositionForProgress(0.0f, 180000) == 0);
+    CHECK(RemoteSync::PositionForProgress(1.0f, 180000) == 180000);
+    CHECK(RemoteSync::PositionForProgress(7.0f, 180000) == 180000);
+    CHECK(RemoteSync::PositionForProgress(std::numeric_limits<float>::infinity(), 180000) == 180000);
+    CHECK(RemoteSync::PositionForProgress(std::numeric_limits<float>::quiet_NaN(), 180000) == 0);
+    CHECK(RemoteSync::PositionForProgress(0.5f, 0) == 0); // a step this remote doesn't have
+}
 
 TEST_CASE("An FPP remote only follows sequences it has a step for", "[fpp][sync]") {
     CHECK(RemoteSync::FollowsFPPSync("a.fseq", "Song A", 12000));

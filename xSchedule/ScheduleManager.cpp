@@ -5156,6 +5156,54 @@ std::string ScheduleManager::FindStepForFSEQ(const std::string& fseq) const {
     return "";
 }
 
+std::string ScheduleManager::FindStepForTiming(const std::string& timingName) const {
+    // more than one step may have the item: the one that is playing comes first
+    PlayList* pl = GetRunningPlayList();
+    if (pl != nullptr) {
+        PlayListStep* pls = pl->GetRunningStep();
+        size_t ms;
+        PlayListItem* ts = pls != nullptr ? pls->GetTimeSource(ms) : nullptr;
+        if (ts == nullptr || ts->GetNameNoTime() != timingName) {
+            pls = pl->GetStepWithTimingName(timingName);
+        }
+        if (pls != nullptr) {
+            return pls->GetNameNoTime();
+        }
+    }
+
+    for (const auto& it : _playLists) {
+        PlayListStep* pls = it->GetStepWithTimingName(timingName);
+        if (pls != nullptr) {
+            return pls->GetNameNoTime();
+        }
+    }
+
+    spdlog::debug("No step with timing item '{}' found.", timingName);
+    return "";
+}
+
+// The length of the step a sync with this name plays: looked for in the same order as DoSync and StartStep do
+size_t ScheduleManager::GetStepLengthMS(const std::string& stepName) const {
+    PlayList* pl = GetRunningPlayList();
+    if (pl != nullptr) {
+        PlayListStep* pls = pl->GetRunningStep();
+        if (pls == nullptr || pls->GetNameNoTime() != stepName) {
+            pls = pl->GetStep(stepName);
+        }
+        if (pls != nullptr) {
+            return pls->GetLengthMS();
+        }
+    }
+
+    for (const auto& it : _playLists) {
+        PlayListStep* pls = it->GetStep(stepName);
+        if (pls != nullptr) {
+            return pls->GetLengthMS();
+        }
+    }
+    return 0;
+}
+
 void ScheduleManager::StartTiming(const std::string timingName) {
     // find this fseq file and run it
     PlayList* pl = GetRunningPlayList();

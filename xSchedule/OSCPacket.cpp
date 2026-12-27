@@ -184,11 +184,12 @@ OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options, int fra
             return;
 
         char type = buffer[roundTo4(path.size() + 1) + 1];
+        const uint32_t value = ReadBE32(&buffer[roundTo4(path.size() + 1) + 4]);
 
         if (type == 'i') {
-            memcpy(&i, &buffer[roundTo4(path.size() + 1) + 4], sizeof(int32_t));
+            memcpy(&i, &value, sizeof(i));
         } else if (type == 'f') {
-            memcpy(&f, &buffer[roundTo4(path.size() + 1) + 4], sizeof(float));
+            memcpy(&f, &value, sizeof(f));
         }
 
         if (options->IsTime()) {
@@ -237,9 +238,11 @@ OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options, int fra
                     return;
                 break;
             case OSCFRAME::FRAME_PROGRESS:
-                _progress = f;
-                if (f == -1)
+                if (!(f >= 0)) {
+                    _isSync = false; // not a progress
                     return;
+                }
+                _progress = f;
                 break;
             }
         }
@@ -324,14 +327,6 @@ void OSCPacket::AddParameter(OSCTYPE type, const std::string value) {
     } break;
     default:
         break;
-    }
-}
-
-int OSCPacket::GetMS(int lengthMS) const {
-    if (_progress >= 0) {
-        return (int)((float)lengthMS * _progress);
-    } else {
-        return _ms;
     }
 }
 

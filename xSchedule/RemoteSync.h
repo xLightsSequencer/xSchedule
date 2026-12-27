@@ -10,6 +10,7 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include <cstddef>
 #include <string>
 
 // What a remote does with a sync from its master.
@@ -36,6 +37,13 @@ inline bool IsCodeForAnotherStep(const std::string& step, const std::string& pla
 // for the whole playlist. A stop that names no file still stops whatever plays.
 inline bool FollowsFPPSync(const std::string& fseq, const std::string& step, long ms) {
     return !step.empty() || (fseq.empty() && IsStop(ms));
+}
+
+// Where a progress from 0 to 1 is in a step of this length
+inline long PositionForProgress(float progress, size_t lengthMS) {
+    if (!(progress > 0.0f)) return 0;
+    if (progress >= 1.0f) return (long)lengthMS;
+    return (long)((double)progress * (double)lengthMS);
 }
 
 } // namespace RemoteSync

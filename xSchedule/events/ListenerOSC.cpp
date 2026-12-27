@@ -109,12 +109,9 @@ void ListenerOSC::Poll() {
             if (packet.IsSync()) {
                 std::string stepname = packet.GetStepName();
                 std::string timingname = packet.GetTimingName();
-                long ms = packet.GetMS(_frameMS);
 
-                if (stepname != "") {
-                    _frameMS = _listenerManager->Sync(stepname, ms, GetType());
-                } else if (timingname != "") {
-                    _frameMS = _listenerManager->Sync(timingname, ms, GetType());
+                if (stepname != "" || timingname != "") {
+                    _frameMS = _listenerManager->SyncOSCStep(stepname, timingname, packet.GetMS(), packet.GetProgress(), GetType());
                 }
             } else if (packet.IsOk()) {
                 spdlog::debug("OSC Path: {}.", (const char*)packet.GetPath().c_str());
