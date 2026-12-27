@@ -919,22 +919,20 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
             memset(_buffer, 0x00, totalChannels); // clear out any prior frame data
             _outputManager->StartFrame(msec);
             TestFrame(_buffer, totalChannels, msec);
-        }
 
-        // apply any output processing
-        for (const auto& it : _outputProcessing) {
-            it->Frame(_buffer, totalChannels, _outputProcessing);
-        }
+            // apply any output processing
+            for (const auto& it : _outputProcessing) {
+                it->Frame(_buffer, totalChannels, _outputProcessing);
+            }
 
-        if (outputframe && _brightness < 100) {
-            ApplyBrightness();
-        }
+            if (_brightness < 100) {
+                ApplyBrightness();
+            }
 
-        for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
-            it->Frame(_buffer, totalChannels);
-        }
+            for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
+                it->Frame(_buffer, totalChannels);
+            }
 
-        if (outputframe) {
             _outputManager->SetManyChannels(0, _buffer, totalChannels);
             _outputManager->EndFrame();
         }
@@ -1126,7 +1124,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                     if (_eventPlayLists.size() > 0) {
                         auto it = _eventPlayLists.begin();
                         while (it != _eventPlayLists.end()) {
-                            if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), true)) {
+                            if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), outputframe)) {
                                 auto temp = it;
                                 ++it;
                                 (*temp)->Stop();
@@ -1138,30 +1136,33 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                         }
                     }
 
-                    // apply any overlay data
-                    for (auto it = _overlayData.begin(); it != _overlayData.end(); ++it) {
-                        (*it)->Set(_buffer, totalChannels);
+                    if (outputframe) {
+                        // apply any overlay data
+                        for (auto it = _overlayData.begin(); it != _overlayData.end(); ++it) {
+                            (*it)->Set(_buffer, totalChannels);
+                        }
+
+                        frame->ManipulateBuffer(_buffer, totalChannels);
+                    }
+                }
+
+                // once per frame: on the tick in between, the buffer still holds the finished frame
+                if (outputframe) {
+                    // apply any output processing
+                    for (const auto& it : _outputProcessing) {
+                        it->Frame(_buffer, totalChannels, _outputProcessing);
                     }
 
-                    frame->ManipulateBuffer(_buffer, totalChannels);
-                }
+                    if (_brightness < 100) {
+                        ApplyBrightness();
+                    }
 
-                // apply any output processing
-                for (const auto& it : _outputProcessing) {
-                    it->Frame(_buffer, totalChannels, _outputProcessing);
-                }
+                    for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
+                        it->Frame(_buffer, totalChannels);
+                    }
 
-                if (outputframe && _brightness < 100) {
-                    ApplyBrightness();
-                }
+                    _listenerManager->ProcessFrame(_buffer, totalChannels);
 
-                for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
-                    it->Frame(_buffer, totalChannels);
-                }
-
-                _listenerManager->ProcessFrame(_buffer, totalChannels);
-
-                if (outputframe) {
                     _outputManager->SetManyChannels(0, _buffer, totalChannels);
                     _outputManager->EndFrame();
                 }
@@ -1175,7 +1176,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
 
                     auto it = _eventPlayLists.begin();
                     while (it != _eventPlayLists.end()) {
-                        if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), true)) {
+                        if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), outputframe)) {
                             auto temp = it;
                             ++it;
                             (*temp)->Stop();
@@ -1186,22 +1187,22 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                         }
                     }
 
-                    frame->ManipulateBuffer(_buffer, totalChannels);
-
-                    // apply any output processing
-                    for (auto it2 = _outputProcessing.begin(); it2 != _outputProcessing.end(); ++it2) {
-                        (*it2)->Frame(_buffer, totalChannels, _outputProcessing);
-                    }
-
-                    if (outputframe && _brightness < 100) {
-                        ApplyBrightness();
-                    }
-
-                    for (auto it2 : *GetOptions()->GetVirtualMatrices()) {
-                        it2->Frame(_buffer, totalChannels);
-                    }
-
                     if (outputframe) {
+                        frame->ManipulateBuffer(_buffer, totalChannels);
+
+                        // apply any output processing
+                        for (auto it2 = _outputProcessing.begin(); it2 != _outputProcessing.end(); ++it2) {
+                            (*it2)->Frame(_buffer, totalChannels, _outputProcessing);
+                        }
+
+                        if (_brightness < 100) {
+                            ApplyBrightness();
+                        }
+
+                        for (auto it2 : *GetOptions()->GetVirtualMatrices()) {
+                            it2->Frame(_buffer, totalChannels);
+                        }
+
                         _outputManager->SetManyChannels(0, _buffer, totalChannels);
                         _outputManager->EndFrame();
                     }
