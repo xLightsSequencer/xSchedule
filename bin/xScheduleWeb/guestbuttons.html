@@ -51,10 +51,10 @@
 	socket.addEventListener('message', function(event) {
 		var response = JSON.parse(event.data);
 
-		// With a token (pass) this page needs no login. Without a reference it is no answer to this page: the
-		// server tells every open page that the password has changed.
-		var passwordChanged = pass != "" && (response.reference == undefined || response.reference == "");
-		if (response.result == 'not logged in' && !passwordChanged) {
+		// Every answer to this page has a reference, if only a blank one. Without it, the server is telling every open
+		// page that the password has changed, and with a token (pass) this page needs no login.
+		var isNotice = response.reference === undefined;
+		if (response.result == 'not logged in' && !(isNotice && pass != "")) {
 			window.location.href = "login.html";
 		}
 		if (response.result == 'failed' && response.message == 'Login failed.') {
