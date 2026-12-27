@@ -228,6 +228,8 @@
     <ClInclude Include="RemoteFalcon.h" />
     <ClInclude Include="RemoteFalconApp.h" />
     <ClInclude Include="RemoteFalconMain.h" />
+    <ClInclude Include="RemoteFalconState.h" />
+    <ClInclude Include="RemoteFalconWorker.h" />
     <ClInclude Include="xSchedule.h" />
     <ClInclude Include="..\..\xlights\src-core\utils\AppCallbacks.h" />
     <ClInclude Include="..\..\xlights\src-core\utils\FileUtils.h" />

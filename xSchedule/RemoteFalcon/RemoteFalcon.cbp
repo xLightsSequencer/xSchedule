@@ -158,6 +158,8 @@
 		<Unit filename="RemoteFalconOptions.h" />
 		<Unit filename="RemoteFalconSettingsDialog.cpp" />
 		<Unit filename="RemoteFalconSettingsDialog.h" />
+		<Unit filename="RemoteFalconState.h" />
+		<Unit filename="RemoteFalconWorker.h" />
 		<Unit filename="xSchedule.cpp" />
 		<Unit filename="xSchedule.h" />
 		<Unit filename="RemoteFalcon.h" />
