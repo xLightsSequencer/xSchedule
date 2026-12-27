@@ -311,6 +311,15 @@ public:
         }
         return -1;
     }
+    // The step after current in the playlist's order; the first one follows the last when the playlist repeats. Null
+    // when there is none, or when current isn't one of steps.
+    template <typename Steps>
+    static typename Steps::value_type NextInOrder(const Steps& steps, const typename Steps::value_type current, bool repeats) {
+        auto it = std::find(steps.begin(), steps.end(), current);
+        if (it == steps.end()) return nullptr;
+        if (++it != steps.end()) return *it;
+        return repeats ? steps.front() : nullptr;
+    }
     // the start of the index-th step of steps, counting only the steps that are not "every step" steps: the total
     // length of the steps before it. Past the last step it is the length of them all.
     // the step (not counting "every step" steps) playing ms into the playlist, and how far into it that is; none for a

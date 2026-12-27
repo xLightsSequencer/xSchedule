@@ -592,15 +592,7 @@ void PlayList::PreloadNextStep() {
     if (_forceNextStep != "") {
         next = GetStep(_forceNextStep);
     } else {
-        auto it = std::find(_steps.begin(), _steps.end(), _currentStep);
-        if (it != _steps.end()) {
-            ++it;
-            if (it != _steps.end()) {
-                next = *it;
-            } else if (_looping && !_lastLoop) {
-                next = _steps.front();
-            }
-        }
+        next = NextInOrder(_steps, _currentStep, _looping && !_lastLoop);
     }
 
     if (next != nullptr && next->GetBranch() != nullptr) {
