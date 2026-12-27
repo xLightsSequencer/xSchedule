@@ -209,22 +209,8 @@ class SMSMessage
         LoadList(_whitelist, fn);
     }
 
-    bool PassesBlacklist() const
-    {
-        LoadBlackList();
-
-        wxStringTokenizer tkz(_rawMessage, wxT(" ,;:.)([]\\/<>-_*&^%$#~`\"?"));
-        while (tkz.HasMoreTokens())
-        {
-            wxString token = tkz.GetNextToken().Lower();
-            if (_blacklist.find(token.ToStdString()) != _blacklist.end())
-            {
-                spdlog::debug("Blacklist failed on '{}'", token.ToStdString());
-                return false;
-            }
-        }
-        return true;
-    }
+    // no word of the message is in the blacklist, whatever punctuation or emoji is next to it
+    bool PassesBlacklist() const;
 
     bool PassesPhoneBlacklist() const
     {
@@ -238,20 +224,6 @@ class SMSMessage
         return false;
     }
 
-    bool PassesWhitelist() const
-    {
-        LoadWhiteList();
-
-        wxStringTokenizer tkz(_rawMessage, wxT(" ,;:.!|)([]\\/<>-_*&^%$#@~`\"?"));
-        while (tkz.HasMoreTokens())
-        {
-            wxString token = tkz.GetNextToken().Lower();
-            if (_whitelist.find(token.ToStdString()) == _whitelist.end())
-            {
-                spdlog::debug("Whitelist failed on '{}'", token.ToStdString());
-                return false;
-            }
-        }
-        return true;
-    }
+    // all words of the message are in the whitelist, whatever punctuation or emoji is next to them
+    bool PassesWhitelist() const;
 };
