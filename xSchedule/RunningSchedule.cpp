@@ -41,6 +41,7 @@ bool RunningSchedule::operator<(const RunningSchedule& rs) const
 void RunningSchedule::Reset()
 {
     _stop = false;
+    _schedule->DidFire(); // so that a repeating schedule due this minute doesn't play a short playlist again
     if (!_playlist->IsRunning())
     {
         _playlist->StartSuspended(_schedule->GetLoop(), _schedule->GetRandom(), _schedule->GetLoops());
