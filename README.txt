@@ -11,6 +11,12 @@ XSCHEDULE RELEASE NOTES
 2026.10  ??? ??, 2026
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (ryanbuzzanca)        SMS plugin: with moderation on, the Success Response is sent once, when you allow the
+                               message, not already when it arrives (issue #207)
+    -bug (ryanbuzzanca)        SMS plugin: the blacklist also finds a word next to "!", "@", an emoji or a curly
+                               quote, and the whitelist accepts a good word there (issue #209)
+    -bug (ryanbuzzanca)        SMS plugin: messages with two spaces, or a full stop and a space, are no longer
+                               rejected when Blacklist.txt ends with a new line
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its
                                end and keeps to its loop count, instead of playing forever (issue #88)
     -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no
