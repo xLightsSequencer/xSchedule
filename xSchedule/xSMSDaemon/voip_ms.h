@@ -8,6 +8,7 @@
 #include <log.h>
 
 #include <nlohmann/json.hpp>
+#include "HideSecret.h"
 #include "SMSMessage.h"
 #include "SMSService.h"
 
@@ -55,13 +56,14 @@ public:
         vars.push_back({ "dst", number });
         vars.push_back({ "message", message });
 
+        const std::string password = GetSID();
         std::string logURL;
         std::string url = BuildURL("sendSMS", vars, logURL);
         spdlog::debug("HTTPS Get {}", logURL);
         spdlog::debug("Sending SMS response did:'{}' dst:'{}' message:'{}'", GetPhone(), number, message);
         // quiet: CurlManager would otherwise log the URL, password included, at info level
         std::string res = CurlManager::HTTPSGet(url, "", "", 10, {}, nullptr, true);
-        spdlog::debug("{}", res);
+        spdlog::debug("{}", HideSecret(res, password));
         return Contains(res, "status\":\"success");
     }
 
@@ -78,11 +80,13 @@ public:
         vars.push_back({ "limit", "100" });
         vars.push_back({ "timezone", "0" });
 
+        const std::string password = GetSID();
         std::string logURL;
         std::string url = BuildURL("getSMS", vars, logURL);
         spdlog::debug("Retrieving messages: {}", logURL);
         std::string res = CurlManager::HTTPSGet(url, "", "", 10, {}, nullptr, true);
-        spdlog::debug("Result '{}'", res);
+        const std::string logRes = HideSecret(res, password);
+        spdlog::debug("Result '{}'", logRes);
 
         // keep \uXXXX escapes as text (see ProtectUnicodeEscapes)
         ProtectUnicodeEscapes(res);
@@ -118,18 +122,18 @@ public:
                         }
                     }
                 } else {
-                    spdlog::error("No SMS messages found: {}", res);
+                    spdlog::error("No SMS messages found: {}", logRes);
                 }
             } else {
-                spdlog::error("Get SMS call failed: {}", res);
+                spdlog::error("Get SMS call failed: {}", logRes);
             }
             
         } catch (nlohmann::json::parse_error& e) {
-            spdlog::error("The JSON document is not well-formed: {}", res);
-            spdlog::error("Parse error at byte {}: {}", e.byte, e.what());
+            spdlog::error("The JSON document is not well-formed: {}", logRes);
+            spdlog::error("Parse error at byte {}: {}", e.byte, HideSecret(e.what(), password));
             return false;
         } catch (std::exception& e) {
-            spdlog::error("Parse error: {}", e.what());
+            spdlog::error("Parse error: {}", HideSecret(e.what(), password));
             return false;
         }
         return added;

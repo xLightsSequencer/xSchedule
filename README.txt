@@ -32,6 +32,8 @@ XSCHEDULE RELEASE NOTES
                                Messages no longer stops the show while the window is open (issue #98)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
                                on every frame, which could hold up the lights on a slow or network drive (issue #113)
+    -bug (ryanbuzzanca)        SMS plugin: an answer of the SMS service that repeats the password is logged without
+                               it, for example a WiFi sign-in page in place of Voip.ms (issue #224)
     -bug (derwin)              Windows: MIDI events, MIDI timecode and MIDI playlist items no longer crash
                                xSchedule when the MIDI device is opened (issue #119)
     -bug (derwin)              A show file that can't be read is reported on the main window, and xSchedule asks

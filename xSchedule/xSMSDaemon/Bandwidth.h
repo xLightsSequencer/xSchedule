@@ -7,6 +7,7 @@
 
 #include "../../xlights/src-core/utils/string_utils.h"
 
+#include "HideSecret.h"
 #include "SMSMessage.h"
 #include "SMSService.h"
 
@@ -46,7 +47,7 @@ class Bandwidth : public SMSService
             std::string res = CurlManager::HTTPSPost(url, b, sid, token, "JSON");
 
             //logger_base.debug("%s", (const char*)url.c_str());
-            spdlog::debug("{}", res);
+            spdlog::debug("{}", HideSecret(res, token));
             return true;
 		}
 
@@ -64,7 +65,8 @@ class Bandwidth : public SMSService
             url += "/messages?page=0&size=100";
             spdlog::debug("Retrieving messages.");
             std::string res = CurlManager::HTTPSGet(url, sid, token);
-            spdlog::debug("{}", res);
+            const std::string logRes = HideSecret(res, token);
+            spdlog::debug("{}", logRes);
 
             // keep \uXXXX escapes as text (see ProtectUnicodeEscapes)
             ProtectUnicodeEscapes(res);
@@ -103,12 +105,12 @@ class Bandwidth : public SMSService
             }
             catch (const nlohmann::json::parse_error& e)
             {
-                spdlog::error("The JSON document is not well-formed: {}. Error: {}", res, e.what());
+                spdlog::error("The JSON document is not well-formed: {}. Error: {}", logRes, HideSecret(e.what(), token));
                 return false;
             }
             catch (const std::exception& e)
             {
-                spdlog::error("Parse error: {}", e.what());
+                spdlog::error("Parse error: {}", HideSecret(e.what(), token));
                 return false;
             }
             return added;

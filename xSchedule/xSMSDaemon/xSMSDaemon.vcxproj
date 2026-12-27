@@ -225,6 +225,7 @@
     <ClInclude Include="..\..\xlights\src-core\xLightsVersion.h" />
     <ClInclude Include="..\CommandManager.h" />
     <ClInclude Include="Bandwidth.h" />
+    <ClInclude Include="HideSecret.h" />
     <ClInclude Include="MagicWord.h" />
     <ClInclude Include="MagicWordDialog.h" />
     <ClInclude Include="MagicWordsDialog.h" />
