@@ -19,6 +19,8 @@ XSCHEDULE RELEASE NOTES
                                not for another whose address begins the same (issue #175)
     -bug (ryanbuzzanca)        ARTNet Trigger events fire: the OEM, key and sub key were misread. Check events you
                                had set to other values to make them work (issue #176)
+    -bug (ryanbuzzanca)        Serial events using the OpenDMX protocol look at whole DMX frames, so they no longer
+                               fire on the wrong channel or miss the high ones (issue #181)
     -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
                                set the physical port now work, and universe 0 can be chosen (issue #100)
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and

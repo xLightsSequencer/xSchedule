@@ -101,6 +101,14 @@ void ListenerSerial::StopProcess()
     _isOk = false;
 }
 
+void ListenerSerial::PortLost()
+{
+    spdlog::warn("Serial port {} stopped responding; trying to reopen it every 30 seconds.", _commPort);
+    StopProcess();
+    _valid = 0;
+    _openDMX.Clear();
+}
+
 void ListenerSerial::Poll()
 {
     if (_serial == nullptr) {
@@ -116,11 +124,8 @@ void ListenerSerial::Poll()
     int read = _serial->Read((char*)(_buffer + _valid), sizeof(_buffer) - _valid);
     if (_stop) return;
     if (read < 0) {
-        // the port has gone (a USB adapter unplugged). Adding -1 to _valid used to walk it backwards past the
-        // start of the buffer. Close it; the listener thread reopens it every 30 seconds until it is back.
-        spdlog::warn("Serial port {} stopped responding; trying to reopen it every 30 seconds.", _commPort);
-        StopProcess();
-        _valid = 0;
+        // Adding -1 to _valid used to walk it backwards past the start of the buffer
+        PortLost();
         return;
     }
     if (read == 0) {
@@ -163,24 +168,9 @@ void ListenerSerial::Poll()
     }
     else if (_protocol == "OpenDMX")
     {
-        if (_valid < 1) return;
-
-        int i = 0;
-        while (i < _valid && *(_buffer + i) != 0x00)
-        {
-            i++;
-        }
-        memmove(_buffer, (_buffer + i), sizeof(_buffer) - i);
-        _valid -= i;
-
-        // At this point the start byte is at the start of the buffer
-        if (_valid < 1) return;
-
-        wxASSERT(_buffer[0] == 0x00);
-
-        int len = std::min(512, _valid - 1);
-        _listenerManager->ProcessPacket(GetType(), _commPort, &_buffer[1], len, 0);
-        memmove(_buffer, _buffer + len + 1, sizeof(_buffer) - len - 1);
-        _valid -= (len + 1);
+        _openDMX.Add(_buffer, (size_t)_valid, std::chrono::steady_clock::now(), [this](uint8_t* channels, size_t count) {
+            _listenerManager->ProcessPacket(GetType(), _commPort, channels, (long)count, 0);
+        });
+        _valid = 0;
     }
 }

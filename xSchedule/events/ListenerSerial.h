@@ -12,9 +12,11 @@
 
 #include "ListenerBase.h"
 #include <wx/wx.h>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 class SerialPort;
 
@@ -56,6 +58,62 @@ inline SerialDMXPacket ParseSerialDMXPacket(const uint8_t* data, size_t valid, s
     return res;
 }
 
+// Puts the bytes of an OpenDMX adapter back together into DMX frames: the start code 0, then up to 512 channels.
+// They arrive in pieces, and the serial port doesn't say where the break before a frame was. So a frame is complete
+// when all its 513 bytes are there or, for a sender that uses fewer channels, when the line has been silent for a while.
+class OpenDMXFrames {
+public:
+    using Time = std::chrono::steady_clock::time_point;
+    static constexpr size_t FRAME = 513;
+    // Longer than the 16 ms an FTDI chip by default holds back bytes that don't fill a USB packet
+    static constexpr std::chrono::milliseconds SILENCE{ 20 };
+
+    // Call this after every read, also when it gave nothing. onFrame(channels, count) gets each frame.
+    template <typename F>
+    void Add(const uint8_t* data, size_t size, Time now, F&& onFrame) {
+        if (size == 0) {
+            // only a read that gave nothing shows silence; time between two reads may be this thread being held up
+            if (!_silent && now - _last >= SILENCE) {
+                _silent = true;
+                Finish(onFrame);
+            }
+            return;
+        }
+
+        if (_silent) {
+            // A new frame, unless the adapter was only slow with the rest of this one: a frame starts with a 0. After
+            // a long run of frames without a silence between them, a silence says nothing about where a frame starts.
+            if (data[0] == 0 && _run < 2 * FRAME) _frame.clear();
+            _silent = false;
+            _run = 0;
+        }
+        _last = now;
+        _run += size;
+        for (size_t i = 0; i < size; i++) {
+            if (_frame.empty() && data[i] != 0) continue; // not a start code
+            _frame.push_back(data[i]);
+            if (_frame.size() == FRAME) {
+                Finish(onFrame);
+                _frame.clear();
+            }
+        }
+    }
+    void Clear() {
+        *this = OpenDMXFrames();
+    }
+
+private:
+    std::vector<uint8_t> _frame; // the frame arriving now, from its start code
+    Time _last;                  // when something last arrived
+    bool _silent = true;
+    size_t _run = 0; // bytes since the last silence
+
+    template <typename F>
+    void Finish(F&& onFrame) {
+        if (_frame.size() > 1) onFrame(&_frame[1], _frame.size() - 1);
+    }
+};
+
 class ListenerSerial : public ListenerBase {
 protected:
     std::string _commPort;
@@ -65,6 +123,11 @@ protected:
     std::string _protocol;
     unsigned char _buffer[2048];
     int _valid; // how many chars in buffer are valid
+    OpenDMXFrames _openDMX;
+
+    // the port has gone (a USB adapter unplugged): closes it, and the listener thread reopens it every 30 seconds until
+    // it is back
+    void PortLost();
 
 public:
     ListenerSerial(ListenerManager* _listenerManager, const std::string& commPort, const std::string& serialConfig, int baudRate, const std::string& protocol);

@@ -302,6 +302,113 @@ TEST_CASE("Ping events match one controller", "[ping]") {
     CHECK_FALSE(IsPingEventFor("", "", ""));
 }
 
+namespace {
+// feeds an OpenDMXFrames and keeps the frames it gives
+struct OpenDMXLine {
+    OpenDMXFrames frames;
+    OpenDMXFrames::Time now = std::chrono::steady_clock::now();
+    std::vector<Bytes> seen;
+
+    void Read(const uint8_t* data, size_t size) {
+        frames.Add(data, size, now, [this](const uint8_t* channels, size_t count) { seen.emplace_back(channels, channels + count); });
+    }
+    void Send(const Bytes& b, size_t piece = 50) {
+        for (size_t i = 0; i < b.size(); i += piece) {
+            Read(b.data() + i, std::min(piece, b.size() - i));
+            now += std::chrono::milliseconds(2);
+        }
+    }
+    // the port is read every 2 ms and gives nothing
+    void Quiet(int ms) {
+        for (int i = 0; i < ms; i += 2) {
+            now += std::chrono::milliseconds(2);
+            Read(nullptr, 0);
+        }
+    }
+};
+// a start code and this many channels, every tenth of them 0
+Bytes OpenDMX(size_t channels, uint8_t add = 0) {
+    Bytes b(channels + 1);
+    for (size_t i = 1; i < b.size(); i++) b[i] = i % 10 == 0 ? 0 : (uint8_t)(i % 100 + 1 + add);
+    return b;
+}
+Bytes Channels(const Bytes& frame) {
+    return Bytes(frame.begin() + 1, frame.end());
+}
+} // namespace
+
+TEST_CASE("OpenDMX frames", "[serial]") {
+    OpenDMXLine line;
+    const Bytes full = OpenDMX(512);
+
+    SECTION("a frame in pieces of any size") {
+        for (size_t piece : { 1, 7, 50, 62, 512, 513 }) {
+            CAPTURE(piece);
+            line.seen.clear();
+            line.Send(full, piece);
+            CHECK(line.seen == std::vector<Bytes>{ Channels(full) });
+            line.Quiet(30);
+            CHECK(line.seen.size() == 1); // and only once
+        }
+    }
+    SECTION("frames straight after each other") {
+        Bytes b = full;
+        const Bytes second = OpenDMX(512, 50);
+        b.insert(b.end(), second.begin(), second.end());
+        line.Send(b);
+        CHECK(line.seen == std::vector<Bytes>{ Channels(full), Channels(second) });
+    }
+    SECTION("a sender with fewer channels: the silence ends its frame") {
+        const Bytes few = OpenDMX(24);
+        for (int i = 1; i <= 3; i++) {
+            line.Send(few, 10);
+            CHECK(line.seen.size() == (size_t)i - 1);
+            line.Quiet(24);
+            REQUIRE(line.seen.size() == (size_t)i);
+            CHECK(line.seen.back() == Channels(few));
+        }
+    }
+    SECTION("a frame cut short does not shift the next one") {
+        line.Send(Bytes(full.begin(), full.begin() + 200));
+        line.Quiet(30);
+        line.seen.clear();
+        line.Send(full);
+        CHECK(line.seen == std::vector<Bytes>{ Channels(full) });
+    }
+    SECTION("an adapter that pauses in the middle of a frame") {
+        line.Send(Bytes(full.begin(), full.begin() + 124));
+        line.Quiet(16); // what an FTDI chip holds back
+        CHECK(line.seen.empty());
+        line.Send(Bytes(full.begin() + 124, full.begin() + 248));
+        line.Quiet(30); // longer: what has arrived is passed on, and the rest still belongs to it
+        line.Send(Bytes(full.begin() + 248, full.end()));
+        CHECK(line.seen.back() == Channels(full));
+    }
+    SECTION("a block of frames cut in the middle of one, at a channel that is 0") {
+        Bytes b;
+        for (int i = 0; i < 4; i++) b.insert(b.end(), full.begin(), full.end());
+        const size_t cut = 3 * 513 + 100;
+        REQUIRE(b[cut] == 0);
+        line.Send(Bytes(b.begin(), b.begin() + cut), 513);
+        line.Quiet(100);
+        line.seen.clear();
+        line.Send(Bytes(b.begin() + cut, b.end()), 513);
+        CHECK(line.seen == std::vector<Bytes>{ Channels(full) });
+    }
+    SECTION("reads held up in the middle of a frame are no silence") {
+        line.Send(Bytes(full.begin(), full.begin() + 100));
+        line.now += std::chrono::milliseconds(200);
+        line.Send(Bytes(full.begin() + 100, full.end())); // starts with channel 100, which is 0
+        CHECK(line.seen == std::vector<Bytes>{ Channels(full) });
+    }
+    SECTION("nothing before the first start code counts") {
+        Bytes b{ 5, 6, 7 };
+        b.insert(b.end(), full.begin(), full.end());
+        line.Send(b);
+        CHECK(line.seen == std::vector<Bytes>{ Channels(full) });
+    }
+}
+
 TEST_CASE("Serial DMX packets", "[serial]") {
     using R = SerialDMXPacket::Result;
     const size_t capacity = 2048;
