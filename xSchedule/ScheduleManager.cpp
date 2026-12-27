@@ -3945,12 +3945,10 @@ bool ScheduleManager::IsScheduleActive(Schedule* schedule) {
 void ScheduleManager::SetScheduleEnabled(Schedule* schedule, bool enabled) {
     schedule->SetEnabled(enabled);
     // A running show has its own copy of the schedule: once that is off, the next schedule check ends the show as at
-    // its off time. Switched on again before that check, the show carries on. One that is already finishing or has
-    // ended keeps its copy off, so that it goes and the show starts afresh.
+    // its off time. Switched on again before that check, nothing changes for the show, also if it was stopped or has
+    // finished. After that check the copy stays off, so that it goes and the show starts afresh.
     RunningSchedule* rs = GetRunningSchedule(schedule);
-    if (rs == nullptr) return;
-    const PlayList* pl = rs->GetPlayList();
-    if (!enabled || (pl->IsRunning() && !pl->IsFinishingUp() && !pl->IsStoppingAtEndOfThisLoop())) {
+    if (rs != nullptr && (!enabled || rs->GetSchedule()->IsActive())) {
         rs->GetSchedule()->SetEnabled(enabled);
     }
 }
