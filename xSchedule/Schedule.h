@@ -75,6 +75,8 @@ class Schedule
     int HolidayYear(bool start) const;
     // for every year schedules: the season running on today, otherwise the next one
     void GetCurrentOrNextSeason(const wxDateTime& today, wxDateTime& start, wxDateTime& end) const;
+    // the next day after day that a window could start on: skips the days between two seasons of an every year schedule
+    wxDateTime GetNextDayToTry(const wxDateTime& day) const;
     // IsActiveAt that also records the result as the schedule's active state
     bool CheckActiveAt(const wxDateTime& now);
     // IsActiveAt, optionally ignoring whether the schedule is enabled and its skip dates (so a calendar can still

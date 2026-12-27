@@ -25,6 +25,7 @@ struct ScheduleTestAccess {
         start.SetMillisecond(0);
         return start;
     }
+    static wxDateTime NextDayToTry(const Schedule& s, const wxDateTime& day) { return s.GetNextDayToTry(day); }
     static bool OkDOW(Schedule& s, const wxDateTime& d) { return s.IsOkDOW(d); }
     static bool OkNthDay(Schedule& s, const wxDateTime& d) { return s.IsOkNthDay(d); }
     static void Dates(Schedule& s, const wxDateTime& start, const wxDateTime& end) {
@@ -588,6 +589,28 @@ TEST_CASE("Next start of an every year schedule is the one a day by day search f
         }
         SUCCEED();
     }
+}
+
+TEST_CASE("Between two seasons the days are skipped, not tried one by one", "[schedule]") {
+    // issue #157: with many schedules, trying hundreds of days for each held up the lights
+    Schedule s;
+    A::Dates(s, D(1, 10, 2020), D(31, 10, 2020));
+    A::Times(s, 18, 22);
+    s.SetEveryYear(true);
+
+    int tried = 0;
+    wxDateTime day = D(1, 11, 2026);
+    for (; day < D(1, 10, 2027); day = A::NextDayToTry(s, day)) ++tried;
+    CHECK(day == D(1, 10, 2027));
+    CHECK(tried == 2); // the day asked about and New Year's Day
+
+    // no day of a season is left out
+    CHECK(A::NextDayToTry(s, D(30, 9, 2027)) == D(1, 10, 2027));
+    CHECK(A::NextDayToTry(s, D(1, 10, 2027)) == D(2, 10, 2027));
+    CHECK(A::NextDayToTry(s, D(31, 10, 2027)) == D(1, 11, 2027));
+
+    s.SetEveryYear(false); // GetNextStartAfter keeps to the dates of these itself
+    CHECK(A::NextDayToTry(s, D(1, 11, 2026)) == D(2, 11, 2026));
 }
 
 TEST_CASE("Looking ahead doesn't make the schedule active", "[schedule]") {

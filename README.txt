@@ -49,6 +49,8 @@ XSCHEDULE RELEASE NOTES
                                started. Check the offset of a schedule whose dates started in an earlier year (issue #92)
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
+    -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every
+                               minute while xSchedule works out when they next start (issue #157)
     -bug (derwin)              Late starting scheduled sequence uses time: repeating schedules that fire on time start
                                at the beginning, and every 90 minutes keeps to its times if xSchedule starts late (issue #90)
     -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
