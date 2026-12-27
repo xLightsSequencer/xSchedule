@@ -677,6 +677,7 @@
     <ClInclude Include="FPPRemotesDialog.h" />
     <ClInclude Include="VideoCache.h" />
     <ClInclude Include="ConfigureOSC.h" />
+    <ClInclude Include="MQTTPacket.h" />
     <ClInclude Include="OSCPacket.h" />
     <ClInclude Include="Pinger.h" />
     <ClInclude Include="ReentrancyCounter.h" />

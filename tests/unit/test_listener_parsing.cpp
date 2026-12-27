@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "MQTTPacket.h"
 #include "OSCPacket.h"
 #include "events/ListenerARTNet.h"
 #include "events/ListenerMQTT.h"
@@ -215,6 +216,63 @@ TEST_CASE("MQTT publish packets", "[mqtt]") {
         CHECK(p.type == 9);
         CHECK(p.length == 5);
     }
+}
+
+TEST_CASE("MQTT packet lengths take as many bytes as they need", "[mqtt]") {
+    struct Case { size_t body; Bytes length; };
+    for (const auto& c : { Case{ 0, { 0x00 } }, Case{ 127, { 0x7F } }, Case{ 128, { 0x80, 0x01 } }, Case{ 16383, { 0xFF, 0x7F } }, Case{ 16384, { 0x80, 0x80, 0x01 } } }) {
+        CAPTURE(c.body);
+        const Bytes body(c.body, 'x');
+        const auto b = MQTTPacketBuilder::MakePacket(0x90, body);
+        Bytes expected{ 0x90 };
+        expected.insert(expected.end(), c.length.begin(), c.length.end());
+        expected.insert(expected.end(), body.begin(), body.end());
+        CHECK(b == expected);
+
+        // and it is read back the same way
+        MQTTPacket p;
+        REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
+        CHECK(p.length == b.size());
+    }
+}
+
+TEST_CASE("MQTT connect packets", "[mqtt]") {
+    using namespace MQTTPacketBuilder;
+
+    SECTION("without a login") {
+        CHECK(MakeConnect("me", "", "", 60) == Bytes{ 0x10, 14, 0, 4, 'M', 'Q', 'T', 'T', 4, 0x00, 0, 60, 0, 2, 'm', 'e' });
+        // user name and password are only sent together
+        CHECK(MakeConnect("me", "u", "", 60) == MakeConnect("me", "", "", 60));
+    }
+    SECTION("with a login") {
+        CHECK(MakeConnect("me", "u", "pw", 300) == Bytes{ 0x10, 21, 0, 4, 'M', 'Q', 'T', 'T', 4, 0xC0, 0x01, 0x2C, 0, 2, 'm', 'e', 0, 1, 'u', 0, 2, 'p', 'w' });
+    }
+    SECTION("a long password moves nothing out of place") {
+        // 101 characters is the last that fits a length of one byte with these names
+        for (size_t len : { 101, 102, 150, 2000, 20000 }) {
+            CAPTURE(len);
+            const std::string password(len, 'p');
+            const auto b = MakeConnect("xSchedule", "u", password, 60);
+            MQTTPacket p;
+            REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
+            CHECK(p.type == 1);
+            CHECK(p.length == b.size());
+            const Bytes name{ 0, 4, 'M', 'Q', 'T', 'T', 4 };
+            const size_t body = 26 + len; // fixed parts 10, client id 2 + 9, user name 2 + 1, password 2 + len
+            REQUIRE(b.size() > body);
+            CHECK(std::equal(name.begin(), name.end(), b.end() - body));
+            CHECK(std::string(b.end() - len, b.end()) == password);
+        }
+    }
+}
+
+TEST_CASE("MQTT subscribe packets", "[mqtt]") {
+    CHECK(MQTTPacketBuilder::MakeSubscribe(0x1234, "a/b") == Bytes{ 0x82, 8, 0x12, 0x34, 0, 3, 'a', '/', 'b', 0 });
+
+    const auto b = MQTTPacketBuilder::MakeSubscribe(1, std::string(200, 't'));
+    MQTTPacket p;
+    REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
+    CHECK(p.length == b.size());
 }
 
 namespace {

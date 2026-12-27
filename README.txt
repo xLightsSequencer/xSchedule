@@ -17,6 +17,7 @@ XSCHEDULE RELEASE NOTES
                                longer cut short (issue #96)
     -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
                                set the physical port now work, and universe 0 can be chosen (issue #100)
+    -bug (ryanbuzzanca)        MQTT events connect with a long password, such as an access token (issue #179)
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
     -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the

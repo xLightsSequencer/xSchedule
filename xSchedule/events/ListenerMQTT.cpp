@@ -15,7 +15,7 @@
 #include "../ScheduleOptions.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
-#include "../PlayList/PlayListItemMQTT.h"
+#include "../MQTTPacket.h"
 
 #include <wx/socket.h>
 
@@ -67,40 +67,12 @@ void ListenerMQTT::StartProcess(const std::string& localIP)
     if (_client.Connect(addr, false) || _client.WaitOnConnect(0, 500))
     {
         spdlog::debug("ListenerMQTT connected to {}:{}", _ip, _port);
-        uint8_t buffer[1444];
-        // fixed header (up to 5) + protocol name (6) + version, flags, keep alive (4) + 3 strings of 2 + length each
-        if (_clientId.size() + _username.size() + _password.size() + 5 + 6 + 4 + 6 > sizeof(buffer)) {
-            spdlog::error("MQTT client id, username and password are too long.");
-            _client.Close();
-            return;
-        }
-        memset(buffer, 0x00, sizeof(buffer));
-        int index = 0;
-        buffer[index++] = 0x10; // connect to publish
-        index += PlayListItemMQTT::EncodeInt(&buffer[index], 0); // packer length
-        index += PlayListItemMQTT::EncodeString(&buffer[index], "MQTT");
-        buffer[index++] = 0x04; // protocol version
-        uint8_t flags = 0x00;
-        if (_username != "" && _password != "")
-        {
-            flags |= 0x80;
-            flags |= 0x40;
-        }
-        buffer[index++] = flags;
-        buffer[index++] = 0x00; // keep alive
-        buffer[index++] = 0x00;
-        index += PlayListItemMQTT::EncodeString(&buffer[index], _clientId);
-        if (_username != "" && _password != "")
-        {
-            index += PlayListItemMQTT::EncodeString(&buffer[index], _username);
-            index += PlayListItemMQTT::EncodeString(&buffer[index], _password);
-        }
-        PlayListItemMQTT::EncodeInt(&buffer[1], index - 2); // set the packet length
-
-        _client.Write(buffer, index);
-        if ((int)_client.LastWriteCount() != index) {
+        const std::vector<uint8_t> packet = MQTTPacketBuilder::MakeConnect(_clientId, _username, _password, 0);
+        _client.Write(packet.data(), packet.size());
+        if (_client.LastWriteCount() != packet.size()) {
             spdlog::warn("MQTT connect packet only partly sent.");
         }
+        uint8_t buffer[1500];
         memset(buffer, 0x00, sizeof(buffer));
         _client.WaitForRead(0, 500);
 
@@ -148,26 +120,16 @@ void ListenerMQTT::Subscribe(const std::string& topic)
 
 bool ListenerMQTT::SendSubscribe(const std::string& topic)
 {
-    uint8_t buffer[1444];
-    if (topic.length() + 16 > sizeof(buffer)) {
+    if (topic.length() > MQTTPacketBuilder::MAX_STRING) {
         spdlog::error("MQTT topic too long to subscribe to: {}.", topic);
         return true; // drop it rather than retrying forever
     }
 
-    memset(buffer, 0x00, sizeof(buffer));
-    int index = 0;
-
-    buffer[index++] = 0x82; // subscribe
-    index += PlayListItemMQTT::EncodeInt(&buffer[index], 5 + topic.length());
-    buffer[index++] = (_msgId & 0xFF00) >> 8;
-    buffer[index++] = (_msgId & 0xFF);
-    _msgId = (_msgId % 0xFFFF) + 1; // packet identifiers are 1-65535
-    index += PlayListItemMQTT::EncodeString(&buffer[index], topic);
-    buffer[index++] = 0x00;
-
     spdlog::info("MQTT subscribing to topic {}.", topic);
-    _client.Write(buffer, index);
-    return !_client.Error() && (int)_client.LastWriteCount() == index;
+    const std::vector<uint8_t> packet = MQTTPacketBuilder::MakeSubscribe(_msgId, topic);
+    _msgId = (_msgId % 0xFFFF) + 1; // packet identifiers are 1-65535
+    _client.Write(packet.data(), packet.size());
+    return !_client.Error() && _client.LastWriteCount() == packet.size();
 }
 
 void ListenerMQTT::SendPendingSubscribes()
