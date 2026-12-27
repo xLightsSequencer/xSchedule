@@ -143,6 +143,12 @@ TEST_CASE("A show that can't be saved is kept as the newest backup", "[backups]"
     REQUIRE(list.size() == 2);
     CHECK(ReadAll(list.front().file) == "unsaved");
 
+    // the same again is not kept twice, so it pushes no older backup out
+    REQUIRE(ShowBackups::Add(t.Dir(), SHOW, "unsaved", At(2, 12, 5, 0), error));
+    CHECK(ShowBackups::List(t.Dir(), SHOW).size() == 2);
+    REQUIRE(ShowBackups::Add(t.Dir(), SHOW, "unsaved, changed", At(2, 12, 6, 0), error));
+    CHECK(ShowBackups::List(t.Dir(), SHOW).size() == 3);
+
     // no show file at all
     TempShow empty;
     REQUIRE(ShowBackups::Add(empty.Dir(), SHOW, "unsaved", At(2, 12, 0, 0), error));

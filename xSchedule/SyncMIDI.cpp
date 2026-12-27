@@ -76,16 +76,18 @@ public:
         auto next = std::chrono::steady_clock::now();
         // a device that isn't there (yet) is tried again every 30 s, as the listeners do
         auto nextOpen = next + std::chrono::seconds(30);
-        bool warned = false;
+        int refused = 0;
         while (!_stop && !TestDestroy()) {
             auto now = std::chrono::steady_clock::now();
             if (now >= nextOpen) {
                 std::lock_guard<std::mutex> lock(_lock);
                 if (!_syncMidi->IsOpen()) {
                     // the MIDI devices are listed once, so look again for one that was plugged in since
-                    if (!wxMidiSystem::GetInstance()->Rescan() && !warned) {
+                    // refused twice in a row is more than a MIDI playlist item that was just sending
+                    if (wxMidiSystem::GetInstance()->Rescan()) {
+                        refused = 0;
+                    } else if (++refused == 2) {
                         spdlog::warn("MIDI timecode: a device plugged in now can't be found while another MIDI device is in use, for example for MIDI events.");
-                        warned = true;
                     }
                     if (_syncMidi->Open()) {
                         spdlog::info("MIDI timecode device found. Timecode is being sent.");

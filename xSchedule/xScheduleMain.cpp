@@ -1797,7 +1797,7 @@ void xScheduleFrame::SaveScheduleUnattended()
         spdlog::info("Unsaved changes to the schedule were saved without asking, because a command changes the show folder.");
     }
     else if (__schedule->SaveToBackups(error)) {
-        spdlog::warn("Unsaved changes to the schedule are not in the show: {}. The show with them is the newest backup (File > Restore from Backup).", why);
+        spdlog::warn("Unsaved changes to the schedule are not in the show: {}. The show with them is the newest backup of {}: open that show folder first, then File > Restore from Backup.", why, __schedule->GetShowDir());
     }
     else {
         spdlog::error("Unsaved changes to the schedule are lost: {}, and no backup could be made of them. {}", why, error);
@@ -4413,7 +4413,7 @@ void xScheduleFrame::UpdateUI(bool force)
 
         for (const auto& it : __schedule->GetOutputManager()->GetControllers()) {
             auto serial = dynamic_cast<ControllerSerial*>(it);
-            // a port on an FPP is pinged by the pinger, so it is in the list already
+            // a port on an FPP is pinged by the pinger (once if two controllers use the same port), so it is above
             if (serial != nullptr && !SerialPing::HasPinger(serial)) {
                 // find it in the list
                 int item = -1;
@@ -4433,10 +4433,14 @@ void xScheduleFrame::UpdateUI(bool force)
 
                 // update the colour
                 if (item >= 0) {
-                    // an FPP serial controller that is inactive or has no address isn't pinged
-                    if (serial->GetPort() == "NotConnected" || SerialPing::IsOverNetwork(serial)) {
+                    if (serial->GetPort() == "NotConnected" || (SerialPing::IsOverNetwork(serial) && !serial->IsActive())) {
                         ListView_Ping->SetItemTextColour(item, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOXTEXT));
                         ListView_Ping->SetItemBackgroundColour(item, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX));
+                    }
+                    else if (SerialPing::IsOverNetwork(serial)) {
+                        // active, but its port doesn't say which FPP it is on: it can't work, and there is nothing to ping
+                        ListView_Ping->SetItemBackgroundColour(item, *wxRED);
+                        ListView_Ping->SetItemTextColour(item, *wxWHITE);
                     }
                     else {
                         // While output is on only ask whether the port is open. With it off Ping() opens the port, so

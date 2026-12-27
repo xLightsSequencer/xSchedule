@@ -44,7 +44,7 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        MIDI timecode and playlist items find their device by name. If the timecode device is
                                missing the show starts without a message box and tries it again (issue #140)
     -bug (ryanbuzzanca)        Changing the mode or closing the Events dialog no longer stops the lights for up to a
-                               second when there are FPP, E1.31, Art-Net or MQTT events (issue #180)
+                               second when there are FPP or FPP CSV events (issue #180)
     -bug (ryanbuzzanca)        A serial controller on an FPP that stops answering no longer freezes the lights. It is
                                now pinged once a minute like network controllers, also for Ping events (issue #183)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it

@@ -189,16 +189,17 @@ bool Take(const std::string& showDir, const std::string& showFile, const wxDateT
         return false;
     }
 
-    const auto existing = List(showDir, showFile);
-    if (!existing.empty()) {
-        std::string newest;
-        if (ReadFile(existing.front().file, newest) && newest == current) return true;
-    }
     return Add(showDir, showFile, current, now, error);
 }
 
 bool Add(const std::string& showDir, const std::string& showFile, const std::string& content, const wxDateTime& now, std::string& error)
 {
+    const auto existing = List(showDir, showFile);
+    if (!existing.empty()) {
+        std::string newest;
+        if (ReadFile(existing.front().file, newest) && newest == content) return true;
+    }
+
     const std::string folder = Folder(showDir);
     if (!wxDir::Exists(folder)) {
         wxLogNull quiet;
