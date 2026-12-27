@@ -142,7 +142,7 @@ OSCPacket::OSCPacket(const std::string& path, float value) {
     _isSync = false;
 }
 
-OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options, int frameMS) {
+OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options) {
     _isOk = false;
     _isSync = false;
     _stepName = "";
@@ -180,16 +180,19 @@ OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options, int fra
         int32_t i = -1;
         float f = -1;
 
-        if (buffsize < roundTo4(path.size() + 1) + 8)
+        // no number, or not the kind the options ask for: there is no position to go to
+        const bool isFloat = options->IsTime() ? options->GetTimeCode() == OSCTIME::TIME_SECONDS : options->GetFrameCode() == OSCFRAME::FRAME_PROGRESS;
+        const int tags = roundTo4(path.size() + 1);
+        if (buffsize < tags + 8 || buffer[tags + 1] != (isFloat ? 'f' : 'i')) {
+            _isSync = false;
             return;
+        }
 
-        char type = buffer[roundTo4(path.size() + 1) + 1];
-        const uint32_t value = ReadBE32(&buffer[roundTo4(path.size() + 1) + 4]);
-
-        if (type == 'i') {
-            memcpy(&i, &value, sizeof(i));
-        } else if (type == 'f') {
+        const uint32_t value = ReadBE32(&buffer[tags + 4]);
+        if (isFloat) {
             memcpy(&f, &value, sizeof(f));
+        } else {
+            memcpy(&i, &value, sizeof(i));
         }
 
         if (options->IsTime()) {
@@ -208,9 +211,11 @@ OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options, int fra
         } else {
             switch (options->GetFrameCode()) {
             case OSCFRAME::FRAME_DEFAULT:
-                _ms = i * frameMS;
-                if (i == -1)
+                if (i < 0) {
+                    _isSync = false; // not a frame
                     return;
+                }
+                _frame = i;
                 break;
             case OSCFRAME::FRAME_24:
                 _ms = i * 1000 / 24;

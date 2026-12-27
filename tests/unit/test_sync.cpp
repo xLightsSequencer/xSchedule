@@ -52,8 +52,8 @@ void Use(OSCOptions& options, OSCFRAME frame) {
 }
 
 // a packet as the OSC master sends it, read by the remote
-OSCPacket Receive(const OSCPacket& sent, OSCOptions& options, int frameMS = 50) {
-    return OSCPacket(sent.GetBuffer(), sent.GetBuffSize(), &options, frameMS);
+OSCPacket Receive(const OSCPacket& sent, OSCOptions& options) {
+    return OSCPacket(sent.GetBuffer(), sent.GetBuffSize(), &options);
 }
 } // namespace
 
@@ -63,10 +63,11 @@ TEST_CASE("OSC remote reads the numbers its master sends", "[osc][sync]") {
     SECTION("the bytes are big endian, as OSC has them") {
         Use(options, OSCTIME::TIME_MILLISECONDS);
         std::vector<uint8_t> b{ '/', 'T', 'i', 'm', 'e', 'c', 'o', 'd', 'e', '/', 'A', 0, ',', 'i', 0, 0, 0x00, 0x00, 0x4E, 0x20 };
-        OSCPacket p(b.data(), (int)b.size(), &options, 50);
+        OSCPacket p(b.data(), (int)b.size(), &options);
         REQUIRE(p.IsSync());
         CHECK(p.GetStepName() == "A");
         CHECK(p.GetMS() == 20000);
+        CHECK(p.GetFrame() < 0);
         CHECK(p.GetProgress() < 0);
     }
     SECTION("seconds") {
@@ -78,13 +79,31 @@ TEST_CASE("OSC remote reads the numbers its master sends", "[osc][sync]") {
     }
     SECTION("frames") {
         struct Format { OSCFRAME format; int32_t frame; };
-        for (const Format& f : { Format{ OSCFRAME::FRAME_DEFAULT, 400 }, Format{ OSCFRAME::FRAME_24, 480 }, Format{ OSCFRAME::FRAME_25, 500 }, Format{ OSCFRAME::FRAME_30, 600 }, Format{ OSCFRAME::FRAME_60, 1200 } }) {
+        for (const Format& f : { Format{ OSCFRAME::FRAME_24, 480 }, Format{ OSCFRAME::FRAME_25, 500 }, Format{ OSCFRAME::FRAME_30, 600 }, Format{ OSCFRAME::FRAME_60, 1200 } }) {
             CAPTURE(f.frame);
             Use(options, f.format);
-            CHECK(Receive(OSCPacket("/Timecode/A", f.frame), options).GetMS() == 20000);
+            auto p = Receive(OSCPacket("/Timecode/A", f.frame), options);
+            CHECK(p.GetMS() == 20000);
+            CHECK(p.GetFrame() < 0);
         }
         Use(options, OSCFRAME::FRAME_2997);
         CHECK(std::abs(Receive(OSCPacket("/Timecode/A", (int32_t)599), options).GetMS() - 20000) < 40);
+    }
+    SECTION("frames at the step's own rate") {
+        Use(options, OSCFRAME::FRAME_DEFAULT);
+        for (int frameMS : { 50, 25, 33 }) {
+            CAPTURE(frameMS);
+            // 20 seconds into the step, as the master sends it
+            auto p = Receive(OSCPacket("/Timecode/A", (int32_t)(20000 / frameMS)), options);
+            REQUIRE(p.IsSync());
+            CHECK(p.GetProgress() < 0);
+            const long ms = RemoteSync::PositionForFrame(p.GetFrame(), frameMS);
+            CHECK(ms <= 20000);
+            CHECK(ms > 20000 - frameMS);
+        }
+        CHECK(RemoteSync::PositionForFrame(800, 25) == 20000);
+        CHECK(RemoteSync::PositionForFrame(0, 25) == 0);
+        CHECK_FALSE(Receive(OSCPacket("/Timecode/A", (int32_t)-1), options).IsSync());
     }
     SECTION("the timing item path") {
         options.SetRemotePath("/Timecode/%TIMINGITEM%");
@@ -115,6 +134,29 @@ TEST_CASE("OSC progress is a part of the step", "[osc][sync]") {
     CHECK(RemoteSync::PositionForProgress(std::numeric_limits<float>::infinity(), 180000) == 180000);
     CHECK(RemoteSync::PositionForProgress(std::numeric_limits<float>::quiet_NaN(), 180000) == 0);
     CHECK(RemoteSync::PositionForProgress(0.5f, 0) == 0); // a step this remote doesn't have
+}
+
+TEST_CASE("OSC timecode without a usable number is ignored", "[osc][sync]") {
+    // it used to be a sync to the start of the step, or to a time before it
+    OSCOptions options;
+    auto ignored = [&](bool isFloat) {
+        CHECK_FALSE(Receive(OSCPacket("/Timecode/A"), options).IsSync());
+        OSCPacket text("/Timecode/A");
+        text.AddParameter(OSCTYPE::OSCSTRING, "12");
+        CHECK_FALSE(Receive(text, options).IsSync());
+        CHECK(Receive(OSCPacket("/Timecode/A", 0.5f), options).IsSync() == isFloat);
+        CHECK(Receive(OSCPacket("/Timecode/A", (int32_t)5), options).IsSync() == !isFloat);
+    };
+    for (OSCTIME time : { OSCTIME::TIME_SECONDS, OSCTIME::TIME_MILLISECONDS }) {
+        CAPTURE((int)time);
+        Use(options, time);
+        ignored(time == OSCTIME::TIME_SECONDS);
+    }
+    for (OSCFRAME frame : { OSCFRAME::FRAME_DEFAULT, OSCFRAME::FRAME_24, OSCFRAME::FRAME_25, OSCFRAME::FRAME_2997, OSCFRAME::FRAME_30, OSCFRAME::FRAME_60, OSCFRAME::FRAME_PROGRESS }) {
+        CAPTURE((int)frame);
+        Use(options, frame);
+        ignored(frame == OSCFRAME::FRAME_PROGRESS);
+    }
 }
 
 TEST_CASE("An FPP remote only follows sequences it has a step for", "[fpp][sync]") {

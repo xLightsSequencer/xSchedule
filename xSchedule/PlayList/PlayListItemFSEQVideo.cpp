@@ -435,6 +435,7 @@ void PlayListItemFSEQVideo::FastSetDuration() {
     if (af == "") {
         std::unique_ptr<FSEQFile> fseq(FSEQFile::openFSEQFile(_fseqFileName));
         if (fseq) {
+            _msPerFrame = fseq->getStepTime();
             af = FixFile("", fseq->getMediaFilename());
 
             if (!_overrideAudio && af != "" && wxFile::Exists(af)) {
@@ -462,6 +463,7 @@ void PlayListItemFSEQVideo::FastSetDuration() {
         std::unique_ptr<FSEQFile> fseq(FSEQFile::openFSEQFile(_fseqFileName));
         size_t durationFSEQ = 0;
         if (fseq) {
+            _msPerFrame = fseq->getStepTime();
             durationFSEQ = fseq->getTotalTimeMS();
         }
         if (_durationMS == 0) {

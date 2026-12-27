@@ -30,6 +30,7 @@ class OSCPacket {
     std::string _stepName;
     std::string _timingName;
     int _ms = 0;
+    int32_t _frame = -1;
     float _progress = 0;
     std::string _path;
 
@@ -40,7 +41,7 @@ public:
     OSCPacket(const std::string& path);
     OSCPacket(const std::string& path, int32_t value);
     OSCPacket(const std::string& path, float value);
-    OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options, int frameMS);
+    OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options);
     void AddParameter(OSCTYPE type, const std::string value);
     bool IsSync() const {
         return _isSync;
@@ -54,10 +55,15 @@ public:
     std::string GetTimingName() const {
         return _timingName;
     }
+    // the position, unless the packet gives a frame or a progress
     int GetMS() const {
         return _ms;
     }
-    // how far through the step, from 0 to 1. Negative when the packet gives a time (GetMS) instead.
+    // a frame number at the step's own frame rate, which only the main thread can look up. Negative when there is none.
+    int32_t GetFrame() const {
+        return _frame;
+    }
+    // how far through the step, from 0 to 1. Negative when there is none.
     float GetProgress() const {
         return _progress;
     }

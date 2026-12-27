@@ -17,7 +17,6 @@
 class wxDatagramSocket;
 
 class ListenerOSC : public ListenerBase {
-    int _frameMS;
     wxDatagramSocket* _socket;
 
 public:

@@ -5189,8 +5189,8 @@ std::string ScheduleManager::FindStepForTiming(const std::string& timingName) co
     return "";
 }
 
-// The length of the step a sync with this name plays: looked for in the same order as DoSync and StartStep do
-size_t ScheduleManager::GetStepLengthMS(const std::string& stepName) const {
+// The step a sync with this name plays: looked for in the same order as DoSync and StartStep do
+PlayListStep* ScheduleManager::FindStepForSync(const std::string& stepName) const {
     PlayList* pl = GetRunningPlayList();
     if (pl != nullptr) {
         PlayListStep* pls = pl->GetRunningStep();
@@ -5198,17 +5198,17 @@ size_t ScheduleManager::GetStepLengthMS(const std::string& stepName) const {
             pls = pl->GetStep(stepName);
         }
         if (pls != nullptr) {
-            return pls->GetLengthMS();
+            return pls;
         }
     }
 
     for (const auto& it : _playLists) {
         PlayListStep* pls = it->GetStep(stepName);
         if (pls != nullptr) {
-            return pls->GetLengthMS();
+            return pls;
         }
     }
-    return 0;
+    return nullptr;
 }
 
 void ScheduleManager::StartStep(const std::string stepName) {

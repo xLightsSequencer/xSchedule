@@ -104,14 +104,14 @@ void ListenerOSC::Poll() {
         if (_socket->GetLastIOReadSize() == 0) {
             _socket->WaitForRead(0, 50);
         } else {
-            OSCPacket packet(buffer, (int)std::min((size_t)read, sizeof(buffer)), _listenerManager->GetScheduleManager()->GetOptions()->GetOSCOptions(), _frameMS);
+            OSCPacket packet(buffer, (int)std::min((size_t)read, sizeof(buffer)), _listenerManager->GetScheduleManager()->GetOptions()->GetOSCOptions());
 
             if (packet.IsSync()) {
                 std::string stepname = packet.GetStepName();
                 std::string timingname = packet.GetTimingName();
 
                 if (stepname != "" || timingname != "") {
-                    _frameMS = _listenerManager->SyncOSCStep(stepname, timingname, packet.GetMS(), packet.GetProgress(), GetType());
+                    _listenerManager->SyncOSCStep(stepname, timingname, packet.GetMS(), packet.GetFrame(), packet.GetProgress(), GetType());
                 }
             } else if (packet.IsOk()) {
                 spdlog::debug("OSC Path: {}.", (const char*)packet.GetPath().c_str());

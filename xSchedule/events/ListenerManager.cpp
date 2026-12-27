@@ -33,6 +33,7 @@
 #include "EventE131.h"
 #include "EventARTNet.h"
 #include "../PlayList/PlayList.h"
+#include "../PlayList/PlayListStep.h"
 
 #include <algorithm>
 #include <vector>
@@ -812,10 +813,10 @@ int ListenerManager::Sync(const std::string& filename, long ms, const std::strin
     return _lastFrameMS;
 }
 
-int ListenerManager::SyncOSCStep(const std::string& stepName, const std::string& timingName, long ms, float progress, const std::string& type)
+void ListenerManager::SyncOSCStep(const std::string& stepName, const std::string& timingName, long ms, int32_t frame, float progress, const std::string& type)
 {
     if (!_stop) {
-        RunOnMainThread([this, stepName, timingName, ms, progress, type]() {
+        RunOnMainThread([this, stepName, timingName, ms, frame, progress, type]() {
             if (_stop) return;
 
             std::string step = stepName;
@@ -827,14 +828,20 @@ int ListenerManager::SyncOSCStep(const std::string& stepName, const std::string&
                     // stops, as for an unknown step name: OSC has no stop, so the old song would play on.
                     if (step.empty()) step = timingName;
                 }
-                if (progress >= 0) {
-                    position = RemoteSync::PositionForProgress(progress, _scheduleManager->GetStepLengthMS(step));
+                if (progress >= 0 || frame >= 0) {
+                    PlayListStep* pls = _scheduleManager->FindStepForSync(step);
+                    if (pls == nullptr) {
+                        position = 0;
+                    } else if (progress >= 0) {
+                        position = RemoteSync::PositionForProgress(progress, pls->GetLengthMS());
+                    } else {
+                        position = RemoteSync::PositionForFrame(frame, pls->GetFrameMS());
+                    }
                 }
             }
             DoSync(step, position, type, NO_STEP);
         });
     }
-    return _lastFrameMS;
 }
 
 void ListenerManager::DoSync(const std::string& filename, long ms, const std::string& type, long stepIndex)

@@ -32,7 +32,7 @@ void AddOSCInt(Bytes& b, int32_t v) {
 
 OSCPacket Parse(Bytes b) {
     // not a /Timecode/ path, so the options are never used
-    return OSCPacket(b.data(), (int)b.size(), nullptr, 50);
+    return OSCPacket(b.data(), (int)b.size(), nullptr);
 }
 } // namespace
 
@@ -116,7 +116,7 @@ TEST_CASE("OSC packets that are truncated or malformed", "[osc]") {
         CHECK(p.GetP2() == "");
     }
     SECTION("empty packet") {
-        auto p = OSCPacket(nullptr, 0, nullptr, 50);
+        auto p = OSCPacket(nullptr, 0, nullptr);
         CHECK_FALSE(p.IsOk());
         CHECK(p.GetP1() == "");
     }

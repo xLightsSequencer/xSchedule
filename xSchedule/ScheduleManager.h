@@ -344,7 +344,7 @@ public:
     PlayListStep* GetStepContainingPlayListItem(wxUint32 id) const;
     std::string FindStepForFSEQ(const std::string& fseq) const;
     std::string FindStepForTiming(const std::string& timingName) const;
-    size_t GetStepLengthMS(const std::string& stepName) const;
+    PlayListStep* FindStepForSync(const std::string& stepName) const;
     std::string DecodePlayList(const std::string& playlistparameter);
     std::string DecodeStep(const std::string& stepparameter);
     std::string DecodeSchedule(const std::string& scheduleparameter);
