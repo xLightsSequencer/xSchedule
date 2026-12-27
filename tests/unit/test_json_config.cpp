@@ -351,6 +351,52 @@ TEST_CASE("A settings file that can't be opened is never written over", "[config
     CHECK_FALSE(fs::exists(bad));
 }
 
+TEST_CASE("A large settings file is read to its end", "[config]") {
+    TempDir tmp;
+    const std::string text(100000, 'x');
+    {
+        JsonConfig c(tmp.File(), "xSchedule");
+        c.Write("A", wxString(text));
+        c.Write("Z", 7L);
+    }
+    JsonConfig c(tmp.File(), "xSchedule");
+    CHECK(c.Load());
+    CHECK(c.Read("A", "") == wxString(text));
+    CHECK(c.ReadLong("Z", 0) == 7);
+}
+
+TEST_CASE("A plugin gets the default when xSchedule's settings file can't be read", "[config]") {
+    TempDir tmp;
+#if defined(_WIN32)
+    const wxString variable = "APPDATA";
+#elif defined(__APPLE__)
+    const wxString variable = "HOME";
+#else
+    const wxString variable = "XDG_CONFIG_HOME";
+#endif
+    wxString before;
+    const bool wasSet = wxGetEnv(variable, &before);
+    wxSetEnv(variable, tmp.dir.string());
+    const fs::path file = GetXScheduleSettingsFolder() / "settings.json";
+
+    WriteAll(file, R"({"SuppressDarkMode":true,"SchedulerLastDir":"D:\\Show"})");
+    CHECK(ReadXScheduleSettingBool("SuppressDarkMode", false));
+    CHECK(ReadXScheduleSetting("SchedulerLastDir", "none") == "D:\\Show");
+
+    // a folder in place of the file exists but can't be read
+    fs::remove(file);
+    fs::create_directory(file);
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(ReadXScheduleSetting("SchedulerLastDir", "none") == "none");
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(700)); // not the second a start may take
+
+    if (wasSet) {
+        wxSetEnv(variable, before);
+    } else {
+        wxUnsetEnv(variable);
+    }
+}
+
 TEST_CASE("A settings.json from a pixelpropshop fork build is converted", "[config]") {
     TempDir tmp;
     WriteAll(tmp.File(), R"({"main":{"SchedulerLastDir":"D:\\Show","xsW":900},"tod":{"Tip":2},"bookmarks":{},"_meta":{"migrated":true}})");

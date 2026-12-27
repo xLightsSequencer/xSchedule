@@ -720,9 +720,9 @@ std::string ReadXScheduleSetting(const std::string& key, const std::string& def)
     std::error_code ec;
     if (std::filesystem::exists(file, ec)) {
         std::string content;
-        // The plugins ask on the main thread, also during a show, so this doesn't wait for a file that is in use. The
-        // old settings below could be years old: better the default.
-        if (!ReadSettingsFile(file, content, 1)) {
+        // The plugins ask on the main thread, also during a show, so this waits 0.2 s at most for a file that is in use.
+        // The old settings below could be years old: better the default.
+        if (!ReadSettingsFile(file, content, 3)) {
             spdlog::warn("Settings file {} could not be read; the default for {} is used.", file.string(), key);
             return def;
         }

@@ -127,6 +127,6 @@ JsonConfig* InstallJsonConfig(const std::string& fileName, const std::string& le
 void WipeJsonConfig(const std::string& fileName, const std::string& appName);
 
 // One of xSchedule's own settings, for a plugin with its own copy of wxWidgets (Windows). Falls back to the
-// registry for an xSchedule from before settings.json.
+// registry for an xSchedule from before settings.json. When the file is there but can't be read, it is def.
 std::string ReadXScheduleSetting(const std::string& key, const std::string& def = "");
 bool ReadXScheduleSettingBool(const std::string& key, bool def);
