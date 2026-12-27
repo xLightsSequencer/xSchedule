@@ -1,0 +1,41 @@
+#pragma once
+
+/***************************************************************
+ * This source files comes from the xLights project
+ * https://www.xlights.org
+ * https://github.com/xLightsSequencer/xLights
+ * See the github commit history for a record of contributing
+ * developers.
+ * Copyright claimed based on commit dates recorded in Github
+ * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
+ **************************************************************/
+
+#include <cstddef>
+
+// What PlayListItemText works out without drawing anything, kept apart so it can be tested.
+namespace TextItemMath
+{
+    // How long the text has been moving at ms into the item. A text set while the item plays starts to move when it
+    // first shows: setAt remembers that time. A position before it (the item plays again, or the step was moved
+    // back) counts from the start of the item.
+    inline size_t GetMovementTime(size_t ms, bool& newlySet, long& setAt)
+    {
+        if (newlySet)
+        {
+            newlySet = false;
+            setAt = (long)ms;
+        }
+        else if (ms < (size_t)setAt)
+        {
+            setAt = 0;
+        }
+        return ms - (size_t)setAt;
+    }
+
+    // A distance moved in pixels, brought back to 1 ... period once it is past period, as the text comes round again
+    inline long long WrapDistance(long long distance, int period)
+    {
+        if (period <= 0 || distance <= period) return distance;
+        return (distance - 1) % period + 1;
+    }
+}

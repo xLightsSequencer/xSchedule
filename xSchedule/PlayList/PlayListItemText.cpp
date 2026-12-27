@@ -19,6 +19,7 @@
 #include <log.h>
 #include <wx/font.h>
 #include "../MatrixMapper.h"
+#include "TextItemMath.h"
 #include "../xScheduleMain.h"
 #include "../ScheduleManager.h"
 #include "../ScheduleOptions.h"
@@ -223,6 +224,9 @@ void PlayListItemText::Start(long stepLengthMS)
     _lastTwitterTime = 0;
     _lastTwitter = "";
     _fileText.Reset();
+    // a text set while the item last played moves from the beginning too
+    _newlySet = false;
+    _msAdj = 0;
     _matrixMapper = FindMatrix();
     if (_matrixMapper != nullptr) {
         spdlog::debug("PlayListItemText {} matrix {}", GetNameNoTime(), _matrixMapper->GetConfigDescription());
@@ -450,6 +454,9 @@ wxPoint PlayListItemText::GetLocation(size_t ms, wxSize size)
 
     wxPoint res(_x + _matrixMapper->GetWidth() / 2 - size.x / 2, _matrixMapper->GetHeight() + (-1 * _y) - 1 - _matrixMapper->GetHeight() / 2 - size.y/2);
 
+    // how far it has moved
+    const long long distance = (long long)ms * _speed / 1000;
+
     if (_movement == "None")
     {
 
@@ -457,7 +464,7 @@ wxPoint PlayListItemText::GetLocation(size_t ms, wxSize size)
     else if (_movement == "Right to Left")
     {
         int maxx = std::max(_matrixMapper->GetWidth(), size.x);
-        res.x = -1 * (ms * _speed / 1000) + 2;
+        res.x = (int)(2 - distance);
 
         if (maxx > 0)
         {
@@ -466,41 +473,16 @@ wxPoint PlayListItemText::GetLocation(size_t ms, wxSize size)
     }
     else if (_movement == "Left to Right")
     {
-        res.x = -size.x - 2 + _matrixMapper->GetWidth() + ms * _speed / 1000;
-
-        if (size.x > 0)
-        {
-            while (res.x > _matrixMapper->GetWidth())
-            {
-                res.x -= size.x;
-            }
-        }
+        res.x = _matrixMapper->GetWidth() - size.x + (int)TextItemMath::WrapDistance(distance - 2, size.x);
     }
     else if (_movement == "Bottom to Top")
     {
-        int toty = _matrixMapper->GetHeight() + size.y;
-        res.y = size.y;
-        res.y -= ms * _speed / 1000;
-        if (toty > 0)
-        {
-            while (res.y < -toty + size.y)
-            {
-                res.y += toty;
-            }
-        }
+        res.y = size.y - (int)TextItemMath::WrapDistance(distance, _matrixMapper->GetHeight() + size.y);
     }
     else if (_movement == "Top to Bottom")
     {
         int toty = _matrixMapper->GetHeight() + 2 * size.y;
-        res.y = -toty + size.y;
-        res.y += ms * _speed / 1000;
-        if (toty > 0)
-        {
-            while (res.y > size.y)
-            {
-                res.y -= toty;
-            }
-        }
+        res.y = size.y - toty + (int)TextItemMath::WrapDistance(distance, toty);
     }
 
     return res;
@@ -521,16 +503,8 @@ void PlayListItemText::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
         // work out our Text
         wxString text = GetText(effms);
 
-        // if newly set then wemake effms act as if it was zero now
-        if (_newlySet) {
-            _newlySet = false;
-            _msAdj = effms;
-            effms = 0;
-        }
-        else
-        {
-            effms -= _msAdj;
-        }
+        // a newly set text starts to move now
+        effms = TextItemMath::GetMovementTime(effms, _newlySet, _msAdj);
 
         if (text == "" && !_renderWhenBlank)
         {

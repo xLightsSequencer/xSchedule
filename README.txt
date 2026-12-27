@@ -30,6 +30,8 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Clear playlist queue no longer stops sync remotes when the queue isn't playing (issue #111)
     -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
                                Messages no longer stops the show while the window is open (issue #98)
+    -bug (ryanbuzzanca)        Set current text: moving text starts at the right place again when the step plays again,
+                               and no longer slows down the show (issue #160)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
                                on every frame, which could hold up the lights on a slow or network drive (issue #113)
     -bug (derwin)              Windows: MIDI events, MIDI timecode and MIDI playlist items no longer crash
