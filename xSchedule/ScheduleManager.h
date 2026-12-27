@@ -13,6 +13,7 @@
 #include "Blend.h"
 #include "PlayList/BranchCondition.h"
 #include "CommandManager.h"
+#include "LocalIPOverride.h"
 #include "Schedule.h"
 #include "ScheduleCalendar.h"
 #include "SyncManager.h"
@@ -99,6 +100,7 @@ class ScheduleManager {
     std::list<PlayList*> _playLists;
     ScheduleOptions* _scheduleOptions;
     OutputManager* _outputManager;
+    LocalIPOverride _localIPOverride;
     uint8_t* _buffer = nullptr;
     int64_t _startTime = 0; // steady clock ms
     PlayList* _immediatePlay = nullptr;
@@ -193,7 +195,6 @@ public:
     std::string GetOurIP() const;
     void SetForceLocalIP(const std::string& forceLocalIP);
     std::string GetForceLocalIP() const;
-    void ForceLocalIP(const std::string& forceLocalIP);
     void SetTimerAdjustment(int timerAdjustment) {
         _timerAdjustment = timerAdjustment;
     }

@@ -5432,36 +5432,12 @@ void ScheduleManager::TestFrame(uint8_t* buffer, long totalChannels, long msec) 
     }
 }
 
-void ScheduleManager::ForceLocalIP(const std::string& forceLocalIP) {
-    // if blank then we do nothing
-    if (forceLocalIP == "")
-        return;
-
-    _outputManager->SetGlobalForceLocalIP(forceLocalIP);
-    for (auto& it : _outputManager->GetControllers()) {
-        if (dynamic_cast<ControllerEthernet*>(it) != nullptr)
-            dynamic_cast<ControllerEthernet*>(it)->SetForceLocalIP(""); // clear any controller force local ips
-    }
-}
-
 void ScheduleManager::SetForceLocalIP(const std::string& forceLocalIP) {
     wxConfigBase* config = wxConfigBase::Get();
     config->Write("xLightsLocalIP", wxString(forceLocalIP));
 
-    if (forceLocalIP != "") {
-        ForceLocalIP(forceLocalIP);
-    } else {
-        // here we have an issue ... the networks file essentially needs to be reloaded to restore all the forced ips
-        bool outputting = false;
-        if (_outputManager->IsOutputting()) {
-            _outputManager->StopOutput();
-            SetConfigBool("OutputActive", false);
-        }
-        _outputManager->Load(_showDir);
-        if (outputting) {
-            if (StartOutputToLights()) SetConfigBool("OutputActive", true);
-        }
-    }
+    // output that is already open keeps its address until it is restarted, which Options asks for
+    _localIPOverride.Set(*_outputManager, forceLocalIP);
 }
 
 std::string ScheduleManager::GetForceLocalIP() const {

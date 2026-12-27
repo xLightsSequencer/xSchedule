@@ -326,6 +326,8 @@
 		<Unit filename="GammaDialog.h" />
 		<Unit filename="Holidays.cpp" />
 		<Unit filename="Holidays.h" />
+		<Unit filename="LocalIPOverride.cpp" />
+		<Unit filename="LocalIPOverride.h" />
 		<Unit filename="MatricesDialog.cpp" />
 		<Unit filename="MatricesDialog.h" />
 		<Unit filename="MatrixDialog.cpp" />

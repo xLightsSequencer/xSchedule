@@ -27,6 +27,9 @@ set(XS_TEST_SOURCES
     ${XS_SRC}/OutputProcessSustain.cpp
     ${XS_SRC}/OutputProcessThreeToFour.cpp
 
+    # the Local IP option
+    ${XS_SRC}/LocalIPOverride.cpp
+
     # matrices built from xLights models (RGBEffects is provided by test_matrix_mapper.cpp)
     ${XS_SRC}/MatrixMapper.cpp
 
