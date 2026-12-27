@@ -45,6 +45,8 @@ XSCHEDULE RELEASE NOTES
                                as for any other change (issue #136)
     -bug (ryanbuzzanca)        A schedule for the whole of every year that runs past midnight no longer stops at
                                midnight on New Year's Eve (issue #145)
+    -bug (ryanbuzzanca)        Schedules that start or end on 29 February keep their off time and dates in other years,
+                               where they start or end on 28 February (issue #146)
     -bug (ryanbuzzanca)        Repeating schedules that start at sunset or another sun time keep their interval after
                                midnight instead of missing a firing (issue #148)
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)

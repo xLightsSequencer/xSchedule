@@ -31,6 +31,7 @@ struct ScheduleTestAccess {
     static void DOW(Schedule& s, const std::string& dow) { s._dow = dow; }
     static void Season(Schedule& s, const wxDateTime& today, wxDateTime& start, wxDateTime& end) { s.GetCurrentOrNextSeason(today, start, end); }
     static wxDateTime LastFired(const Schedule& s) { return s._lastFired; }
+    static wxDateTime EffectiveDate(const Schedule& s, bool start, int year) { return s.DateFor(start, year); }
 };
 using A = ScheduleTestAccess;
 
@@ -1010,5 +1011,47 @@ TEST_CASE("A season's last night runs past midnight into the next season", "[sch
         CHECK_FALSE(A::ActiveAt(s, D(1, 1, 2026, 0, 30)));
         CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 30)));
         CHECK_FALSE(A::ActiveAt(s, D(1, 1, 2027, 17, 0)));
+    }
+}
+
+TEST_CASE("Schedules that start or end on 29 February", "[schedule]") {
+    // issue #146: in a year without that day the date became invalid
+    Schedule s;
+    A::Times(s, 17, 22);
+
+    SECTION("ends on it") {
+        A::Dates(s, D(25, 11, 2027), D(29, 2, 2028));
+        CHECK(A::ActiveAt(s, D(1, 12, 2027, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 12, 2027, 23, 0)));
+        CHECK(A::ActiveAt(s, D(29, 2, 2028, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 3, 2028, 20, 0)));
+    }
+    SECTION("starts on it") {
+        A::Dates(s, D(29, 2, 2028), D(31, 12, 2030));
+        CHECK_FALSE(A::ActiveAt(s, D(28, 2, 2028, 20, 0)));
+        CHECK(A::ActiveAt(s, D(29, 2, 2028, 20, 0)));
+        CHECK(A::ActiveAt(s, D(1, 6, 2029, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 6, 2029, 10, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 6, 2029, 23, 0)));
+    }
+    SECTION("ends on it every year") {
+        A::Dates(s, D(25, 11, 2027), D(29, 2, 2028));
+        s.SetEveryYear(true);
+        CHECK(A::ActiveAt(s, D(29, 2, 2028, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 3, 2028, 20, 0)));
+        CHECK(A::ActiveAt(s, D(28, 2, 2029, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 3, 2029, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 6, 2029, 20, 0)));
+        CHECK(A::ActiveAt(s, D(25, 11, 2029, 20, 0)));
+    }
+    SECTION("starts on it every year") {
+        A::Dates(s, D(29, 2, 2028), D(31, 3, 2028));
+        s.SetEveryYear(true);
+        CHECK(A::EffectiveDate(s, true, 2028) == D(29, 2, 2028));
+        CHECK(A::EffectiveDate(s, true, 2029) == D(28, 2, 2029));
+        CHECK_FALSE(A::ActiveAt(s, D(27, 2, 2029, 20, 0)));
+        CHECK(A::ActiveAt(s, D(28, 2, 2029, 20, 0)));
+        CHECK(A::ActiveAt(s, D(31, 3, 2029, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 4, 2029, 20, 0)));
     }
 }

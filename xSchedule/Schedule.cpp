@@ -611,6 +611,8 @@ wxDateTime Schedule::DateFor(bool start, int year) const
         }
     }
     wxDateTime d = start ? _startDate : _endDate;
+    // 29 February is the end of February in a year without one; SetYear would make it an invalid date
+    if (d.GetMonth() == wxDateTime::Feb && d.GetDay() == 29 && !wxDateTime::IsLeapYear(year)) d.SetDay(28);
     d.SetYear(year);
     return d;
 }
@@ -781,12 +783,12 @@ bool Schedule::ActiveAt(const wxDateTime& now, bool honourEnabledAndSkips) const
     if (now >= start && now <= end)
     {
         // dates are ok ... now check the times
+        start.SetDay(1); // do this to ensure day is valid within month (and, for 29 February, year)
         start.SetYear(now.GetYear());
-        start.SetDay(1); // do this to ensure day is valid within month
         start.SetMonth(now.GetMonth());
         start.SetDay(now.GetDay());
+        end.SetDay(1); // do this to ensure day is valid within month (and, for 29 February, year)
         end.SetYear(now.GetYear());
-        end.SetDay(1); // do this to ensure day is valid within month
         end.SetMonth(now.GetMonth());
         end.SetDay(now.GetDay());
 
