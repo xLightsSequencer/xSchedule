@@ -36,6 +36,7 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        OSC remotes follow a master that sends Progress (issue #172)
     -bug (ryanbuzzanca)        OSC remotes with the /Timecode/%TIMINGITEM% path find the step by its timing item, also
                                when the step has a name of its own (issue #174)
+    -bug (ryanbuzzanca)        Choosing another sequence for an FSEQ step with Fast start audio updates its length
     -bug (ryanbuzzanca)        Art-Net timecode master: a looping playlist no longer tells remotes to stop each time it
                                starts again (issue #173)
     -bug (ryanbuzzanca)        MIDI timecode master: the time is no longer a minute ahead for a moment when the minute

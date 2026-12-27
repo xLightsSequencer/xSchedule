@@ -367,6 +367,7 @@ std::string PlayListItemFSEQVideo::GetNameNoTime() const {
 void PlayListItemFSEQVideo::SetFSEQFileName(const std::string& fseqFileName) {
     if (_fseqFileName != fseqFileName) {
         _fseqFileName = fseqFileName;
+        _cachedAudioFilename = ""; // the name inside the sequence chosen before
         FastSetDuration(); // also with fast start: LoadAudio doesn't read the sequence when there is no audio to load
         if (_fastStartAudio) {
             LoadAudio();

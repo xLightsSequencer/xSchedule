@@ -63,9 +63,12 @@ inline bool IsDue(const std::string& step, long ms, const std::string& lastStep,
 constexpr size_t UNKNOWN_STEP_FRAME_MS = 50;
 constexpr size_t UNKNOWN_STEP_LENGTH_MS = 180000;
 
+// Longer than any step (12 days), with room to add the remote latency where a long has 32 bits
+constexpr int32_t MAX_POSITION_MS = std::numeric_limits<int32_t>::max() / 2;
+
 // Where a frame is in a step whose frames are this long
 inline long PositionForFrame(int32_t frame, size_t frameMS) {
-    return (long)std::min((long long)frame * (long long)frameMS, (long long)std::numeric_limits<int32_t>::max());
+    return (long)std::min((long long)frame * (long long)frameMS, (long long)MAX_POSITION_MS);
 }
 
 // Where a progress from 0 to 1 is in a step of this length

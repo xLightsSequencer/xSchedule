@@ -231,11 +231,11 @@ TEST_CASE("OSC times too large for the program stay a time", "[osc][sync]") {
         CHECK(Receive(OSCPacket("/Timecode/A", 1.0f), options).GetMS() == 1000);
         OSCPacket sent("/Timecode/A");
         sent.AddParameter(OSCTYPE::OSCFLOAT, std::to_string(s));
-        CHECK(Receive(sent, options).GetMS() == std::numeric_limits<int>::max());
+        CHECK(Receive(sent, options).GetMS() == RemoteSync::MAX_POSITION_MS);
     }
     Use(options, OSCFRAME::FRAME_24);
-    CHECK(Receive(OSCPacket("/Timecode/A", (int32_t)2000000000), options).GetMS() == std::numeric_limits<int>::max());
-    CHECK(RemoteSync::PositionForFrame(2000000000, 50) == std::numeric_limits<int32_t>::max());
+    CHECK(Receive(OSCPacket("/Timecode/A", (int32_t)2000000000), options).GetMS() == RemoteSync::MAX_POSITION_MS);
+    CHECK(RemoteSync::PositionForFrame(2000000000, 50) == RemoteSync::MAX_POSITION_MS);
 }
 
 TEST_CASE("A remote passes on every new step at once and the same step now and then", "[sync]") {

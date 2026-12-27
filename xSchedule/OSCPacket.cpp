@@ -19,7 +19,6 @@
 #include <wx/sckaddr.h>
 #include <wx/socket.h>
 #include <chrono>
-#include <limits>
 
 std::string OSCPacket::GetTypeChar(OSCTYPE type) {
     switch (type) {
@@ -43,7 +42,7 @@ static uint32_t ReadBE32(const uint8_t* p) {
 
 // A time from 0 up as an int, also when it is too large for one
 static int ToMS(double ms) {
-    return ms >= std::numeric_limits<int>::max() ? std::numeric_limits<int>::max() : (int)ms;
+    return ms >= RemoteSync::MAX_POSITION_MS ? RemoteSync::MAX_POSITION_MS : (int)ms;
 }
 
 std::string OSCPacket::GetP(int p) const {
