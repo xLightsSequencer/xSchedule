@@ -202,6 +202,6 @@ class Schedule
         bool ShouldFire(const wxDateTime& now = wxDateTime::Now()) const;
         // whether a schedule that is active at now should (re)start its playlist, given when it last did
         bool ShouldFireAt(const wxDateTime& now, const wxDateTime& lastFired) const;
-        // the playlist was (re)started at now, which a repeating schedule does once for each of its times
+        // the playlist was (re)started at now, so a repeating schedule doesn't fire again in that minute
         void DidFire(const wxDateTime& now = wxDateTime::Now());
 };
