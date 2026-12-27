@@ -596,7 +596,7 @@ Websockets:
 
 	xSchedule also pushes the GetPlayingStatus reply (with a blank reference) to every open websocket from a logged in ip address (or every websocket when no password is set) each time it refreshes its status, so pages do not need to poll. Pages using the guest Pass should query GetPlayingStatus themselves. A websocket from an ip address that is not logged in is closed after 2 minutes without a message from it.
 
-	When the web password changes, every open websocket that now has to log in gets {"result":"not logged in"}, without a reference or any other field. A page that uses the Pass below can ignore it.
+	When the web password changes, every open websocket that now has to log in gets {"result":"not logged in"}, without a reference or any other field. A page with a valid Pass (see below) can ignore it.
 
 	Pass should be blank unless the page is designed to be used by Joe Public when you have password protection on and the "Allow guest page bypass of login" option is set. For pages you want Joe Public to be able to access you should have
 	javascript like the following in your html or js file:

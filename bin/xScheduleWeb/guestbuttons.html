@@ -51,7 +51,7 @@
 	socket.addEventListener('message', function(event) {
 		var response = JSON.parse(event.data);
 
-		// Every answer to this page has a reference, if only a blank one. Without it, the server is telling every open
+		// Every refusal sent to this page has a reference, if only a blank one. Without it, the server is telling every open
 		// page that the password has changed, and with a token (pass) this page needs no login.
 		var isNotice = response.reference === undefined;
 		if (response.result == 'not logged in' && !(isNotice && pass != "")) {
