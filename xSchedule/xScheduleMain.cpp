@@ -4402,7 +4402,7 @@ void xScheduleFrame::UpdateUI(bool force)
         for (const auto& it : __schedule->GetOutputManager()->GetControllers()) {
             auto serial = dynamic_cast<ControllerSerial*>(it);
             // a port on an FPP is pinged by the pinger, so it is in the list already
-            if (serial != nullptr && !SerialPing::IsOverNetwork(serial)) {
+            if (serial != nullptr && !SerialPing::HasPinger(serial)) {
                 // find it in the list
                 int item = -1;
                 for (int i = 0; i < ListView_Ping->GetItemCount(); ++i) {
@@ -4421,7 +4421,8 @@ void xScheduleFrame::UpdateUI(bool force)
 
                 // update the colour
                 if (item >= 0) {
-                    if (serial->GetPort() == "NotConnected") {
+                    // an FPP serial controller that is inactive or has no address isn't pinged
+                    if (serial->GetPort() == "NotConnected" || SerialPing::IsOverNetwork(serial)) {
                         ListView_Ping->SetItemTextColour(item, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOXTEXT));
                         ListView_Ping->SetItemBackgroundColour(item, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX));
                     }

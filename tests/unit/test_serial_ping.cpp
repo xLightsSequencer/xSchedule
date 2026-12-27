@@ -24,6 +24,34 @@ TEST_CASE("Only a serial port on an FPP is pinged over the network", "[ping]") {
     CHECK_FALSE(SerialPing::IsOverNetwork(nullptr));
 }
 
+TEST_CASE("A serial controller on an FPP is pinged when it is active and has an address", "[ping]") {
+    OutputManager om;
+    auto* serial = AddSerial(om, "FPP", "192.0.2.1:ttyUSB0");
+    CHECK(SerialPing::HasPinger(serial));
+    serial->SetActive("Inactive");
+    CHECK_FALSE(SerialPing::HasPinger(serial));
+
+    CHECK_FALSE(SerialPing::HasPinger(AddSerial(om, "FPP", "NotConnected")));
+    CHECK_FALSE(SerialPing::HasPinger(AddSerial(om, "FPP", "ttyUSB0")));
+    CHECK_FALSE(SerialPing::HasPinger(AddSerial(om, "", "COM250")));
+    CHECK_FALSE(SerialPing::HasPinger(nullptr));
+}
+
+TEST_CASE("Ping events hear about an address from one pinger", "[ping]") {
+    struct FakePinger {
+        std::string ip;
+        bool inactive;
+        const std::string& GetIP() const { return ip; }
+        bool IsInactive() const { return inactive; }
+    };
+    FakePinger network{ "192.0.2.1", false };
+    FakePinger inactive{ "192.0.2.2", true };
+    const std::list<FakePinger*> pingers{ &network, &inactive };
+    CHECK_FALSE(SerialPing::TellsPingEvents("192.0.2.1", pingers));
+    CHECK(SerialPing::TellsPingEvents("192.0.2.2", pingers)); // an inactive controller is never pinged
+    CHECK(SerialPing::TellsPingEvents("192.0.2.3", pingers));
+}
+
 TEST_CASE("The state of a local serial port while output is on", "[ping]") {
     OutputManager om;
     auto* serial = AddSerial(om, "", "XSNOSUCHPORT");

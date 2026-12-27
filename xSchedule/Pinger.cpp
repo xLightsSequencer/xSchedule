@@ -94,16 +94,14 @@ public:
     }
 };
 
-APinger::APinger(ListenerManager* lm, Controller* controller) {
+APinger::APinger(ListenerManager* lm, Controller* controller, bool tellsEvents) {
     _listenerManager = lm;
+    _tellsEvents = tellsEvents;
     _controller = controller;
+    _ip = controller->GetIP(); // of a serial port on an FPP: the address of the FPP
     _why = "Output";
     if (dynamic_cast<ControllerEthernet*>(controller) != nullptr) {
         _ip = dynamic_cast<ControllerEthernet*>(controller)->GetIP();
-    } else if (dynamic_cast<ControllerSerial*>(controller) != nullptr) {
-        // a port on an FPP: the address of the FPP. Never blank, which every Ping event would take for its own.
-        _ip = controller->GetIP();
-        if (_ip.empty()) _ip = dynamic_cast<ControllerSerial*>(controller)->GetPort();
     }
 
     CheckLocal();
@@ -199,6 +197,8 @@ void APinger::SetPingResult(Output::PINGSTATE result) {
         _failCount++;
     if (result == Output::PINGSTATE::PING_OK || result == Output::PINGSTATE::PING_OPEN || result == Output::PINGSTATE::PING_OPENED || result == Output::PINGSTATE::PING_WEBOK)
         _failCount = 0;
+    if (!_tellsEvents)
+        return;
 
     _listenerManager->ProcessPacket("Ping", GetPingResult(result), _ip);
 }
@@ -265,9 +265,9 @@ Pinger::Pinger(ListenerManager* listenerManager, OutputManager* outputManager) {
 
     // After the others: GetPinger() finds the first with an address, and an FPP can be a network controller as well
     for (const auto& it : controllers) {
-        if (SerialPing::IsOverNetwork(dynamic_cast<ControllerSerial*>(it)) && std::find(created.begin(), created.end(), GetID(it)) == created.end()) {
+        if (SerialPing::HasPinger(dynamic_cast<ControllerSerial*>(it)) && std::find(created.begin(), created.end(), GetID(it)) == created.end()) {
             created.push_back(GetID(it));
-            _pingers.push_back(new APinger(listenerManager, it));
+            _pingers.push_back(new APinger(listenerManager, it, SerialPing::TellsPingEvents(it->GetIP(), _pingers)));
         }
     }
 }
