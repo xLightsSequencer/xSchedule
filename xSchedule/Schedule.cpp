@@ -696,6 +696,11 @@ void Schedule::GetDateRange(const wxDateTime& now, wxDateTime& start, wxDateTime
     }
 }
 
+void Schedule::AllDayEnd(wxDateTime& end)
+{
+    if (end.GetHour() == 0 && end.GetMinute() == 0) end += wxDateSpan::Day();
+}
+
 bool Schedule::IsActiveAt(const wxDateTime& now) const
 {
     return ActiveAt(now, true);
@@ -767,6 +772,7 @@ bool Schedule::ActiveAt(const wxDateTime& now, bool honourEnabledAndSkips) const
     // handle the 24 hours a day case
     if (s == e)
     {
+        AllDayEnd(end);
         bool active = now >= start && now < end;
         if (active && sunAllDay.has_value())
         {
@@ -978,6 +984,7 @@ std::string Schedule::GetNextEndTime(const wxDateTime& now) const
     {
         GetDateRange(now, start, end);
         SetTime(end, _endTime, _endTimeString, _offOffsetMins);
+        AllDayEnd(end);
     }
     else if (end < start && now >= end)
     {

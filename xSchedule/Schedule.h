@@ -64,6 +64,8 @@ class Schedule
     wxDateTime GetLastStartTime(const wxDateTime& now) const;
     // minutes between firings, 0 for Fire once
     int GetFireIntervalMinutes() const;
+    // the end of the date range of a schedule that runs all day: with 00:00 the end date is still one of its days
+    static void AllDayEnd(wxDateTime& end);
     bool IsOkDOW(const wxDateTime& date) const;
     bool IsOkNthDay(const wxDateTime& date) const;
     bool IsSkipDate(const wxDateTime& night) const;

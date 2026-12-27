@@ -1055,3 +1055,37 @@ TEST_CASE("Schedules that start or end on 29 February", "[schedule]") {
         CHECK_FALSE(A::ActiveAt(s, D(1, 4, 2029, 20, 0)));
     }
 }
+
+TEST_CASE("All day from 00:00 to 00:00 includes the end date", "[schedule]") {
+    // issue #149
+    Schedule s;
+    A::Times(s, 0, 0);
+    A::Dates(s, D(1, 12, 2026), D(25, 12, 2026));
+    CHECK_FALSE(A::ActiveAt(s, D(30, 11, 2026, 23, 59)));
+    CHECK(A::ActiveAt(s, D(1, 12, 2026, 0, 0)));
+    CHECK(A::ActiveAt(s, D(25, 12, 2026, 0, 0)));
+    CHECK(A::ActiveAt(s, D(25, 12, 2026, 23, 59)));
+    CHECK(s.GetNextEndTime(D(25, 12, 2026, 18, 0)) == "2026-12-26 00:00");
+    CHECK_FALSE(A::ActiveAt(s, D(26, 12, 2026, 0, 0)));
+
+    SECTION("one day") {
+        A::Dates(s, D(24, 12, 2026), D(24, 12, 2026));
+        CHECK_FALSE(A::ActiveAt(s, D(23, 12, 2026, 18, 0)));
+        CHECK(A::ActiveAt(s, D(24, 12, 2026, 18, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(25, 12, 2026, 0, 0)));
+        CHECK(s.GetNextStartAfter(D(20, 12, 2026)) == D(24, 12, 2026));
+        wxDateTime start;
+        wxDateTime end;
+        bool skipped = false;
+        REQUIRE(s.GetWindowStartingOn(D(24, 12, 2026), start, end, skipped)); // the calendar
+        CHECK(start == D(24, 12, 2026));
+        CHECK(end == D(25, 12, 2026));
+        CHECK_FALSE(s.GetWindowStartingOn(D(25, 12, 2026), start, end, skipped));
+    }
+    SECTION("the whole of every year") {
+        A::Dates(s, D(1, 1, 2026), D(31, 12, 2026));
+        s.SetEveryYear(true);
+        CHECK(A::ActiveAt(s, D(31, 12, 2026, 18, 0)));
+        CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 0)));
+    }
+}
