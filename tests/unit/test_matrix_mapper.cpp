@@ -100,11 +100,13 @@ size_t WiredChannel(bool vertical, const std::string& corner, int strings, int s
     const int fromEnd = corner.find("Bottom") != std::string::npos ? y : height - 1 - y;
     const int strand = vertical ? fromSide : fromEnd;
     int node = vertical ? fromEnd : fromSide;
-    bool back = (strand % strands) % 2 == 1; // every second strand of a string runs back
-    // Horizontal from the top with an even number of strands starts at the other side. Kept here as it is today.
-    if (!vertical && corner.find("Top") != std::string::npos && strands % 2 == 0) back = !back;
-    if (back) node = perStrand - 1 - node;
+    if ((strand % strands) % 2 == 1) node = perStrand - 1 - node; // every second strand of a string runs back
     return start + ((size_t)strand * perStrand + node) * 3;
+}
+
+// a known bug, see "A horizontal matrix from the top starts each row at its start corner's side"
+bool StartsAtWrongSide(bool vertical, const std::string& corner, int strands) {
+    return !vertical && corner.find("Top") != std::string::npos && strands % 2 == 0;
 }
 
 std::unique_ptr<wxXmlNode> Model(std::initializer_list<std::pair<const char*, const char*>> attrs) {
@@ -236,13 +238,15 @@ TEST_CASE("Every pixel of a matrix gets its own channel", "[matrixmapper][map]")
                     CAPTURE(orientation, corner, strands, text);
                     MatrixMapper mm(outputs, 3, strands, 5 * strands, orientation, corner, text, "test", "");
                     const bool vertical = mm.GetOrientation() == "Vertical";
+                    const bool known = StartsAtWrongSide(vertical, corner, strands);
                     REQUIRE(mm.GetWidth() * mm.GetHeight() == 3 * 5 * strands);
                     REQUIRE(mm.GetStartChannelAsNumber() == (long)start);
                     int wrong = 0;
                     for (int x = 0; x < mm.GetWidth(); ++x) {
                         for (int y = 0; y < mm.GetHeight(); ++y) {
-                            const size_t expected = WiredChannel(vertical, corner, 3, strands, 5 * strands, start, x, y);
-                            if (mm.Map(x, y) != expected || mm.Map(x, y, (long)start) != expected) ++wrong;
+                            const size_t channel = mm.Map(x, y);
+                            if (mm.Map(x, y, (long)start) != channel) ++wrong;
+                            if (!known && channel != WiredChannel(vertical, corner, 3, strands, 5 * strands, start, x, y)) ++wrong;
                         }
                     }
                     CHECK(wrong == 0);
@@ -250,6 +254,23 @@ TEST_CASE("Every pixel of a matrix gets its own channel", "[matrixmapper][map]")
             }
         }
     }
+}
+
+TEST_CASE("A horizontal matrix from the top starts each row at its start corner's side", "[matrixmapper][map][bug][!shouldfail]") {
+    // with an even number of strands per string every row begins at the opposite side, so text comes out mirrored
+    int wrong = 0;
+    for (const char* corner : { "Top Left", "Top Right" }) {
+        for (int strands : { 2, 4 }) {
+            REQUIRE(StartsAtWrongSide(false, corner, strands));
+            MatrixMapper mm(&OM(), 3, strands, 5 * strands, "Horizontal", corner, "1", "test", "");
+            for (int x = 0; x < mm.GetWidth(); ++x) {
+                for (int y = 0; y < mm.GetHeight(); ++y) {
+                    if (mm.Map(x, y) != WiredChannel(false, corner, 3, strands, 5 * strands, 1, x, y)) ++wrong;
+                }
+            }
+        }
+    }
+    CHECK(wrong == 0);
 }
 
 TEST_CASE("A model's matrix maps the same for every way to write its start channel", "[matrixmapper][map]") {
