@@ -1,0 +1,391 @@
+// The SMS plugin without its window. The only service used is the plugin's own "Test" service or one made here: nothing
+// is ever sent.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <nlohmann/json.hpp>
+
+#include <wx/xml/xml.h>
+
+#include <atomic>
+#include <chrono>
+#include <cwchar>
+#include <future>
+#include <stdexcept>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include "PluginWebAnswer.h"
+#include "support/TempDir.h"
+#include "xSMSDaemon/SMSQueueAnswer.h"
+#include "xSMSDaemon/SMSReplyQueue.h"
+#include "xSMSDaemon/SMSService.h"
+#include "xSMSDaemon/SMSText.h"
+#include "xSMSDaemon/xSMSDaemonApp.h"
+
+// the commands started by magic words
+static std::vector<std::pair<std::string, std::wstring>> __commands;
+
+static bool RecordCommand(const char* command, const wchar_t* parameters, const char*, char* buffer, size_t bufferSize) {
+    __commands.push_back({ command, parameters });
+    if (bufferSize > 0) buffer[0] = 0;
+    return true;
+}
+
+p_xSchedule_Action xSMSDaemonApp::GetAction() {
+    return RecordCommand;
+}
+
+namespace {
+SMSMessage Text(const std::string& from, const std::string& text, int ageMins = 0) {
+    SMSMessage msg;
+    msg._timestamp = wxDateTime::Now().MakeGMT() - wxTimeSpan::Minutes(ageMins);
+    msg._from = from;
+    msg._rawMessage = text;
+    return msg;
+}
+
+void Receive(SMSService& service, SMSMessage msg) {
+    service.AddMessage(msg);
+}
+
+template <typename F>
+bool WaitFor(F&& done) {
+    const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (!done() && std::chrono::steady_clock::now() < giveUp) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return done();
+}
+
+MagicWord* Word(const std::string& name, const std::string& command, const std::string& p1 = "", const std::string& p2 = "") {
+    auto* w = new MagicWord();
+    w->SetMagicWord(name);
+    w->SetCommand(command);
+    w->SetP1(p1);
+    w->SetP2(p2);
+    return w;
+}
+
+// a service that counts, and never leaves this program
+class CountingService : public SMSService {
+public:
+    std::atomic<int> retrieved{ 0 };
+    std::mutex lock;
+    std::vector<std::string> sent;
+    std::thread::id sentOn;
+
+    explicit CountingService(SMSDaemonOptions* options) : SMSService(options) {}
+    ~CountingService() override { StopThread(); }
+    std::string GetServiceName() const override { return "Counting"; }
+    bool RetrieveMessages() override {
+        ++retrieved;
+        return false;
+    }
+    bool SendSMS(const std::string& number, const std::string& message) override {
+        std::lock_guard<std::mutex> l(lock);
+        sent.push_back(number + " " + message);
+        sentOn = std::this_thread::get_id();
+        return true;
+    }
+    size_t Sent() {
+        std::lock_guard<std::mutex> l(lock);
+        return sent.size();
+    }
+};
+}
+
+TEST_CASE("The age of an SMS is its real age", "[sms]") {
+    for (int age : { 0, 5, 59, 60, 90, 720, 1500 }) {
+        CAPTURE(age);
+        CHECK(Text("+1", "x", age).GetAgeMins() == age);
+    }
+
+    SMSDaemonOptions options;
+    options.SetMaxMessageAge(120);
+    TestService service(&options);
+    Receive(service, Text("+1", "in time", 90));
+    Receive(service, Text("+1", "too old", 130));
+    REQUIRE(service.GetMessages().size() == 1);
+    service.PrepareMessages(120);
+    CHECK(service.GetMessages().size() == 1);
+}
+
+TEST_CASE("The maximum messages per phone number lets that many through", "[sms]") {
+    SMSDaemonOptions options;
+    for (int limit : { 1, 3 }) {
+        CAPTURE(limit);
+        options.SetMaximumMessagesPerPhone(limit);
+        TestService service(&options);
+        for (int i = 0; i < 6; ++i) {
+            Receive(service, Text("+1001", "text " + std::to_string(i)));
+        }
+        CHECK(service.GetMessages().size() == (size_t)limit);
+        Receive(service, Text("+1002", "another phone"));
+        CHECK(service.GetMessages().size() == (size_t)limit + 1);
+    }
+
+    SECTION("a message that is retrieved again after a change of options isn't one more") {
+        options.SetMaximumMessagesPerPhone(1);
+        TestService service(&options);
+        const auto msg = Text("+1001", "hello");
+        Receive(service, msg);
+        service.Reset(&options);
+        Receive(service, msg);
+        CHECK(service.GetMessages().size() == 1);
+    }
+    SECTION("0 is no limit") {
+        options.SetMaximumMessagesPerPhone(0);
+        TestService service(&options);
+        for (int i = 0; i < 6; ++i) {
+            Receive(service, Text("+1001", "text " + std::to_string(i)));
+        }
+        CHECK(service.GetMessages().size() == 6);
+    }
+}
+
+TEST_CASE("SMS options are the same after saving and loading", "[sms]") {
+    TempDir dir;
+    const std::string folder = dir.path.string();
+
+    SMSDaemonOptions options;
+    options.SetMaximumMessagesPerPhone(3);
+    options.AddMagicWord(Word("snow", "Play specified playlist", "Snow"));
+    options.AddMagicWord(Word("stop", "Stop"));
+
+    // what OK in Options does, a few times
+    for (int i = 0; i < 3; ++i) {
+        options.Save(folder);
+        options.Load(folder);
+        CHECK(options.GetMagicWords().size() == 2);
+    }
+
+    SMSDaemonOptions next;
+    next.Load(folder);
+    CHECK(next.GetMaximumMessagesPerPhone() == 3);
+    CHECK(next.GetMagicWords().size() == 2);
+    REQUIRE(next.FindMagicWord([] { auto m = Text("+1", ""); m._message = "Snow!"; return m; }()));
+
+    SECTION("a deleted magic word no longer works") {
+        next.DeleteMagicWord(next.GetMagicWords().front()->GetId());
+        next.Save(folder);
+        next.Load(folder);
+        CHECK(next.GetMagicWords().size() == 1);
+        TestService service(&next);
+        __commands.clear();
+        Receive(service, Text("+1", "snow"));
+        CHECK(__commands.empty());
+        Receive(service, Text("+1", "stop"));
+        CHECK(__commands.size() == 1);
+    }
+    SECTION("a changed magic word replaces the old one") {
+        MagicWord edited = *next.GetMagicWords().front();
+        edited.SetP1("Ice");
+        next.ChangeMagicWord(edited);
+        CHECK(next.GetMagicWords().size() == 2);
+        CHECK(next.GetMagicWords().front()->GetP1() == "Ice");
+    }
+    SECTION("the copies an older version wrote are dropped") {
+        for (int i = 0; i < 3; ++i) {
+            next.AddMagicWord(Word("snow", "Play specified playlist", "Snow"));
+        }
+        next.AddMagicWord(Word("snow", "Play specified playlist", "Another"));
+        next.Save(folder);
+        next.Load(folder);
+        CHECK(next.GetMagicWords().size() == 3);
+    }
+}
+
+TEST_CASE("A magic word's parameters keep their accents", "[sms]") {
+    SMSDaemonOptions options;
+    options.AddMagicWord(Word("snow", "Play playlist step", "D\xC3\xA9" "cembre", "No\xC3\xABl"));
+    TestService service(&options);
+    __commands.clear();
+    Receive(service, Text("+1", "snow"));
+    REQUIRE(__commands.size() == 1);
+    CHECK(__commands[0].first == "Play playlist step");
+    CHECK(__commands[0].second == L"D\u00E9" L"cembre,No\u00EBl");
+}
+
+TEST_CASE("Text for the sign arrives as it was typed", "[sms]") {
+    auto split = [](const std::string& item, const std::string& text) {
+        const auto parts = wxSplit(wxString(SMSText::SetCurrentTextParameters(item, SMSText::ToWide(text))), ',');
+        std::vector<std::wstring> res;
+        for (const auto& p : parts) res.push_back(p.ToStdWstring());
+        return res;
+    };
+    using V = std::vector<std::wstring>;
+    CHECK(split("Sign", "Text us be nice") == V{ L"Sign", L"Text us be nice", L"" });
+    CHECK(split("Sign", "Text us, be nice") == V{ L"Sign", L"Text us, be nice", L"" });
+    CHECK(split("Sign", ",a,,b,") == V{ L"Sign", L",a,,b,", L"" });
+    CHECK(split("Sign", "typed\\, that way") == V{ L"Sign", L"typed, that way", L"" });
+    CHECK(split("Sign", "ends in \\") == V{ L"Sign", L"ends in \\ ", L"" });
+    CHECK(split("Sign", "") == V{ L"Sign", L"", L"" });
+    CHECK(split("N\xC3\xA9on, left", "D\xC3\xA9" "cembre") == V{ L"N\u00E9on, left", L"D\u00E9" L"cembre", L"" });
+    CHECK(SMSText::ToWide("caf\xE9") == L"caf\u00E9"); // not UTF-8
+}
+
+TEST_CASE("A long SMS isn't cut in the middle of a character", "[sms]") {
+    CHECK(SMSText::Cut("abc", 3) == "abc");
+    CHECK(SMSText::Cut("abcd", 3) == "abc");
+    CHECK(SMSText::Cut("ab\xC3\xA9", 3) == "ab");
+    CHECK(SMSText::Cut("ab\xC3\xA9", 4) == "ab\xC3\xA9");
+    CHECK(SMSText::Cut("ab\xC3\xA9" "d", 4) == "ab\xC3\xA9");
+
+    SMSDaemonOptions options;
+    options.SetMaxMessageLength(10);
+    options.SetUpperCase(true);
+    TestService service(&options);
+    Receive(service, Text("+1", "Joyeux No\xC3\xABl"));
+    REQUIRE(service.GetMessages().size() == 1);
+    CHECK(service.GetMessages()[0]._message == "JOYEUX NO");
+}
+
+TEST_CASE("An SMS with both escaped and plain accented letters is read right", "[sms]") {
+    SMSDaemonOptions options;
+    TestService service(&options);
+    Receive(service, Text("+1", "No\xC3\xABl !!u!!0026 D!!u!!00e9cembre"));
+    REQUIRE(service.GetMessages().size() == 1);
+    CHECK(service.GetMessages()[0]._wmessage == L"No\u00EBl & D\u00E9" L"cembre");
+}
+
+TEST_CASE("SMS replies are sent in order on another thread", "[sms]") {
+    std::mutex lock;
+    std::vector<std::string> sent;
+    std::promise<void> release;
+    auto released = release.get_future().share();
+    std::atomic_bool started{ false };
+    std::thread::id sentOn;
+
+    SMSReplyQueue queue([&](const std::string& number, const std::string& message) {
+        started = true;
+        released.wait();
+        std::lock_guard<std::mutex> l(lock);
+        sentOn = std::this_thread::get_id();
+        sent.push_back(number + " " + message);
+        if (message == "2") throw std::runtime_error("no connection"); // the ones after it are still sent
+    });
+    auto count = [&] {
+        std::lock_guard<std::mutex> l(lock);
+        return sent.size();
+    };
+
+    for (int i = 1; i <= 4; ++i) {
+        queue.Add("+1", std::to_string(i)); // returns although the first is still being sent
+    }
+    CHECK(count() == 0);
+
+    SECTION("all of them") {
+        release.set_value();
+        REQUIRE(WaitFor([&] { return count() == 4; }));
+        CHECK(sent == std::vector<std::string>{ "+1 1", "+1 2", "+1 3", "+1 4" });
+        CHECK(sentOn != std::this_thread::get_id());
+        CHECK(queue.Stop() == 0);
+    }
+    SECTION("stopping finishes the one being sent and drops the others") {
+        REQUIRE(WaitFor([&] { return started.load(); }));
+        queue.RequestStop();
+        queue.Add("+1", "5"); // too late
+        release.set_value();
+        CHECK(queue.Stop() == 4);
+        CHECK(count() == 1);
+        CHECK(sent == std::vector<std::string>{ "+1 1" });
+
+        queue.Add("+1", "6"); // and it can be used again
+        CHECK(WaitFor([&] { return count() == 2; }));
+    }
+}
+
+TEST_CASE("Allowing an SMS queues the reply", "[sms]") {
+    SMSDaemonOptions options;
+    options.SetManualModeration(true);
+    CountingService service(&options);
+    service.Start();
+    Receive(service, Text("+1001", "hello"));
+    options.SetSuccessMessage("Thanks");
+    REQUIRE(service.Moderate(service.GetMessages()[0].GetId(), true));
+    REQUIRE(WaitFor([&] { return service.Sent() == 1; }));
+    std::lock_guard<std::mutex> l(service.lock);
+    CHECK(service.sentOn != std::this_thread::get_id());
+    CHECK(service.sent[0] == "+1001 Thanks");
+}
+
+TEST_CASE("A new retrieve interval is used at once", "[sms]") {
+    SMSDaemonOptions options;
+    options.SetRetrieveInterval(600);
+    CountingService service(&options);
+    service.Start();
+    REQUIRE(WaitFor([&] { return service.retrieved == 1; }));
+    options.SetRetrieveInterval(1);
+    service.Reset(&options);
+    CHECK(WaitFor([&] { return service.retrieved >= 2; }));
+}
+
+TEST_CASE("The SMS queue is always valid JSON", "[sms]") {
+    const std::wstring start = L"{\"result\":\"ok\",\"reference\":\"r\",\"messages\":[";
+    auto build = [&](int messages, size_t maxChars, int waitingFrom) {
+        std::vector<SMSQueueAnswer::Message> list;
+        for (int i = 0; i < messages; ++i) {
+            list.push_back({ L"{\"id\":\"" + std::to_wstring(i) + L"\"}", i >= waitingFrom });
+        }
+        const auto res = SMSQueueAnswer::Build(start, list, maxChars);
+        CHECK(res.size() <= maxChars);
+        const auto text = wxString(res).utf8_string();
+        CAPTURE(text);
+        REQUIRE(nlohmann::json::accept(text));
+        return nlohmann::json::parse(text);
+    };
+
+    CHECK(build(0, 4095, 0)["messages"].empty());
+    const auto all = build(100, std::wstring::npos, 0);
+    CHECK(all["messages"].size() == 100);
+    CHECK_FALSE(all.contains("notlisted"));
+
+    // the 4096 characters of an older xSchedule: the ones waiting to be allowed come first
+    const auto some = build(1000, 4095, 990);
+    const auto& list = some["messages"];
+    CHECK(list.size() + std::stoul(some["notlisted"].get<std::string>()) == 1000);
+    CHECK(list.size() > 200);
+    CHECK(list.back()["id"] == "999");
+    CHECK(list[list.size() - 10]["id"] == "990");
+    CHECK(list[0]["id"] == "0");
+}
+
+namespace {
+std::wstring __answer;
+
+// as xSMSDaemon does it, and as it did it before
+bool AnswerCutOff(const char*, const wchar_t*, const wchar_t*, const wchar_t*, wchar_t* response, size_t size) {
+    wcsncpy(response, __answer.c_str(), size - 1);
+    response[size - 1] = 0;
+    return true;
+}
+bool AnswerCutOffHalf(const char*, const wchar_t*, const wchar_t*, const wchar_t*, wchar_t* response, size_t size) {
+    wcsncpy(response, __answer.c_str(), (size / 2) - 1);
+    return true;
+}
+bool AnswerNothing(const char*, const wchar_t*, const wchar_t*, const wchar_t*, wchar_t*, size_t) {
+    return false;
+}
+}
+
+TEST_CASE("A plugin's long answer to a web request arrives whole or not at all", "[sms][plugin]") {
+    std::wstring res;
+    for (auto plugin : { AnswerCutOff, AnswerCutOffHalf }) {
+        for (size_t length : { 0, 10, 4095, 4096, 100000 }) {
+            CAPTURE(length);
+            __answer = std::wstring(length, L'x');
+            CHECK(PluginWebAnswer::Get(plugin, "c", L"", L"", L"r", res));
+            CHECK(res == __answer);
+        }
+
+        __answer = std::wstring(300000, L'x');
+        CHECK_FALSE(PluginWebAnswer::Get(plugin, "c", L"", L"", L"a \"r\"", res));
+        const auto json = nlohmann::json::parse(wxString(res).utf8_string());
+        CHECK(json["result"] == "failed");
+        CHECK(json["reference"] == "a \"r\"");
+    }
+    CHECK_FALSE(PluginWebAnswer::Get(AnswerNothing, "c", L"", L"", L"r", res));
+    CHECK(res.empty());
+}
