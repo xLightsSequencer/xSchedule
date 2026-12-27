@@ -47,6 +47,7 @@
 #include "SMSDaemonOptions.h"
 #include "SMSService.h"
 #include "SMSQueueAnswer.h"
+#include "SMSText.h"
 #include "TestMessagesDialog.h"
 #include "Bandwidth.h"
 #include "voip_ms.h"
@@ -656,21 +657,8 @@ bool xSMSDaemonFrame::SetText(const std::string& t, const std::string& text, con
     {
         char result[4096];
 
-        std::wstring s;
-        if (!wtext.empty())
-        {
-            s = wtext;
-        }
-        else
-        {
-            s = std::wstring(text.begin(), text.end());
-        }
-	static std::wstring COMMA = {','};
-        std::wstring p(t.begin(), t.end());
-        p += COMMA;
-        p += s;
-        p += COMMA;
-        _action("Set current text", (const wchar_t*)p.c_str(), "", result, sizeof(result));
+        const std::wstring p = SMSText::SetCurrentTextParameters(t, wtext.empty() ? SMSText::ToWide(text) : wtext);
+        _action("Set current text", p.c_str(), "", result, sizeof(result));
         std::string res(result);
 
         if (Contains(res, "result\":\"ok") && text != "")

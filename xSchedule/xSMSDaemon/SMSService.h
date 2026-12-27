@@ -11,6 +11,7 @@
 #include "SMSMessage.h"
 #include "SMSDaemonOptions.h"
 #include "MagicWord.h"
+#include "SMSText.h"
 
 class SMSService;
 
@@ -330,7 +331,7 @@ class SMSService
                                         if (maxMessageLen != 0 && msg._message.size() > (size_t)maxMessageLen &&
                                             !_options->GetIgnoreOversizedMessages())
                                         {
-                                            msg._message = msg._message.substr(0, maxMessageLen);
+                                            msg._message = SMSText::Cut(msg._message, maxMessageLen);
                                         }
 
                                         // messages have to be under the max
@@ -351,7 +352,7 @@ class SMSService
                                                     std::wstring w;
                                                     std::string utf;
                                                     int state = 0;
-                                                    for (auto c : s)
+                                                    for (const wchar_t c : SMSText::ToWide(s))
                                                     {
                                                         if (state == 1)
                                                         {
@@ -367,7 +368,7 @@ class SMSService
                                                         }
                                                         else if (state == 2)
                                                         {
-                                                            utf += c;
+                                                            utf += (char)c;
                                                             if (utf.size() == 4)
                                                             {
                                                                 unsigned int u = 0;

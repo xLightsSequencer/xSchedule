@@ -164,6 +164,7 @@
 		<Unit filename="MagicWordsDialog.h" />
 		<Unit filename="MagicWordsDialog.cpp" />
 		<Unit filename="SMSSettingsDialog.h" />
+		<Unit filename="SMSText.h" />
 		<Unit filename="TestMessagesDialog.cpp" />
 		<Unit filename="TestMessagesDialog.h" />
 		<Unit filename="Twilio.h" />

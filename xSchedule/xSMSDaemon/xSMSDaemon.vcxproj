@@ -233,6 +233,7 @@
     <ClInclude Include="SMSQueueAnswer.h" />
     <ClInclude Include="SMSService.h" />
     <ClInclude Include="SMSSettingsDialog.h" />
+    <ClInclude Include="SMSText.h" />
     <ClInclude Include="TestMessagesDialog.h" />
     <ClInclude Include="Twilio.h" />
     <ClInclude Include="voip_ms.h" />
