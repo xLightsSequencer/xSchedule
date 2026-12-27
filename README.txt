@@ -53,9 +53,8 @@ XSCHEDULE RELEASE NOTES
                                at the beginning, and every 90 minutes keeps to its times if xSchedule starts late (issue #90)
     -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
                                also excluded from random (issue #89)
-    -bug (ryanbuzzanca)        Memory no longer grows by about 120 MB for each jump to another song: only the song
-                               expected next is kept ready, and none after a stop. Items with Fast start audio
-                               stay loaded as before (issue #162)
+    -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept
+                               ready, except for items with Fast start audio (issue #162)
     -bug (derwin)              Editing a playlist with two or more "every step" steps no longer loses one of them
 
 2026.09  Dec 15, 2026

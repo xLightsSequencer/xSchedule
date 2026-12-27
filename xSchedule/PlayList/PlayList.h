@@ -81,7 +81,8 @@ protected:
     PlayListStep* StepAfter(PlayListStep* from, bool& didloop, bool peek);
     PlayListStep* FollowBranches(PlayListStep* step, bool& didloop, bool peek);
     PlayListStep* FindBranchStep(const BranchTarget& target);
-    // nothing plays next: let go of audio that was loaded ahead, and work out the next step again if one still plays
+    // Let go of all audio that was loaded ahead: the playlist ends, or what plays next has to be worked out again
+    // (on the next frame, if a step still plays)
     void DiscardPreloads();
     // copies all steps, or only onlyStep when it is not null
     PlayList(PlayList& playlist, bool newid, const PlayListStep* onlyStep);
