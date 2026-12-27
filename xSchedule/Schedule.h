@@ -192,7 +192,7 @@ class Schedule
         wxDateTime GetNextTriggerDateTime();
         // the next date, from the given one, that every nth day matches
         std::string GetNextNthDay(const wxDateTime& from = wxDateTime::Now()) const;
-        bool ShouldFire() const;
+        bool ShouldFire(const wxDateTime& now = wxDateTime::Now()) const;
         // whether a schedule that is active at now should (re)start its playlist, given when it last did
         bool ShouldFireAt(const wxDateTime& now, const wxDateTime& lastFired) const;
         // the playlist was (re)started because the schedule fired at now: later firings are timed from this slot,

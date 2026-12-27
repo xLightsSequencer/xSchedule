@@ -1476,7 +1476,8 @@ int ScheduleManager::CheckSchedule() {
                 }
 
                 // some playlist are only allowed to start in specific minutes
-                if (!found && it2->ShouldFire()) {
+                const wxDateTime now = wxDateTime::Now();
+                if (!found && it2->ShouldFire(now)) {
                     // is hasnt been active before now
                     RunningSchedule* rs = new RunningSchedule(it, it2);
                     if (rs->GetSchedule() != nullptr && rs->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued()) {
@@ -1484,8 +1485,9 @@ int ScheduleManager::CheckSchedule() {
                     }
                     _activeSchedules.push_back(rs);
                     rs->GetPlayList()->StartSuspended(rs->GetSchedule()->GetLoop(), rs->GetSchedule()->GetRandom(), rs->GetSchedule()->GetLoops());
-                    // the next firing is timed from now, even if the playlist has to wait for the lights
-                    rs->GetSchedule()->DidFire();
+                    // the next firing is timed from this one, even if the playlist took a while to open or has to wait
+                    // for the lights
+                    rs->GetSchedule()->DidFire(now);
 
                     if (_scheduleOptions->IsLateStartingScheduleUsesTime()) {
                         long late = rs->GetSchedule()->GetTimeSinceDue().GetSeconds().ToLong();
@@ -1557,7 +1559,8 @@ int ScheduleManager::CheckSchedule() {
             bool first = true;
             for (const auto& it : _activeSchedules) {
                 if (first) {
-                    if (!it->IsStopped() && (it->GetPlayList()->IsRunning() || (it->GetSchedule()->GetFireFrequency() != "Fire once" && it->GetSchedule()->ShouldFire()))) {
+                    const wxDateTime now = wxDateTime::Now();
+                    if (!it->IsStopped() && (it->GetPlayList()->IsRunning() || (it->GetSchedule()->GetFireFrequency() != "Fire once" && it->GetSchedule()->ShouldFire(now)))) {
                         first = false;
 
                         PlayList* actuallyRunningPlaylist = GetRunningPlayList();
@@ -1567,16 +1570,16 @@ int ScheduleManager::CheckSchedule() {
                             actuallyRunningPlaylist->SetSuspendAtEndOfCurrentStep();
                             if (!it->GetPlayList()->IsRunning() &&
                                 it->GetSchedule()->GetFireFrequency() != "Fire once" &&
-                                it->GetSchedule()->ShouldFire()) {
+                                it->GetSchedule()->ShouldFire(now)) {
                                 it->GetPlayList()->StartSuspended(it->GetSchedule()->GetLoop(), it->GetSchedule()->GetRandom(), it->GetSchedule()->GetLoops());
-                                it->GetSchedule()->DidFire(); // it fired now, though it plays when the step ends
+                                it->GetSchedule()->DidFire(now); // it fired now, though it plays when the step ends
                             }
                         } else {
                             if (!it->GetPlayList()->IsRunning() &&
                                 it->GetSchedule()->GetFireFrequency() != "Fire once" &&
-                                it->GetSchedule()->ShouldFire()) {
+                                it->GetSchedule()->ShouldFire(now)) {
                                 it->GetPlayList()->StartSuspended(it->GetSchedule()->GetLoop(), it->GetSchedule()->GetRandom(), it->GetSchedule()->GetLoops());
-                                it->GetSchedule()->DidFire();
+                                it->GetSchedule()->DidFire(now);
                                 toUnsuspend = it;
                             } else if (it->GetPlayList()->IsSuspended()) {
                                 toUnsuspend = it;

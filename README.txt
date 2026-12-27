@@ -38,8 +38,13 @@ XSCHEDULE RELEASE NOTES
                                before saving over it, instead of quietly opening an empty show (issue #102)
     -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of
                                listing them as steps of their own (issue #95)
+    -bug (ryanbuzzanca)        Repeating schedules (Fire every 5 minutes to every 90 minutes) no longer miss a firing
+                               when the one before started a second or more into its minute, for example because the
+                               first song was slow to open (issue #135)
     -bug (ryanbuzzanca)        Changing only a schedule's days of the week is saved: xSchedule asks about it on exit,
                                as for any other change (issue #136)
+    -bug (ryanbuzzanca)        Repeating schedules that start at sunset or another sun time keep their interval after
+                               midnight instead of missing a firing (issue #148)
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)

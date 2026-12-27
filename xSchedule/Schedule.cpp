@@ -130,72 +130,11 @@ wxDateTime Schedule::GetStartTime() const
 wxDateTime Schedule::GetNextFireTime(const wxDateTime& now) const
 {
     // note if the next fire time is outside the current active window this isnt going to return a valid answer
-    wxDateTime start = now;
-    SetTime(start, _startTime, _startTimeString, _onOffsetMins);
-    wxDateTime res = now;
-
-    // int minute = now.GetMinute();
-
-    res.SetMinute(start.GetMinute());
-
-    if (_fireFrequency == "Fire every 90 minutes") {
-        // counted from the start of the window: after midnight in one that runs past it, that was yesterday
-        res = GetLastStartTime(now);
-        while (res <= now) {
-            res.Add(wxTimeSpan(1, 30));
-        }
-    } else {
-        res.Subtract(wxTimeSpan(1));
-    }
-
-    if (_fireFrequency == "Fire every hour")
-    {
-        while (res <= now) {
-            res.Add(wxTimeSpan(1));
-        }
-    }
-    else if (_fireFrequency == "Fire every 30 minutes")
-    {
-        while (res <= now)
-        {
-            res.Add(wxTimeSpan(0, 30));
-        }
-    }
-    else if (_fireFrequency == "Fire every 20 minutes")
-    {
-        while (res <= now)
-        {
-            res.Add(wxTimeSpan(0, 20));
-        }
-    }
-    else if (_fireFrequency == "Fire every 15 minutes")
-    {
-        while (res <= now)
-        {
-            res.Add(wxTimeSpan(0, 15));
-        }
-    }
-    else if (_fireFrequency == "Fire every 10 minutes")
-    {
-        while (res <= now)
-        {
-            res.Add(wxTimeSpan(0, 10));
-        }
-    }
-    else if (_fireFrequency == "Fire every 5 minutes") {
-        while (res <= now) {
-            res.Add(wxTimeSpan(0, 5));
-        }
-    }
-    else if (_fireFrequency == "Fire every 2 minutes")
-    {
-        while (res <= now)
-        {
-            res.Add(wxTimeSpan(0, 2));
-        }
-    }
-
-    return res;
+    // counted from the start of the window: after midnight in one that runs past it, that was yesterday
+    const wxDateTime start = GetLastStartTime(now);
+    const int interval = GetFireIntervalMinutes();
+    if (interval <= 0) return start;
+    return start + wxTimeSpan::Minutes(((now - start).GetMinutes() / interval + 1) * interval);
 }
 
 wxDateTime Schedule::GetLastStartTime(const wxDateTime& now) const
@@ -511,9 +450,9 @@ bool Schedule::CheckActive()
     return CheckActiveAt(wxDateTime::Now());
 }
 
-bool Schedule::ShouldFire() const
+bool Schedule::ShouldFire(const wxDateTime& now) const
 {
-    bool fire = ShouldFireAt(wxDateTime::Now(), _lastFired);
+    bool fire = ShouldFireAt(now, _lastFired);
     if (fire) {
         spdlog::debug("Schedule {} should fire now.", (const char*)_name.c_str());
     }
@@ -522,96 +461,15 @@ bool Schedule::ShouldFire() const
 
 bool Schedule::ShouldFireAt(const wxDateTime& now, const wxDateTime& lastFired) const
 {
-    bool fire = true;
-    wxDateTime start = now;
-    SetTime(start, _startTime, _startTimeString, _onOffsetMins);
-    wxTimeSpan gap = now - lastFired;
-    wxTimeSpan sinceStart = now - start;
-    // the first fire is at the start time itself; the interval checks below only cover the later ones
-    bool atStart = !sinceStart.IsNegative() && sinceStart < wxTimeSpan(0, 1, 0, 0);
+    const int interval = GetFireIntervalMinutes();
+    if (interval <= 0) return true; // Fire once
 
-    int minute = now.GetMinute();
+    // its times are counted from the start of the window, which after midnight was yesterday
+    if ((now - GetLastStartTime(now)).GetMinutes() % interval != 0) return false;
 
-    if (_fireFrequency == "Fire every hour") {
-        fire = false;
-        if (minute == start.GetMinute() &&
-            gap.IsLongerThan(wxTimeSpan(0, 59, 59, 0)) &&
-            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0,59,59,0)))) {
-            fire = true;
-        }
-    } 
-    else if (_fireFrequency == "Fire every 90 minutes") {
-        fire = false;
-        // only every other half hour is one of its times, so the minute alone isn't enough
-        if ((now - GetLastStartTime(now)).GetMinutes() % 90 == 0 &&
-            gap.IsLongerThan(wxTimeSpan(0, 89, 59, 0)) &&
-            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 89, 59, 0)))) {
-            fire = true;
-        }
-    }
-    else if (_fireFrequency == "Fire every 30 minutes") {
-        fire = false;
-        if ((minute == start.GetMinute() || minute == (start.GetMinute() + 30) % 60) &&
-            gap.IsLongerThan(wxTimeSpan(0, 29, 59, 0)) &&
-            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 29, 59, 0)))) {
-            fire = true;
-        }
-    }
-    else if (_fireFrequency == "Fire every 20 minutes") {
-        fire = false;
-        if ((minute == start.GetMinute() || minute == (start.GetMinute() + 20) % 60 ||
-            minute == (start.GetMinute() + 40) % 60) &&
-            gap.IsLongerThan(wxTimeSpan(0, 19, 59, 0)) &&
-            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 19, 59, 0)))) {
-            fire = true;
-        }
-    }
-    else if (_fireFrequency == "Fire every 15 minutes") {
-        fire = false;
-        if ((minute == start.GetMinute() || minute == (start.GetMinute() + 15) % 60 ||
-            minute == (start.GetMinute() + 30) % 60 || minute == (start.GetMinute() + 45) % 60) &&
-            gap.IsLongerThan(wxTimeSpan(0, 14, 59, 0)) &&
-            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 14, 59, 0)))) {
-            fire = true;
-        }
-    }
-    else if (_fireFrequency == "Fire every 10 minutes") {
-        fire = false;
-        if ((minute == start.GetMinute() || minute == (start.GetMinute() + 10) % 60 ||
-            minute == (start.GetMinute() + 20) % 60 || minute == (start.GetMinute() + 30) % 60 ||
-            minute == (start.GetMinute() + 40) % 60 || minute == (start.GetMinute() + 50) % 60) &&
-            gap.IsLongerThan(wxTimeSpan(0, 9, 59, 0)) &&
-            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 9, 59, 0)))) {
-            fire = true;
-        }
-    }
-    else if (_fireFrequency == "Fire every 5 minutes") {
-        fire = false;
-        if ((minute == start.GetMinute() || minute == (start.GetMinute() + 5) % 60 ||
-            minute == (start.GetMinute() + 10) % 60 || minute == (start.GetMinute() + 15) % 60 ||
-            minute == (start.GetMinute() + 20) % 60 || minute == (start.GetMinute() + 25) % 60 ||
-            minute == (start.GetMinute() + 30) % 60 || minute == (start.GetMinute() + 35) % 60 ||
-            minute == (start.GetMinute() + 40) % 60 || minute == (start.GetMinute() + 45) % 60 ||
-            minute == (start.GetMinute() + 50) % 60 || minute == (start.GetMinute() + 55) % 60) &&
-            gap.IsLongerThan(wxTimeSpan(0, 4, 59, 0)) &&
-            gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 4, 59, 0)))) {
-            fire = true;
-        }
-    }
-    else if (_fireFrequency == "Fire every 2 minutes") {
-        fire = false;
-        if (gap.GetMinutes() > 0 && (atStart || sinceStart.IsLongerThan(wxTimeSpan(0, 1, 59, 0)))) {
-            for (int i = 0; i < 60; i += 2) {
-                if (minute == (start.GetMinute() + i) % 60 ||
-                    gap.IsLongerThan(wxTimeSpan(0, 1, 59, 0))) {
-                    fire = true;
-                    break;
-                }
-            }
-        }
-    }
-
-    return fire;
+    // in whole minutes, as the last one may have fired some seconds into its minute
+    auto minute = [](const wxDateTime& t) { return t.GetValue().GetValue() / 60000; };
+    return minute(now) - minute(lastFired) >= interval;
 }
 
 void Schedule::DidFire(const wxDateTime& now)

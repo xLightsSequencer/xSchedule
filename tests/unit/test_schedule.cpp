@@ -8,6 +8,9 @@
 #include <wx/xml/xml.h>
 
 #include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 // Friend of Schedule (see Schedule.h) so the date/time logic can be driven with a
 // fixed "now" instead of the wall clock.
@@ -896,6 +899,77 @@ TEST_CASE("Every 90 minutes fires only at its own times when started late", "[sc
     A::Times(s, 23, 3);
     CHECK(s.ShouldFireAt(D(5, 12, 2026, 0, 30), before));
     CHECK_FALSE(s.ShouldFireAt(D(5, 12, 2026, 1, 30), before));
+}
+
+TEST_CASE("A firing recorded some seconds late doesn't cost the next one", "[schedule]") {
+    // issue #135: the first song took a moment to open, or xSchedule was started some seconds into the minute
+    Schedule s;
+    A::Times(s, 19, 23);
+    for (const auto& [frequency, minutes] : std::vector<std::pair<std::string, int>>{
+             { "Fire every 5 minutes", 5 }, { "Fire every 10 minutes", 10 }, { "Fire every 15 minutes", 15 }, { "Fire every 20 minutes", 20 },
+             { "Fire every 30 minutes", 30 }, { "Fire every hour", 60 }, { "Fire every 90 minutes", 90 } }) {
+        s.SetFireFrequency(frequency);
+        const wxDateTime slot = D(4, 12, 2026, 19, 0);
+        const wxDateTime next = slot + wxTimeSpan::Minutes(minutes);
+        for (int late : { 0, 1, 20, 59 }) {
+            INFO(frequency << ", fired " << late << " s into the minute");
+            const wxDateTime fired = slot + wxTimeSpan::Seconds(late);
+            CHECK(s.ShouldFireAt(fired, D(4, 12, 2026, 12, 0)));
+            CHECK_FALSE(s.ShouldFireAt(slot + wxTimeSpan::Seconds(59), fired)); // once a slot
+            CHECK_FALSE(s.ShouldFireAt(slot + wxTimeSpan::Minutes(1), fired));
+            CHECK_FALSE(s.ShouldFireAt(next - wxTimeSpan::Seconds(1), fired));
+            CHECK(s.ShouldFireAt(next, fired));
+            CHECK(s.ShouldFireAt(next + wxTimeSpan::Seconds(30), fired));
+            CHECK_FALSE(s.ShouldFireAt(next + wxTimeSpan::Minutes(1), fired));
+        }
+    }
+}
+
+TEST_CASE("A repeating schedule from sunset keeps its times after midnight", "[schedule][location]") {
+    // issue #148: after midnight the times were counted from the coming evening's sunset
+    struct Restore {
+        ~Restore() { Schedule::SetLocation(ShowLocation()); }
+    } restore;
+    // a place where the sun sets in the evening of this computer's time zone
+    ShowLocation place;
+    place.custom = true;
+    place.latitude = 40.7;
+    place.longitude = (D(15, 11, 2026).FromTimezone(wxDateTime::UTC) - D(15, 11, 2026)).GetMinutes() / 4.0;
+    Schedule::SetLocation(place);
+
+    Schedule s;
+    s.SetStartTime("sunset");
+    s.SetEndTime("02:00");
+    int moved = 0;
+    for (const auto& [frequency, minutes] : std::vector<std::pair<std::string, int>>{ { "Fire every 15 minutes", 15 }, { "Fire every 30 minutes", 30 }, { "Fire every hour", 60 } }) {
+        s.SetFireFrequency(frequency);
+        for (wxDateTime day = D(10, 11, 2026); day < D(1, 12, 2026); day += wxDateSpan::Day()) {
+            wxDateTime start;
+            wxDateTime end;
+            bool skipped = false;
+            REQUIRE(s.GetWindowStartingOn(day, start, end, skipped));
+            REQUIRE(start.GetHour() >= 15);
+            wxDateTime tomorrow = day + wxDateSpan::Day();
+            wxDateTime nextStart;
+            wxDateTime nextEnd;
+            REQUIRE(s.GetWindowStartingOn(tomorrow, nextStart, nextEnd, skipped));
+            if (nextStart.GetMinute() != start.GetMinute()) ++moved;
+
+            INFO(frequency << ", night of " << day.FormatISODate().ToStdString());
+            wxDateTime due = start;
+            wxDateTime last = day;
+            for (wxDateTime t = start; t < end; t += wxTimeSpan::Minute()) {
+                const bool fire = s.ShouldFireAt(t, last);
+                if (fire != (t == due)) FAIL_CHECK("at " << t.Format("%H:%M").ToStdString());
+                if (!fire) continue;
+                last = t;
+                due += wxTimeSpan::Minutes(minutes);
+                // and the next time shown is the next one it fires at
+                if (s.GetNextFireTime(t + wxTimeSpan::Seconds(20)) != due) FAIL_CHECK("next after " << t.Format("%H:%M").ToStdString());
+            }
+        }
+    }
+    CHECK(moved > 0);
 }
 
 TEST_CASE("Changing the days of the week is a change to save", "[schedule]") {
