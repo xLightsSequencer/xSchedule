@@ -40,3 +40,12 @@ TEST_CASE("An item for the rest of the step doesn't set the step's length", "[pl
     CHECK(Length({ { 4000, true } }) == 50);
     CHECK(Length({ { 0, false, 7000 }, { 4000, true } }) == 7000);
 }
+
+TEST_CASE("A step far from where it should be jumps, forward as well as back", "[playlist][sync]") {
+    CHECK(PlayListStep::IsFarOut(50000, 20));
+    CHECK(PlayListStep::IsFarOut(-50000, 20));
+    CHECK_FALSE(PlayListStep::IsFarOut(30, 20));
+    CHECK_FALSE(PlayListStep::IsFarOut(-30, 20));
+    // no jitter allowed, as for "Set step position ms": any difference is a jump
+    CHECK(PlayListStep::IsFarOut(-1, 0));
+}

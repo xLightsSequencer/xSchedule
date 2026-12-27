@@ -11,6 +11,7 @@
  **************************************************************/
 
 #include <algorithm>
+#include <cstdlib>
 #include <list>
 #include <string>
 #include <wx/wx.h>
@@ -56,6 +57,7 @@ protected:
 
     std::string FormatTime(size_t timems, bool ms = false) const;
     AudioManager* GetAudioManager(PlayListItem* pli) const;
+    void MoveOtherSounds(const PlayListItem* timesource, size_t toleranceMS);
 
 public:
 
@@ -180,6 +182,10 @@ public:
     void AdjustTime(wxTimeSpan by);
     bool IsRunningFSEQ(const std::string& fseqFile);
     void SetSyncPosition(size_t ms, size_t acceptableJitter, bool force = false);
+    // true when a step posDiff ms ahead (or, negative, behind) has to jump rather than be corrected frame by frame
+    static bool IsFarOut(long posDiff, size_t acceptableJitter) {
+        return std::abs(posDiff) > (long)(acceptableJitter * 2);
+    }
     PlayListItem* FindRunProcessNamed(const std::string& item);
     AudioManager* GetAudioManager();
     bool SetPosition(size_t frame, size_t ms);

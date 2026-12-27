@@ -2575,7 +2575,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         PlayListStep* s = p->GetRunningStep();
                         if (s != nullptr) {
                             long long ms = CommandLimits::StepPositionMS(wxAtoi(parameters), (long long)s->GetLengthMS());
-                            s->SetSyncPosition((size_t)ms, GetOptions()->GetRemoteAcceptableJitter(), true);
+                            s->SetSyncPosition((size_t)ms, 0, true); // exactly there: the jitter is for following a master
                         } else {
                             result = false;
                             msg = "No step running.";
@@ -2595,7 +2595,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                                 ms = 0;
                             if ((size_t)ms > s->GetLengthMS())
                                 ms = s->GetLengthMS();
-                            s->SetSyncPosition((size_t)ms, GetOptions()->GetRemoteAcceptableJitter(), true);
+                            s->SetSyncPosition((size_t)ms, 0, true); // exactly there: the jitter is for following a master
                         } else {
                             result = false;
                             msg = "No step running.";

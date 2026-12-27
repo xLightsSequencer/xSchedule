@@ -678,7 +678,9 @@ void PlayListStep::Advance(int seconds)
 
     if (timesource != nullptr)
     {
-        if (timesource->Advance(seconds)) return;
+        const bool moved = timesource->Advance(seconds);
+        MoveOtherSounds(timesource, 0);
+        if (moved) return;
     }
 
     _startTime -= seconds * 1000;
@@ -879,12 +881,28 @@ bool PlayListStep::IsRunningFSEQ(const std::string& fseqFile)
     return (fn.GetFullName().Lower() == wxString(fseqFile).Lower());
 }
 
+// Sounds that play next to the item the step is timed by (a separate Audio item, say) follow when that item is moved,
+// if they are more than toleranceMS away from it
+void PlayListStep::MoveOtherSounds(const PlayListItem* timesource, size_t toleranceMS)
+{
+    const size_t ms = timesource->GetPositionMS();
+
+    ReentrancyCounter rec(_reentrancyCounter);
+    for (const auto& it : _items) {
+        if (it != timesource && it->ControlsTiming() && it->GetFrameMS() != 0 && std::abs((long)it->GetPositionMS() - (long)ms) > (long)toleranceMS) {
+            it->SetPosition(ms / it->GetFrameMS(), ms);
+        }
+    }
+}
+
 void PlayListStep::SetSyncPosition(size_t ms, size_t acceptableJitter, bool force)
 {
     spdlog::debug("SetSyncPosition: MS {} Force {}.", (long)ms, force ? "true" : "false");
 
     bool handled = false;
     std::string fseq = GetActiveSyncItemFSEQ();
+    // every move of a sound is heard, so the step's other sounds don't follow the small corrections
+    const size_t soundTolerance = acceptableJitter * 10;
 
     {
         ReentrancyCounter rec(_reentrancyCounter);
@@ -909,8 +927,9 @@ void PlayListStep::SetSyncPosition(size_t ms, size_t acceptableJitter, bool forc
                             {
                                 spdlog::debug("Sync: Position was {}:{} - should be {}:{}: {}:{}. FORCED ReSync.", pli->GetCurrentFrame(), pli->GetPositionMS(), frame, frame * pli->GetFrameMS(), timeDiff, posDiff);
 
-                                if (posDiff > (long)(acceptableJitter * 2)) {
+                                if (IsFarOut(posDiff, acceptableJitter)) {
                                     pli->SetPosition(frame, ms);
+                                    MoveOtherSounds(pli, soundTolerance);
                                     spdlog::debug("Way OFF!! Need to SKIP ({}).", timeDiff); // Add time to current position
                                 }
                                 else {
@@ -928,7 +947,8 @@ void PlayListStep::SetSyncPosition(size_t ms, size_t acceptableJitter, bool forc
                                     }
 
                                     //pli->SetPosition(frame, pli->GetPositionMS() + mscorrection);
-                                    pli->SetPosition(pli->GetCurrentFrame() + fcorrection, pli->GetPositionMS() + mscorrection);
+                                    // counted from the position: with audio the frame count is not where the step is
+                                    pli->SetPosition(std::max(0L, (long)(pli->GetPositionMS() / pli->GetFrameMS()) + fcorrection), pli->GetPositionMS() + mscorrection);
                                 }
 
                                 if (xScheduleFrame::GetScheduleManager() != nullptr)
@@ -975,6 +995,7 @@ void PlayListStep::SetSyncPosition(size_t ms, size_t acceptableJitter, bool forc
                             long timeDiff = (long)frame * (long)pli->GetFrameMS() - (long)pli->GetPositionMS();
                             spdlog::debug("Sync: Position was {}:{} - should be {}:{}: {}. FORCED.", pli->GetCurrentFrame(), pli->GetPositionMS(), frame, frame * pli->GetFrameMS(), timeDiff);
                             pli->SetPosition(frame, ms);
+                            MoveOtherSounds(pli, soundTolerance);
                             if (xScheduleFrame::GetScheduleManager() != nullptr)
                                 xScheduleFrame::GetScheduleManager()->SetTimerAdjustment(0);
                         }
