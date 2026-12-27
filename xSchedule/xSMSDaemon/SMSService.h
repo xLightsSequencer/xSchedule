@@ -305,12 +305,13 @@ class SMSService
                 const int adjustMins = _options->GetTimezoneAdjust();
                 const auto isOld = [maxAgeMins, adjustMins](const SMSMessage& m) { return m.GetAgeMins(adjustMins) >= maxAgeMins + 2 * 780; };
                 std::erase_if(_rejectedMessages, isOld);
-                // with a maximum per phone the old ones go on counting, and there are never more than that
+                // with a maximum per phone the old ones go on counting
                 if (_options->GetMaximumMessagesPerPhone() == 0)
                 {
-                    for (auto& it : _countedMessages)
+                    for (auto it = _countedMessages.begin(); it != _countedMessages.end();)
                     {
-                        std::erase_if(it.second, isOld);
+                        std::erase_if(it->second, isOld);
+                        it = it->second.empty() ? _countedMessages.erase(it) : std::next(it);
                     }
                 }
             }

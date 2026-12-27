@@ -343,11 +343,13 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
         options.SetMaxMessageAge(0);
         TestService service(&options);
         Receive(service, Text("+1001", "days ago", 5000));
+        Receive(service, Text("+1003", "20 hours ago", 1200)); // a higher Timezone Adjust can still bring it back
         options.SetMaxMessageAge(120);
         Receive(service, Text("+1002", "hello"));
         options.SetMaximumMessagesPerPhone(1);
         service.Reset(&options);
         Receive(service, Text("+1001", "today"));
+        Receive(service, Text("+1003", "one too many"));
         const auto messages = service.GetMessages();
         CHECK(messages.size() == 1);
         CHECK((!messages.empty() && messages[0]._message == "today"));
