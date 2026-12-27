@@ -38,13 +38,10 @@
 //#define DETAILED_LOGGING
 
 bool __apiOnly = false;
-std::string __password = "";
-int __loginTimeout = 30;
 std::string __validPass = "";
 std::string __defaultPage = "index.html";
 
-// Logged in clients (by IP address) and when they last used the API
-static std::map<std::string, std::chrono::steady_clock::time_point> __loggedIn;
+static HttpLogins __logins;
 static HttpLoginThrottle __loginThrottle;
 
 static std::string ClientIP(HttpConnection& connection)
@@ -68,7 +65,7 @@ void WebServer::GeneratePass()
 static void RemoveFromValid(HttpConnection& connection)
 {
     // one logged in entry per machine
-    if (__loggedIn.erase(ClientIP(connection)) > 0) {
+    if (__logins.Remove(ClientIP(connection))) {
         spdlog::debug("Security: Removing ip {}.", ClientIP(connection));
     }
 }
@@ -76,36 +73,18 @@ static void RemoveFromValid(HttpConnection& connection)
 static void AddToValid(HttpConnection& connection)
 {
     spdlog::debug("Security: Adding ip {}.", ClientIP(connection));
-    __loggedIn[ClientIP(connection)] = std::chrono::steady_clock::now();
+    __logins.Add(ClientIP(connection), std::chrono::steady_clock::now());
 }
 
 // Whether the client is logged in, without counting this as use of the login
 static bool IsLoggedIn(const std::string& ip)
 {
-    if (__password == "") return true; // no password ... always logged in
-
-    auto it = __loggedIn.find(ip);
-    if (it == __loggedIn.end()) {
-        return false;
-    }
-    if (std::chrono::steady_clock::now() - it->second > std::chrono::minutes(__loginTimeout)) {
-        spdlog::debug("Security: Removing ip {} due to timeout.", ip);
-        __loggedIn.erase(it);
-        return false;
-    }
-    return true;
+    return __logins.IsLoggedIn(ip, std::chrono::steady_clock::now());
 }
 
 static bool CheckLoggedIn(HttpConnection& connection)
 {
-    if (__password == "") return true; // no password ... always logged in
-
-    std::string ip = ClientIP(connection);
-    if (!IsLoggedIn(ip)) {
-        return false;
-    }
-    __loggedIn[ip] = std::chrono::steady_clock::now();
-    return true;
+    return __logins.Use(ClientIP(connection), std::chrono::steady_clock::now());
 }
 
 // The token "Allow unauthenticated pages" puts into served pages (see guestbuttons.html)
@@ -285,12 +264,12 @@ wxString ProcessLogin(HttpConnection& connection, const wxString& credential, co
 {
     wxStopWatch sw;
     wxString result;
-    if (__password != "" && __loginThrottle.IsLockedOut(ClientIP(connection), std::chrono::steady_clock::now())) {
+    if (__logins.GetPassword() != "" && __loginThrottle.IsLockedOut(ClientIP(connection), std::chrono::steady_clock::now())) {
         result = "{\"result\":\"failed\",\"command\":\"login\",\"message\":\"Too many failed logins. Try again later.\",\"reference\":\"" + JSONText(reference) + "\",\"ip\":\"" + connection.Address().IPAddress() + "\"}";
         spdlog::info("Security: Login refused for {}: too many failed logins.", ClientIP(connection));
     }
-    else if (__password != "") {
-        wxString cred = connection.Address().IPAddress() + __password;
+    else if (__logins.GetPassword() != "") {
+        wxString cred = connection.Address().IPAddress() + __logins.GetPassword();
 
         // calculate md5 hash
         wxString hash = md5(cred);
@@ -547,6 +526,7 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
             HttpResponse response(connection, request, HttpStatus::OK);
             response.MakeFromText(result, "application/json");
             connection.SendResponse(response);
+            res = true;
         }
         else if (wwwroot != "" && !__apiOnly && (request.URI() == "" || request.URI() == "/" || request.URI() == "/" + wwwroot || request.URI() == "/" + wwwroot + "/")) {
             // Chris if you need this line to be this way on linux then use a #ifdef as the other works on windows
@@ -789,8 +769,8 @@ void WebServer::SetAllowUnauthenticatedPagesToBypassLogin(bool allowUnauthPages)
 WebServer::WebServer(int port, bool apionly, const wxString& password, int mins, bool allowUnauthPages, const std::string& defaultPage)
 {
     __apiOnly = apionly; // put this in a global.
-    __password = password;
-    __loginTimeout = mins;
+    SetPassword(password);
+    SetPasswordTimeout(mins);
     if (defaultPage != "") __defaultPage = defaultPage;
     SetAllowUnauthenticatedPagesToBypassLogin(allowUnauthPages);
 
@@ -802,8 +782,8 @@ WebServer::WebServer(int port, bool apionly, const wxString& password, int mins,
     context.MessageHandler = MyMessageHandler;
 
     if (!Start(context)) {
-        spdlog::error("Error starting web server.");
-        wxMessageBox("Error starting web server. You may already have a program listening on port " + wxString::Format(wxT("%i"), port));
+        // no message box here: nobody may be there to close it, and the show must start
+        spdlog::error("Error starting web server. You may already have a program listening on port {}.", port);
     }
 }
 
@@ -820,12 +800,12 @@ void WebServer::SetAPIOnly(bool apiOnly)
 
 void WebServer::SetPasswordTimeout(int mins)
 {
-    __loginTimeout = mins;
+    __logins.SetTimeout(std::chrono::minutes(mins));
 }
 
 void WebServer::SetPassword(const wxString& password)
 {
-    __password = password;
+    __logins.SetPassword(password.ToStdString());
 }
 
 void WebServer::SetDefaultPage(const std::string& defaultPage)

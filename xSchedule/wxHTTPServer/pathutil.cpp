@@ -277,3 +277,38 @@ void HttpLoginThrottle::Succeeded(const std::string& client)
 {
     _clients.erase(client);
 }
+
+void HttpLogins::SetPassword(const std::string& password)
+{
+    if (password != _password) {
+        _password = password;
+        _lastUse.clear();
+    }
+}
+
+bool HttpLogins::IsLoggedIn(const std::string& client, Clock::time_point now)
+{
+    if (_password.empty()) {
+        return true;
+    }
+    auto it = _lastUse.find(client);
+    if (it == _lastUse.end()) {
+        return false;
+    }
+    if (now - it->second > _timeout) {
+        _lastUse.erase(it);
+        return false;
+    }
+    return true;
+}
+
+bool HttpLogins::Use(const std::string& client, Clock::time_point now)
+{
+    if (!IsLoggedIn(client, now)) {
+        return false;
+    }
+    if (!_password.empty()) {
+        _lastUse[client] = now;
+    }
+    return true;
+}

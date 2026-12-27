@@ -71,3 +71,28 @@ private:
     int _maxFailures;
     Clock::duration _lockout;
 };
+
+// The clients that are logged in, by address, until they have not used the API for the timeout. Without a password
+// everybody is. A new password logs everybody out.
+class HttpLogins
+{
+public:
+    using Clock = std::chrono::steady_clock;
+
+    void SetPassword(const std::string& password);
+    const std::string& GetPassword() const { return _password; }
+    void SetTimeout(Clock::duration timeout) { _timeout = timeout; }
+
+    void Add(const std::string& client, Clock::time_point now) { _lastUse[client] = now; }
+    // false when the client wasn't there
+    bool Remove(const std::string& client) { return _lastUse.erase(client) > 0; }
+    // without counting this as use of the login
+    bool IsLoggedIn(const std::string& client, Clock::time_point now);
+    // counts as use when logged in
+    bool Use(const std::string& client, Clock::time_point now);
+
+private:
+    std::string _password;
+    Clock::duration _timeout = std::chrono::minutes(30);
+    std::map<std::string, Clock::time_point> _lastUse;
+};

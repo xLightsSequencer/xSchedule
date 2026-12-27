@@ -86,3 +86,38 @@ TEST_CASE("Failed logins lock a client out for a while", "[web]") {
     throttle.Failed("a", t + 33s);
     CHECK_FALSE(throttle.IsLockedOut("a", t + 33s));
 }
+
+TEST_CASE("Logins last while they are used, and end with a new password", "[web]") {
+    using namespace std::chrono_literals;
+    HttpLogins logins;
+    logins.SetTimeout(30min);
+    auto t = HttpLogins::Clock::time_point() + 1h;
+
+    // no password: everybody is logged in
+    CHECK(logins.IsLoggedIn("a", t));
+    CHECK(logins.Use("a", t));
+
+    logins.SetPassword("one");
+    CHECK_FALSE(logins.IsLoggedIn("a", t)); // being there without a password was no login
+    logins.Add("a", t);
+    CHECK(logins.IsLoggedIn("a", t + 30min));
+    CHECK_FALSE(logins.IsLoggedIn("b", t));
+
+    // looking doesn't count as use, a request does
+    CHECK(logins.Use("a", t + 20min));
+    CHECK(logins.IsLoggedIn("a", t + 49min));
+    CHECK_FALSE(logins.Use("a", t + 51min));
+
+    logins.Add("a", t);
+    logins.SetPassword("one"); // OK in the options without a change
+    CHECK(logins.IsLoggedIn("a", t));
+    logins.SetPassword("two");
+    CHECK_FALSE(logins.IsLoggedIn("a", t));
+    logins.SetPassword("one");
+    CHECK_FALSE(logins.IsLoggedIn("a", t));
+
+    logins.Add("a", t);
+    CHECK(logins.Remove("a"));
+    CHECK_FALSE(logins.Remove("a"));
+    CHECK_FALSE(logins.IsLoggedIn("a", t));
+}

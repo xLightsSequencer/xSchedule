@@ -1032,7 +1032,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     _timer.Start(_useHalfFrames ? rate / 2 : rate, false, "FrameTimer");
     _timerSchedule.Start(500, false, "ScheduleTimer");
 
-    StaticText_IP->SetLabel("    " + __schedule->GetOurIP() + ":" + wxString::Format("%d", __schedule->GetOptions()->GetWebServerPort()) + "   ");
+    UpdateWebAddressLabel();
 
     StaticBitmap_WebIcon->SetBitmap(_nowebicon);
     StaticBitmap_Slow->SetBitmap(_nowebicon);
@@ -1172,6 +1172,27 @@ void xScheduleFrame::LoadSchedule()
     }
 
     spdlog::debug("Schedule loaded.");
+}
+
+// Setting a label repaints (and on some platforms re-measures) it even when the text is unchanged, and
+// these are updated on every frame or second.
+static void SetLabelIfChanged(wxStaticText* label, const wxString& text)
+{
+    if (label->GetLabel() != text) {
+        label->SetLabel(text);
+    }
+}
+
+// the address of the web page, or why there is none; the web server keeps trying a port that is in use
+void xScheduleFrame::UpdateWebAddressLabel()
+{
+    const wxString port = wxString::Format("%d", __schedule->GetOptions()->GetWebServerPort());
+    _webAddressShown = _webServer == nullptr || _webServer->IsListening();
+    if (_webAddressShown) {
+        SetLabelIfChanged(StaticText_IP, "    " + __schedule->GetOurIP() + ":" + port + "   ");
+    } else {
+        SetLabelIfChanged(StaticText_IP, "    Web server: port " + port + " is not available   ");
+    }
 }
 
 void xScheduleFrame::UpdateShowDirLabel()
@@ -1908,15 +1929,6 @@ void xScheduleFrame::LoadShowDir()
     }
 }
 
-// Setting a label repaints (and on some platforms re-measures) it even when the text is unchanged, and
-// these are updated on every frame or second.
-static void SetLabelIfChanged(wxStaticText* label, const wxString& text)
-{
-    if (label->GetLabel() != text) {
-        label->SetLabel(text);
-    }
-}
-
 // The status fills are light colors meant for black text, so dark mode gets a darker shade of the same color.
 static wxColour StatusFill(const wxColour& light)
 {
@@ -2338,7 +2350,7 @@ void xScheduleFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
         OutputManager::SetRetryOpen(__schedule->GetOptions()->IsRetryOpen());
         __schedule->GetOutputManager()->SetSyncEnabled(__schedule->GetOptions()->IsSync());
 
-        StaticText_IP->SetLabel("    " + __schedule->GetOurIP() + ":" + wxString::Format("%d", __schedule->GetOptions()->GetWebServerPort()) + "   ");
+        UpdateWebAddressLabel();
 
         VideoReader::SetHardwareAcceleratedVideo(__schedule->GetOptions()->IsHardwareAcceleratedVideo());
         ApplyLogLevel(__schedule->GetOptions()->GetLogLevel());
@@ -4223,6 +4235,10 @@ void xScheduleFrame::UpdateUI(bool force)
     if (!minimiseUIUpdates) {
 
         SetLabelIfChanged(StaticText_PacketsPerSec, wxString::Format("Packets/Sec: %d", __schedule->GetPPS()));
+        // only on a change: finding our address can take a while
+        if (_webServer != nullptr && _webServer->IsListening() != _webAddressShown) {
+            UpdateWebAddressLabel();
+        }
 
         if (__schedule->GetWebRequestToggle()) {
             if (!_webIconDisplayed) {

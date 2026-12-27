@@ -13,6 +13,10 @@ XSCHEDULE RELEASE NOTES
                                filled in as soon as Event is picked as the Action
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its
                                end and keeps to its loop count, instead of playing forever (issue #88)
+    -bug (ryanbuzzanca)        A web server port that is in use no longer holds up the show with a message box. The
+                               main window shows it, and the port is tried again every few seconds (issue #124)
+    -bug (ryanbuzzanca)        Web requests to a plugin are answered once, not twice (issue #128)
+    -bug (ryanbuzzanca)        A new web password logs out the pages that used the old one (issue #130)
     -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no
                                longer cut short (issue #96)
     -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
