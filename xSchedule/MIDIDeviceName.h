@@ -30,7 +30,8 @@ inline int FindMIDIDevice(const std::string& saved, const std::list<std::string>
     int found = -1;
     for (const auto& device : devices) {
         if (name(device) == name(saved) || nameless) {
-            // of two devices with the same name take the one with the saved number
+            // of two devices with the same name take the one with the saved number, or the first when that is gone:
+            // the names can't tell which of them it was
             if (number(device) == number(saved)) return number(device);
             if (found < 0 && !nameless) found = number(device);
         }

@@ -76,13 +76,17 @@ public:
         auto next = std::chrono::steady_clock::now();
         // a device that isn't there (yet) is tried again every 30 s, as the listeners do
         auto nextOpen = next + std::chrono::seconds(30);
+        bool warned = false;
         while (!_stop && !TestDestroy()) {
             auto now = std::chrono::steady_clock::now();
             if (now >= nextOpen) {
                 std::lock_guard<std::mutex> lock(_lock);
                 if (!_syncMidi->IsOpen()) {
                     // the MIDI devices are listed once, so look again for one that was plugged in since
-                    wxMidiSystem::GetInstance()->Rescan();
+                    if (!wxMidiSystem::GetInstance()->Rescan() && !warned) {
+                        spdlog::warn("MIDI timecode: a device plugged in now can't be found while another MIDI device is in use, for example for MIDI events.");
+                        warned = true;
+                    }
                     if (_syncMidi->Open()) {
                         spdlog::info("MIDI timecode device found. Timecode is being sent.");
                     }
@@ -194,21 +198,25 @@ SyncMIDI::SyncMIDI(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions& options, S
 
     if (sm == SYNCMODE::MIDIMASTER) {
         if (_timeCodeDevice != "") {
-            if (!Open()) {
+            // the dialog lists inputs too, for a remote
+            const bool isInput = _timeCodeDevice.starts_with("Input ");
+            if (isInput || !Open()) {
                 // no message box: this runs while the show loads, and nobody may be there to click it away
-                const std::string msg = "MIDI timecode is not sent: output device '" + _timeCodeDevice + "' is not available.";
-                spdlog::error("{} Trying again every 30 s.", msg);
+                const std::string msg = "MIDI timecode is not sent: '" + _timeCodeDevice + (isInput ? "' is an input. Choose an output device." : "' is not available.");
+                spdlog::error("{}{}", msg, isInput ? "" : " Trying again every 30 s.");
                 if (wxTheApp->GetTopWindow() != nullptr) {
                     wxCommandEvent event(EVT_STATUSMSG);
                     event.SetString(msg);
                     wxPostEvent(wxTheApp->GetTopWindow(), event);
                 }
             }
-            // Start the sending thread, which also tries again to open a device that is not there
-            _threadTimecode = new MIDITimecodeThread(this, listenerManager->GetScheduleManager());
+            if (!isInput) {
+                // Start the sending thread, which also tries again to open a device that is not there
+                _threadTimecode = new MIDITimecodeThread(this, listenerManager->GetScheduleManager());
 #ifdef USE_CLOCK_THREAD
-            _threadClock = new MIDIClockThread(this, listenerManager->GetScheduleManager());
+                _threadClock = new MIDIClockThread(this, listenerManager->GetScheduleManager());
 #endif
+            }
         }
     }
 
@@ -217,7 +225,8 @@ SyncMIDI::SyncMIDI(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions& options, S
     }
 }
 
-// Opens the chosen device if it is there. Never another one in its place: that would get timecode it didn't ask for.
+// Opens the chosen device if it is there. Never one with another name in its place: that would get timecode it didn't
+// ask for.
 bool SyncMIDI::Open() {
     int id = FindMIDIDevice(_timeCodeDevice, EventMIDI::GetOutputDevices());
     if (id < 0) return false;

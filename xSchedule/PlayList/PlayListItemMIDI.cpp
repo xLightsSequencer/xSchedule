@@ -104,8 +104,9 @@ void PlayListItemMIDI::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
 	{
 		_started = true;
 
-		// Not another device when this one is unplugged: it would get a message that isn't for it. An item saved
-		// without a device uses the first one, as it always has.
+		// Not a device with another name when this one is unplugged: it would get a message that isn't for it. An
+		// item saved without a device uses the first one, as it always has.
+		wxMidiOutDevice inUse(0); // while a device exists the MIDI timecode thread doesn't renumber them (Rescan)
 		int id = _device.empty() ? 0 : FindMIDIDevice(_device, GetDevices());
 		if (id < 0)
 		{

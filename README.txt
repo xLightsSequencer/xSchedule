@@ -39,15 +39,12 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of
                                listing them as steps of their own (issue #95)
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
-    -bug (ryanbuzzanca)        The Change show folder command no longer stops the show with a question when there
-                               are unsaved changes: it saves them, with the usual backup (issue #127)
-    -bug (ryanbuzzanca)        MIDI timecode master: when the MIDI device isn't there, the show starts without a
-                               message box, nothing is sent to another device, and xSchedule tries again every
-                               30 seconds. A device whose number changed is found by its name, also by MIDI
-                               playlist items (issue #140)
+    -bug (ryanbuzzanca)        Change show folder command: unsaved changes are saved, with a backup, instead of a
+                               question that stops the show (issue #127)
+    -bug (ryanbuzzanca)        MIDI timecode and playlist items find their device by name. If the timecode device is
+                               missing the show starts without a message box and tries it again (issue #140)
     -bug (ryanbuzzanca)        Changing the mode or closing the Events dialog no longer stops the lights for up to a
-                               second when there is an FPP event, or after an E1.31, Art-Net or MQTT event was
-                               removed (issue #180)
+                               second when there are FPP, E1.31, Art-Net or MQTT events (issue #180)
     -bug (ryanbuzzanca)        A serial controller on an FPP that stops answering no longer freezes the lights. It is
                                now pinged once a minute like network controllers, also for Ping events (issue #183)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
