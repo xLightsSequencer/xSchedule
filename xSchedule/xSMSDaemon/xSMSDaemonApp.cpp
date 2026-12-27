@@ -34,7 +34,6 @@
 #include "spdlog/spdlog.h"
 #include "spdlog/common.h"
 #include "spdlog/sinks/rotating_file_sink.h"
-#include <algorithm>
 #include <cwchar>
 #include <wx/file.h>
 #include <wx/msgdlg.h>
@@ -207,10 +206,14 @@ static void InitialiseLogging(bool fromMain)
         response[0] = 0;
         if (__frame == nullptr) return false;
         std::wstring resp;
-        bool res = __frame->Action(std::string(command), std::wstring(parameters), std::wstring(data), std::wstring(reference), resp);
-        const size_t n = std::min(resp.size(), responseSize - 1);
-        wmemcpy(response, resp.c_str(), n);
-        response[n] = 0;
+        bool res = __frame->Action(std::string(command), std::wstring(parameters), std::wstring(data), std::wstring(reference), resp, responseSize - 1);
+        if (resp.size() >= responseSize) {
+            // cut off it would not be valid JSON
+            res = false;
+            resp = L"{\"result\":\"failed\",\"message\":\"The answer is too long.\"}";
+            if (resp.size() >= responseSize) return false;
+        }
+        wmemcpy(response, resp.c_str(), resp.size() + 1);
         return res;
     }
 

@@ -230,6 +230,7 @@
     <ClInclude Include="MagicWordsDialog.h" />
     <ClInclude Include="SMSDaemonoptions.h" />
     <ClInclude Include="SMSMessage.h" />
+    <ClInclude Include="SMSQueueAnswer.h" />
     <ClInclude Include="SMSService.h" />
     <ClInclude Include="SMSSettingsDialog.h" />
     <ClInclude Include="TestMessagesDialog.h" />

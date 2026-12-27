@@ -32,6 +32,7 @@ bool xSchedule_HandleWeb(const char* command, const wchar_t* parameters, const w
 	This is the function that will be called when a web request is received. You should return true if you handle the request and place the response in the response buffer.
 
 	responseSize is the number of wchar_t characters the response buffer holds, not its size in bytes (wchar_t is 2 bytes on Windows and 4 on Linux). Write at most responseSize - 1 characters and always terminate the string.
+	The buffer holds 262144 characters (4096 before 2026.10). An answer that fills it is taken as cut off: xSchedule then sends {"result":"failed",...} instead of it. If your answer doesn't fit, leave something out or return false with a short message.
 	
 	Note if you want your web to work as a plugin in the xSchedule web ui ensure you return the reference and use the same fortmat as the sms example.
 	
