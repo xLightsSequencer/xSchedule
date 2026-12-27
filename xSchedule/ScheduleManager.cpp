@@ -394,9 +394,9 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
                 pl->GetRunningStep()->SetSyncPosition(ms, GetOptions()->GetRemoteAcceptableJitter(), true);
             }
         } else {
-            if (ms == 0xFFFFFFFE || ms == -2) {
+            if (RemoteSync::IsPause(ms)) {
                 pl->Suspend(true);
-            } else if (ms == 0xFFFFFFFD || ms == -3) {
+            } else if (RemoteSync::IsResume(ms)) {
                 pl->Suspend(false);
             } else if (ms < 0) {
                 spdlog::debug("Remote sync with no filename ... sync position {}ms is before the start of the playlist.", ms);
@@ -457,12 +457,12 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
             if (pls->GetNameNoTime() == filename) {
                 return StopForSync(pl);
             }
-        } else if (ms == 0xFFFFFFFE || ms == -2) {
+        } else if (RemoteSync::IsPause(ms)) {
             // pause
             if (pls->GetNameNoTime() == filename) {
                 pl->Suspend(true);
             }
-        } else if (ms == 0xFFFFFFFD || ms == -3) {
+        } else if (RemoteSync::IsResume(ms)) {
             // unpause
             if (pls->GetNameNoTime() == filename) {
                 pl->Suspend(false);

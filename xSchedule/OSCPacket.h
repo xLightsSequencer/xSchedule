@@ -26,6 +26,7 @@ class OSCPacket {
     uint8_t* _buffer = nullptr;
     int _buffsize = 0;
     bool _isSync = false;
+    bool _isWrongKindOfNumber = false;
     bool _isOk = false;
     std::string _stepName;
     std::string _timingName;
@@ -45,6 +46,10 @@ public:
     void AddParameter(OSCTYPE type, const std::string value);
     bool IsSync() const {
         return _isSync;
+    }
+    // timecode with a whole number where the chosen format needs a decimal one, or the other way round
+    bool IsWrongKindOfNumber() const {
+        return _isWrongKindOfNumber;
     }
     bool IsOk() const {
         return _isOk;

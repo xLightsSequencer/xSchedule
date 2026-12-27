@@ -801,8 +801,6 @@ void ListenerManager::MidiRedirect(wxWindow* notify, int deviceId)
     }
 }
 
-#define MIN_SYNC_INTERVAL_MS 500
-
 int ListenerManager::Sync(const std::string& filename, long ms, const std::string& type, long stepIndex)
 {
     if (!_stop) {
@@ -830,12 +828,10 @@ void ListenerManager::SyncOSCStep(const std::string& stepName, const std::string
                 }
                 if (progress >= 0 || frame >= 0) {
                     PlayListStep* pls = _scheduleManager->FindStepForSync(step);
-                    if (pls == nullptr) {
-                        position = 0;
-                    } else if (progress >= 0) {
-                        position = RemoteSync::PositionForProgress(progress, pls->GetLengthMS());
+                    if (progress >= 0) {
+                        position = RemoteSync::PositionForProgress(progress, pls != nullptr ? pls->GetLengthMS() : RemoteSync::UNKNOWN_STEP_LENGTH_MS);
                     } else {
-                        position = RemoteSync::PositionForFrame(frame, pls->GetFrameMS());
+                        position = RemoteSync::PositionForFrame(frame, pls != nullptr ? pls->GetFrameMS() : RemoteSync::UNKNOWN_STEP_FRAME_MS);
                     }
                 }
             }
@@ -875,10 +871,11 @@ void ListenerManager::DoSync(const std::string& filename, long ms, const std::st
         (_sync == 5 && type == "MIDI") ||
         (_sync == 7 && type == "SMPTE"))
     {
-		if (_lastSyncMS < 0 || _lastSyncMS >= ms || ms > _lastSyncMS + MIN_SYNC_INTERVAL_MS)
+		if (RemoteSync::IsDue(filename, ms, _lastSyncStep, _lastSyncMS))
 		{
 			_lastFrameMS = _scheduleManager->Sync(filename, ms);
             _lastSyncMS = ms;
+            _lastSyncStep = filename;
         }
     }
     else

@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <string>
 #include <vector>
@@ -157,7 +158,7 @@ TEST_CASE("OSC progress is a part of the step", "[osc][sync]") {
     CHECK(RemoteSync::PositionForProgress(7.0f, 180000) == 180000);
     CHECK(RemoteSync::PositionForProgress(std::numeric_limits<float>::infinity(), 180000) == 180000);
     CHECK(RemoteSync::PositionForProgress(std::numeric_limits<float>::quiet_NaN(), 180000) == 0);
-    CHECK(RemoteSync::PositionForProgress(0.5f, 0) == 0); // a step this remote doesn't have
+    CHECK(RemoteSync::PositionForProgress(0.5f, 0) == 0); // a step without a length
 }
 
 TEST_CASE("OSC timecode without a usable number is ignored", "[osc][sync]") {
@@ -170,17 +171,119 @@ TEST_CASE("OSC timecode without a usable number is ignored", "[osc][sync]") {
         CHECK_FALSE(Receive(text, options).IsSync());
         CHECK(Receive(OSCPacket("/Timecode/A", 0.5f), options).IsSync() == isFloat);
         CHECK(Receive(OSCPacket("/Timecode/A", (int32_t)5), options).IsSync() == !isFloat);
+        // the listener logs this one, so that the format can be put right
+        CHECK(Receive(OSCPacket("/Timecode/A", 0.5f), options).IsWrongKindOfNumber() == !isFloat);
+        CHECK(Receive(OSCPacket("/Timecode/A", (int32_t)5), options).IsWrongKindOfNumber() == isFloat);
+        CHECK_FALSE(Receive(text, options).IsWrongKindOfNumber());
+    };
+    auto belowZero = [&](bool isFloat) {
+        if (isFloat) {
+            for (float f : { -0.001f, -1.0f, -1000.0f }) CHECK_FALSE(Receive(OSCPacket("/Timecode/A", f), options).IsSync());
+            OSCPacket nan("/Timecode/A", 0.0f);
+            nan.GetBuffer()[nan.GetBuffSize() - 4] = 0x7F;
+            nan.GetBuffer()[nan.GetBuffSize() - 3] = 0xC0;
+            CHECK_FALSE(Receive(nan, options).IsSync());
+        } else {
+            for (int32_t i : { -4, -5000, std::numeric_limits<int32_t>::min() }) CHECK_FALSE(Receive(OSCPacket("/Timecode/A", i), options).IsSync());
+        }
     };
     for (OSCTIME time : { OSCTIME::TIME_SECONDS, OSCTIME::TIME_MILLISECONDS }) {
         CAPTURE((int)time);
         Use(options, time);
         ignored(time == OSCTIME::TIME_SECONDS);
+        belowZero(time == OSCTIME::TIME_SECONDS);
     }
     for (OSCFRAME frame : { OSCFRAME::FRAME_DEFAULT, OSCFRAME::FRAME_24, OSCFRAME::FRAME_25, OSCFRAME::FRAME_2997, OSCFRAME::FRAME_30, OSCFRAME::FRAME_60, OSCFRAME::FRAME_PROGRESS }) {
         CAPTURE((int)frame);
         Use(options, frame);
         ignored(frame == OSCFRAME::FRAME_PROGRESS);
+        belowZero(frame == OSCFRAME::FRAME_PROGRESS);
+        CHECK_FALSE(Receive(OSCPacket("/Timecode/A", (int32_t)-1), options).IsSync());
     }
+
+    // only in milliseconds: stop, pause and resume
+    Use(options, OSCTIME::TIME_MILLISECONDS);
+    CHECK(RemoteSync::IsStop(Receive(OSCPacket("/Timecode/A", (int32_t)-1), options).GetMS()));
+    CHECK(RemoteSync::IsPause(Receive(OSCPacket("/Timecode/A", (int32_t)-2), options).GetMS()));
+    CHECK(RemoteSync::IsResume(Receive(OSCPacket("/Timecode/A", (int32_t)-3), options).GetMS()));
+    CHECK(Receive(OSCPacket("/Timecode/A", (int32_t)-1), options).IsSync());
+}
+
+TEST_CASE("OSC timecode with more than one number uses the first", "[osc][sync]") {
+    OSCOptions options;
+    Use(options, OSCTIME::TIME_MILLISECONDS);
+    OSCPacket sent("/Timecode/A", (int32_t)20000);
+    for (int args = 2; args <= 9; args++) { // the type tags take more room from the third on
+        CAPTURE(args);
+        sent.AddParameter(OSCTYPE::OSCINT, "7");
+        auto p = Receive(sent, options);
+        REQUIRE(p.IsSync());
+        CHECK(p.GetMS() == 20000);
+    }
+    // cut off before the number
+    CHECK_FALSE(OSCPacket(sent.GetBuffer(), sent.GetBuffSize() - 9 * 4, &options).IsSync());
+}
+
+TEST_CASE("OSC times too large for the program stay a time", "[osc][sync]") {
+    OSCOptions options;
+    Use(options, OSCTIME::TIME_SECONDS);
+    for (float s : { 3.0e9f, std::numeric_limits<float>::infinity() }) {
+        CHECK(Receive(OSCPacket("/Timecode/A", 1.0f), options).GetMS() == 1000);
+        OSCPacket sent("/Timecode/A");
+        sent.AddParameter(OSCTYPE::OSCFLOAT, std::to_string(s));
+        CHECK(Receive(sent, options).GetMS() == std::numeric_limits<int>::max());
+    }
+    Use(options, OSCFRAME::FRAME_24);
+    CHECK(Receive(OSCPacket("/Timecode/A", (int32_t)2000000000), options).GetMS() == std::numeric_limits<int>::max());
+    CHECK(RemoteSync::PositionForFrame(2000000000, 50) == std::numeric_limits<int32_t>::max());
+}
+
+TEST_CASE("A remote passes on every new step at once and the same step now and then", "[sync]") {
+    // plays part of a step at 40 packets a second, returns how many are passed on
+    std::string lastStep;
+    long lastMS = -1;
+    auto pass = [&](const std::string& step, long ms) {
+        if (!RemoteSync::IsDue(step, ms, lastStep, lastMS)) return false;
+        lastStep = step;
+        lastMS = ms;
+        return true;
+    };
+    auto play = [&](const std::string& step, const std::function<long(int)>& position, int packets = 200) {
+        int passed = 0;
+        for (int i = 0; i < packets; i++) passed += pass(step, position(i));
+        return passed;
+    };
+    const auto time = [](int i) { return (long)i * 25; };
+    // 5 s of a step the remote doesn't have, in the formats where the remote works the position out
+    const auto frames = [](int i) { return RemoteSync::PositionForFrame(i, RemoteSync::UNKNOWN_STEP_FRAME_MS); };
+    const auto progress = [](int i) { return RemoteSync::PositionForProgress(i * 25 / 180000.0f, RemoteSync::UNKNOWN_STEP_LENGTH_MS); };
+
+    CHECK(play("Known", time) == 10);
+    CHECK(play("Unknown", frames) <= 20);
+    CHECK(play("Unknown 2", frames) <= 20);
+    CHECK(play("Unknown", progress) <= 11);
+    CHECK(play("Unknown 2", progress) <= 11);
+    for (int i = 1; i < 200; i++) {
+        CHECK(frames(i) > frames(i - 1));
+        CHECK(progress(i) > progress(i - 1));
+    }
+
+    // the next step starts with its first packet, wherever that is
+    lastStep = "Unknown";
+    lastMS = 0;
+    CHECK(pass("Known", 75));
+    CHECK_FALSE(pass("Known", 100));
+    CHECK(pass("Other", 125));
+    CHECK(pass("Known", 150));
+    CHECK(pass("Known", 651));
+    CHECK(pass("Known", 200)); // back
+
+    // timecode names no step
+    lastStep.clear();
+    lastMS = -1;
+    CHECK(play("", time) == 10);
+    CHECK(pass("", -1));
+    CHECK(pass("", 5000));
 }
 
 TEST_CASE("An FPP remote only follows sequences it has a step for", "[fpp][sync]") {

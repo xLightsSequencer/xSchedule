@@ -34,6 +34,7 @@ protected:
     ScheduleManager* _scheduleManager;
     std::atomic<wxWindow*> _notifyScan; // set and used on the main thread; listener threads only test it for null
     long _lastSyncMS = -1;
+    std::string _lastSyncStep;
     std::atomic<int> _lastFrameMS = 50;
 
     // Listener threads (and the pinger) never touch the events, playlists or schedule themselves: what they receive

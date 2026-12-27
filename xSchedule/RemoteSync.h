@@ -10,8 +10,10 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 
 // What a remote does with a sync from its master.
@@ -24,8 +26,16 @@ inline bool IsStop(long ms) {
     return ms == -1 || (unsigned long)ms == 0xFFFFFFFFUL;
 }
 
+inline bool IsPause(long ms) {
+    return ms == -2 || (unsigned long)ms == 0xFFFFFFFEUL;
+}
+
+inline bool IsResume(long ms) {
+    return ms == -3 || (unsigned long)ms == 0xFFFFFFFDUL;
+}
+
 inline bool IsCode(long ms) {
-    return (ms >= -3 && ms <= -1) || ((unsigned long)ms >= 0xFFFFFFFDUL && (unsigned long)ms <= 0xFFFFFFFFUL);
+    return IsStop(ms) || IsPause(ms) || IsResume(ms);
 }
 
 // A stop, pause or resume that names a step only counts while that step plays. Otherwise it is late, or the step
@@ -40,9 +50,22 @@ inline bool FollowsFPPSync(const std::string& fseq, const std::string& step, lon
     return !step.empty() || (fseq.empty() && IsStop(ms));
 }
 
+// Masters send many times a second, which is more than a remote needs: a position is only passed on when it is for
+// another step than the last one, goes back, or is this much further on.
+constexpr long MIN_SYNC_INTERVAL_MS = 500;
+
+inline bool IsDue(const std::string& step, long ms, const std::string& lastStep, long lastMS) {
+    return step != lastStep || lastMS < 0 || lastMS >= ms || ms > lastMS + MIN_SYNC_INTERVAL_MS;
+}
+
+// A frame number or a progress for a step this remote doesn't have is worked out with these. The position doesn't
+// matter then, but it has to go on: one that stays the same is always due.
+constexpr size_t UNKNOWN_STEP_FRAME_MS = 50;
+constexpr size_t UNKNOWN_STEP_LENGTH_MS = 180000;
+
 // Where a frame is in a step whose frames are this long
 inline long PositionForFrame(int32_t frame, size_t frameMS) {
-    return (long)((long long)frame * (long long)frameMS);
+    return (long)std::min((long long)frame * (long long)frameMS, (long long)std::numeric_limits<int32_t>::max());
 }
 
 // Where a progress from 0 to 1 is in a step of this length

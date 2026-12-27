@@ -116,6 +116,11 @@ void ListenerOSC::Poll() {
             } else if (packet.IsOk()) {
                 spdlog::debug("OSC Path: {}.", (const char*)packet.GetPath().c_str());
                 _listenerManager->ProcessPacket(GetType(), packet.GetPath(), packet.GetP1(), packet.GetP2(), packet.GetP3());
+            } else if (packet.IsWrongKindOfNumber()) {
+                if (!_warnedKindOfNumber) {
+                    _warnedKindOfNumber = true;
+                    spdlog::warn("OSC timecode {} is ignored: it has a whole number where the format chosen in the OSC settings needs a decimal one, or the other way round.", packet.GetPath());
+                }
             } else {
                 spdlog::debug("Invalid OSC Packet.");
                 DumpBinary(buffer, read);
