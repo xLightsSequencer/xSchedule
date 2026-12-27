@@ -953,7 +953,6 @@ void PlayList::TogglePause() {
 
     if (IsPaused()) {
         spdlog::info("        Unpausing playlist {}.", (const char*)GetName().c_str());
-        _currentStep->AdjustTime(wxDateTime::UNow() - _pauseTime);
         _pauseTime = wxDateTime(static_cast<time_t>(0));
     } else {
         spdlog::info("        Pausing playlist {}.", (const char*)GetName().c_str());
@@ -967,8 +966,9 @@ int PlayList::Suspend(bool suspend) {
     if (_currentStep == nullptr)
         return 50;
 
-    if (!IsPaused()) {
-        if (!suspend && IsSuspended() && _restartStepOnResume) {
+    // A paused playlist can be suspended too, and is still paused when it is resumed
+    if (suspend != IsSuspended()) {
+        if (!suspend && _restartStepOnResume && !IsPaused()) {
             spdlog::info("         Playlist {} unsuspending and restarting step {}.", (const char*)GetNameNoTime().c_str(), (const char*)_currentStep->GetNameNoTime().c_str());
             _suspendTime = wxDateTime(static_cast<time_t>(0));
             _restartStepOnResume = false;
@@ -978,12 +978,11 @@ int PlayList::Suspend(bool suspend) {
             _currentStep->Start(loops);
             StartEveryStep(-1);
             return _currentStep->GetFrameMS();
-        } else if (!suspend && IsSuspended()) {
+        } else if (!suspend) {
             // unsuspend
             spdlog::info("         Playlist {} unsuspending.", (const char*)GetNameNoTime().c_str());
-            _currentStep->AdjustTime(wxDateTime::UNow() - _suspendTime);
             _suspendTime = wxDateTime(static_cast<time_t>(0));
-        } else if (suspend && !IsSuspended()) {
+        } else {
             // suspend
             spdlog::info("         Playlist {} suspending.", (const char*)GetNameNoTime().c_str());
             _suspendTime = wxDateTime::UNow();
@@ -1156,6 +1155,7 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
     }
     bool success = true;
 
+    _pauseTime = 0;
     _lastLoop = false;
     _loopStep = false;
     _forceNextStep = "";

@@ -18,6 +18,7 @@
 #include <mutex>
 
 #include "../UnknownXmlNodes.h"
+#include "StepClock.h"
 
 class OutputManager;
 class PlayListItemText;
@@ -42,11 +43,8 @@ protected:
     bool _excludeFromRandom;
     size_t _framecount;
     size_t _currentFrame = 0;
-    // steady clock milliseconds (see NowMS() in PlayListStep.cpp); 0 in _pause/_suspend means not paused/suspended
-    int64_t _startTime;
-    int64_t _pause;
+    StepClock _clock; // on steady clock milliseconds (see NowMS() in PlayListStep.cpp)
     wxUint32 _id;
-    int64_t _suspend;
     int _baseTimeCodeTime = -1; // This is stored in seconds
     int _loops = 0;
     bool _everyStep = false;
@@ -137,7 +135,7 @@ public:
     }
     bool IsPaused() const
     {
-        return _pause != 0;
+        return _clock.IsPaused();
     }
     void Stop();
     void Suspend(bool suspend);
@@ -179,7 +177,6 @@ public:
     size_t GetFrameMS();
     // start decoding the audio of this step's items in the background ahead of the step starting
     void PreloadAudio();
-    void AdjustTime(wxTimeSpan by);
     bool IsRunningFSEQ(const std::string& fseqFile);
     void SetSyncPosition(size_t ms, size_t acceptableJitter, bool force = false);
     // true when a step posDiff ms ahead (or, negative, behind) has to jump rather than be corrected frame by frame

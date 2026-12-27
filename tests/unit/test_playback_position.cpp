@@ -4,6 +4,7 @@
 
 #include "PlayList/DelayedAudio.h"
 #include "PlayList/PlayListStep.h"
+#include "PlayList/StepClock.h"
 
 #include <list>
 #include <memory>
@@ -186,4 +187,55 @@ TEST_CASE("A sound that is paused and suspended plays when both are over", "[pla
     sound.Pause(audio, true);
     sound.Start(audio, 0);
     CHECK(audio.playing);
+}
+
+TEST_CASE("A step stands still while it is paused or suspended", "[playlist][pause]") {
+    StepClock clock;
+    clock.Start(1000);
+    CHECK(clock.Position(3000) == 2000);
+
+    SECTION("paused") {
+        clock.Pause(true, 3000);
+        CHECK(clock.IsPaused());
+        CHECK(clock.Position(9000) == 2000);
+        clock.Pause(false, 9000);
+        CHECK(clock.Position(9500) == 2500);
+    }
+    SECTION("paused, then suspended and resumed: it is still paused") {
+        clock.Pause(true, 3000);
+        clock.Suspend(true, 4000);
+        clock.Suspend(false, 6000);
+        CHECK(clock.IsPaused());
+        CHECK(clock.Position(9000) == 2000);
+        clock.Pause(false, 9000);
+        CHECK(clock.Position(9500) == 2500);
+    }
+    SECTION("suspended, then paused, and resumed in that order") {
+        clock.Suspend(true, 3000);
+        clock.Pause(true, 4000);
+        CHECK(clock.Position(5000) == 2000);
+        clock.Suspend(false, 6000);
+        CHECK(clock.Position(9000) == 2000);
+        clock.Pause(false, 9000);
+        CHECK(clock.Position(9500) == 2500);
+    }
+    SECTION("the position moves while it is paused") {
+        clock.Pause(true, 3000);
+        clock.SetPosition(12000, 5000);
+        CHECK(clock.Position(6000) == 12000);
+        clock.Pause(false, 9000);
+        CHECK(clock.Position(9500) == 12500);
+    }
+    SECTION("pausing twice counts from the first time") {
+        clock.Pause(true, 3000);
+        clock.Pause(true, 5000);
+        CHECK(clock.Position(6000) == 2000);
+    }
+    SECTION("a step that starts again is no longer paused") {
+        clock.Pause(true, 3000);
+        clock.Suspend(true, 3000);
+        clock.Start(5000);
+        CHECK_FALSE(clock.IsPaused());
+        CHECK(clock.Position(5500) == 500);
+    }
 }

@@ -1019,6 +1019,9 @@
     <ClInclude Include="PlayList\PlayListStepPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\StepClock.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="SetDialog.h">
       <Filter>OutputProcessing</Filter>
     </ClInclude>

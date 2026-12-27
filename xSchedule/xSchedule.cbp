@@ -505,6 +505,7 @@
 		<Unit filename="PlayList/PlayerFrame.h" />
 		<Unit filename="PlayList/PlayerWindow.cpp" />
 		<Unit filename="PlayList/PlayerWindow.h" />
+		<Unit filename="PlayList/StepClock.h" />
 		<Unit filename="PlayList/VideoWindowPositionDialog.cpp" />
 		<Unit filename="PlayList/VideoWindowPositionDialog.h" />
 		<Unit filename="PluginManager.cpp" />
