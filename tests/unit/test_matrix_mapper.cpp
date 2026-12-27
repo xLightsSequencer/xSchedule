@@ -255,6 +255,40 @@ TEST_CASE("Places in a custom model without a node have no pixel", "[matrixmappe
     CHECK(MatrixMapperTestAccess::MapCustom(*deep, 0, 0) == none);
 }
 
+TEST_CASE("A custom model keeps its empty columns and rows", "[matrixmapper][custom]") {
+    // the compressed data only lists the nodes, so it doesn't tell what is empty on the right and at the bottom
+    std::string nodes;
+    for (int col = 0; col < 70; ++col) {
+        nodes += (col == 0 ? "" : ";") + std::to_string(col + 1) + ",0," + std::to_string(col);
+    }
+    const std::string model = R"(DisplayAs="Custom" StartChannel="10" CustomModelCompressed=")" + nodes + R"(")";
+    SetLayout("<model name=\"New\" CustomWidth=\"100\" CustomHeight=\"20\" " + model + "/>" +
+              "<model name=\"Old\" parm1=\"100\" parm2=\"20\" " + model + "/>" +
+              "<model name=\"Small\" CustomWidth=\"5\" CustomHeight=\"-3\" " + model + "/>" +
+              "<model name=\"Absurd\" CustomWidth=\"90000\" CustomHeight=\"90000\" " + model + "/>");
+    constexpr size_t none = MatrixMapper::NO_PIXEL;
+    for (const char* name : { "New", "Old" }) {
+        INFO(name);
+        auto mm = FromModel(name);
+        REQUIRE(mm->IsValid());
+        CHECK(mm->GetWidth() == 100);
+        CHECK(mm->GetHeight() == 20);
+        CHECK(mm->GetChannels() == 210);
+        CHECK(MatrixMapperTestAccess::MapCustom(*mm, 0, 19) == 10);        // the first node is at the top
+        CHECK(MatrixMapperTestAccess::MapCustom(*mm, 69, 19) == 10 + 207); // the last node
+        CHECK(MatrixMapperTestAccess::MapCustom(*mm, 70, 19) == none);     // empty on the right
+        CHECK(MatrixMapperTestAccess::MapCustom(*mm, 99, 0) == none);      // empty at the bottom
+    }
+    for (const char* name : { "Small", "Absurd" }) { // a size that can't be right doesn't lose or add anything
+        INFO(name);
+        auto mm = FromModel(name);
+        REQUIRE(mm->IsValid());
+        CHECK(mm->GetWidth() == 70);
+        CHECK(mm->GetHeight() == 1);
+        CHECK(MatrixMapperTestAccess::MapCustom(*mm, 69, 0) == 10 + 207);
+    }
+}
+
 TEST_CASE("Show folders compare as folders", "[xlights]") {
     CHECK(IsSameFolder("/home/show", "/home/show"));
     CHECK(IsSameFolder("/home/show", "/home/show/"));

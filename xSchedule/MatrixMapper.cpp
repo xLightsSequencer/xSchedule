@@ -260,6 +260,16 @@ bool MatrixMapper::LoadModel() {
         if (_customModelData.size() == 0) {
             return false;
         }
+        // the compressed data doesn't tell which columns on the right and rows at the bottom are empty, the model's size does
+        auto& rows = _customModelData[0];
+        const uint64_t width = std::max<long>(RGBEffects::GetCustomWidth(node), GetWidth());
+        const uint64_t height = std::max<long>(RGBEffects::GetCustomHeight(node), GetHeight());
+        if (width <= MAX_CUSTOM_DIMENSION && height <= MAX_CUSTOM_DIMENSION && width * height <= MAX_CUSTOM_CELLS) {
+            rows.resize(height);
+            for (auto& row : rows) {
+                row.resize(width, -1);
+            }
+        }
         _customModelNodes = 0;
         for (const auto& row : _customModelData[0]) {
             for (const int n : row) {
