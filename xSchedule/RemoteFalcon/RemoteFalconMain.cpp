@@ -53,6 +53,10 @@ namespace {
 // control off) goes out before what the new one says. Ended by FinishCalls().
 RemoteFalconWorker __worker;
 
+// No new request before this: xSchedule remembers only one song to play at the end of a step, so another one would push
+// it out. Shared for the same reason as the worker, and set by it.
+std::atomic<RemoteFalconWorker::Clock::time_point> __nextRequest{ RemoteFalconWorker::Clock::time_point::min() };
+
 // a request to get from Remote Falcon and play, with copies of all it needs, as it runs on the worker thread
 struct RequestJob {
     RemoteFalcon remoteFalcon;
@@ -140,7 +144,7 @@ bool RemoteFalconFrame::IsOptionsValid() const
     return _options.IsValid();
 }
 
-void RemoteFalconFrame::Ask(std::function<std::string(RemoteFalcon&, int*)> call, std::function<void(const Answer&)> onAnswer)
+void RemoteFalconFrame::Ask(std::function<std::string(RemoteFalcon&, int*)> call, std::function<void(const Answer&)> onAnswer, CALL_KIND kind)
 {
     // onAnswer runs on the main thread, and not at all if this window has gone by then
     __worker.Post([remoteFalcon = *_remoteFalcon, mailbox = _mailbox, call, onAnswer]() mutable {
@@ -152,7 +156,7 @@ void RemoteFalconFrame::Ask(std::function<std::string(RemoteFalcon&, int*)> call
             answer.failed = true;
         }
         mailbox->Put([onAnswer, answer]() { onAnswer(answer); });
-    });
+    }, kind);
 }
 
 void RemoteFalconFrame::SendPlaylists()
@@ -173,13 +177,14 @@ void RemoteFalconFrame::SendPlaylists()
     Ask([playlist, plsteps](RemoteFalcon& rf, int* code) { return rf.SyncPlayLists(playlist, plsteps, code); },
         [this, playlist, plsteps](const Answer& answer) {
             _sendingPlaylist = false;
-            if (LogSuccess(answer)) {
+            if (LogSuccess(answer) == ANSWER_KIND::AK_DONE) {
                 _oldSteps = plsteps;
             }
             if (playlist != _playlist) { // another one was picked in the meantime
                 SendPlaylists();
             }
-        });
+        },
+        CALL_KIND::CK_BACKGROUND);
 }
 
 void RemoteFalconFrame::AddMessage(MESSAGE_LEVEL msgLevel, const std::string& msg)
@@ -193,41 +198,42 @@ void RemoteFalconFrame::AddMessage(MESSAGE_LEVEL msgLevel, const std::string& ms
     }
 }
 
-// logs an answer that is no use
-bool RemoteFalconFrame::IsAccepted(const Answer& answer)
+// Logs an answer that is no use. AK_DONE: it can be read.
+ANSWER_KIND RemoteFalconFrame::CheckAnswer(const Answer& answer)
 {
     if (answer.failed) {
         AddMessage(MESSAGE_LEVEL::ML_ERROR, "ERROR: " + answer.text);
-        return false;
+        return ANSWER_KIND::AK_NONE;
     }
     if (answer.code == 0 && answer.text.empty()) {
         AddMessage(MESSAGE_LEVEL::ML_ERROR, NOT_REACHED);
-        return false;
+        return ANSWER_KIND::AK_NONE;
     }
     if (IsHttpErrorCode(answer.code)) {
         AddMessage(MESSAGE_LEVEL::ML_ERROR, "ERROR: Remote Falcon rejected the request (HTTP " + std::to_string(answer.code) + "): " + answer.text);
-        return false;
+        return answer.code == 401 || answer.code == 403 ? ANSWER_KIND::AK_REFUSED : ANSWER_KIND::AK_NONE;
     }
-    return true;
+    return ANSWER_KIND::AK_DONE;
 }
 
-// logs the answer to a request to do something, and returns true if Remote Falcon has done it
-bool RemoteFalconFrame::LogSuccess(const Answer& answer)
+// logs the answer to a request to do something
+ANSWER_KIND RemoteFalconFrame::LogSuccess(const Answer& answer)
 {
-    if (!IsAccepted(answer)) return false;
+    if (auto kind = CheckAnswer(answer); kind != ANSWER_KIND::AK_DONE) return kind;
 
     try {
         nlohmann::json const val = nlohmann::json::parse(answer.text);
         std::string message = JsonAsString(val, "message");
         if (val.is_object() && (message.empty() || message == "Success")) {
             AddMessage(MESSAGE_LEVEL::ML_DEBUG, "    OK.");
-            return true;
+            return ANSWER_KIND::AK_DONE;
         }
         AddMessage(MESSAGE_LEVEL::ML_ERROR, "    ERROR: " + (message.empty() ? answer.text : message));
+        if (!message.empty()) return ANSWER_KIND::AK_REFUSED;
     } catch (const std::exception& ex) {
         AddMessage(MESSAGE_LEVEL::ML_ERROR, "    ERROR: " + std::string(ex.what()));
     }
-    return false;
+    return ANSWER_KIND::AK_NONE;
 }
 
 void RemoteFalconFrame::AskViewerControl(bool enable)
@@ -235,7 +241,8 @@ void RemoteFalconFrame::AskViewerControl(bool enable)
     AddMessage(MESSAGE_LEVEL::ML_INFO, enable ? "Asking remote falcon to enable viewer control." : "Asking remote falcon to disable viewer control.");
     unsigned attempt = _viewerControl.Asked(enable);
     Ask([enable](RemoteFalcon& rf, int* code) { return rf.EnableViewerControl(enable, code); },
-        [this, attempt](const Answer& answer) { _viewerControl.Answered(attempt, LogSuccess(answer), RemoteFalconWorker::Clock::now()); });
+        [this, attempt](const Answer& answer) { _viewerControl.Answered(attempt, LogSuccess(answer), RemoteFalconWorker::Clock::now()); },
+        CALL_KIND::CK_KEEP_LAST);
 }
 
 void RemoteFalconFrame::PurgeQueue()
@@ -243,7 +250,7 @@ void RemoteFalconFrame::PurgeQueue()
     AddMessage(MESSAGE_LEVEL::ML_INFO, "Clearing remote falcon list of songs.");
     Ask([](RemoteFalcon& rf, int* code) { return rf.PurgeQueue(code); },
         [this](const Answer& answer) {
-            if (LogSuccess(answer)) {
+            if (LogSuccess(answer) == ANSWER_KIND::AK_DONE) {
                 AddMessage(MESSAGE_LEVEL::ML_INFO, "Cleared remote falcon list of songs.");
             }
         });
@@ -367,8 +374,8 @@ RemoteFalconFrame::~RemoteFalconFrame()
     //*)
 }
 
-// Waits for the calls that are left, so call it only when the plugin is unloaded. Those that have not begun after a few
-// seconds are dropped: Remote Falcon can't be reached then.
+// Waits for the calls that are left, so call it only when the plugin is unloaded. After a few seconds only those that
+// matter afterwards are still made: turning viewer control off, and taking a request that xSchedule plays off the queue.
 void RemoteFalconFrame::FinishCalls()
 {
     __worker.Finish(std::chrono::seconds(5));
@@ -505,6 +512,8 @@ void RemoteFalconFrame::Start(bool keepViewerControlStopped)
     if (!keepViewerControlStopped) {
         _viewerControl.ClearCommand();
     }
+    _modeQuestion.ResetPause();
+    _viewerControl.ResetPause();
 
     _mode = "";
     _subdomain = "";
@@ -533,7 +542,7 @@ void RemoteFalconFrame::Stop(bool suppressMessage)
     if (_takeRequests != nullptr) *_takeRequests = false;
     __worker.Hurry();
 
-    if (_options.IsEnableDisable()) {
+    if (_options.IsEnableDisable() && IsOptionsValid()) {
         AskViewerControl(false);
     }
 
@@ -550,7 +559,8 @@ void RemoteFalconFrame::SendPlayingSong(const std::string& playing)
         [this](const Answer& answer) {
             _sendingPlaying = false;
             AddMessage(MESSAGE_LEVEL::ML_DEBUG, answer.text);
-        });
+        },
+        CALL_KIND::CK_BACKGROUND);
 }
 
 void RemoteFalconFrame::GetMode()
@@ -558,17 +568,20 @@ void RemoteFalconFrame::GetMode()
     AddMessage(MESSAGE_LEVEL::ML_DEBUG, "Fetching current playing mode ...");
     unsigned attempt = _modeQuestion.Asked();
     Ask([](RemoteFalcon& rf, int* code) { return rf.FetchRemotePreferences(code); },
-        [this, attempt](const Answer& answer) { _modeQuestion.Answered(attempt, SetMode(answer), RemoteFalconWorker::Clock::now()); });
+        [this, attempt](const Answer& answer) {
+            if (!_modeQuestion.IsLatest(attempt)) return; // the plugin was started again since, maybe for another account
+            _modeQuestion.Answered(attempt, SetMode(answer), RemoteFalconWorker::Clock::now());
+        });
 }
 
-// Returns false if the mode has to be asked for again. The mode stays empty until Remote Falcon can be reached.
-bool RemoteFalconFrame::SetMode(const Answer& answer)
+// The mode stays empty until Remote Falcon can be reached
+ANSWER_KIND RemoteFalconFrame::SetMode(const Answer& answer)
 {
-    if (!IsAccepted(answer)) {
+    if (auto kind = CheckAnswer(answer); kind != ANSWER_KIND::AK_DONE) {
         if (IsHttpErrorCode(answer.code)) {
             _mode = "jukebox";
         }
-        return false;
+        return kind;
     }
     AddMessage(MESSAGE_LEVEL::ML_DEBUG, answer.text);
 
@@ -600,17 +613,17 @@ bool RemoteFalconFrame::SetMode(const Answer& answer)
             HyperlinkCtrl1->SetURL("https://" + _subdomain + "." + SpecialOptions::GetOption("RemoteFalconURL", "remotefalcon.com"));
             AddMessage(MESSAGE_LEVEL::ML_INFO, "SUBDOMAIN: " + _subdomain);
         }
-        return true;
+        return ANSWER_KIND::AK_DONE;
     } catch (const std::exception& ex) {
         AddMessage(MESSAGE_LEVEL::ML_ERROR, "ERROR: " + std::string(ex.what()));
     }
-    return false;
+    return ANSWER_KIND::AK_NONE;
 }
 
-// Runs on the worker thread. Returns how long to wait before asking for the next request.
-static std::chrono::milliseconds DoGetAndPlayRequest(RequestJob& job)
+// Runs on the worker thread
+static void DoGetAndPlayRequest(RequestJob& job)
 {
-    if (!*job.takeRequests) return {};
+    if (!*job.takeRequests || RemoteFalconWorker::Clock::now() < __nextRequest.load()) return;
 
     const std::string what = job.effect ? "effect" : "song";
     job.log(MESSAGE_LEVEL::ML_DEBUG, "Asking remote falcon for the " + what + " we should be playing.");
@@ -622,18 +635,18 @@ static std::chrono::milliseconds DoGetAndPlayRequest(RequestJob& job)
 
     if (responseCode == 0 && answer.empty()) {
         job.log(MESSAGE_LEVEL::ML_ERROR, NOT_REACHED);
-        return {};
+        return;
     }
     if (IsHttpErrorCode(responseCode)) {
         job.log(MESSAGE_LEVEL::ML_ERROR, "ERROR: Remote Falcon rejected the request (HTTP " + std::to_string(responseCode) + "): " + answer);
-        return {};
+        return;
     }
 
     std::string const next = JsonAsString(nlohmann::json::parse(answer), job.voting ? "winningPlaylist" : "nextPlaylist");
-    if (next == "" || next == "null" || (!job.effect && next == job.playing)) return {};
+    if (next == "" || next == "null" || (!job.effect && next == job.playing)) return;
 
     // the plugin was stopped while we asked, so the request stays with Remote Falcon
-    if (!*job.takeRequests) return {};
+    if (!*job.takeRequests) return;
 
     std::string result;
     std::chrono::milliseconds wait{ 0 };
@@ -652,9 +665,11 @@ static std::chrono::milliseconds DoGetAndPlayRequest(RequestJob& job)
 
     const auto outcome = GetRequestResult(result);
     if (outcome == REQUEST_RESULT::RR_NOT_ASKED) {
-        job.log(MESSAGE_LEVEL::ML_WARN, "xSchedule did not take the request, so it stays on the remote falcon queue.");
-        return {};
+        job.log(MESSAGE_LEVEL::ML_WARN, job.voting ? "xSchedule was busy and did not take the request."
+                                                   : "xSchedule was busy and did not take the request, so it stays on the remote falcon queue.");
+        return;
     }
+    __nextRequest = RemoteFalconWorker::Clock::now() + wait;
 
     if (!job.voting) {
         const bool taken = outcome == REQUEST_RESULT::RR_TAKEN;
@@ -663,9 +678,8 @@ static std::chrono::milliseconds DoGetAndPlayRequest(RequestJob& job)
             log(level, taken ? "Asking remote falcon to take the song off the queue as it is now playing."
                              : "Asking remote falcon to take the song off the queue as it caused an error.");
             log(level, "    " + rf.UpdatePlaylistQueue());
-        }, *job.takeRequests ? wait : std::chrono::milliseconds(0));
+        }, CALL_KIND::CK_KEEP, *job.takeRequests ? wait : std::chrono::milliseconds(0));
     }
-    return wait;
 }
 
 void RemoteFalconFrame::GetAndPlayRequest(const std::string& playing)
@@ -686,17 +700,12 @@ void RemoteFalconFrame::GetAndPlayRequest(const std::string& playing)
 
     _gettingRequest = true;
     __worker.Post([this, mailbox, job]() mutable {
-        std::chrono::milliseconds wait{ 0 };
         try {
-            wait = DoGetAndPlayRequest(job);
+            DoGetAndPlayRequest(job);
         } catch (const std::exception& ex) {
             job.log(MESSAGE_LEVEL::ML_ERROR, "ERROR: " + std::string(ex.what()));
         }
-        const auto next = RemoteFalconWorker::Clock::now() + wait;
-        mailbox->Put([this, next]() {
-            _gettingRequest = false;
-            _nextRequest = next;
-        });
+        mailbox->Put([this]() { _gettingRequest = false; });
     });
 }
 
@@ -731,17 +740,17 @@ void RemoteFalconFrame::DoNotifyStatus(const std::string& status)
 
             // Only play songs if a schedule is playing
             const bool scheduled = trigger == "scheduled" || trigger == "queued";
-            _playingPlaylist = scheduled ? JsonAsString(val, "playlist") : "";
+            const std::string playlist = scheduled ? JsonAsString(val, "playlist") : "";
 
             // we can only play a song if the playlist playing allows
-            const bool requestsAllowed = scheduled && (_options.IsPlayDuring(_playingPlaylist) || _playingPlaylist == "Song Queue");
+            const bool requestsAllowed = scheduled && (_options.IsPlayDuring(playlist) || playlist == "Song Queue");
 
             if (auto enable = _viewerControl.GetNext(_options.IsEnableDisable(), requestsAllowed, now); enable.has_value()) {
                 AskViewerControl(*enable);
             }
 
             // one request at a time, and none before we know the mode: whether to ask for the next song or the winning vote
-            if (requestsAllowed && !_gettingRequest && now >= _nextRequest && !_mode.empty()) {
+            if (requestsAllowed && !_gettingRequest && now >= __nextRequest.load() && !_mode.empty()) {
                 int queueLength = wxAtoi(JsonAsString(val, "queuelength"));
                 auto lefts = wxAtol(JsonAsString(val, "leftms")) / 1000;
 
@@ -777,7 +786,7 @@ void RemoteFalconFrame::NotifyStatus(const std::string& status)
     if (now - __lastTime > 2) {
         if (_running) {
             DoNotifyStatus(status);
-        } else if (auto enable = _viewerControl.GetRetry(RemoteFalconWorker::Clock::now()); enable.has_value()) {
+        } else if (auto enable = _viewerControl.GetRetry(RemoteFalconWorker::Clock::now()); enable.has_value() && IsOptionsValid()) {
             // stopped, but Remote Falcon has not heard yet that it is to turn viewer control off
             AskViewerControl(*enable);
         }

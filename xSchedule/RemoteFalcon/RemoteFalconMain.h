@@ -62,10 +62,9 @@ class RemoteFalconFrame : public wxFrame
     RemoteFalcon* _remoteFalcon = nullptr;
     RemoteFalconOptions _options;
     std::string _showDir;
-    std::atomic<bool> _running;
+    bool _running;
     std::string _oldSteps;
     std::string _playlist;
-    std::string _playingPlaylist;
     std::string _mode;
     std::string _subdomain;
     std::shared_ptr<RemoteFalconMailbox> _mailbox = std::make_shared<RemoteFalconMailbox>();
@@ -75,22 +74,21 @@ class RemoteFalconFrame : public wxFrame
     bool _sendingPlaylist = false;
     bool _sendingPlaying = false;
     bool _gettingRequest = false;
-    RemoteFalconWorker::Clock::time_point _nextRequest; // no new request before this
     std::atomic<int> _toProcess;
 
     void ValidateWindow();
     void AddMessage(MESSAGE_LEVEL lvl, const std::string& msg);
     void DoAddMessage(const std::string& msg);
-    void Ask(std::function<std::string(RemoteFalcon&, int*)> call, std::function<void(const Answer&)> onAnswer);
-    bool IsAccepted(const Answer& answer);
-    bool LogSuccess(const Answer& answer);
+    void Ask(std::function<std::string(RemoteFalcon&, int*)> call, std::function<void(const Answer&)> onAnswer, CALL_KIND kind = CALL_KIND::CK_NORMAL);
+    ANSWER_KIND CheckAnswer(const Answer& answer);
+    ANSWER_KIND LogSuccess(const Answer& answer);
     void AskViewerControl(bool enable);
     void PurgeQueue();
     void DoNotifyStatus(const std::string& status);
     void SendPlayingSong(const std::string& playing);
 
     void GetMode();
-    bool SetMode(const Answer& answer);
+    ANSWER_KIND SetMode(const Answer& answer);
     void LoadOptions();
     void SaveOptions();
     void Start(bool keepViewerControlStopped = false);
