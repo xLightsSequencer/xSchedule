@@ -11,6 +11,7 @@
 #include "LocalIPOverride.h"
 
 #include "../xlights/src-core/outputs/ControllerEthernet.h"
+#include "../xlights/src-core/outputs/Output.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 
 void LocalIPOverride::Set(OutputManager& outputManager, const std::string& ip) {
@@ -30,9 +31,15 @@ void LocalIPOverride::Set(OutputManager& outputManager, const std::string& ip) {
         }
         if (ip == "") {
             controller->SetForceLocalIP(_controllers[controller]);
+            for (const auto& output : controller->GetOutputs()) {
+                output->SetForceLocalIP(_outputs[output]);
+            }
         } else {
             if (!_active) {
                 _controllers[controller] = controller->GetControllerForceLocalIP();
+                for (const auto& output : controller->GetOutputs()) {
+                    _outputs[output] = output->GetForceLocalIP();
+                }
             }
             controller->SetForceLocalIP(""); // its own would go before the global one
         }
@@ -41,5 +48,6 @@ void LocalIPOverride::Set(OutputManager& outputManager, const std::string& ip) {
     _active = ip != "";
     if (!_active) {
         _controllers.clear();
+        _outputs.clear();
     }
 }

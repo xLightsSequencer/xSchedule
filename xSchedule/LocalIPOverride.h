@@ -14,6 +14,7 @@
 #include <string>
 
 class Controller;
+class Output;
 class OutputManager;
 
 // The Local IP chosen in Options replaces the local IPs set in xLights, for every controller. The replaced ones are kept
@@ -23,6 +24,7 @@ class LocalIPOverride {
     bool _active = false;
     std::string _global;
     std::map<const Controller*, std::string> _controllers;
+    std::map<const Output*, std::string> _outputs; // not always the controller's: loading doesn't pass it on
 
 public:
     // a blank ip puts back the local IPs from xLights
