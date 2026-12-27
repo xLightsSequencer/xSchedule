@@ -9,6 +9,7 @@
 #include "events/ListenerMQTT.h"
 #include "events/ListenerSerial.h"
 
+#include <chrono>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -273,6 +274,90 @@ TEST_CASE("MQTT subscribe packets", "[mqtt]") {
     MQTTPacket p;
     REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
     CHECK(p.length == b.size());
+}
+
+TEST_CASE("MQTT answers to the connect packet", "[mqtt]") {
+    MQTTPacket p;
+    Bytes b{ 0x20, 2, 0, 0 };
+    REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
+    CHECK(p.type == 2);
+    CHECK(p.returnCode == 0);
+    b[3] = 5; // not authorised
+    REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
+    CHECK(p.returnCode == 5);
+    b = { 0x20, 1, 0 };
+    CHECK(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::INVALID);
+}
+
+TEST_CASE("MQTT keep alive", "[mqtt]") {
+    using Timer = MQTTConnectionTimer;
+    using namespace std::chrono_literals;
+    const Timer::Time start = std::chrono::steady_clock::now();
+    Timer t;
+    CHECK_FALSE(t.IsPingDue(start + 1h)); // not connected
+    t.Connected(start);
+
+    CHECK(MQTTPacketBuilder::MakePing() == Bytes{ 0xC0, 0x00 });
+    // the broker must hear from us within the time we promised
+    CHECK(Timer::PING_AFTER + Timer::PING_TIMEOUT < Timer::KEEP_ALIVE);
+
+    CHECK_FALSE(t.IsPingDue(start + 29s));
+    CHECK(t.IsPingDue(start + 30s));
+    // anything sent counts
+    t.Sent(start + 20s);
+    CHECK_FALSE(t.IsPingDue(start + 49s));
+    CHECK(t.IsPingDue(start + 50s));
+
+    t.PingSent(start + 50s);
+    CHECK_FALSE(t.IsPingDue(start + 200s)); // one at a time
+    CHECK_FALSE(t.IsPingOverdue(start + 59s));
+    CHECK(t.IsPingOverdue(start + 60s));
+
+    SECTION("an answer") {
+        t.PingAnswered();
+        CHECK_FALSE(t.IsPingOverdue(start + 1h));
+        CHECK_FALSE(t.IsPingDue(start + 79s));
+        CHECK(t.IsPingDue(start + 80s));
+    }
+    SECTION("no answer: a new connection starts afresh") {
+        t.Lost(start + 60s);
+        CHECK_FALSE(t.IsPingOverdue(start + 60s));
+        t.Connected(start + 61s);
+        CHECK_FALSE(t.IsPingOverdue(start + 1h));
+        CHECK_FALSE(t.IsPingDue(start + 90s));
+    }
+}
+
+TEST_CASE("MQTT waits longer and longer before connecting again", "[mqtt]") {
+    using namespace std::chrono_literals;
+    auto now = std::chrono::steady_clock::now();
+    MQTTConnectionTimer t;
+    // how long after the connection was lost it may be tried again
+    auto lost = [&]() {
+        t.Lost(now);
+        auto wait = 0s;
+        while (!t.MayConnect(now + wait)) wait += 1s;
+        now += wait;
+        return wait.count();
+    };
+
+    CHECK(t.MayConnect(now)); // straight away the first time
+    for (int expected : { 1, 2, 4, 8, 16, 32, 60, 60 }) {
+        CHECK(lost() == expected);
+    }
+
+    SECTION("a broker that takes the connection and drops it at once") {
+        t.Connected(now);
+        CHECK_FALSE(t.MayConnect(now + 1h));
+        now += 1s;
+        CHECK(lost() == 60);
+    }
+    SECTION("a connection that has worked") {
+        t.Connected(now);
+        now += 10s;
+        CHECK(lost() == 1);
+        CHECK(lost() == 2);
+    }
 }
 
 namespace {

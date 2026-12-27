@@ -78,4 +78,9 @@ inline std::vector<uint8_t> MakeSubscribe(int packetId, const std::string& topic
     return MakePacket(0x82, body);
 }
 
+// asks the broker whether it is still there
+inline std::vector<uint8_t> MakePing() {
+    return MakePacket(0xC0, {});
+}
+
 } // namespace MQTTPacketBuilder
