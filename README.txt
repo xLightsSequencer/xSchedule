@@ -13,6 +13,8 @@ XSCHEDULE RELEASE NOTES
                                filled in as soon as Event is picked as the Action
     -bug (ryanbuzzanca)        The song queue no longer stays paused after Stop all now, Clear playlist queue or Next
                                step, so the next requested song plays (issue #134)
+    -bug (ryanbuzzanca)        A requested song plays when a schedule with a priority above 10 has finished but is
+                               still in its time window, instead of black lights (issue #143)
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its
                                end and keeps to its loop count, instead of playing forever (issue #88)
     -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no

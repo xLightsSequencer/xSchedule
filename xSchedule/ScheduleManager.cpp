@@ -1467,7 +1467,8 @@ int ScheduleManager::CheckSchedule() {
 
                 for (const auto& it3 : _activeSchedules) {
                     if (it3->GetSchedule()->GetId() == it2->GetId()) {
-                        if (it3->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued()) {
+                        // one that has finished only waits for its time window to end
+                        if (it3->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued() && it3->IsPlayingOrDue()) {
                             higherThanQueuedPlayListScheduleFound = true;
                         }
                         found = true;
@@ -1557,12 +1558,13 @@ int ScheduleManager::CheckSchedule() {
             bool first = true;
             for (const auto& it : _activeSchedules) {
                 if (first) {
-                    if (!it->IsStopped() && (it->GetPlayList()->IsRunning() || (it->GetSchedule()->GetFireFrequency() != "Fire once" && it->GetSchedule()->ShouldFire()))) {
+                    if (it->IsPlayingOrDue()) {
                         first = false;
 
                         PlayList* actuallyRunningPlaylist = GetRunningPlayList();
 
-                        if (actuallyRunningPlaylist != nullptr && actuallyRunningPlaylist != it->GetPlayList() && it->GetSchedule()->GetGracefullyInterrupt()) {
+                        // the song queue is suspended above, so it has no step to finish first
+                        if (actuallyRunningPlaylist != nullptr && actuallyRunningPlaylist != it->GetPlayList() && !actuallyRunningPlaylist->IsSuspended() && it->GetSchedule()->GetGracefullyInterrupt()) {
                             spdlog::info("   Playlist {} being gracefully interrupted by schedule {} on Playlist {}.", actuallyRunningPlaylist->GetNameNoTime(), it->GetSchedule()->GetName(), it->GetPlayList()->GetNameNoTime());
                             actuallyRunningPlaylist->SetSuspendAtEndOfCurrentStep();
                             if (!it->GetPlayList()->IsRunning() &&

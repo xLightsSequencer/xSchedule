@@ -66,3 +66,8 @@ bool RunningSchedule::ShouldBeRunning() const
 {
     return !_stop && _schedule->CheckActive();
 }
+
+bool RunningSchedule::IsPlayingOrDue() const
+{
+    return !_stop && (_playlist->IsRunning() || _schedule->ShouldFireAgain());
+}

@@ -29,4 +29,6 @@ public:
     void Stop();
     bool IsStopped() const { return _stop; }
     bool ShouldBeRunning() const;
+    // false once the playlist has finished or was stopped, until the schedule fires again
+    bool IsPlayingOrDue() const;
 };
