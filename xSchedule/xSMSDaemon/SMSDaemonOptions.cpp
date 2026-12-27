@@ -60,6 +60,7 @@ void SMSDaemonOptions::Load(const std::string& showDir)
             _maximiumMessageLength = wxAtoi(n->GetAttribute("MaxMsgLen", "100"));
             _maximiumTimesToDisplay = wxAtoi(n->GetAttribute("MaxDisplays", "0"));
             _maxMsgAgeMinsForResponse = wxAtoi(n->GetAttribute("MaxMsgAgeMinsForResponse", "10"));
+            _maxMsgsPerPhone = wxAtoi(n->GetAttribute("MaxMsgsPerPhone", "0"));
             _maximiumMessageAge = wxAtoi(n->GetAttribute("MaxMsgAge", "10"));
             _timezoneAdjust = wxAtoi(n->GetAttribute("TimezoneAdjust", "0"));
 
@@ -144,6 +145,7 @@ void SMSDaemonOptions::Save(const std::string& showDir)
     node->AddAttribute("TimezoneAdjust", wxString::Format("%d", _timezoneAdjust));
     node->AddAttribute("MaxDisplays", wxString::Format("%d", _maximiumTimesToDisplay));
     node->AddAttribute("MaxMsgAgeMinsForResponse", wxString::Format("%d", _maxMsgAgeMinsForResponse));
+    node->AddAttribute("MaxMsgsPerPhone", wxString::Format("%d", _maxMsgsPerPhone));
 
     if (!_rejectProfanity) node->AddAttribute("RejectProfanity", "FALSE");
     if (_usePurgoMalum) node->AddAttribute("UsePurgoMalum", "TRUE");

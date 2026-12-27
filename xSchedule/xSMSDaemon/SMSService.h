@@ -34,9 +34,9 @@ public:
 
 class SMSService
 {
-    // _threadLock guards _messages and _lastRetrieved, which the UI and web handlers read; it is never held across
-    // a network call. _addLock serialises AddMessage (which filters and censors over the network) and
-    // guards _rejectedMessages and _msgsReceivedFromPhone, which only AddMessage uses. Order: _addLock first.
+    // _threadLock guards _messages, _lastRetrieved and _msgsReceivedFromPhone, which the UI and web handlers use; it
+    // is never held across a network call. _addLock serialises AddMessage (which filters and censors over the network)
+    // and guards _rejectedMessages, which only AddMessage uses. Order: _addLock first.
     std::recursive_mutex _threadLock;
     std::recursive_mutex _addLock;
     RetrieveThread* _thread = nullptr;
@@ -52,6 +52,7 @@ class SMSService
 
     int GetMessagesReceivedFromPhone(const std::string& phone)
     {
+        std::lock_guard<std::recursive_mutex> lock(_threadLock);
         if (_msgsReceivedFromPhone.find(phone) == _msgsReceivedFromPhone.end())
         {
             return 0;
@@ -61,15 +62,10 @@ class SMSService
 
     bool MessagesBelowMaximumMessageCount(int max, const std::string& phone)
     {
-        if (_msgsReceivedFromPhone.find(phone) == _msgsReceivedFromPhone.end())
-        {
-            _msgsReceivedFromPhone[phone] = 0;
-            return true;
-        }
+        std::lock_guard<std::recursive_mutex> lock(_threadLock);
+        const int received = ++_msgsReceivedFromPhone[phone];
 
-        _msgsReceivedFromPhone[phone] = _msgsReceivedFromPhone[phone] + 1;
-
-        return (max == 0 || _msgsReceivedFromPhone[phone] <= max);
+        return (max == 0 || received <= max);
     }
 
     public:
@@ -206,7 +202,9 @@ class SMSService
         {
             std::lock_guard<std::recursive_mutex> lock(_threadLock);
             _options = options;
+            // the messages that aren't too old are retrieved again, and counted again
             _messages.clear();
+            _msgsReceivedFromPhone.clear();
             if (_thread != nullptr)
             {
                 _thread->SetInterval(GetRetrieveIntervalMS());
