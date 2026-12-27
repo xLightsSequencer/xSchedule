@@ -1290,6 +1290,7 @@ bool ScheduleManager::PlayPlayListThenResume(PlayList* playlist, size_t& rate, b
         if (!_immediatePlay->IsSuspended()) {
             _immediatePlay->Suspend(true);
         }
+        _immediatePlay->ClearSuspendAtEndOfCurrentStep(); // nothing would resume it there
         _interruptedPlays.push_back(_immediatePlay);
         _immediatePlay = nullptr;
         if (_interruptedPlays.size() > 10) {
@@ -1352,10 +1353,10 @@ bool ScheduleManager::StartPlayNextIfReady() {
     PlayList* running = GetRunningPlayList();
     if (running != nullptr && !running->IsSuspended()) {
         // The playlist it waits for is still in its step, or something that goes first was put in front of it.
-        // Anything else running (a song requested since, or a paused schedule behind the queue) isn't waited for.
+        // Anything else (a song requested since, or a schedule behind it that the user paused) isn't waited for.
         RunningSchedule* rs = GetRunningSchedule();
         const bool goesFirst = running == _immediatePlay ||
-                               (rs != nullptr && rs->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued());
+                               (rs != nullptr && !running->IsPaused() && rs->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued());
         if (goesFirst || running->IsSuspendingAtEndOfCurrentStep()) {
             return false;
         }
@@ -3860,6 +3861,10 @@ bool ScheduleManager::ToggleCurrentPlayListPause(wxString& msg) {
     PlayList* p = GetRunningPlayList();
     if (p != nullptr) {
         p->TogglePause();
+        if (p->IsPaused() && p != _immediatePlay && _playNext.has_value()) {
+            // or a waiting "play next" would start now, instead of when this carries on and its step ends
+            p->SetSuspendAtEndOfCurrentStep();
+        }
     } else {
         msg = "No playlist currently playing.";
         return false;

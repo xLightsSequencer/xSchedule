@@ -19,8 +19,8 @@ XSCHEDULE RELEASE NOTES
                                requested song, instead of black lights (issue #143)
     -bug (ryanbuzzanca)        A gracefully interrupting schedule no longer waits forever for a playlist that is paused
                                (issue #143)
-    -bug (ryanbuzzanca)        Play specified playlist next: starts after the current song also when the schedule
-                               behind it is paused
+    -bug (ryanbuzzanca)        Play specified playlist next: starts also with a paused schedule behind the song, and in
+                               the middle of a step if something else takes the place of the playlist it waits for
     -bug (ryanbuzzanca)        Jump to specified step and Restart step in current playlist also end a pause for the
                                lights (issue #134)
     -bug (ryanbuzzanca)        Setting Force Local IP back to blank in Options no longer crashes xSchedule or turns off

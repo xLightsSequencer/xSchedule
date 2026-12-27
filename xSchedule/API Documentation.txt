@@ -250,7 +250,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This plays the specified playlist and loops it.
 
 		Play specified playlist next <playlist name>
-			This plays the specified playlist once when the currently playing step ends. The playlist that was playing pauses at the end of its step and carries on from its next step once the specified playlist has finished. If nothing is playing the playlist starts straight away.
+			This plays the specified playlist once when the currently playing step ends. The playlist that was playing pauses at the end of its step and carries on from its next step once the specified playlist has finished. If nothing is playing the playlist starts straight away. If a requested song or another schedule takes the place of that playlist first, the specified playlist starts right away, so it can start in the middle of a step. It does wait for a schedule with a priority above 10, or for Play specified playlist now then resume, to end first. When the playing playlist is paused, it waits until you resume it.
 
 		Play specified playlist now then resume <playlist name>
 			This plays the specified playlist once immediately. Whatever it interrupted is paused and, once the specified playlist has finished, resumes from where it was paused.
