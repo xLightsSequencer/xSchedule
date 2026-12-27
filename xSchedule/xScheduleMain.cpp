@@ -2675,7 +2675,7 @@ void xScheduleFrame::OpenCalendarNight(const wxDateTime& night)
 void xScheduleFrame::OnButton_CalendarCheckClick(wxCommandEvent& event)
 {
     if (__schedule == nullptr) return;
-    SeasonCheckDialog dlg(this, __schedule, Calendar_Month->GetSelection(), [this](wxUint32 id) { EditScheduleById(id); },
+    SeasonCheckDialog dlg(this, Calendar_Month->GetSelection(), [this](wxUint32 id) { EditScheduleById(id); },
                           [this](const wxDateTime& night) {
                               ShowCalendarMonth(night);
                               OpenCalendarNight(night);

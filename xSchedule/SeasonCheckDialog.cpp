@@ -82,9 +82,9 @@ wxString Date(const wxDateTime& d)
 
 } // namespace
 
-SeasonCheckDialog::SeasonCheckDialog(wxWindow* parent, ScheduleManager* manager, const wxDateTime& from, std::function<void(wxUint32)> edit,
+SeasonCheckDialog::SeasonCheckDialog(wxWindow* parent, const wxDateTime& from, std::function<void(wxUint32)> edit,
                                      std::function<void(const wxDateTime&)> openNight, wxWindowID id, const wxPoint& pos, const wxSize& size) :
-    _manager(manager), _edit(std::move(edit)), _openNight(std::move(openNight))
+    _edit(std::move(edit)), _openNight(std::move(openNight))
 {
 	//(*Initialize(SeasonCheckDialog)
 	wxBoxSizer* BoxSizer1;
@@ -160,9 +160,9 @@ SeasonCheckDialog::~SeasonCheckDialog()
 
 void SeasonCheckDialog::Check()
 {
-    // the show may have been loaded again since this dialog opened
-    _manager = xScheduleFrame::GetScheduleManager();
-    if (_manager == nullptr) return;
+    // not kept: the show may have been loaded again since the last check
+    ScheduleManager* manager = xScheduleFrame::GetScheduleManager();
+    if (manager == nullptr) return;
 
     wxDateTime first = DatePickerCtrl_From->GetValue().GetDateOnly();
     wxDateTime last = DatePickerCtrl_To->GetValue().GetDateOnly();
@@ -170,14 +170,17 @@ void SeasonCheckDialog::Check()
     const int count = std::min(MaxNights, (int)(last - first).GetDays() + 1);
 
     // from the start, also when a check is still running
-    _checker.emplace(_manager->GetCalendarShow(), first, count);
+    _checker.emplace(manager->GetCalendarShow(), first, count);
+    _checking = true;
     _rows.clear();
     ListView_Results->DeleteAllItems();
     ListView_Results->SetItemCount(1); // how far it is
+    // the last results can have left the column it is in out of sight
     const int width = ListView_Results->GetTextExtent(Progress(count, count)).GetWidth() + FromDIP(ColumnMargin);
-    if (ListView_Results->GetColumnWidth(3) < width) ListView_Results->SetColumnWidth(3, width);
+    int right = width;
+    for (int c = 0; c < 3; ++c) right += ListView_Results->GetColumnWidth(c);
+    if (right > ListView_Results->GetClientSize().GetWidth() || ListView_Results->GetColumnWidth(3) < width) SizeColumns();
     SetTitle(wxString::Format("Check Season: %s", Nights(count)));
-    _checking = true;
     _checkTimer.StartOnce(TimerMS);
 }
 
@@ -211,6 +214,8 @@ void SeasonCheckDialog::ShowResults()
         i = j + 1;
     }
 
+    // the line saying how far it is may have been clicked, but nobody chose the row that takes its place
+    if (const long sel = ListView_Results->GetFirstSelected(); sel >= 0) ListView_Results->Select(sel, false);
     ListView_Results->SetItemCount(std::max((long)_rows.size(), 1L)); // without any, a line saying so
     SizeColumns();
     ListView_Results->Refresh();
@@ -269,7 +274,7 @@ wxString SeasonCheckDialog::RowText(long item, long column) const
 }
 
 // Wide enough for the headers and every row. A virtual list only measures the rows on screen itself, so measure them
-// here, but each text only once: there can be thousands of rows of the same few schedules.
+// here, but each text only once: there can be thousands of clashes and skipped nights of the same few schedules.
 void SeasonCheckDialog::SizeColumns()
 {
     const auto& check = _checker->GetResult();
@@ -280,23 +285,26 @@ void SeasonCheckDialog::SizeColumns()
         width[column] = std::max(width[column], dc.GetTextExtent(RowText(item, column)).GetWidth());
     };
     std::set<wxDateTime> nights;
-    std::set<std::pair<int, int>> clashes;
-    std::set<int> skipped;
+    std::set<std::pair<int, int>> schedules; // the two of a clash; a skipped one and -1
+    std::set<Row::Kind> kinds;
+    // these rows only differ in the night and the schedules
+    auto measureNew = [&](long item, const wxDateTime& night, int a, int b) {
+        if (nights.insert(night).second) measure(item, 0);
+        if (schedules.insert({ a, b }).second) measure(item, 2);
+        if (!kinds.insert(_rows[item].kind).second) return;
+        measure(item, 1);
+        measure(item, 3);
+    };
     for (long i = 0; i < std::max((long)_rows.size(), 1L); ++i) {
-        bool same = false; // but for the night
-        wxDateTime night;
         if (i < (long)_rows.size() && _rows[i].kind == Row::Kind::Clash) {
             const auto& c = check.clashes[_rows[i].first];
-            night = c.night;
-            same = !clashes.insert({ c.a, c.b }).second;
+            measureNew(i, c.night, c.a, c.b);
         } else if (i < (long)_rows.size() && _rows[i].kind == Row::Kind::Skipped) {
             const auto& s = check.skipped[_rows[i].first];
-            night = s.night;
-            same = !skipped.insert(s.entry).second;
+            measureNew(i, s.night, s.entry, -1);
+        } else {
+            for (int c = 0; c < 4; ++c) measure(i, c);
         }
-        if (!night.IsValid() || nights.insert(night).second) measure(i, 0);
-        if (same) continue;
-        for (int c = 1; c < 4; ++c) measure(i, c);
     }
     // nor let the list size itself to the headers: wxLIST_AUTOSIZE_USEHEADER can take tens of milliseconds on Windows
     int left = ListView_Results->GetClientSize().GetWidth();

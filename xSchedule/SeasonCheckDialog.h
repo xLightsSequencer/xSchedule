@@ -30,8 +30,6 @@
 
 #include "ScheduleCalendar.h"
 
-class ScheduleManager;
-
 // a virtual list: it asks for the text of the rows on screen, so a year with thousands of clashes shows at once
 class SeasonResultsList: public wxListView
 {
@@ -44,7 +42,7 @@ class SeasonResultsList: public wxListView
         void SetTextSource(std::function<wxString(long, long)> text) { _text = std::move(text); }
 };
 
-// The Calendar tab's "Check season...": a range of nights checked at once (ScheduleCalendar::CheckSeason) for nights
+// The Calendar tab's "Check season...": a range of nights checked at once (ScheduleCalendar::SeasonChecker) for nights
 // without a show, same priority clashes, skipped nights and song timing problems
 class SeasonCheckDialog: public wxDialog
 {
@@ -56,7 +54,6 @@ class SeasonCheckDialog: public wxDialog
         size_t last = 0;  // for NoShow: the last night of the run
     };
 
-    ScheduleManager* _manager = nullptr;
     std::function<void(wxUint32)> _edit;
     std::function<void(const wxDateTime&)> _openNight;
     // The check is done a few nights each time the timer goes off: the light frames are made on this thread too.
@@ -77,7 +74,7 @@ class SeasonCheckDialog: public wxDialog
 	public:
 
 		// edit opens a schedule (by id), openNight a night's play-by-play; the season is checked again afterwards
-		SeasonCheckDialog(wxWindow* parent, ScheduleManager* manager, const wxDateTime& from, std::function<void(wxUint32)> edit,
+		SeasonCheckDialog(wxWindow* parent, const wxDateTime& from, std::function<void(wxUint32)> edit,
 		                  std::function<void(const wxDateTime&)> openNight, wxWindowID id=wxID_ANY,const wxPoint& pos=wxDefaultPosition,const wxSize& size=wxDefaultSize);
 		virtual ~SeasonCheckDialog();
 
