@@ -26,8 +26,7 @@
 enum class CALL_KIND {
     CK_NORMAL,
     CK_BACKGROUND, // lets the other calls that are waiting go first
-    CK_KEEP,       // still made when the time given to Finish() is up
-    CK_KEEP_LAST   // the same, but only the last one of these
+    CK_KEEP_LAST   // the last one of these is still made when the time given to Finish() is up
 };
 
 // Runs the plugin's calls to Remote Falcon one after the other, in the order they were given, on one thread of its own.
@@ -49,11 +48,10 @@ public:
         Finish(Clock::duration::zero());
     }
 
-    // A call with a delay lets the calls behind it go first until its time has come
-    void Post(std::function<void()> call, CALL_KIND kind = CALL_KIND::CK_NORMAL, Clock::duration delay = Clock::duration::zero())
+    void Post(std::function<void()> call, CALL_KIND kind = CALL_KIND::CK_NORMAL)
     {
         std::lock_guard<std::mutex> l(_lock);
-        _calls.push_back({ _finishing ? Clock::time_point::min() : Clock::now() + delay, kind, std::move(call) });
+        _calls.push_back({ kind, std::move(call) });
         if (!_started) {
             _thread = std::thread([this]() { Run(); });
             _started = true;
@@ -61,17 +59,7 @@ public:
         _wake.notify_all();
     }
 
-    // makes the calls that are waiting for their time now
-    void Hurry()
-    {
-        std::lock_guard<std::mutex> l(_lock);
-        for (auto& it : _calls) {
-            it.due = Clock::time_point::min();
-        }
-        _wake.notify_all();
-    }
-
-    // Makes the calls that are left and ends the thread. When the time is up, only the calls to keep are still made.
+    // Makes the calls that are left and ends the thread. When the time is up, only the call to keep is still made.
     void Finish(Clock::duration limit)
     {
         {
@@ -79,8 +67,8 @@ public:
             if (!_started) return;
             _finishing = true;
             _giveUp = Clock::now() + limit;
+            _wake.notify_all();
         }
-        Hurry();
         _thread.join();
         std::lock_guard<std::mutex> l(_lock);
         _started = false;
@@ -89,7 +77,6 @@ public:
 
 private:
     struct Call {
-        Clock::time_point due;
         CALL_KIND kind;
         std::function<void()> call;
     };
@@ -99,7 +86,6 @@ private:
         bool last = true;
         for (auto it = _calls.end(); it != _calls.begin();) {
             --it;
-            if (it->kind == CALL_KIND::CK_KEEP) continue;
             if (it->kind == CALL_KIND::CK_KEEP_LAST && std::exchange(last, false)) continue;
             it = _calls.erase(it);
         }
@@ -118,15 +104,9 @@ private:
                 continue;
             }
 
-            const auto now = Clock::now();
-            auto next = std::find_if(_calls.begin(), _calls.end(), [now](const Call& c) { return c.due <= now && c.kind != CALL_KIND::CK_BACKGROUND; });
+            auto next = std::find_if(_calls.begin(), _calls.end(), [](const Call& c) { return c.kind != CALL_KIND::CK_BACKGROUND; });
             if (next == _calls.end()) {
-                next = std::find_if(_calls.begin(), _calls.end(), [now](const Call& c) { return c.due <= now; });
-            }
-            if (next == _calls.end()) {
-                const auto due = std::min_element(_calls.begin(), _calls.end(), [](const Call& a, const Call& b) { return a.due < b.due; })->due;
-                _wake.wait_until(l, due);
-                continue;
+                next = _calls.begin();
             }
 
             auto call = std::move(next->call);

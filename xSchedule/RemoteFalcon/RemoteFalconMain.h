@@ -71,6 +71,7 @@ class RemoteFalconFrame : public wxFrame
     std::shared_ptr<std::atomic<bool>> _takeRequests; // cleared when the plugin stops, also for a request being fetched
     RemoteFalconQuestion _modeQuestion;
     RemoteFalconViewerControl _viewerControl;
+    RemoteFalconErrors _errors;
     bool _sendingPlaylist = false;
     bool _sendingPlaying = false;
     bool _gettingRequest = false;
@@ -80,15 +81,16 @@ class RemoteFalconFrame : public wxFrame
     void AddMessage(MESSAGE_LEVEL lvl, const std::string& msg);
     void DoAddMessage(const std::string& msg);
     void Ask(std::function<std::string(RemoteFalcon&, int*)> call, std::function<void(const Answer&)> onAnswer, CALL_KIND kind = CALL_KIND::CK_NORMAL);
-    ANSWER_KIND CheckAnswer(const Answer& answer);
-    ANSWER_KIND LogSuccess(const Answer& answer);
+    void LogError(const std::string& what, const std::string& error, const std::string& details = "");
+    bool CheckAnswer(const std::string& what, const Answer& answer);
+    bool LogSuccess(const std::string& what, const Answer& answer);
     void AskViewerControl(bool enable);
     void PurgeQueue();
     void DoNotifyStatus(const std::string& status);
     void SendPlayingSong(const std::string& playing);
 
     void GetMode();
-    ANSWER_KIND SetMode(const Answer& answer);
+    bool SetMode(const Answer& answer);
     void LoadOptions();
     void SaveOptions();
     void Start(bool keepViewerControlStopped = false);

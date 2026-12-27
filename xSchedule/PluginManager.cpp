@@ -570,13 +570,10 @@ bool Action(const char* command, const wchar_t* parameters, const char* data, ch
             });
             outcome = call->Wait(std::chrono::seconds(5), []() { return __pluginsStopping != 0; }, result, response);
         }
-        // Remote Falcon goes by "xSchedule is busy.": it asks again later, so say that only if the command never runs
-        if (outcome == PluginThreadCall::OUTCOME::STILL_RUNNING) {
-            spdlog::warn("Plugin request '{}' from a plugin thread takes long, the plugin does not get its result.", c);
-            response = "{\"result\":\"failed\",\"command\":\"" + JSONSafe(c) + "\",\"message\":\"xSchedule is still running the command.\"}";
-        } else if (outcome == PluginThreadCall::OUTCOME::NOT_STARTED) {
-            spdlog::warn("Plugin request '{}' from a plugin thread was not run: xSchedule was busy or stopping plugins.", c);
-            response = "{\"result\":\"failed\",\"command\":\"" + JSONSafe(c) + "\",\"message\":\"xSchedule is busy.\"}";
+        if (outcome != PluginThreadCall::OUTCOME::DONE) {
+            const std::string message = PluginThreadCall::GetMessageFor(outcome);
+            spdlog::warn("Plugin request '{}' from a plugin thread got no result: {}", c, message);
+            response = "{\"result\":\"failed\",\"command\":\"" + JSONSafe(c) + "\",\"message\":\"" + message + "\"}";
         }
     }
 

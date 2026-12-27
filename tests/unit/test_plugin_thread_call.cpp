@@ -4,7 +4,7 @@
 
 #include "PluginThreadCall.h"
 
-#include <atomic>
+#include <string>
 #include <thread>
 
 using namespace std::chrono_literals;
@@ -47,4 +47,11 @@ TEST_CASE("Plugin thread call: a call that is under way is not reported as one t
     SECTION("when plugins are being stopped") { CHECK(Wait(call, 1h, true, result, response) == OUTCOME::STILL_RUNNING); }
     call.Finish(true, "too late");
     CHECK(response.empty());
+}
+
+TEST_CASE("Plugin thread call: the plugin is told whether the call still runs", "[plugins]")
+{
+    CHECK(std::string(PluginThreadCall::GetMessageFor(OUTCOME::NOT_STARTED)) == PluginThreadCall::NOT_STARTED_MESSAGE);
+    CHECK(std::string(PluginThreadCall::GetMessageFor(OUTCOME::STILL_RUNNING)) == PluginThreadCall::STILL_RUNNING_MESSAGE);
+    CHECK(std::string(PluginThreadCall::GetMessageFor(OUTCOME::DONE)).empty());
 }

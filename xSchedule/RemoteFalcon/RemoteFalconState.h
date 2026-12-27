@@ -12,20 +12,19 @@
 
 #include <algorithm>
 #include <chrono>
+#include <map>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include <nlohmann/json.hpp>
 
+#include "../PluginThreadCall.h"
+
 // The plugin's decisions about what to ask Remote Falcon and when, without any web calls or windows.
 
-enum class ANSWER_KIND {
-    AK_NONE,    // nothing useful: no connection, or Remote Falcon has a problem of its own
-    AK_DONE,
-    AK_REFUSED  // asking again won't help, e.g. the token is wrong
-};
-
-// Something that is asked until Remote Falcon has answered it, with a growing pause between the attempts
+// Something that is asked until Remote Falcon has answered it, with a growing pause between the attempts. An error is not
+// an answer, whatever its code: it can come from a firewall or a router's login page, so the asking never ends for good.
 class RemoteFalconQuestion
 {
 public:
@@ -43,15 +42,15 @@ public:
 
     bool IsLatest(unsigned attempt) const { return attempt == _attempt; }
 
-    void Answered(unsigned attempt, ANSWER_KIND answer, Clock::time_point now)
+    void Answered(unsigned attempt, bool done, Clock::time_point now)
     {
         if (!IsLatest(attempt)) return;
-        _done = answer == ANSWER_KIND::AK_DONE;
-        if (answer == ANSWER_KIND::AK_NONE) {
+        _done = done;
+        if (_done) {
+            _pause = FIRST_PAUSE;
+        } else {
             _askAgain = now + _pause;
             _pause = std::min(_pause * 2, LONGEST_PAUSE);
-        } else {
-            _pause = FIRST_PAUSE;
         }
     }
 
@@ -61,6 +60,13 @@ public:
     bool IsDue(Clock::time_point now) const { return _askAgain.has_value() && now >= *_askAgain; }
 
     void ResetPause() { _pause = FIRST_PAUSE; }
+
+    // as if it was never asked; an answer that is still to come does not count
+    void Forget()
+    {
+        Asked();
+        ResetPause();
+    }
 
 private:
     unsigned _attempt = 0;
@@ -85,8 +91,16 @@ public:
         _asked = on;
         return _question.Asked();
     }
-    void Answered(unsigned attempt, ANSWER_KIND answer, Clock::time_point now) { _question.Answered(attempt, answer, now); }
+    bool WasAsked(bool on) const { return _asked == on; }
+    void Answered(unsigned attempt, bool done, Clock::time_point now) { _question.Answered(attempt, done, now); }
     void ResetPause() { _question.ResetPause(); }
+
+    // another account has not been told anything yet; a command still holds
+    void ChangeAccount()
+    {
+        _asked.reset();
+        _question.Forget();
+    }
 
     // What to tell Remote Falcon now, if anything. automatic: the plugin turns viewer control on and off itself;
     // requestsAllowed: what is playing allows requests.
@@ -108,14 +122,57 @@ private:
     RemoteFalconQuestion _question;
 };
 
+// Which errors are worth a line in the log: what is asked again and again would otherwise fill it with the same one
+class RemoteFalconErrors
+{
+public:
+    // what: what was asked. Returns false if that went wrong in the same way last time.
+    bool IsNew(const std::string& what, const std::string& error) { return std::exchange(_errors[what], error) != error; }
+    bool IsFailing(const std::string& what) const { return _errors.count(what) != 0; }
+    void WentWell(const std::string& what) { _errors.erase(what); }
+    void Clear() { _errors.clear(); }
+
+private:
+    std::map<std::string, std::string> _errors;
+};
+
+// The request that xSchedule still has to take. Remote Falcon forgets a request, or the votes for the winning song, as it
+// hands it out, so one that xSchedule did not take must be offered again before the next one is fetched.
+class RemoteFalconKeptRequest
+{
+public:
+    void Keep(const std::string& token, const std::string& name) { _request = { token, name }; }
+
+    // the request to offer again, if there is one for this account
+    std::optional<std::string> Take(const std::string& token)
+    {
+        if (!_request.has_value() || _request->token != token) return std::nullopt;
+        return Drop();
+    }
+
+    // whichever account it is for
+    std::optional<std::string> Drop()
+    {
+        auto request = std::exchange(_request, std::nullopt);
+        return request.has_value() ? std::optional<std::string>(request->name) : std::nullopt;
+    }
+
+private:
+    struct Request {
+        std::string token;
+        std::string name;
+    };
+    std::optional<Request> _request;
+};
+
 enum class REQUEST_RESULT {
-    RR_TAKEN,    // xSchedule plays it
-    RR_REFUSED,  // xSchedule can't play it, e.g. there is no such song, or did not say in time how it went
+    RR_TAKEN,    // xSchedule plays it, or is still queueing it
+    RR_REFUSED,  // xSchedule can't play it, e.g. there is no such song
     RR_NOT_ASKED // xSchedule will never look at it: it was busy or is stopping its plugins
 };
 
 // answer is what xSchedule replied to the plugin's request to play something. Only a request that is certain not to be
-// played may stay in Remote Falcon's queue: any other would play twice, or hold up the requests behind it.
+// played may be offered again: any other would play twice, or hold up the requests behind it.
 inline REQUEST_RESULT GetRequestResult(const std::string& answer)
 {
     const auto val = nlohmann::json::parse(answer, nullptr, false);
@@ -125,7 +182,6 @@ inline REQUEST_RESULT GetRequestResult(const std::string& answer)
         auto it = val.find(key);
         return it != val.end() && it->is_string() && *it == text;
     };
-    if (is("result", "ok")) return REQUEST_RESULT::RR_TAKEN;
-    // PluginManager's Action() answers this for a call from a plugin's thread that was not run
-    return is("message", "xSchedule is busy.") ? REQUEST_RESULT::RR_NOT_ASKED : REQUEST_RESULT::RR_REFUSED;
+    if (is("result", "ok") || is("message", PluginThreadCall::STILL_RUNNING_MESSAGE)) return REQUEST_RESULT::RR_TAKEN;
+    return is("message", PluginThreadCall::NOT_STARTED_MESSAGE) ? REQUEST_RESULT::RR_NOT_ASKED : REQUEST_RESULT::RR_REFUSED;
 }

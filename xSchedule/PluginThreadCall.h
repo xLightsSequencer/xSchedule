@@ -27,6 +27,21 @@ public:
         STILL_RUNNING // the main thread has begun, but not finished: what the call asks for will happen
     };
 
+    // What the plugin is told when it gets no result. Remote Falcon goes by these: a request that never runs is offered
+    // again, one that is still running is not.
+    static constexpr const char* NOT_STARTED_MESSAGE = "xSchedule is busy.";
+    static constexpr const char* STILL_RUNNING_MESSAGE = "xSchedule is still running the command.";
+
+    static const char* GetMessageFor(OUTCOME outcome)
+    {
+        switch (outcome) {
+        case OUTCOME::NOT_STARTED: return NOT_STARTED_MESSAGE;
+        case OUTCOME::STILL_RUNNING: return STILL_RUNNING_MESSAGE;
+        case OUTCOME::DONE: break;
+        }
+        return "";
+    }
+
     // On the main thread, before running the call. Returns false if the caller has given up.
     bool Start()
     {

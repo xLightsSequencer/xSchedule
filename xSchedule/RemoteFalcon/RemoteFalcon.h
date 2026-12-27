@@ -44,6 +44,8 @@ class RemoteFalcon
             __token = token;
         }
 
+        const std::string& GetToken() const { return __token; }
+
         std::string DeTokenfy(std::string s) const
         {
             Replace(s, __token, "{token}");
@@ -63,13 +65,6 @@ class RemoteFalcon
         std::string FetchHighestVotedPlaylist(int* responseCode = nullptr)
         {
             return CurlManager::HTTPSGet(_URLBase + "/highestVotedPlaylist", "", "", 10, { {"remotetoken", __token} }, responseCode);
-        }
-
-        std::string UpdatePlaylistQueue()
-        {
-            nlohmann::json val;
-            val["remoteToken"] = __token;
-            return CurlManager::HTTPSPost(_URLBase + "/updatePlaylistQueue", val.dump(), "", "", "JSON", 10, { { "remotetoken", __token } });
         }
 
         std::string PurgeQueue(int* responseCode = nullptr) {

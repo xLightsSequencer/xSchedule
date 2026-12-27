@@ -1,15 +1,15 @@
-// The Remote Falcon plugin: when it asks Remote Falcon again, whether viewer control should be on, and the thread that
-// makes its web calls. No web calls are made here.
+// The Remote Falcon plugin: when it asks Remote Falcon again, whether viewer control should be on, what happens to a
+// request that xSchedule did not take, and the thread that makes its web calls. No web calls are made here.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "RemoteFalcon/RemoteFalconState.h"
 #include "RemoteFalcon/RemoteFalconWorker.h"
 
-#include <atomic>
 #include <future>
 #include <stdexcept>
 #include <string>
+#include <thread>
 
 using namespace std::chrono_literals;
 using Clock = std::chrono::steady_clock;
@@ -25,13 +25,13 @@ TEST_CASE("Remote Falcon question: asked again, with growing pauses, until it is
     for (auto pause : { 3s, 6s, 12s, 24s, 30s, 30s }) {
         const auto attempt = q.Asked();
         CHECK_FALSE(q.IsDue(now + 1h)); // not while the answer is still to come
-        q.Answered(attempt, ANSWER_KIND::AK_NONE, now);
+        q.Answered(attempt, false, now);
         CHECK_FALSE(q.IsDue(now + pause - 1ms));
         CHECK(q.IsDue(now + pause));
         now += pause;
     }
 
-    q.Answered(q.Asked(), ANSWER_KIND::AK_DONE, now);
+    q.Answered(q.Asked(), true, now);
     CHECK(q.IsDone());
     CHECK_FALSE(q.IsDue(now + 24h));
 }
@@ -41,39 +41,35 @@ TEST_CASE("Remote Falcon question: only the answer to the latest attempt counts"
     RemoteFalconQuestion q;
     const auto first = q.Asked();
     const auto second = q.Asked();
-    q.Answered(first, ANSWER_KIND::AK_DONE, T0);
+    q.Answered(first, true, T0);
     CHECK_FALSE(q.IsDone());
     CHECK_FALSE(q.IsDue(T0 + 1h)); // the second is still under way
-    q.Answered(second, ANSWER_KIND::AK_NONE, T0);
+    q.Answered(second, false, T0);
     CHECK(q.IsDue(T0 + 3s));
 }
 
-TEST_CASE("Remote Falcon question: a refusal is not repeated, and a restart starts with a short pause", "[remotefalcon]")
+TEST_CASE("Remote Falcon question: a restart starts with a short pause", "[remotefalcon]")
 {
     RemoteFalconQuestion q;
-    q.Answered(q.Asked(), ANSWER_KIND::AK_REFUSED, T0);
-    CHECK_FALSE(q.IsDone());
-    CHECK_FALSE(q.IsDue(T0 + 24h));
-
     for (int i = 0; i < 4; ++i) {
-        q.Answered(q.Asked(), ANSWER_KIND::AK_NONE, T0);
+        q.Answered(q.Asked(), false, T0);
     }
     q.ResetPause();
     const auto attempt = q.Asked();
     CHECK(q.IsLatest(attempt));
     CHECK_FALSE(q.IsLatest(attempt - 1));
-    q.Answered(attempt, ANSWER_KIND::AK_NONE, T0);
+    q.Answered(attempt, false, T0);
     CHECK(q.IsDue(T0 + 3s));
 }
 
 TEST_CASE("Remote Falcon viewer control follows what is playing", "[remotefalcon]")
 {
     RemoteFalconViewerControl v;
-    v.Answered(v.Asked(true), ANSWER_KIND::AK_DONE, T0); // the plugin starts
+    v.Answered(v.Asked(true), true, T0); // the plugin starts
 
     CHECK_FALSE(v.GetNext(true, true, T0 + 1h).has_value());
     CHECK(v.GetNext(true, false, T0) == false);
-    v.Answered(v.Asked(false), ANSWER_KIND::AK_DONE, T0);
+    v.Answered(v.Asked(false), true, T0);
     CHECK_FALSE(v.GetNext(true, false, T0 + 1h).has_value());
     CHECK(v.GetNext(true, true, T0) == true);
 
@@ -86,7 +82,7 @@ TEST_CASE("Remote Falcon viewer control is asked for again when there was no ans
     RemoteFalconViewerControl v;
     const auto attempt = v.Asked(true);
     CHECK_FALSE(v.GetNext(true, true, T0 + 1h).has_value()); // still waiting for the answer
-    v.Answered(attempt, ANSWER_KIND::AK_NONE, T0);
+    v.Answered(attempt, false, T0);
     CHECK_FALSE(v.GetNext(true, true, T0 + 2s).has_value());
     CHECK(v.GetNext(true, true, T0 + 3s) == true);
     CHECK(v.GetRetry(T0 + 3s) == true);
@@ -97,17 +93,17 @@ TEST_CASE("Remote Falcon viewer control is asked for again when there was no ans
 TEST_CASE("Remote Falcon viewer control stays off after the stop command", "[remotefalcon]")
 {
     RemoteFalconViewerControl v;
-    v.Answered(v.Asked(true), ANSWER_KIND::AK_DONE, T0);
+    v.Answered(v.Asked(true), true, T0);
 
     v.SetCommand(false);
-    v.Answered(v.Asked(false), ANSWER_KIND::AK_DONE, T0);
+    v.Answered(v.Asked(false), true, T0);
     CHECK(v.IsStoppedByCommand());
     CHECK_FALSE(v.GetNext(true, true, T0 + 1h).has_value()); // a playlist that allows requests is playing
 
     SECTION("until the start command")
     {
         v.SetCommand(true);
-        v.Answered(v.Asked(true), ANSWER_KIND::AK_DONE, T0);
+        v.Answered(v.Asked(true), true, T0);
         CHECK_FALSE(v.GetNext(true, true, T0 + 1h).has_value());
         CHECK(v.GetNext(true, false, T0) == false); // and follows what is playing again
     }
@@ -122,13 +118,66 @@ TEST_CASE("Remote Falcon viewer control stays off after the stop command", "[rem
     }
 }
 
-TEST_CASE("Remote Falcon request: only one that xSchedule will not play stays in the queue", "[remotefalcon]")
+TEST_CASE("Remote Falcon viewer control: another account is told, whatever the last one was told", "[remotefalcon]")
 {
+    RemoteFalconViewerControl v;
+    v.SetCommand(false);
+    const auto attempt = v.Asked(false);
+    SECTION("the last account has answered") { v.Answered(attempt, true, T0); }
+    SECTION("the last account has not answered") { v.Answered(attempt, false, T0); }
+    SECTION("the last account answers later") {}
+    v.ChangeAccount();
+    CHECK_FALSE(v.GetRetry(T0 + 1h).has_value()); // what the last account was asked is no use for this one
+    CHECK(v.GetNext(true, true, T0) == false);    // the stop command still holds
+    const auto next = v.Asked(false);
+    v.Answered(attempt, true, T0);
+    v.Answered(next, false, T0);
+    CHECK(v.GetNext(true, true, T0 + 3s) == false);
+}
+
+TEST_CASE("Remote Falcon errors: the same one is logged once until it goes well again", "[remotefalcon]")
+{
+    RemoteFalconErrors e;
+    CHECK_FALSE(e.IsFailing("mode"));
+    CHECK(e.IsNew("mode", "HTTP 403"));
+    CHECK(e.IsFailing("mode"));
+    CHECK_FALSE(e.IsNew("mode", "HTTP 403"));
+    CHECK(e.IsNew("playlist", "HTTP 403")); // each question on its own
+    CHECK(e.IsNew("mode", "HTTP 404"));
+    CHECK_FALSE(e.IsNew("mode", "HTTP 404"));
+
+    e.WentWell("mode");
+    CHECK_FALSE(e.IsFailing("mode"));
+    CHECK(e.IsFailing("playlist"));
+    CHECK(e.IsNew("mode", "HTTP 404"));
+    e.Clear();
+    CHECK(e.IsNew("playlist", "HTTP 403"));
+}
+
+TEST_CASE("Remote Falcon request: one that xSchedule did not take is kept for the same account", "[remotefalcon]")
+{
+    RemoteFalconKeptRequest kept;
+    CHECK_FALSE(kept.Take("token").has_value());
+    CHECK_FALSE(kept.Drop().has_value());
+
+    kept.Keep("token", "Song");
+    CHECK(kept.Take("token") == "Song");
+    CHECK_FALSE(kept.Take("token").has_value()); // only once, unless it is kept again
+
+    kept.Keep("token", "Song");
+    CHECK_FALSE(kept.Take("other").has_value());
+    CHECK(kept.Drop() == "Song");
+    CHECK_FALSE(kept.Take("token").has_value());
+}
+
+TEST_CASE("Remote Falcon request: only one that xSchedule will not play is offered again", "[remotefalcon]")
+{
+    auto failed = [](const std::string& message) { return GetRequestResult("{\"result\":\"failed\",\"command\":\"Enqueue playlist step\",\"message\":\"" + message + "\"}"); };
     CHECK(GetRequestResult("{\"result\":\"ok\"}") == REQUEST_RESULT::RR_TAKEN);
-    CHECK(GetRequestResult("{\"result\":\"failed\",\"command\":\"Enqueue playlist step\",\"message\":\"Unknown step\"}") == REQUEST_RESULT::RR_REFUSED);
-    CHECK(GetRequestResult("{\"result\":\"failed\",\"command\":\"Enqueue playlist step\",\"message\":\"xSchedule is busy.\"}") == REQUEST_RESULT::RR_NOT_ASKED);
-    // it plays, although xSchedule could not say so in time
-    CHECK(GetRequestResult("{\"result\":\"failed\",\"command\":\"Enqueue playlist step\",\"message\":\"xSchedule is still running the command.\"}") == REQUEST_RESULT::RR_REFUSED);
+    CHECK(failed("Unknown step.") == REQUEST_RESULT::RR_REFUSED);
+    // what PluginManager says when a call from a plugin's thread has no result
+    CHECK(failed(PluginThreadCall::GetMessageFor(PluginThreadCall::OUTCOME::NOT_STARTED)) == REQUEST_RESULT::RR_NOT_ASKED);
+    CHECK(failed(PluginThreadCall::GetMessageFor(PluginThreadCall::OUTCOME::STILL_RUNNING)) == REQUEST_RESULT::RR_TAKEN);
     // these would come back for ever and hold up the requests behind them
     CHECK(GetRequestResult("") == REQUEST_RESULT::RR_REFUSED);
     CHECK(GetRequestResult("{\"result\":\"ok") == REQUEST_RESULT::RR_REFUSED);
@@ -155,30 +204,19 @@ TEST_CASE("Remote Falcon worker: calls run in order and Post does not wait for t
     CHECK(order == "abcd");
 }
 
-TEST_CASE("Remote Falcon worker: a delayed call lets others go first and Hurry wakes it", "[remotefalcon]")
+TEST_CASE("Remote Falcon worker: Finish waits for the call that is under way", "[remotefalcon]")
 {
-    std::string order;
-    std::promise<void> other, delayed;
+    std::promise<void> begun;
+    bool ended = false; // no atomic needed: Finish() has joined the thread before it is read
     RemoteFalconWorker w;
-    w.Post([&] { order += 'd'; delayed.set_value(); }, CALL_KIND::CK_NORMAL, 1h);
-    w.Post([&] { order += 'a'; other.set_value(); });
-    REQUIRE(other.get_future().wait_for(10s) == std::future_status::ready);
-
-    w.Hurry();
-    REQUIRE(delayed.get_future().wait_for(10s) == std::future_status::ready);
-    w.Finish(10s);
-    CHECK(order == "ad");
-}
-
-TEST_CASE("Remote Falcon worker: a delayed call runs by itself when its time has come", "[remotefalcon]")
-{
-    std::promise<Clock::time_point> ran;
-    RemoteFalconWorker w;
-    const auto start = Clock::now();
-    w.Post([&] { ran.set_value(Clock::now()); }, CALL_KIND::CK_NORMAL, 50ms);
-    auto f = ran.get_future();
-    REQUIRE(f.wait_for(10s) == std::future_status::ready);
-    CHECK(f.get() - start >= 50ms);
+    w.Post([&] {
+        begun.set_value();
+        std::this_thread::sleep_for(100ms);
+        ended = true;
+    });
+    REQUIRE(begun.get_future().wait_for(10s) == std::future_status::ready);
+    w.Finish(0ms);
+    CHECK(ended);
 }
 
 TEST_CASE("Remote Falcon worker: background calls let the others go first", "[remotefalcon]")
@@ -197,19 +235,24 @@ TEST_CASE("Remote Falcon worker: background calls let the others go first", "[re
     CHECK(order == "abxy");
 }
 
-TEST_CASE("Remote Falcon worker: when the time is up, Finish only makes the calls to keep", "[remotefalcon]")
+TEST_CASE("Remote Falcon worker: when the time is up, Finish only makes the call to keep", "[remotefalcon]")
 {
     std::string order;
+    std::promise<void> release;
+    auto released = release.get_future();
     RemoteFalconWorker w;
-    // delayed, so that none of them can run before Finish() has been called
-    auto post = [&](char c, CALL_KIND kind) { w.Post([&order, c] { order += c; }, kind, 1h); };
+    w.Post([&] { released.wait(); }); // so that none of the others can run before Finish() has been called
+    auto post = [&](char c, CALL_KIND kind) { w.Post([&order, c] { order += c; }, kind); };
     post('a', CALL_KIND::CK_NORMAL);
     post('b', CALL_KIND::CK_KEEP_LAST);
-    post('c', CALL_KIND::CK_KEEP);
-    post('d', CALL_KIND::CK_BACKGROUND);
-    post('e', CALL_KIND::CK_KEEP_LAST);
-    post('f', CALL_KIND::CK_NORMAL);
-    post('g', CALL_KIND::CK_KEEP);
+    post('c', CALL_KIND::CK_BACKGROUND);
+    post('d', CALL_KIND::CK_KEEP_LAST);
+    post('e', CALL_KIND::CK_NORMAL);
+    std::thread later([&] {
+        std::this_thread::sleep_for(100ms);
+        release.set_value();
+    });
     w.Finish(0ms);
-    CHECK(order == "ceg");
+    later.join();
+    CHECK(order == "d");
 }
