@@ -14,31 +14,6 @@
 #include "../xlights/src-core/outputs/SerialOutput.h"
 #include "ListenerManager.h"
 
-#ifdef __linux__
-#include <termios.h>
-#endif
-
-namespace {
-// Asks the port to show where the breaks between DMX frames are. Windows can't, and on macOS this would undo the port's
-// speed, so there they have to be worked out.
-bool MarkBreaks([[maybe_unused]] SerialPort& port)
-{
-#ifdef __linux__
-    struct Access : SerialPort {
-        static int Fd(SerialPort& p) { return p.*(&Access::_fd); }
-    };
-    const int fd = Access::Fd(port);
-    termios settings;
-    if (tcgetattr(fd, &settings) != 0) return false;
-    settings.c_iflag &= ~(IGNBRK | BRKINT);
-    settings.c_iflag |= PARMRK;
-    return tcsetattr(fd, TCSANOW, &settings) == 0;
-#else
-    return false;
-#endif
-}
-}
-
 ListenerSerial::ListenerSerial(ListenerManager* listenerManager, const std::string& commPort, const std::string& serialConfig, int baudRate, const std::string& protocol) : ListenerBase(listenerManager, "")
 {
     _serial = nullptr;
@@ -111,7 +86,6 @@ void ListenerSerial::StartProcess(const std::string& localIP)
     else
     {
         spdlog::debug("    Serial port {} open.", (const char*)_commPort.c_str());
-        _breaksMarked = _protocol == "OpenDMX" && MarkBreaks(*_serial);
         _isOk = true;
     }
 }
@@ -132,8 +106,6 @@ void ListenerSerial::PortLost()
     spdlog::warn("Serial port {} stopped responding; trying to reopen it every 30 seconds.", _commPort);
     StopProcess();
     _valid = 0;
-    _openDMX.Clear();
-    _toldNoSilence = false;
 }
 
 void ListenerSerial::Poll()
@@ -151,7 +123,7 @@ void ListenerSerial::Poll()
     int read = _serial->Read((char*)(_buffer + _valid), sizeof(_buffer) - _valid);
     if (_stop) return;
     if (read < 0) {
-        // Adding -1 to _valid used to walk it backwards past the start of the buffer
+        // adding -1 to _valid used to walk it backwards past the start of the buffer
         PortLost();
         return;
     }
@@ -195,20 +167,24 @@ void ListenerSerial::Poll()
     }
     else if (_protocol == "OpenDMX")
     {
-        const auto now = std::chrono::steady_clock::now();
-        const auto onFrame = [this](uint8_t* channels, size_t count) {
-            _listenerManager->ProcessPacket(GetType(), _commPort, channels, (long)count, 0);
-        };
-        if (_breaksMarked) {
-            _openDMX.AddMarked(_buffer, (size_t)_valid, now, onFrame);
-        } else {
-            _openDMX.Add(_buffer, (size_t)_valid, now, onFrame);
-        }
-        _valid = 0;
+        if (_valid < 1) return;
 
-        if (!_toldNoSilence && _openDMX.Skipped() > 100 * OpenDMXFrames::FRAME) {
-            spdlog::warn("OpenDMX on {}: the sender leaves no pause between its frames, so where they start can't be seen. Its events wait for one.", _commPort);
-            _toldNoSilence = true;
+        int i = 0;
+        while (i < _valid && *(_buffer + i) != 0x00)
+        {
+            i++;
         }
+        memmove(_buffer, (_buffer + i), sizeof(_buffer) - i);
+        _valid -= i;
+
+        // At this point the start byte is at the start of the buffer
+        if (_valid < 1) return;
+
+        wxASSERT(_buffer[0] == 0x00);
+
+        int len = std::min(512, _valid - 1);
+        _listenerManager->ProcessPacket(GetType(), _commPort, &_buffer[1], len, 0);
+        memmove(_buffer, _buffer + len + 1, sizeof(_buffer) - len - 1);
+        _valid -= (len + 1);
     }
 }
