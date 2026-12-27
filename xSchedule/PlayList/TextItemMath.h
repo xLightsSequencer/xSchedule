@@ -38,4 +38,15 @@ namespace TextItemMath
         if (period <= 0 || distance <= period) return distance;
         return (distance - 1) % period + 1;
     }
+
+    // hour (0-23) on a 12 hour clock: midnight and noon are 12
+    inline int GetHour12(int hour)
+    {
+        return hour % 12 == 0 ? 12 : hour % 12;
+    }
+
+    inline const char* GetAMPM(int hour)
+    {
+        return hour >= 12 ? "PM" : "AM";
+    }
 }

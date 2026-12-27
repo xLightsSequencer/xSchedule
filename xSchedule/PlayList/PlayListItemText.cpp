@@ -433,11 +433,11 @@ wxString PlayListItemText::GetText(size_t ms)
     working.Replace("%YEAR4%", wxString::Format(wxT("%04i"), now.GetYear()));
     working.Replace("%YEAR2%", wxString::Format(wxT("%02i"), now.GetYear() % 100));
     working.Replace("%HOUR24%", wxString::Format(wxT("%02i"), now.GetHour()));
-    working.Replace("%HOUR12%", wxString::Format(wxT("%02i"), now.GetHour() % 12));
+    working.Replace("%HOUR12%", wxString::Format(wxT("%02i"), TextItemMath::GetHour12(now.GetHour())));
     working.Replace("%MIN%", wxString::Format(wxT("%02i"), now.GetMinute()));
     working.Replace("%SEC%", wxString::Format(wxT("%02i"), now.GetSecond()));
     working.Replace("%MS%", wxString::Format(wxT("%03i"), now.GetMillisecond()));
-    working.Replace("%AMPM%", now.GetHour() > 12 ? "PM" : "AM");
+    working.Replace("%AMPM%", TextItemMath::GetAMPM(now.GetHour()));
 
     working.Replace("\\\\", "!xyzzy!");
     working.Replace("\\t", "\t");

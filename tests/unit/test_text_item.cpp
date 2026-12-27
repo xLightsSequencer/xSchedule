@@ -1,8 +1,10 @@
-// What a Text item works out before it draws: where moving text is.
+// What a Text item works out before it draws: where moving text is, and the 12 hour clock.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "PlayList/TextItemMath.h"
+
+#include <string>
 
 TEST_CASE("Text set while an item plays starts to move when it is set", "[text]") {
     bool newlySet = false;
@@ -43,4 +45,17 @@ TEST_CASE("Moving text comes round again after its period", "[text]") {
             CHECK(TextItemMath::WrapDistance(d, period) == expected);
         }
     }
+}
+
+TEST_CASE("The 12 hour clock at noon and midnight", "[text]") {
+    CHECK(TextItemMath::GetHour12(0) == 12);
+    CHECK(TextItemMath::GetHour12(1) == 1);
+    CHECK(TextItemMath::GetHour12(11) == 11);
+    CHECK(TextItemMath::GetHour12(12) == 12);
+    CHECK(TextItemMath::GetHour12(13) == 1);
+    CHECK(TextItemMath::GetHour12(23) == 11);
+    CHECK(TextItemMath::GetAMPM(0) == std::string("AM"));
+    CHECK(TextItemMath::GetAMPM(11) == std::string("AM"));
+    CHECK(TextItemMath::GetAMPM(12) == std::string("PM"));
+    CHECK(TextItemMath::GetAMPM(23) == std::string("PM"));
 }
