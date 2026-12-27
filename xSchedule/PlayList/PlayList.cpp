@@ -655,6 +655,9 @@ void PlayList::Start(bool loop, bool random, int loops, const std::string& step)
         _jumpToEndStepsAtEndOfCurrentStep = false;
         _suspendAtEndOfStep = false;
         _restartStepOnResume = false;
+        // the song queue is started again and again, so a pause it was stopped in must not outlive it
+        _pauseTime = wxDateTime(static_cast<time_t>(0));
+        _suspendTime = wxDateTime(static_cast<time_t>(0));
         _lastLoop = false;
         _stopAtEndOfCurrentStep = false;
 
