@@ -168,11 +168,12 @@ struct SeasonCheck {
     std::vector<Timing> timing; // by schedule, then kind
 };
 
-// Checks count nights (at most a year) from first. Inactive schedules are left out.
+// Checks count nights (at most a year) from first, all in one go. Inactive schedules are left out.
 SeasonCheck CheckSeason(const Show& show, const wxDateTime& first, int count);
 
 // CheckSeason a few nights at a time, so that a long check does not hold up the main thread (which makes the light
-// frames). It works on its own copies of the schedules: they can be edited or deleted before it is done.
+// frames). It works on its own copies of the schedules, which keep the show's location: they can be edited or deleted,
+// or another show loaded, before it is done.
 class SeasonChecker {
 public:
     SeasonChecker(const Show& show, const wxDateTime& first, int count);

@@ -641,8 +641,10 @@ SeasonChecker::SeasonChecker(const Show& show, const wxDateTime& first, int coun
 {
     for (auto& e : _show.schedules) {
         if (e.schedule == nullptr) continue;
-        _schedules.push_back(std::make_shared<const Schedule>(*e.schedule));
-        e.schedule = _schedules.back().get();
+        auto copy = std::make_shared<Schedule>(*e.schedule);
+        copy->KeepLocation(); // a show loaded meanwhile can be somewhere else
+        e.schedule = copy.get();
+        _schedules.push_back(std::move(copy));
     }
 }
 

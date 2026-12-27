@@ -19,6 +19,13 @@ class wxWindow;
 class wxXmlNode;
 struct ShowLocation;
 
+// a ShowLocation worked out to where the sun times are for
+struct SunLocation {
+    bool known = true;
+    double latitude = 0;
+    double longitude = 0;
+};
+
 class Schedule
 {
     wxUint32 _id;
@@ -56,6 +63,7 @@ class Schedule
     std::string _endHoliday;
     int _endHolidayOffset = 0;
     wxDateTime _lastFired;
+    std::optional<SunLocation> _keptLocation; // see KeepLocation
 
     // set when both times are sun times and the sun stays on one side all day: whether the window is the whole day
     std::optional<bool> SunWindowAllDay(const wxDateTime& date) const;
@@ -91,6 +99,9 @@ class Schedule
 
         // where the show is, for sun based times; set on the main thread, read by any
         static void SetLocation(const ShowLocation& location);
+        // work the sun times out for where the show is now, whatever SetLocation says later: for a copy that has to
+        // stay the same when another show is loaded
+        void KeepLocation();
         // sunrise, sunset, dawn or dusk (sunup and sundown are older names for sunrise and sunset)
         static bool IsSunTime(const std::string& time);
         // a time of day as hh:mm (or hh:mm:ss), or a sun time such as sunset

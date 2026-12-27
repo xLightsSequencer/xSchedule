@@ -593,6 +593,30 @@ TEST_CASE("A season checked a few nights at a time", "[calendar][season]") {
         CHECK(Listed(checker.GetResult()) == whole);
         CHECK(checker.GetShow().schedules[0].schedule->GetName() == "Main");
     }
+    SECTION("keeps to the location it started with when another show is loaded meanwhile") {
+        // a show brings its own location, and sunset with it
+        struct Restore {
+            ~Restore() { Schedule::SetLocation(ShowLocation()); } // back to Sydney for the other tests
+        } restore;
+        ShowLocation london, tromso;
+        london.city = "London";
+        tromso.custom = true;
+        tromso.latitude = 69.6492; // no sunset at all in December
+        tromso.longitude = 18.9553;
+        t.Add(t.Playlist("Dark", { { "Song", 30 } }), { { "Name", "Dark" }, { "StartTime", "sunset" }, { "EndTime", "sunrise" }, { "Loop", "TRUE" } });
+        Schedule::SetLocation(london);
+        const auto inLondon = Listed(CheckSeason(t.show, first, count));
+        for (const auto& other : { ShowLocation(), tromso }) {
+            Schedule::SetLocation(other);
+            REQUIRE(Listed(CheckSeason(t.show, first, count)) != inLondon);
+            Schedule::SetLocation(london);
+            SeasonChecker checker(t.show, first, count);
+            for (int i = 0; i < 40; ++i) checker.CheckFor(std::chrono::microseconds(0));
+            Schedule::SetLocation(other);
+            CHECK(checker.CheckFor(std::chrono::hours(1)));
+            CHECK(Listed(checker.GetResult()) == inLondon);
+        }
+    }
     SECTION("nothing to check is done at once") {
         SeasonChecker checker(t.show, first, 0);
         CHECK(checker.IsDone());
