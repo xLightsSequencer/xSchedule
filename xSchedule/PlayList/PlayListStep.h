@@ -10,6 +10,7 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include <algorithm>
 #include <list>
 #include <string>
 #include <wx/wx.h>
@@ -152,6 +153,22 @@ public:
     PlayListItem* GetItem(const std::string item);
     PlayListItem* GetItem(const wxUint32 id);
     size_t GetLengthMS();
+    // The length of a step that no item times: that of its longest item, or one frame. An item that fills the rest of
+    // the step doesn't count: its duration is the step's length as last worked out, so the step could never get shorter.
+    template <typename Items>
+    static size_t LongestItem(const Items& items, size_t msPerFrame) {
+        size_t len = 0;
+        for (const auto& it : items) {
+            // duration has to look valid
+            if (!it->GetRestOfStep() && it->GetDurationMS() < 999999999) len = std::max(len, it->GetDurationMS());
+        }
+        if (len == 0) {
+            for (const auto& it : items) {
+                if (!it->GetRestOfStep()) len = std::max(len, it->GetDurationMS(msPerFrame));
+            }
+        }
+        return len == 0 ? msPerFrame : len;
+    }
     // true once frameMS reaches the last frame of a step lengthMS long; a step shorter than one frame is done at
     // once (lengthMS - frameLenMS would wrap around and the step would never end)
     static bool IsLastFrame(size_t frameMS, size_t lengthMS, size_t frameLenMS) {

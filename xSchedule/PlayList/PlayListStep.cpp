@@ -812,25 +812,7 @@ size_t PlayListStep::GetLengthMS()
     {
         {
             ReentrancyCounter rec(_reentrancyCounter);
-            size_t len = 0;
-            for (auto it : _items)
-            {
-                // duration has to look valid
-                if (it->GetDurationMS() < 999999999)
-                {
-                    len = std::max(len, it->GetDurationMS());
-                }
-            }
-
-            if (len == 0)
-            {
-                for (auto it : _items)
-                {
-                    len = std::max(len, it->GetDurationMS(msPerFrame));
-                }
-
-                if (len == 0) len = msPerFrame;
-            }
+            size_t len = LongestItem(_items, msPerFrame);
             wxASSERT(len != 0);
             return len;
         }

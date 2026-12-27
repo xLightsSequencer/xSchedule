@@ -81,7 +81,6 @@ PlayListItem::PlayListItem() {
     _delay = 0;
     _priority = 0;
     _restOfStep = false;
-    _stepLengthMS = 0;
     _type = "";
 }
 

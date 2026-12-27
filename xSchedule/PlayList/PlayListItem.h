@@ -35,7 +35,7 @@ protected:
     size_t _priority;
     int _volume;
     int _currentFrame;
-    long _stepLengthMS;
+    long _stepLengthMS = 0;
     bool _restOfStep; // while not used in every item it could be common
 #pragma endregion Member Variables
 
@@ -82,7 +82,7 @@ public:
     }
     virtual size_t GetDurationMS() const {
         if (_restOfStep)
-            return _stepLengthMS - _delay;
+            return _stepLengthMS > (long)_delay ? _stepLengthMS - _delay : 0;
         else
             return _delay;
     }
