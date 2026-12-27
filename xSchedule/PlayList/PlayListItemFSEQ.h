@@ -12,6 +12,7 @@
 
 #include "PlayListItem.h"
 #include "AudioPreload.h"
+#include "DelayedAudio.h"
 #include "../Blend.h"
 #include "FrameClock.h"
 #include <string>
@@ -35,6 +36,7 @@ protected:
     FSEQFile* _fseqFile;
     AudioManager* _audioManager;
     AudioPreload _preload;
+    DelayedAudio _sound; // when _audioManager plays
     size_t _durationMS;
     bool _controlsTimingCache;
     size_t _sc;

@@ -12,6 +12,7 @@
 
 #include "PlayListItem.h"
 #include "AudioPreload.h"
+#include "DelayedAudio.h"
 #include <string>
 
 class wxXmlNode;
@@ -29,6 +30,7 @@ protected:
     mutable std::string _lastName = "";
     AudioManager* _audioManager = nullptr;
     AudioPreload _preload;
+    DelayedAudio _sound; // when _audioManager plays
     size_t _durationMS = 0;
     bool _controlsTimingCache = false;
     bool _fastStartAudio = false;

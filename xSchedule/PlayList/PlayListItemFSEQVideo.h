@@ -15,6 +15,7 @@
 
 #include "PlayListItem.h"
 #include "AudioPreload.h"
+#include "DelayedAudio.h"
 #include "../Blend.h"
 #include "FrameClock.h"
 
@@ -41,6 +42,7 @@ protected:
     FSEQFile* _fseqFile = nullptr;
     AudioManager* _audioManager = nullptr;
     AudioPreload _preload;
+    DelayedAudio _sound; // when _audioManager plays
     size_t _durationMS = 0;
     size_t _videoLength = 0;
     bool _controlsTimingCache = false;

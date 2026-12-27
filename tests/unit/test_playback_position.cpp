@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "PlayList/DelayedAudio.h"
 #include "PlayList/PlayListStep.h"
 
 #include <list>
@@ -24,6 +25,19 @@ size_t Length(const std::vector<FakeItem>& items) {
     for (const auto& it : items) list.push_back(&it);
     return PlayListStep::LongestItem(list, 50);
 }
+
+// a sound of 60 s, with the parts of AudioManager that DelayedAudio uses
+struct FakeAudio {
+    long pos = 0;
+    bool playing = false;
+    long LengthMS() const { return 60000; }
+    long Tell() const { return pos; }
+    void Play() { playing = true; }
+    void Play(long at, long) { pos = at; playing = true; }
+    void Pause() { playing = false; }
+    void Seek(long at) { pos = at; }
+    void Pass(long ms) { if (playing) pos += ms; }
+};
 
 } // namespace
 
@@ -48,4 +62,128 @@ TEST_CASE("A step far from where it should be jumps, forward as well as back", "
     CHECK_FALSE(PlayListStep::IsFarOut(-30, 20));
     // no jitter allowed, as for "Set step position ms": any difference is a jump
     CHECK(PlayListStep::IsFarOut(-1, 0));
+}
+
+TEST_CASE("The sound starts on the first frame at or after its delay", "[playlist][delay]") {
+    FakeAudio audio;
+    DelayedAudio sound;
+
+    SECTION("without a delay it starts with the step") {
+        sound.Start(audio, 0);
+        CHECK(audio.playing);
+    }
+    SECTION("on the frame of the delay") {
+        sound.Start(audio, 100);
+        for (size_t ms : { 0, 50 }) sound.Frame(audio, ms, 100);
+        CHECK_FALSE(audio.playing);
+        sound.Frame(audio, 100, 100);
+        CHECK(audio.playing);
+        CHECK(audio.pos == 0);
+        audio.Pass(50);
+        sound.Frame(audio, 150, 100);
+        CHECK(audio.pos == 50); // and is left alone after that
+    }
+    SECTION("a delay that is not a multiple of the frame time") {
+        sound.Start(audio, 110);
+        sound.Frame(audio, 100, 110);
+        CHECK_FALSE(audio.playing);
+        sound.Frame(audio, 150, 110);
+        CHECK(audio.playing);
+        CHECK(audio.pos == 40); // in time with the step
+    }
+    SECTION("frames skipped over the end of the delay") {
+        sound.Start(audio, 1000);
+        sound.Frame(audio, 950, 1000);
+        sound.Frame(audio, 1400, 1000);
+        CHECK(audio.playing);
+        CHECK(audio.pos == 400);
+    }
+}
+
+TEST_CASE("Resuming during the delay doesn't start the sound", "[playlist][delay]") {
+    FakeAudio audio;
+    DelayedAudio sound;
+    sound.Start(audio, 3000);
+
+    SECTION("suspended and resumed, as every scheduled playlist is") {
+        sound.Suspend(audio, true);
+        sound.Suspend(audio, false);
+    }
+    SECTION("paused and resumed") {
+        sound.Pause(audio, true);
+        sound.Pause(audio, false);
+    }
+    CHECK_FALSE(audio.playing);
+    CHECK(sound.PositionMS(audio, 3000, 1500) == 1500);
+    sound.Frame(audio, 3000, 3000);
+    CHECK(audio.playing);
+    CHECK(audio.pos == 0);
+}
+
+TEST_CASE("The position moves during and after the delay", "[playlist][delay]") {
+    FakeAudio audio;
+    DelayedAudio sound;
+    sound.Start(audio, 3000);
+    sound.Frame(audio, 1000, 3000);
+
+    SECTION("forward past the end of the delay") {
+        sound.SetPosition(audio, 11000, 3000);
+        CHECK(sound.PositionMS(audio, 3000, 11000) == 11000);
+        sound.Frame(audio, 11000, 3000);
+        CHECK(audio.playing);
+        CHECK(audio.pos == 8000);
+        audio.Pass(500);
+        CHECK(sound.PositionMS(audio, 3000, 0) == 11500);
+    }
+    SECTION("after the delay, it lands where it was asked to") {
+        sound.Frame(audio, 3000, 3000);
+        sound.SetPosition(audio, 10000, 3000);
+        CHECK(audio.pos == 7000);
+        CHECK(sound.PositionMS(audio, 3000, 0) == 10000);
+        CHECK(audio.playing);
+    }
+    SECTION("back into the delay, it is silent until the delay is over again") {
+        sound.Frame(audio, 3000, 3000);
+        audio.Pass(5000);
+        sound.SetPosition(audio, 2000, 3000);
+        CHECK_FALSE(audio.playing);
+        CHECK(sound.PositionMS(audio, 3000, 2000) == 2000);
+        sound.Frame(audio, 3000, 3000);
+        CHECK(audio.playing);
+        CHECK(audio.pos == 0);
+    }
+    SECTION("past its end, it stops just before it and stays there") {
+        sound.Frame(audio, 3000, 3000);
+        sound.SetPosition(audio, 100000, 3000);
+        CHECK(audio.pos == 59995);
+        audio.Pass(5);
+        sound.SetPosition(audio, 110000, 3000);
+        CHECK(audio.pos == 60000);
+    }
+}
+
+TEST_CASE("A sound that is paused and suspended plays when both are over", "[playlist][delay]") {
+    FakeAudio audio;
+    DelayedAudio sound;
+    sound.Start(audio, 0);
+    sound.Pause(audio, true);
+    sound.Suspend(audio, true);
+    CHECK_FALSE(audio.playing);
+
+    SECTION("the other playlist ends first") {
+        sound.Suspend(audio, false);
+        CHECK_FALSE(audio.playing);
+        sound.Pause(audio, false);
+    }
+    SECTION("resumed by the user first") {
+        sound.Pause(audio, false);
+        CHECK_FALSE(audio.playing);
+        sound.Suspend(audio, false);
+    }
+    CHECK(audio.playing);
+
+    // a step that starts again is neither
+    sound.Pause(audio, true);
+    sound.Start(audio, 0);
+    CHECK(audio.playing);
 }
