@@ -262,13 +262,15 @@ bool MatrixMapper::LoadModel() {
         }
         // the compressed data doesn't tell which columns on the right and rows at the bottom are empty, the model's size does
         auto& rows = _customModelData[0];
-        const uint64_t width = std::max<long>(RGBEffects::GetCustomWidth(node), GetWidth());
-        const uint64_t height = std::max<long>(RGBEffects::GetCustomHeight(node), GetHeight());
-        if (width <= MAX_CUSTOM_DIMENSION && height <= MAX_CUSTOM_DIMENSION && width * height <= MAX_CUSTOM_CELLS) {
+        const long width = std::max<long>(RGBEffects::GetCustomWidth(node), GetWidth());
+        const long height = std::max<long>(RGBEffects::GetCustomHeight(node), GetHeight());
+        if (width <= MAX_CUSTOM_DIMENSION && height <= MAX_CUSTOM_DIMENSION && (uint64_t)width * height <= MAX_CUSTOM_CELLS) {
             rows.resize(height);
             for (auto& row : rows) {
                 row.resize(width, -1);
             }
+        } else {
+            spdlog::warn("Custom model size {} x {} is too large. Using the size of its nodes, {} x {}.", width, height, GetWidth(), GetHeight());
         }
         _customModelNodes = 0;
         for (const auto& row : _customModelData[0]) {

@@ -14,13 +14,14 @@
 
 // What PlayListItemText works out without drawing anything, kept apart so it can be tested.
 namespace TextItemMath {
-    // A remote moves its position back a little to stay in sync. That is at most a bit more than the largest
-    // "Ignore Jitter" setting (1000 ms); further back than this somebody moved the step.
+    // A remote moves its position back to stay in sync, with an FSEQ item only once it is more than twice "Ignore
+    // Jitter" ahead. This covers that up to a setting of 1000 ms, its maximum, less one frame or so.
     constexpr size_t MAX_SYNC_STEP_BACK_MS = 2000;
 
     // How long the text has been moving at ms into the item. A text set while the item plays starts to move when it
-    // first shows: setAt remembers that time. Just before it the text waits at its starting place; when the step was
-    // really moved back, the text counts from the start of the item.
+    // first shows: setAt remembers that time. Just before it the text waits at its starting place, further
+    // back it counts from the start of the item. Start and Restart of the item reset setAt, so a text set in the first
+    // seconds only waits like that when the position is set back without either.
     inline size_t GetMovementTime(size_t ms, bool& newlySet, long& setAt) {
         if (newlySet) {
             newlySet = false;

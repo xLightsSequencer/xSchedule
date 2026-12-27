@@ -25,8 +25,12 @@ TEST_CASE("Text set while an item plays starts to move when it is set", "[text]"
         CHECK(TextItemMath::GetMovementTime(29980, newlySet, setAt) == 0); // waits rather than jumping 30 s ahead
         CHECK(TextItemMath::GetMovementTime(30000, newlySet, setAt) == 0);
         CHECK(TextItemMath::GetMovementTime(30020, newlySet, setAt) == 20);
-        CHECK(TextItemMath::GetMovementTime(28500, newlySet, setAt) == 0); // the largest jitter setting is 1 s
+        CHECK(TextItemMath::GetMovementTime(28000, newlySet, setAt) == 0); // the largest jitter setting is 1 s
         CHECK(TextItemMath::GetMovementTime(31000, newlySet, setAt) == 1000);
+    }
+    SECTION("more than 2 s back is no step to stay in sync") {
+        CHECK(TextItemMath::GetMovementTime(27999, newlySet, setAt) == 27999);
+        CHECK(TextItemMath::GetMovementTime(31000, newlySet, setAt) == 31000);
     }
     SECTION("a second new text") {
         newlySet = true;
