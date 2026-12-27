@@ -63,9 +63,9 @@ class SMSService
 
     SMSDaemonOptions* _options;
 
-    // Whether a message is one of the first max from its phone (0 is no limit). It is remembered: a message can be
-    // retrieved again, for example after a change of options, and isn't one more then. An empty one doesn't count, nor
-    // do test messages, which are never retrieved again.
+    // Whether a message is one of the first max processed from its phone (0 is no limit). It is remembered: a message
+    // can be retrieved again, for example after a change of options, and isn't one more then. An empty one doesn't
+    // count, nor do test messages, which are never retrieved again.
     bool IsWithinMaximumPerPhone(int max, const SMSMessage& msg)
     {
         if (max == 0 || msg._from == "TEST") return true;
@@ -75,6 +75,12 @@ class SMSService
         if (counted.size() >= (size_t)max) return false;
         if (msg._rawMessage != "") counted.push_back(msg);
         return true;
+    }
+
+    bool IsCounted(const SMSMessage& msg)
+    {
+        const auto& counted = _countedMessages[msg._from];
+        return std::find(counted.begin(), counted.end(), msg) != counted.end();
     }
 
     public:
@@ -292,11 +298,13 @@ class SMSService
             int maxAgeMins = _options->GetMaxMessageAge();
 
             // Rejected messages are remembered so they aren't processed again. Past the maximum age they would be
-            // ignored anyway, so drop them rather than letting the list grow for the whole season.
+            // ignored anyway, so drop them rather than letting the list grow for the whole season. Not at once: a
+            // higher Timezone Adjust (-780 to 780 minutes) would make them young enough again.
             if (maxAgeMins != 0)
             {
+                const int adjustMins = _options->GetTimezoneAdjust();
                 _rejectedMessages.erase(std::remove_if(_rejectedMessages.begin(), _rejectedMessages.end(),
-                    [maxAgeMins](const SMSMessage& m) { return m.GetAgeMins() >= maxAgeMins; }), _rejectedMessages.end());
+                    [maxAgeMins, adjustMins](const SMSMessage& m) { return m.GetAgeMins(adjustMins) >= maxAgeMins + 2 * 780; }), _rejectedMessages.end());
             }
 
             // Only add if not too old
@@ -306,10 +314,11 @@ class SMSService
                 bool found = false;
                 {
                     std::lock_guard<std::recursive_mutex> lock(_threadLock);
-                    for (const auto& it : _messages)
+                    for (auto& it : _messages)
                     {
                         if (it == msg)
                         {
+                            it.AdjustTime(msg._timeAdjustMins - it._timeAdjustMins); // the setting can have changed
                             found = true;
                             break;
                         }
@@ -469,6 +478,11 @@ class SMSService
                                 _rejectedMessages.push_back(msg);
                                 SendRejectMessage(msg, _options->GetRejectMessage());
                             }
+                        }
+                        else if (IsCounted(msg))
+                        {
+                            // not in _rejectedMessages: it comes back when the limit is raised again
+                            spdlog::debug("Rejected Msg: Over the lower limit of {} : {}", maxPerPhone, msg.GetLog().ToStdString());
                         }
                         else
                         {

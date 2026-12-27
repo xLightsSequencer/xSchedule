@@ -13,6 +13,7 @@
 #include <cwchar>
 #include <functional>
 #include <future>
+#include <set>
 #include <stdexcept>
 #include <thread>
 #include <utility>
@@ -180,7 +181,7 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
             }
         }
     }
-    SECTION("a lower limit keeps only the first ones") {
+    SECTION("a lower limit keeps only the ones processed first, and a higher one gives the others back") {
         options.SetMaximumMessagesPerPhone(5);
         TestService service(&options);
         std::vector<SMSMessage> sent;
@@ -201,6 +202,12 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
             CHECK(messages.size() == 1);
             CHECK((!messages.empty() && messages[0]._message == "text 0"));
         }
+        options.SetMaximumMessagesPerPhone(5);
+        service.Reset(&options);
+        for (const auto& msg : sent) Receive(service, msg);
+        std::set<std::string> back;
+        for (const auto& msg : service.GetMessages()) back.insert(msg._message);
+        CHECK(back == std::set<std::string>{ "text 0", "text 1", "text 2", "text 3", "text 4" });
     }
     SECTION("messages stay when Timezone Adjust is changed") {
         options.SetMaximumMessagesPerPhone(1);
@@ -209,8 +216,8 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
         const auto msg = Text("+1001", "hello");
         for (int mins : { 0, 60, -300 }) {
             CAPTURE(mins);
+            Receive(service, Adjusted(msg, mins + 90)); // on its way when the setting was changed
             Receive(service, Adjusted(msg, mins));
-            Receive(service, Adjusted(msg, mins + 60)); // on its way when the setting was changed
             const auto messages = service.GetMessages();
             CHECK(messages.size() == 1);
             CHECK((!messages.empty() && messages[0]._timestamp == Adjusted(msg, mins)._timestamp));
@@ -221,12 +228,21 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
         options.SetMaximumMessagesPerPhone(0);
         options.AddMagicWord(Word("snow", "Play"));
         TestService service(&options);
-        const auto msg = Text("+1001", "snow");
+        const auto msg = Text("+1001", "snow", 9);
         __commands.clear();
-        for (int mins : { 0, 60 }) {
-            Receive(service, Adjusted(msg, mins));
-            service.Reset(&options);
+        Receive(service, msg);
+        SECTION("at once") {}
+        SECTION("a while before it would have been too old") {
+            options.SetTimezoneAdjust(60);
+            options.SetMaxMessageAge(9); // as when it is a minute older
         }
+        SECTION("after it was too old") {
+            options.SetMaxMessageAge(9);
+            Receive(service, Text("+1001", "hello"));
+            options.SetTimezoneAdjust(60);
+        }
+        service.Reset(&options);
+        Receive(service, Adjusted(msg, 60));
         CHECK(__commands.size() == 1);
     }
     SECTION("test messages aren't limited") {

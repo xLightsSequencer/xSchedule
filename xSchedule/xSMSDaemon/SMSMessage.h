@@ -154,7 +154,13 @@ class SMSMessage
 
     int GetAgeMins() const
     {
-        wxTimeSpan age = wxDateTime::Now().MakeGMT() - _timestamp;
+        return GetAgeMins(_timeAdjustMins);
+    }
+
+    // with another Timezone Adjust
+    int GetAgeMins(int adjustMins) const
+    {
+        wxTimeSpan age = wxDateTime::Now().MakeGMT() - (GetSentTime() + wxTimeSpan(0, adjustMins));
         return age.GetMinutes(); // the whole age, days and hours included
     }
 
@@ -163,10 +169,10 @@ class SMSMessage
         return _id == i;
     }
 
-	// the same message, also when it was retrieved with another Timezone Adjust
+    // the same message, also when it was retrieved with another Timezone Adjust
 	bool operator==(const SMSMessage& other) const
 	{
-		return GetSentTime() == other.GetSentTime() && _rawMessage == other._rawMessage;
+        return GetSentTime() == other.GetSentTime() && _rawMessage == other._rawMessage;
 	}
 
     bool operator<(const SMSMessage& other) const
