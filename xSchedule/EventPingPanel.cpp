@@ -132,5 +132,12 @@ void EventPingPanel::Load(EventBase* event)
             break;
         }
     }
+    if (Choice_IPs->GetSelection() == 0 && e->GetIP() != "" && e->GetIP() != "All")
+    {
+        // A controller that has gone, or has another address now: keep it, as All would fire for every controller
+        Choice_IPs->SetSelection(Choice_IPs->Append(e->GetIP()));
+        _addresses.push_back(e->GetIP());
+        _names.push_back("");
+    }
     CheckBox_FireOnce->SetValue(e->GetOnceOnly());
 }

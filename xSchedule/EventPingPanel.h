@@ -56,9 +56,9 @@ class EventPingPanel: public EventPanel
 
 	private:
 
-		// of the controllers in the list, after its first entry, "All"
-		std::vector<std::string> _addresses;
-		std::vector<std::string> _names;
+        // of the controllers in the list, after its first entry, "All"
+        std::vector<std::string> _addresses;
+        std::vector<std::string> _names;
 
 		//(*Handlers(EventPingPanel)
 		//*)

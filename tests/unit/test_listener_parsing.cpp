@@ -282,17 +282,19 @@ TEST_CASE("Ping events match one controller", "[ping]") {
 
     // as saved now
     CHECK(IsPingEventFor("192.168.1.5", ip, name));
-    CHECK(IsPingEventFor("COM3", "COM3", "Dongle"));
+    CHECK(IsPingEventFor("fpp.local", "fpp.local", name));
     // as saved by older versions
     CHECK(IsPingEventFor("Mega Tree", ip, name));
     CHECK(IsPingEventFor("Mega Tree (Inactive)", ip, name));
     CHECK(IsPingEventFor("Mega Tree (Down)", ip, name));
     CHECK(IsPingEventFor("Mega Tree (Inactive) (Down)", ip, name));
     CHECK(IsPingEventFor("192.168.1.5 Mega Tree", ip, "Renamed"));
+    CHECK(IsPingEventFor("fpp.local Mega Tree", "fpp.local", "Renamed"));
 
     // another controller whose address or name begins the same
     CHECK_FALSE(IsPingEventFor("192.168.1.50", ip, name));
     CHECK_FALSE(IsPingEventFor("192.168.1.50 Arch", ip, name));
+    CHECK_FALSE(IsPingEventFor("fpp.local2 Arch", "fpp.local", name));
     CHECK_FALSE(IsPingEventFor("Mega Tree 2", ip, name));
     CHECK_FALSE(IsPingEventFor("Mega Tree 2 (Down)", ip, name));
     CHECK_FALSE(IsPingEventFor("Mega", ip, name));

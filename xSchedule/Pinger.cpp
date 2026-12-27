@@ -92,15 +92,6 @@ public:
     }
 };
 
-std::string GetID(Controller* controller) {
-    if (dynamic_cast<ControllerEthernet*>(controller) != nullptr) {
-        return dynamic_cast<ControllerEthernet*>(controller)->GetIP();
-    } else if (dynamic_cast<ControllerSerial*>(controller) != nullptr) {
-        return dynamic_cast<ControllerSerial*>(controller)->GetPort();
-    }
-    return "";
-}
-
 APinger::APinger(ListenerManager* lm, Controller* controller) {
     _listenerManager = lm;
     _controller = controller;
@@ -108,7 +99,6 @@ APinger::APinger(ListenerManager* lm, Controller* controller) {
     if (dynamic_cast<ControllerEthernet*>(controller) != nullptr) {
         _ip = dynamic_cast<ControllerEthernet*>(controller)->GetIP();
     }
-    _address = GetID(controller);
     _controllerName = controller->GetName();
 
     CheckLocal();
@@ -125,7 +115,6 @@ APinger::APinger(ListenerManager* lm, const std::string ip, const std::string wh
     _listenerManager = lm;
     _controller = nullptr;
     _ip = ip;
-    _address = ip;
     _why = why;
     _lastResult = Output::PINGSTATE::PING_UNKNOWN;
 
@@ -206,7 +195,7 @@ void APinger::SetPingResult(Output::PINGSTATE result) {
     if (result == Output::PINGSTATE::PING_OK || result == Output::PINGSTATE::PING_OPEN || result == Output::PINGSTATE::PING_OPENED || result == Output::PINGSTATE::PING_WEBOK)
         _failCount = 0;
 
-    _listenerManager->ProcessPacket("Ping", GetPingResult(result), _address, _controllerName);
+    _listenerManager->ProcessPacket("Ping", GetPingResult(result), _ip, _controllerName);
 }
 
 std::string APinger::GetName() const {
@@ -232,6 +221,15 @@ void APinger::Stop() {
     }
     _controller = nullptr;
     _ip = "";
+}
+
+std::string GetID(Controller* controller) {
+    if (dynamic_cast<ControllerEthernet*>(controller) != nullptr) {
+        return dynamic_cast<ControllerEthernet*>(controller)->GetIP();
+    } else if (dynamic_cast<ControllerSerial*>(controller) != nullptr) {
+        return dynamic_cast<ControllerSerial*>(controller)->GetPort();
+    }
+    return "";
 }
 
 Pinger::Pinger(ListenerManager* listenerManager, OutputManager* outputManager) {

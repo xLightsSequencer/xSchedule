@@ -29,7 +29,6 @@ class APinger
 	Controller* _controller = nullptr;
 	std::atomic<Output::PINGSTATE> _lastResult;
     std::string _ip;
-    std::string _address; // the IP address, or the port of a serial controller
     std::string _controllerName;
     std::string _why;
     ListenerManager* _listenerManager = nullptr;

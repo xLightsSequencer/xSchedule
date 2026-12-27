@@ -15,15 +15,15 @@
 #include <map>
 #include <string>
 
-// Whether a Ping event set to this controller is about the one with this address (or serial port) and name. The event
-// holds the address. Events saved by older versions hold the text that was in the list: the name with what state the
-// controller was in, or before 2020 the IP address followed by a description.
+// Whether a Ping event set to this controller is about the one with this address and name. The event holds the address.
+// Events saved by older versions hold the text that was in the list: the name with what state the controller was in, or
+// before 2020 the address followed by a description.
 inline bool IsPingEventFor(const std::string& setTo, const std::string& address, const std::string& name)
 {
     if (!address.empty()) {
         if (setTo == address) return true;
-        const bool isIP = address.find_first_not_of("0123456789.") == std::string::npos;
-        if (isIP && setTo.starts_with(address + " ")) return true;
+        // a host name without a dot could be the start of another controller's name
+        if (address.find('.') != std::string::npos && setTo.starts_with(address + " ")) return true;
     }
     if (name.empty() || !setTo.starts_with(name)) return false;
     const std::string state = setTo.substr(name.size());
