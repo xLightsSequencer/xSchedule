@@ -17,11 +17,18 @@ XSCHEDULE RELEASE NOTES
                                still in its time window, instead of black lights (issue #143)
     -bug (ryanbuzzanca)        A gracefully interrupting schedule with a priority above 10 plays at once over a
                                requested song, instead of black lights (issue #143)
+    -bug (ryanbuzzanca)        A gracefully interrupting schedule no longer waits forever for a playlist that is paused
+                               (issue #143)
+    -bug (ryanbuzzanca)        Play specified playlist next: starts after the current song also when the schedule
+                               behind it is paused
+    -bug (ryanbuzzanca)        Jump to specified step and Restart step in current playlist also end a pause for the
+                               lights (issue #134)
     -bug (ryanbuzzanca)        Setting Force Local IP back to blank in Options no longer crashes xSchedule or turns off
                                output to lights (issue #144)
-    -bug (ryanbuzzanca)        The lights no longer blink black when a schedule ends, or a playlist is told to stop at
-                               the end of its step, while something is playing. A playlist started by hand carries on
-                               when a schedule of the same playlist reaches its hard stop (issue #154)
+    -bug (ryanbuzzanca)        The lights no longer blink black when a schedule ends, or a playlist stops at the end of
+                               its step, while something is playing (issue #154)
+    -bug (ryanbuzzanca)        A playlist started by hand carries on when a schedule of the same playlist reaches its
+                               hard stop (issue #154)
     -bug (ryanbuzzanca)        Stopping a playlist started by hand always stops the schedule playing the same playlist
                                too (issue #170)
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its

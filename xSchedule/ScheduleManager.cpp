@@ -1350,13 +1350,15 @@ bool ScheduleManager::StartPlayNextIfReady() {
         return false;
     }
     PlayList* running = GetRunningPlayList();
-    // once the song queue has paused for it, a schedule behind the queue that the user paused counts as running
-    RunningSchedule* rs = GetRunningSchedule();
-    const bool queueWaits = rs != nullptr && rs->GetPlayList()->IsPaused() &&
-                            rs->GetSchedule()->GetPriority() <= Schedule::GetMaxSchedulePriorityBelowQueued() &&
-                            _queuedSongs->IsRunning() && _queuedSongs->IsSuspended();
-    if (running != nullptr && !running->IsSuspended() && !queueWaits) {
-        return false;
+    if (running != nullptr && !running->IsSuspended()) {
+        // The playlist it waits for is still in its step, or something that goes first was put in front of it.
+        // Anything else running (a song requested since, or a paused schedule behind the queue) isn't waited for.
+        RunningSchedule* rs = GetRunningSchedule();
+        const bool goesFirst = running == _immediatePlay ||
+                               (rs != nullptr && rs->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued());
+        if (goesFirst || running->IsSuspendingAtEndOfCurrentStep()) {
+            return false;
+        }
     }
 
     PlayList* p = GetPlayList((int)*_playNext);

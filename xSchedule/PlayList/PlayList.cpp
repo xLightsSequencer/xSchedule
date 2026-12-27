@@ -967,6 +967,10 @@ void PlayList::TogglePause() {
 }
 
 int PlayList::Suspend(bool suspend) {
+    // it makes way now, so it doesn't have to at the end of its step, unless a command that runs there needs it
+    if (suspend && _commandAtEndOfCurrentStep.empty())
+        _suspendAtEndOfStep = false;
+
     if (_currentStep == nullptr)
         return 50;
 
