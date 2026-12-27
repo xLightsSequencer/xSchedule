@@ -589,11 +589,12 @@ void PlayListItemText::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
             // write out the bitmap
             dc.SelectObject(wxNullBitmap);
             wxImage image = bitmap.ConvertToImage();
+            const long startChannel = _matrixMapper->GetStartChannelAsNumber();
             for (int x = 0; x < _matrixMapper->GetWidth(); ++x)
             {
                 for (int y = 0; y < _matrixMapper->GetHeight(); ++y)
                 {
-                    size_t bl = _matrixMapper->Map(x, _matrixMapper->GetHeight() - y - 1) - 1;
+                    size_t bl = _matrixMapper->Map(x, _matrixMapper->GetHeight() - y - 1, startChannel) - 1;
 
                     if (bl < size && size - bl >= 3)
                     {

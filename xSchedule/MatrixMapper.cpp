@@ -284,8 +284,8 @@ bool MatrixMapper::LoadModel() {
 }
 
 // this maps to first channel if the position contains no node or the coordinates are out of range
-size_t MatrixMapper::MapCustom(int x, int y) const {
-    size_t res = GetStartChannelAsNumber();
+size_t MatrixMapper::MapCustom(int x, int y, long startChannel) const {
+    size_t res = startChannel;
 
     if (_customModelData.empty() || y < 0 || x < 0)
         return res;
@@ -302,14 +302,17 @@ size_t MatrixMapper::MapCustom(int x, int y) const {
 }
 
 size_t MatrixMapper::Map(int x, int y) const {
+    return Map(x, y, GetStartChannelAsNumber());
+}
+
+size_t MatrixMapper::Map(int x, int y, long startChannel) const {
     wxASSERT(x >= 0 && x < GetWidth());
     wxASSERT(y >= 0 && y < GetHeight());
 
     if (_fromModel != "" && _displayAs == "Custom") {
-        return MapCustom(x, y);
+        return MapCustom(x, y, startChannel);
     }
 
-    long startChannel = GetStartChannelAsNumber();
     size_t loc = startChannel;
 
     if (_orientation == MMORIENTATION::VERTICAL) {

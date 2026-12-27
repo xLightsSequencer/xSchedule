@@ -13,6 +13,7 @@
 #include <wx/xml/xml.h>
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -51,7 +52,8 @@ struct MatrixMapperTestAccess {
     using Grid = std::vector<std::vector<std::vector<int>>>;
     static Grid ParseCompressed(const std::string& s) { return MatrixMapper::ParseCompressed(s); }
     static Grid ParseCustomModel(const std::string& s) { return MatrixMapper::ParseCustomModel(s); }
-    static size_t MapCustom(const MatrixMapper& mm, int x, int y) { return mm.MapCustom(x, y); }
+    static size_t MapCustom(const MatrixMapper& mm, int x, int y) { return mm.MapCustom(x, y, mm.GetStartChannelAsNumber()); }
+    static size_t MapCustom(const MatrixMapper& mm, int x, int y, long startChannel) { return mm.MapCustom(x, y, startChannel); }
 };
 
 namespace {
@@ -240,7 +242,7 @@ TEST_CASE("Every pixel of a matrix gets its own channel", "[matrixmapper][map]")
                     for (int x = 0; x < mm.GetWidth(); ++x) {
                         for (int y = 0; y < mm.GetHeight(); ++y) {
                             const size_t expected = WiredChannel(vertical, corner, 3, strands, 5 * strands, start, x, y);
-                            if (mm.Map(x, y) != expected) ++wrong;
+                            if (mm.Map(x, y) != expected || mm.Map(x, y, (long)start) != expected) ++wrong;
                         }
                     }
                     CHECK(wrong == 0);
@@ -309,6 +311,34 @@ TEST_CASE("A matrix follows its controller when the controllers are loaded again
     CHECK(mm.GetStartChannelAsNumber() == 601);
     CHECK(mm.Map(0, 1) == 601);
     CHECK(mm.Map(2, 0) == 601 + 5 * 3);
+}
+
+TEST_CASE("With the start channel worked out for the frame, a pixel doesn't look it up again", "[matrixmapper][map]") {
+    OutputManager om;
+    LoadControllers(om);
+    SetLayout(R"(<model name="C" DisplayAs="Custom" CustomWidth="3" CustomHeight="2" CustomModel="1,2,3;4,5,6" StartChannel="!Tree:1"/>)");
+    auto custom = FromModel("C", om);
+    MatrixMapper grid(&om, 2, 1, 3, "Horizontal", "Top Left", "!Tree:1", "test", "");
+    const auto map = [&](std::optional<long> start) {
+        std::vector<size_t> res;
+        for (int x = 0; x < 3; ++x) {
+            for (int y = 0; y < 2; ++y) {
+                res.push_back(start ? grid.Map(x, y, *start) : grid.Map(x, y));
+                const long customStart = start ? *start : custom->GetStartChannelAsNumber();
+                res.push_back(MatrixMapperTestAccess::MapCustom(*custom, x, y, customStart));
+            }
+        }
+        return res;
+    };
+    const auto frame = map(std::nullopt);
+    const long start = grid.GetStartChannelAsNumber();
+    REQUIRE(start == 1021);
+
+    // any lookup from here on gives 601, so it would show
+    LoadControllers(om, 300);
+    CHECK(map(start) == frame);
+    CHECK(map(grid.GetStartChannelAsNumber()) == map(std::nullopt)); // the next frame
+    CHECK(map(std::nullopt) != frame);
 }
 
 TEST_CASE("Custom model data", "[matrixmapper][custom]") {
