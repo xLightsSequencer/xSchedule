@@ -16,6 +16,9 @@ class SMSDaemonOptions
     int _changeCount = 0;
     int _lastSavedChangeCount = 0;
 
+    // The texts are changed only on the main thread, with _textsLock held, as the threads that fetch the messages and
+    // send the replies read them. The lock is held just long enough to copy or replace them, never during a web call.
+    mutable std::mutex _textsLock;
 	std::string _textItem = "";
 	std::string _user = "";
 	std::string _sid = "";
@@ -47,27 +50,42 @@ class SMSDaemonOptions
     std::list<MagicWord*> _magicWords;
     mutable std::mutex _magicWordsLock;
 
+    template <typename T>
+    T ReadText(const T& text) const
+    {
+        std::lock_guard<std::mutex> lock(_textsLock);
+        return text;
+    }
+    template <typename T>
+    void ChangeText(T& text, const T& value)
+    {
+        if (value == text) return;
+        std::lock_guard<std::mutex> lock(_textsLock);
+        text = value;
+        _changeCount++;
+    }
+
     public:
 
-		std::string GetTextItem() const { return _textItem; }
-        void SetTextItem(std::string textItem) { if (textItem != _textItem) { _textItem = textItem; _changeCount++; } }
-		std::string GetUser() const { return _user; }
-        void SetUser(std::string user) { if (user != _user) { _user = user; _changeCount++; } }
-		std::string GetSID() const { return _sid; }
-        void SetSID(std::string sid) { if (sid != _sid) { _sid = sid; _changeCount++; } }
-		std::string GetToken() const { return _token; }
-        void SetToken(std::string token) { if (token != _token) { _token = token; _changeCount++; } }
-		std::string GetPhone() const { return _phone; }
-        void SetPhone(std::string phone) { if (phone != _phone) { _phone = phone; _changeCount++; } }
-		std::string GetSMSService() const { return _smsService; }
-        void SetSMSService(std::string smsService) { if (smsService != _smsService) { _smsService = smsService; _changeCount++; } }
-        std::string GetDefaultMessage() const { return "\b" + _defaultMessage; }
-        std::string GetUnderlyingDefaultMessage() const { return _defaultMessage; }
+		std::string GetTextItem() const { return ReadText(_textItem); }
+        void SetTextItem(std::string textItem) { ChangeText(_textItem, textItem); }
+		std::string GetUser() const { return ReadText(_user); }
+        void SetUser(std::string user) { ChangeText(_user, user); }
+		std::string GetSID() const { return ReadText(_sid); }
+        void SetSID(std::string sid) { ChangeText(_sid, sid); }
+		std::string GetToken() const { return ReadText(_token); }
+        void SetToken(std::string token) { ChangeText(_token, token); }
+		std::string GetPhone() const { return ReadText(_phone); }
+        void SetPhone(std::string phone) { ChangeText(_phone, phone); }
+		std::string GetSMSService() const { return ReadText(_smsService); }
+        void SetSMSService(std::string smsService) { ChangeText(_smsService, smsService); }
+        std::string GetDefaultMessage() const { return "\b" + ReadText(_defaultMessage); }
+        std::string GetUnderlyingDefaultMessage() const { return ReadText(_defaultMessage); }
         void SetDefaultMessage(std::string defaultMessage);
-		wxString GetSuccessMessage() const { return _successMessage; }
-        void SetSuccessMessage(wxString successMessage) { if (successMessage != _successMessage) { _successMessage = successMessage; _changeCount++; } }
-		wxString GetRejectMessage() const { return _rejectMessage; }
-        void SetRejectMessage(wxString rejectMessage) { if (rejectMessage != _rejectMessage) { _rejectMessage = rejectMessage; _changeCount++; } }
+		wxString GetSuccessMessage() const { return ReadText(_successMessage); }
+        void SetSuccessMessage(wxString successMessage) { ChangeText(_successMessage, successMessage); }
+		wxString GetRejectMessage() const { return ReadText(_rejectMessage); }
+        void SetRejectMessage(wxString rejectMessage) { ChangeText(_rejectMessage, rejectMessage); }
 
         int GetMaximumMessagesPerPhone() const { return _maxMsgsPerPhone; }
         void SetMaximumMessagesPerPhone(int maxMessages) { if (maxMessages != _maxMsgsPerPhone) { _maxMsgsPerPhone = maxMessages; _changeCount++; } }
@@ -125,7 +143,7 @@ class SMSDaemonOptions
         ~SMSDaemonOptions();
         void Load(const std::string& showDir);
         //virtual ~SMSDaemonOptions();
-        void Save(const std::string& showDir);
+        bool Save(const std::string& showDir); // false when the file can't be written
         bool IsValid() const;
 };
 

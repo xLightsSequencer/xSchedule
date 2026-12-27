@@ -421,8 +421,16 @@ void xSMSDaemonFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
     // not modal: a modal loop in the plugin would stop the show (issue #98)
     ShowPluginDialog(dlg, dlg->Button_Ok->GetId(), [this](bool ok) {
         if (ok) {
-            SaveOptions();
-            LoadOptions();
+            if (SaveOptions())
+            {
+                LoadOptions();
+            }
+            else
+            {
+                // the file still has the old ones
+                ApplyOptions();
+                ShowPluginMessage(this, _("The SMS options could not be saved. They are used until xSchedule is closed."), _("SMS"));
+            }
         }
         Start();
 
@@ -584,7 +592,11 @@ void xSMSDaemonFrame::LoadOptions()
 {
     SMSMessage::SetShowDir(_showDir);
     _options.Load(_showDir);
+    ApplyOptions();
+}
 
+void xSMSDaemonFrame::ApplyOptions()
+{
     if (_smsService != nullptr)
     {
         if (_options.GetSMSService() != _smsService->GetServiceName())
@@ -627,9 +639,9 @@ void xSMSDaemonFrame::LoadOptions()
     StaticText_Phone->SetLabel(_options.GetPhone());
 }
 
-void xSMSDaemonFrame::SaveOptions()
+bool xSMSDaemonFrame::SaveOptions()
 {
-    _options.Save(_showDir);
+    return _options.Save(_showDir);
 }
 
 void xSMSDaemonFrame::Start()

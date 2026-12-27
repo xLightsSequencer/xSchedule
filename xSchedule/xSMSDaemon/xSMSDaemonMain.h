@@ -60,7 +60,8 @@ class xSMSDaemonFrame : public wxFrame
     void SaveShowDir() const;
 
     void LoadOptions();
-    void SaveOptions();
+    void ApplyOptions(); // the ones in memory
+    bool SaveOptions();
     void Start();
     void Stop();
     bool IsOptionsValid() const;
