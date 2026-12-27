@@ -426,10 +426,10 @@ TEST_CASE("Fire every N minutes fires at the start time", "[schedule]") {
     CHECK_FALSE(copy.ShouldFire());
 }
 
-TEST_CASE("Repeating schedules time the next firing from when they fired", "[schedule]") {
-    // CheckSchedule calls DidFire when the schedule fires and starts its playlist, even if the playlist then has to
-    // wait (a graceful interruption letting the playing step finish, or a higher priority schedule playing). The next
-    // firing is due an interval after that one, not after the playlist got the lights.
+TEST_CASE("Repeating schedules keep to their times after a firing", "[schedule]") {
+    // The times are counted from the on time. CheckSchedule calls DidFire when the schedule fires and starts its
+    // playlist, even if the playlist then has to wait (a graceful interruption letting the playing step finish, or a
+    // higher priority schedule playing).
     Schedule s;
     A::Times(s, 19, 21);
     s.SetFireFrequency("Fire every hour");
@@ -929,10 +929,10 @@ TEST_CASE("Repeating schedules fire once for each of their times", "[schedule]")
     Schedule s;
     A::Times(s, 19, 5);
     for (wxDateTime day = D(1, 1, 2027); day < D(1, 1, 2028); day += wxDateSpan::Day()) {
-        const wxDateTime from = day + wxTimeSpan::Hours(19) == D(day.GetDay(), day.GetMonth() + 1, 2027, 19, 0) ? day : wxDateTime();
+        const bool changedToday = day + wxTimeSpan::Hours(19) != D(day.GetDay(), day.GetMonth() + 1, 2027, 19, 0);
         const wxDateTime tomorrow = day + wxDateSpan::Day();
-        const bool change = tomorrow + wxTimeSpan::Hours(5) != D(tomorrow.GetDay(), tomorrow.GetMonth() + 1, tomorrow.GetYear(), 5, 0);
-        if (!from.IsValid() || (!change && day != D(1, 6, 2027))) continue;
+        const bool changeTonight = tomorrow + wxTimeSpan::Hours(5) != D(tomorrow.GetDay(), tomorrow.GetMonth() + 1, tomorrow.GetYear(), 5, 0);
+        if (changedToday || (!changeTonight && day != D(1, 6, 2027))) continue;
         for (const auto& [frequency, minutes] : std::vector<std::pair<std::string, int>>{ { "Fire every 5 minutes", 5 }, { "Fire every hour", 60 }, { "Fire every 90 minutes", 90 } }) {
             s.SetFireFrequency(frequency);
             INFO(frequency << ", night of " << day.FormatISODate().ToStdString());
@@ -1078,6 +1078,15 @@ TEST_CASE("Schedules that start or end on 29 February", "[schedule]") {
         CHECK(A::ActiveAt(s, D(28, 2, 2029, 20, 0)));
         CHECK(A::ActiveAt(s, D(31, 3, 2029, 20, 0)));
         CHECK_FALSE(A::ActiveAt(s, D(1, 4, 2029, 20, 0)));
+    }
+    SECTION("from it to a holiday on 28 February, every year") {
+        // Easter 2027 is 28 March: that season is one day, not the year up to the next one's end
+        A::Dates(s, D(29, 2, 2028), D(28, 2, 2029));
+        s.SetEveryYear(true);
+        s.SetEndHoliday("easter");
+        s.SetEndHolidayOffset(-28);
+        CHECK(A::ActiveAt(s, D(28, 2, 2027, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 3, 2027, 20, 0)));
     }
     SECTION("from it to 28 February, every year") {
         A::Dates(s, D(29, 2, 2028), D(28, 2, 2029));

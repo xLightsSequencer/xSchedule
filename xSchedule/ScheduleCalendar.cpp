@@ -158,8 +158,7 @@ struct Run {
         }
     }
 
-    // the schedule fires at when: its playlist starts (suspended until it gets the lights) and the next firing is
-    // timed from then, as CheckSchedule does
+    // the schedule fires at when: its playlist starts (suspended until it gets the lights)
     void Start(long long when) {
         running = true;
         lastFired = when;

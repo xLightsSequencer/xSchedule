@@ -629,7 +629,7 @@ wxDateTime Schedule::SeasonEnd(const wxDateTime& start, int year) const
     const wxDateTime end = DateFor(false, year);
     // from 29 February to 28 February is a whole year, also in the years where both are 28 February
     auto isLeapDay = [](const wxDateTime& d) { return d.GetMonth() == wxDateTime::Feb && d.GetDay() == 29; };
-    const bool wholeYear = end.IsSameDate(start) && _startHoliday.empty() && isLeapDay(_startDate) && !(_endHoliday.empty() && isLeapDay(_endDate));
+    const bool wholeYear = _startHoliday.empty() && _endHoliday.empty() && isLeapDay(_startDate) && !isLeapDay(_endDate) && end.IsSameDate(start);
     return end < start || wholeYear ? DateFor(false, year + 1) : end; // the season runs past New Year
 }
 
