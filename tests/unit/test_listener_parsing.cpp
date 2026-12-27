@@ -256,6 +256,26 @@ TEST_CASE("Art-Net DMX universe", "[artnet]") {
     CHECK(ArtNetDmxUniverse(ArtDmx(5, 3).data()) == 5);
 }
 
+TEST_CASE("Art-Net trigger", "[artnet]") {
+    // laid out as the ARTNet Trigger playlist item sends one
+    Bytes b(18 + 512, 0);
+    memcpy(b.data(), "Art-Net", 8);
+    b[9] = 0x99; // OpTrigger
+    b[11] = 14;  // protocol version
+    b[14] = 0x12;
+    b[15] = 0x34;
+    b[16] = 5;
+    b[17] = 6;
+
+    ArtNetTrigger t;
+    REQUIRE(ParseArtNetTrigger(b.data(), (long)b.size(), t));
+    CHECK(t.oem == 0x1234);
+    CHECK(t.keys[0] == 5);
+    CHECK(t.keys[1] == 6);
+    CHECK(ParseArtNetTrigger(b.data(), 18, t));
+    CHECK_FALSE(ParseArtNetTrigger(b.data(), 17, t));
+}
+
 TEST_CASE("Ping events match one controller", "[ping]") {
     const std::string ip = "192.168.1.5";
     const std::string name = "Mega Tree";

@@ -121,8 +121,10 @@ void ListenerARTNet::Poll() {
                     }
                 } else if (buffer[9] == 0x99) {
                     // Trigger data packet
-                    int oem = (((int)buffer[12]) << 8) + buffer[13];
-                    _listenerManager->ProcessPacket(GetType() + "Trigger", oem, &buffer[14], 2);
+                    ArtNetTrigger trigger;
+                    if (ParseArtNetTrigger(buffer, readSize, trigger)) {
+                        _listenerManager->ProcessPacket(GetType() + "Trigger", trigger.oem, trigger.keys, 2);
+                    }
                 } else if (buffer[9] == 0x97) {
                     // Timecode data packet
                     int frames = buffer[14];
