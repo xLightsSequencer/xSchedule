@@ -37,6 +37,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Check Schedule reports an FSEQ & Video item whose sequence is damaged or in use, instead
                                of crashing (issue #155)
     -bug (ryanbuzzanca)        Settings are no longer lost when the disk is full while they are saved (issue #159)
+    -bug (ryanbuzzanca)        Settings are no longer replaced by old ones when another program, such as a virus
+                               scanner, has the settings file open while xSchedule starts (issue #169)
     -bug (derwin)              A show file that can't be read is reported on the main window, and xSchedule asks
                                before saving over it, instead of quietly opening an empty show (issue #102)
     -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of

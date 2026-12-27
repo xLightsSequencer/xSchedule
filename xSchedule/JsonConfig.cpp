@@ -8,9 +8,11 @@
 #include <wx/base64.h>
 #include <wx/config.h>
 
+#include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
+#include <thread>
 #include <vector>
 
 #include <log.h>
@@ -92,6 +94,25 @@ namespace {
     }
 }
 
+// Reads a whole settings file. Another program (a backup or virus scanner, say) can have it open for a moment, so
+// this tries for about a second before giving up.
+static bool ReadSettingsFile(const std::filesystem::path& file, std::string& content)
+{
+    static constexpr int ATTEMPTS = 11;
+    for (int i = 0; i < ATTEMPTS; ++i) {
+        if (i > 0) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::error_code ec;
+        auto const size = std::filesystem::file_size(file, ec);
+        if (ec) continue;
+        std::ifstream in(file, std::ios::binary);
+        if (!in.is_open()) continue;
+        content.resize((size_t)size);
+        in.read(content.data(), (std::streamsize)size);
+        if (in.gcount() == (std::streamsize)size) return true;
+    }
+    return false;
+}
+
 JsonConfig::JsonConfig(const std::filesystem::path& file, const wxString& appName) :
     wxConfigBase(appName), _file(file)
 {
@@ -108,18 +129,27 @@ bool JsonConfig::Load()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
     std::error_code ec;
-    if (!std::filesystem::exists(_file, ec)) return false;
+    _unreadable = false;
+    // an error means that it can't tell, not that there is no file
+    if (!std::filesystem::exists(_file, ec) && !ec) return false;
 
-    json data;
-    {
-        std::ifstream in(_file, std::ios::binary);
-        if (in.is_open()) data = json::parse(in, nullptr, false);
+    std::string content;
+    if (!ReadSettingsFile(_file, content)) {
+        _unreadable = true;
+        spdlog::error("Settings file {} could not be opened; is another program using it? It is left as it is: changed settings are not saved until the next start.", _file.string());
+        return false;
     }
+    json data = json::parse(content, nullptr, false);
     if (data.is_discarded() || !data.is_object()) {
         auto bad = _file;
         bad += ".bad";
         std::filesystem::rename(_file, bad, ec);
-        spdlog::error("Settings file {} could not be read; it was kept as {}.", _file.string(), bad.string());
+        if (ec) {
+            _unreadable = true;
+            spdlog::error("Settings file {} is damaged and could not be kept as {}: {}. Changed settings are not saved until the next start.", _file.string(), bad.string(), ec.message());
+        } else {
+            spdlog::error("Settings file {} could not be read; it was kept as {}.", _file.string(), bad.string());
+        }
         return false;
     }
     bool const converted = ConvertForkLayout(data);
@@ -136,7 +166,7 @@ bool JsonConfig::Load()
 bool JsonConfig::Save()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
-    if (_file.empty()) return false;
+    if (_file.empty() || _unreadable) return false;
     std::error_code ec;
     std::filesystem::create_directories(_file.parent_path(), ec);
     auto tmp = _file;
@@ -628,6 +658,7 @@ bool JsonConfig::DeleteAll()
     _data = json::object();
     _path.clear();
     _dirty = true;
+    _unreadable = false; // the settings in it are not wanted any more
     return Save();
 }
 
@@ -667,9 +698,9 @@ JsonConfig* InstallJsonConfig(const std::string& fileName, const std::string& le
         // the old settings stay where they were, so an older version still finds them
         wxConfig legacy(legacyAppName);
         config->ImportFrom(legacy);
-        config->Save();
+        config->Save(); // not when there is a file that couldn't be read
         config->SetPath("/");
-        spdlog::info("Settings file: {} (created, {} settings copied from the {} {})", config->GetFile().string(), config->GetNumberOfEntries(true),
+        spdlog::info("Settings file: {} ({}, {} settings copied from the {} {})", config->GetFile().string(), config->IsUnreadable() ? "not read" : "created", config->GetNumberOfEntries(true),
 #ifdef __WXMSW__
                      "registry key",
 #else
@@ -686,8 +717,9 @@ std::string ReadXScheduleSetting(const std::string& key, const std::string& def)
     const auto file = GetXScheduleSettingsFolder() / "settings.json";
     std::error_code ec;
     if (std::filesystem::exists(file, ec)) {
-        std::ifstream in(file, std::ios::binary);
-        json data = json::parse(in, nullptr, false);
+        std::string content;
+        json data;
+        if (ReadSettingsFile(file, content)) data = json::parse(content, nullptr, false);
         if (data.is_object()) {
             ConvertForkLayout(data);
             std::string value;

@@ -10,11 +10,13 @@
 #include <wx/fileconf.h>
 #include <wx/utils.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <set>
 #include <string>
+#include <thread>
 
 #ifdef __WXMSW__
 #include <windows.h>
@@ -284,6 +286,69 @@ TEST_CASE("A settings file is kept when the new one can't be written", "[config]
     // once there is room again, the change is saved too
     CHECK(c.Save());
     CHECK(FileJson(tmp.File()) == json{ { "SchedulerLastDir", "D:\\Show" }, { "SyncMode", 1 } });
+}
+
+TEST_CASE("A settings file that isn't there yet is created", "[config]") {
+    TempDir tmp;
+    JsonConfig c(tmp.dir / "new" / "settings.json", "xSchedule");
+    CHECK_FALSE(c.Load());
+    CHECK_FALSE(c.IsUnreadable());
+    CHECK(c.Save());
+    CHECK(fs::exists(tmp.dir / "new" / "settings.json"));
+}
+
+TEST_CASE("A settings file that can't be opened is never written over", "[config]") {
+    TempDir tmp;
+    {
+        JsonConfig c(tmp.File(), "xSchedule");
+        c.Write("SchedulerLastDir", wxString("D:\\Show"));
+    }
+    const std::string before = ReadAll(tmp.File());
+    const fs::path bad = tmp.dir / "settings.json.bad";
+    const fs::path aside = tmp.dir / "aside.json";
+
+    // works on every platform and for every user: a folder in place of the file exists but can't be read
+    fs::rename(tmp.File(), aside);
+    fs::create_directory(tmp.File());
+    auto release = [&] {
+        fs::remove(tmp.File());
+        fs::rename(aside, tmp.File());
+    };
+    JsonConfig c(tmp.File(), "xSchedule");
+
+    SECTION("free again while it is still trying") {
+        std::thread other([&] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            release();
+        });
+        const bool loaded = c.Load();
+        other.join();
+        CHECK(loaded);
+        CHECK(c.Read("SchedulerLastDir", "") == "D:\\Show");
+        c.Write("xsVolume", 50L);
+        CHECK(FileJson(tmp.File()) == json{ { "SchedulerLastDir", "D:\\Show" }, { "xsVolume", 50 } });
+    }
+    SECTION("only free later") {
+        CHECK_FALSE(c.Load());
+        CHECK(c.IsUnreadable());
+        release();
+        c.Write("xsVolume", 50L);
+        CHECK_FALSE(c.Save());
+        CHECK(c.ReadLong("xsVolume", 0) == 50); // still used until the program ends
+        CHECK(ReadAll(tmp.File()) == before);
+
+        SECTION("reading it again works") {
+            CHECK(c.Load());
+            CHECK(c.Read("SchedulerLastDir", "") == "D:\\Show");
+            c.Write("xsVolume", 60L);
+            CHECK(FileJson(tmp.File())["xsVolume"] == 60);
+        }
+        SECTION("wiping the settings is meant to replace it") {
+            CHECK(c.DeleteAll());
+            CHECK(FileJson(tmp.File()) == json::object());
+        }
+    }
+    CHECK_FALSE(fs::exists(bad));
 }
 
 TEST_CASE("A settings.json from a pixelpropshop fork build is converted", "[config]") {
