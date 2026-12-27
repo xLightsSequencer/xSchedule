@@ -15,6 +15,8 @@ XSCHEDULE RELEASE NOTES
                                step, so the next requested song plays (issue #134)
     -bug (ryanbuzzanca)        A requested song plays when a schedule with a priority above 10 has finished but is
                                still in its time window, instead of black lights (issue #143)
+    -bug (ryanbuzzanca)        A gracefully interrupting schedule with a priority above 10 plays at once over a
+                               requested song, instead of black lights (issue #143)
     -bug (ryanbuzzanca)        Setting Local IP back to blank in Options no longer crashes xSchedule or turns off
                                output to lights (issue #144)
     -bug (ryanbuzzanca)        The lights no longer blink black when a schedule ends while something else is playing,

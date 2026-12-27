@@ -747,13 +747,10 @@ PlayList* ScheduleManager::GetRunningPlayList() const {
 
     if (_immediatePlay != nullptr && _immediatePlay->IsRunning()) {
         running = _immediatePlay;
-    } else if ((GetRunningSchedule() == nullptr || GetRunningSchedule()->GetSchedule()->GetPriority() <= Schedule::GetMaxSchedulePriorityBelowQueued()) &&
-               _queuedSongs->GetStepCount() > 0 && _queuedSongs->IsRunning()) {
+    } else if (RunningSchedule* rs = GetRunningSchedule(); rs != nullptr) {
+        running = rs->GetPlayList(); // it is only there when it goes before the queue
+    } else if (_queuedSongs->GetStepCount() > 0 && _queuedSongs->IsRunning()) {
         running = _queuedSongs;
-    } else {
-        if (GetRunningSchedule() != nullptr) {
-            running = GetRunningSchedule()->GetPlayList();
-        }
     }
 
     return running;
@@ -1566,8 +1563,8 @@ int ScheduleManager::CheckSchedule() {
 
                         PlayList* actuallyRunningPlaylist = GetRunningPlayList();
 
-                        // the song queue is suspended above, so it has no step to finish first
-                        if (actuallyRunningPlaylist != nullptr && actuallyRunningPlaylist != it->GetPlayList() && !actuallyRunningPlaylist->IsSuspended() && it->GetSchedule()->GetGracefullyInterrupt()) {
+                        // the song queue is put aside above, so it isn't waited for: a step that stands still never ends
+                        if (actuallyRunningPlaylist != nullptr && actuallyRunningPlaylist != it->GetPlayList() && actuallyRunningPlaylist != _queuedSongs && it->GetSchedule()->GetGracefullyInterrupt()) {
                             spdlog::info("   Playlist {} being gracefully interrupted by schedule {} on Playlist {}.", actuallyRunningPlaylist->GetNameNoTime(), it->GetSchedule()->GetName(), it->GetPlayList()->GetNameNoTime());
                             actuallyRunningPlaylist->SetSuspendAtEndOfCurrentStep();
                             if (!it->GetPlayList()->IsRunning() &&
@@ -3917,7 +3914,8 @@ RunningSchedule* ScheduleManager::GetRunningSchedule() const {
         }
     }
 
-    if (!highPrioritySchedule && _queuedSongs->IsRunning())
+    // a suspended queue waits: until then the schedule that is still playing is the one running
+    if (!highPrioritySchedule && _queuedSongs->IsRunning() && !_queuedSongs->IsSuspended())
         return nullptr;
     if (_activeSchedules.size() == 0)
         return nullptr;
