@@ -468,9 +468,9 @@ bool Schedule::ShouldFireAt(const wxDateTime& now, const wxDateTime& lastFired) 
     // its times are counted from the start of the window, which after midnight was yesterday
     if ((now - GetLastStartTime(now)).GetMinutes() % interval != 0) return false;
 
-    // in whole minutes, as the last one may have fired some seconds into its minute
+    // once in that minute, however long ago the last one was: an edit can move the times
     auto minute = [](const wxDateTime& t) { return t.GetValue().GetValue() / 60000; };
-    return minute(now) - minute(lastFired) >= interval;
+    return minute(now) > minute(lastFired);
 }
 
 void Schedule::DidFire(const wxDateTime& now)

@@ -1485,8 +1485,7 @@ int ScheduleManager::CheckSchedule() {
                     }
                     _activeSchedules.push_back(rs);
                     rs->GetPlayList()->StartSuspended(rs->GetSchedule()->GetLoop(), rs->GetSchedule()->GetRandom(), rs->GetSchedule()->GetLoops());
-                    // the next firing is timed from this one, even if the playlist took a while to open or has to wait
-                    // for the lights
+                    // it fired now, even if the playlist took a while to open or has to wait for the lights
                     rs->GetSchedule()->DidFire(now);
 
                     if (_scheduleOptions->IsLateStartingScheduleUsesTime()) {
