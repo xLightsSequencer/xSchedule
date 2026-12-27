@@ -566,6 +566,7 @@
 		<Unit filename="VirtualMatrixDialog.h" />
 		<Unit filename="WebServer.cpp" />
 		<Unit filename="WebServer.h" />
+		<Unit filename="XmlText.h" />
 		<Unit filename="Xyzzy.cpp" />
 		<Unit filename="Xyzzy.h" />
 		<Unit filename="events/EventARTNet.cpp" />
