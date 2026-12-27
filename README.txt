@@ -17,6 +17,8 @@ XSCHEDULE RELEASE NOTES
                                longer cut short (issue #96)
     -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
                                set the physical port now work, and universe 0 can be chosen (issue #100)
+    -bug (ryanbuzzanca)        Serial events using the OpenDMX protocol no longer fire on the wrong channel. The sender
+                               must send 512 channels and pause between frames, or the events don't fire (issue #181)
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
     -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
