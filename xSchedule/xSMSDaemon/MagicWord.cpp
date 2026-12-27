@@ -54,7 +54,7 @@ void MagicWord::Save(wxXmlNode* mws)
     mws->AddChild(node);
 }
 
-void MagicWord::Fire()
+void MagicWord::Fire() const
 {
     char result[4096];
 
@@ -94,12 +94,11 @@ wxString MatchForm(const std::string& text)
 }
 }
 
-bool MagicWord::CheckMessage(const SMSMessage& msg)
+bool MagicWord::Matches(const SMSMessage& msg) const
 {
     const wxString name = MatchForm(_name);
     if (!name.empty() && MatchForm(msg._message) == name) {
         spdlog::debug("Magic word {} found.", _name);
-        Fire();
         return true;
     }
     return false;

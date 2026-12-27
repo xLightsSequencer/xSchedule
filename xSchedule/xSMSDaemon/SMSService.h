@@ -394,17 +394,12 @@ class SMSService
                                                     msg._wmessage = w;
                                                 }
 
-                                                bool magic = false;
-                                                for (const auto& it : _options->GetMagicWords()) {
-                                                    if (it->CheckMessage(msg)) {
-                                                        spdlog::info("Magic Msg: {}", msg.GetLog().ToStdString());
-                                                        _rejectedMessages.push_back(msg);
-                                                        magic = true;
-                                                        break;
-                                                    }
-                                                }
-
-                                                if (!magic) {
+                                                const auto magicWord = _options->FindMagicWord(msg);
+                                                if (magicWord) {
+                                                    magicWord->Fire();
+                                                    spdlog::info("Magic Msg: {}", msg.GetLog().ToStdString());
+                                                    _rejectedMessages.push_back(msg);
+                                                } else {
                                                     {
                                                         std::lock_guard<std::recursive_mutex> lock(_threadLock);
                                                         _messages.push_back(msg);

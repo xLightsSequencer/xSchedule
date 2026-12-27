@@ -6,7 +6,9 @@
 #include "../../xlights/src-core/utils/UtilFunctions.h"
 #include "../../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "MagicWord.h"
+#include "SMSMessage.h"
 
+#include <algorithm>
 #include <log.h>
 #include <wx/wxcrt.h>
 
@@ -71,14 +73,29 @@ void SMSDaemonOptions::Load(const std::string& showDir)
             _ignoreOversizedMessages = n->GetAttribute("IgnoreOversizedMessages", "FALSE") == "TRUE";
             _upperCase = n->GetAttribute("UpperCase", "FALSE") == "TRUE";
 
+            // these replace the words there are: the options are loaded again each time Options is closed with OK
+            std::list<MagicWord*> words;
             for (wxXmlNode* nn = n->GetChildren(); nn != nullptr; nn = nn->GetNext()) {
                 if (nn->GetName() == "MagicWords") {
                     for (wxXmlNode* nnn = nn->GetChildren(); nnn != nullptr; nnn = nnn->GetNext()) {
                         if (nnn->GetName() == "MagicWord") {
-                            _magicWords.push_back(new MagicWord(nnn));
+                            auto* word = new MagicWord(nnn);
+                            // before 2026.10 every OK in Options doubled the words in the file
+                            if (std::any_of(words.begin(), words.end(), [word](const MagicWord* w) { return w->SameAs(*word); })) {
+                                delete word;
+                            } else {
+                                words.push_back(word);
+                            }
                         }
                     }
                 }
+            }
+            {
+                std::lock_guard<std::mutex> lock(_magicWordsLock);
+                _magicWords.swap(words);
+            }
+            for (auto* it : words) {
+                delete it;
             }
         }
         else
@@ -174,6 +191,46 @@ void SMSDaemonOptions::SetDefaultMessage(std::string defaultMessage)
     { 
         _defaultMessage = def; _changeCount++; 
     } 
+}
+
+void SMSDaemonOptions::AddMagicWord(MagicWord* word)
+{
+    std::lock_guard<std::mutex> lock(_magicWordsLock);
+    _magicWords.push_back(word);
+    SetDirty();
+}
+
+void SMSDaemonOptions::ChangeMagicWord(const MagicWord& word)
+{
+    std::lock_guard<std::mutex> lock(_magicWordsLock);
+    for (auto* it : _magicWords) {
+        if (*it == word) {
+            *it = word;
+            SetDirty();
+        }
+    }
+}
+
+void SMSDaemonOptions::DeleteMagicWord(int id)
+{
+    std::lock_guard<std::mutex> lock(_magicWordsLock);
+    auto it = std::find_if(_magicWords.begin(), _magicWords.end(), [id](const MagicWord* w) { return w->GetId() == id; });
+    if (it != _magicWords.end()) {
+        delete *it;
+        _magicWords.erase(it);
+        SetDirty();
+    }
+}
+
+std::optional<MagicWord> SMSDaemonOptions::FindMagicWord(const SMSMessage& msg) const
+{
+    std::lock_guard<std::mutex> lock(_magicWordsLock);
+    for (const auto* it : _magicWords) {
+        if (it->Matches(msg)) {
+            return *it;
+        }
+    }
+    return std::nullopt;
 }
 
 bool SMSDaemonOptions::IsDirty() const

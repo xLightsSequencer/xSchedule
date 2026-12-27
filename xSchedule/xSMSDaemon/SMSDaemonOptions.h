@@ -1,11 +1,15 @@
 #ifndef SMSDaemonOPTIONS_H
 #define SMSDaemonOPTIONS_H
 #include <list>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 #include <wx/wx.h>
 
-class MagicWord;
+#include "MagicWord.h"
+
+class SMSMessage;
 
 class SMSDaemonOptions
 {
@@ -38,7 +42,10 @@ class SMSDaemonOptions
     bool _manualModeration = false;
 	bool _ignoreOversizedMessages = false;
     bool _upperCase = false;
+    // Changed only on the main thread, with _magicWordsLock held, as the thread that fetches the messages looks for
+    // magic words in them. The lock is never held while a magic word's command runs: that waits for the main thread.
     std::list<MagicWord*> _magicWords;
+    mutable std::mutex _magicWordsLock;
 
     public:
 
@@ -85,7 +92,12 @@ class SMSDaemonOptions
             }
         }
         void SetMaxTimesToDisplay(int maximiumTimesToDisplay) { if (maximiumTimesToDisplay != _maximiumTimesToDisplay) { _maximiumTimesToDisplay = maximiumTimesToDisplay; _changeCount++; } }
-        std::list<MagicWord*>& GetMagicWords() { return _magicWords; }
+        std::list<MagicWord*>& GetMagicWords() { return _magicWords; } // main thread only
+        void AddMagicWord(MagicWord* word); // takes ownership
+        void ChangeMagicWord(const MagicWord& word); // the one with the same id
+        void DeleteMagicWord(int id);
+        // a copy of the magic word the message is, if any; from any thread
+        std::optional<MagicWord> FindMagicWord(const SMSMessage& msg) const;
 
         bool GetManualModeration() const { return _manualModeration; }
         void SetManualModeration(bool manualModeration) { if (manualModeration != _manualModeration) { _manualModeration = manualModeration; _changeCount++; } }
