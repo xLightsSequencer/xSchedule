@@ -20,6 +20,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        The lights no longer blink black when a schedule ends while something else is playing,
                                or when a playlist is told to stop at the end of its step. A playlist started by hand
                                carries on when a schedule of the same playlist ends (issue #154)
+    -bug (ryanbuzzanca)        Stopping a playlist started by hand always stops the schedule playing the same playlist
+                               too (issue #170)
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its
                                end and keeps to its loop count, instead of playing forever (issue #88)
     -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no

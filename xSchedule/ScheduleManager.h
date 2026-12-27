@@ -321,8 +321,9 @@ private:
     bool StartManualPlayList(PlayList* playlist, size_t& rate, bool loop = false, const std::string& step = "", bool forcelast = false, int loops = -1, bool random = false, int steploops = -1);
     void ClearInterruptedPlays();
     void CancelPlayNext();
-    // StopPlayList without forgetting a "play next" or interrupted playlist waiting on it
-    void StopRunningPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain = false, bool stopSchedules = false);
+    // StopPlayList without forgetting a "play next" or interrupted playlist waiting on it. By id, as it can delete the
+    // playlist it stops.
+    void StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, bool sustain = false, bool stopSchedules = false);
     bool StartPlayNextIfReady();
     void PlayBranchPlayList(PlayList* running, const BranchTarget& target, bool done);
 public:

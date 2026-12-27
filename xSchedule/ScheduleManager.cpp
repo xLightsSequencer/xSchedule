@@ -1097,7 +1097,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                     // playlist is done
                     if (!running->IsSuspended()) {
                         // it ended by itself: a waiting "play next" or interrupted playlist still plays after it
-                        StopRunningPlayList(running, false);
+                        StopRunningPlayList(running->GetId(), false);
                     }
                 }
 
@@ -3195,15 +3195,16 @@ bool ScheduleManager::Action(const wxString& label, PlayList* selplaylist, PlayL
 }
 
 void ScheduleManager::StopPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
+    const wxUint32 id = playlist->GetId(); // playlist can be the manual one, which is deleted below
     if (!atendofcurrentstep && _playNext.has_value()) {
         // stopping the playlist waiting to play next, or the one it waits for, means it shouldn't start later
         PlayList* running = GetRunningPlayList();
-        if (*_playNext == playlist->GetId() || (running != nullptr && running->GetId() == playlist->GetId())) {
+        if (*_playNext == id || (running != nullptr && running->GetId() == id)) {
             CancelPlayNext();
         }
     }
     for (auto it = _interruptedPlays.begin(); it != _interruptedPlays.end();) {
-        if ((*it)->GetId() == playlist->GetId()) {
+        if ((*it)->GetId() == id) {
             if (atendofcurrentstep) {
                 (*it)->StopAtEndOfCurrentStep();
             } else {
@@ -3215,11 +3216,11 @@ void ScheduleManager::StopPlayList(PlayList* playlist, bool atendofcurrentstep, 
         }
         ++it;
     }
-    StopRunningPlayList(playlist, atendofcurrentstep, sustain, stopSchedules);
+    StopRunningPlayList(id, atendofcurrentstep, sustain, stopSchedules);
 }
 
-void ScheduleManager::StopRunningPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
-    if (_immediatePlay != nullptr && _immediatePlay->GetId() == playlist->GetId()) {
+void ScheduleManager::StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
+    if (_immediatePlay != nullptr && _immediatePlay->GetId() == id) {
         if (atendofcurrentstep) {
             _immediatePlay->StopAtEndOfCurrentStep();
         } else {
@@ -3231,7 +3232,7 @@ void ScheduleManager::StopRunningPlayList(PlayList* playlist, bool atendofcurren
     }
 
     for (const auto& it : _playLists) {
-        if (it->GetId() == playlist->GetId() && it->IsRunning()) {
+        if (it->GetId() == id && it->IsRunning()) {
             if (atendofcurrentstep) {
                 it->StopAtEndOfCurrentStep();
             } else {
@@ -3244,7 +3245,7 @@ void ScheduleManager::StopRunningPlayList(PlayList* playlist, bool atendofcurren
     // a schedule plays its own copy of the playlist, which the loop above never matches
     if (stopSchedules) {
         for (const auto& it : _activeSchedules) {
-            if (it->GetPlayList()->GetId() == playlist->GetId() && it->GetPlayList()->IsRunning()) {
+            if (it->GetPlayList()->GetId() == id && it->GetPlayList()->IsRunning()) {
                 if (atendofcurrentstep) {
                     it->GetPlayList()->StopAtEndOfCurrentStep();
                 } else {
