@@ -237,6 +237,13 @@ void PlayListItemText::Start(long stepLengthMS)
     }
 }
 
+void PlayListItemText::Restart()
+{
+    // back to the start of the item, so a text set since then moves from the beginning too
+    _newlySet = false;
+    _msAdj = 0;
+}
+
 void PlayListItemText::Stop()
 {
     _matrixMapper = nullptr;
