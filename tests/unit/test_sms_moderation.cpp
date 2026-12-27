@@ -112,6 +112,11 @@ void CheckWhitelist(const std::vector<std::string>& messages, bool passes) {
 #define APOSTROPHE "\xE2\x80\x99"  // U+2019
 #define E_ACUTE "\xC3\xA9"
 #define DOT "\xC2\xB7"             // U+00B7
+#define FILLER "\xE3\x85\xA4"      // U+3164
+#define BLACK_FLAG "\xF0\x9F\x8F\xB4" // U+1F3F4, in front of the tags gbeng or gbsct and the end tag
+#define TAG(c) "\xF3\xA0\x81" c
+#define ENGLAND TAG("\xA7") TAG("\xA2") TAG("\xA5") TAG("\xAE") TAG("\xA7") TAG("\xBF")
+#define SCOTLAND TAG("\xA7") TAG("\xA2") TAG("\xB3") TAG("\xA3") TAG("\xB4") TAG("\xBF")
 #define SNOWMAN "\xE2\x98\x83"     // U+2603
 #define BOM "\xEF\xBB\xBF"
 #define FLAG "\xF0\x9F\x87\xA8\xF0\x9F\x87\xA6"         // Canada
@@ -210,10 +215,25 @@ TEST_CASE("The SMS word lists don't see invisible characters", "[sms]") {
         CheckBlacklist({ "bad" + invisible + "word", invisible + "badword", "b" + invisible + "!dword", "a" + invisible + "wful!" }, false);
         CheckBlacklist({ "good" + invisible + "word", invisible }, true);
         // shown as one word, which isn't in the list
-        CheckWhitelist({ "merry" + invisible + "anna", "merry" + invisible + invisible + "anna goodword" }, false);
+        CheckWhitelist({ invisible, " " + invisible + " ", "merry" + invisible + "anna", "merry" + invisible + invisible + "anna goodword" }, false);
         CheckWhitelist({ "good" + invisible + "word", "merry" + invisible + " anna", SNOWMAN + invisible }, true);
     }
     CheckWhitelist({ SNOWMAN, SNOWMAN EMOJI, "merry " SNOWMAN EMOJI }, true);
+    // a filler looks like a space
+    CheckBlacklist({ "badword" FILLER, FILLER "badword" }, false);
+    CheckWhitelist({ FILLER }, false);
+}
+
+TEST_CASE("The SMS word lists know the flags of England and Scotland apart", "[sms]") {
+    Lists lists({ BLACK_FLAG ENGLAND, "badword" }, { BLACK_FLAG ENGLAND, "goodword" });
+    CheckBlacklist({ BLACK_FLAG ENGLAND, "go" BLACK_FLAG ENGLAND BLACK_FLAG ENGLAND, "badword" BLACK_FLAG SCOTLAND, "bad" ENGLAND "word" }, false);
+    CheckBlacklist({ BLACK_FLAG SCOTLAND, BLACK_FLAG }, true);
+    CheckWhitelist({ BLACK_FLAG ENGLAND, "goodword " BLACK_FLAG ENGLAND }, true);
+    CheckWhitelist({ BLACK_FLAG SCOTLAND, BLACK_FLAG }, false);
+
+    Lists plain({ BLACK_FLAG }, {});
+    CheckBlacklist({ BLACK_FLAG, BLACK_FLAG "!", BLACK_FLAG BLACK_FLAG ENGLAND }, false);
+    CheckBlacklist({ BLACK_FLAG ENGLAND }, true);
 }
 
 TEST_CASE("The SMS word lists handle text that isn't UTF-8", "[sms]") {
@@ -247,15 +267,24 @@ TEST_CASE("The SMS blacklist finds a word next to a comma", "[sms]") {
 }
 
 TEST_CASE("The SMS word lists see escaped letters as they are shown", "[sms]") {
-    Lists lists({ "badword" }, {});
+    Lists lists({ "badword", "ho" }, { "goodword" });
     // !!u!!XXXX typed by a visitor, and \uXXXX typed next to a real one
     for (const std::string text : { "!!u!!0062adword", "!!U!!0062adword", "!!U!!0062ADWORD", "!!u!!0x62adword", "!!u!!  62adword", "badword!!u!!00", "!!u!!00e9 \\u0062adword",
-                                   "!!u!!9" E_ACUTE " badword", "!!u!!20" E_ACUTE "badword", "!!u!!9" E_ACUTE E_ACUTE E_ACUTE "badword" }) {
+                                   "!!u!!9" E_ACUTE " badword", "!!u!!20" E_ACUTE "badword", "!!u!!9" E_ACUTE E_ACUTE E_ACUTE "badword",
+                                   // the code splits the word up, or shows nothing and leaves the message as it came
+                                   "\\badword !!u!!00e9", "!!u!! ho", "!!u!!.ho", "!!u!!ho" }) {
         CAPTURE(text);
         CHECK_FALSE(Text(text).PassesBlacklist());
     }
     CHECK(Text("!!u!!0063adword").PassesBlacklist());
     CHECK(Text("\\u0062adword").PassesBlacklist()); // shown like this
+    CHECK(Text("ho!!u!!00ef").PassesBlacklist());   // hoi with two dots
+    CheckWhitelist({ "goodword!!u!!0021" }, true);
+    // nothing to show, so the message is shown as it came
+    for (const std::string text : { "!!u!!sex", "!!u!!ass", "!!U!! x", "!!u!!", "!!u!!200b", "!!u!!0020", "!!u!!0000" }) {
+        CAPTURE(text);
+        CHECK_FALSE(Text(text).PassesWhitelist());
+    }
 }
 
 TEST_CASE("The SMS lists can have spaces and Windows line ends", "[sms]") {

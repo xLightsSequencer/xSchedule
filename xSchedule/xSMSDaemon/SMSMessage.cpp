@@ -94,9 +94,10 @@ void AppendCharacter(std::string& text, char32_t c)
 // The message as UTF-8, with the characters the service sent as \uXXXX, which are kept as !!u!!XXXX (see
 // SMSService::ProtectUnicodeEscapes), as they are shown. An emoji takes two of those. It reads them as
 // SMSService::AddMessage does, which also takes what a visitor typed, such as !!U!!0062 or, next to a real one, \u0062.
-// byBytes: the four digits are the next four bytes, not characters.
-std::string WithoutEscapes(std::string text, bool byBytes)
+// byBytes: the four digits are the next four bytes, not characters. If that leaves nothing, the message is shown as it is.
+std::string WithoutEscapes(const std::string& message, bool byBytes)
 {
+    std::string text = message;
     if (!Contains(text, "!!u!!") && !Contains(text, "!!U!!")) return text;
     Replace(text, "!!u!!", "\\u");
     Replace(text, "!!U!!", "\\u");
@@ -134,11 +135,12 @@ std::string WithoutEscapes(std::string text, bool byBytes)
         AppendCharacter(res, c);
         half = 0;
     }
-    return res;
+    return res.empty() ? message : res;
 }
 
 // Characters that aren't seen, such as a soft hyphen or a zero width space. Not white space, nor the zero width joiners,
-// which change the letters or emoji next to them.
+// which change the letters or emoji next to them, nor the tags behind a black flag, which make it the flag of England,
+// Scotland or Wales.
 bool IsInvisible(char32_t c)
 {
     if (c < 0x20) return c < '\t' || c > '\r';
@@ -152,11 +154,13 @@ bool IsInvisible(char32_t c)
 std::string WithoutInvisible(const std::string& text)
 {
     std::string res;
+    bool afterFlag = false;
     for (size_t pos = 0; pos < text.size();) {
         const size_t start = pos;
         const char32_t c = NextCharacter(text, pos);
+        afterFlag = c == 0x1F3F4 || (afterFlag && c >= 0xE0020 && c <= 0xE007F);
         // a byte that isn't UTF-8 can be a letter in an old character set
-        if (!IsInvisible(c) || (c >= 0x80 && pos - start == 1)) res.append(text, start, pos - start);
+        if (afterFlag || !IsInvisible(c) || (c >= 0x80 && pos - start == 1)) res.append(text, start, pos - start);
     }
     return res;
 }
@@ -168,6 +172,11 @@ std::set<std::string> AsSeen(const std::string& message)
     return { WithoutInvisible(WithoutEscapes(message, true)), WithoutInvisible(WithoutEscapes(message, false)) };
 }
 
+bool IsBlank(const std::string& text)
+{
+    return text.find_first_not_of(" \t\r\n") == std::string::npos;
+}
+
 // Punctuation, symbols and emoji. Not the apostrophe, nor other marks used inside words of some languages, such as the
 // middle dot (Catalan) and the zero width joiners (Persian, Hindi).
 bool IsPunctuation(char32_t c)
@@ -176,12 +185,13 @@ bool IsPunctuation(char32_t c)
     static const std::pair<char32_t, char32_t> ranges[] = {
         { 0x80, 0xA9 }, { 0xAB, 0xB1 }, { 0xB4, 0xB4 }, { 0xB6, 0xB6 }, { 0xB8, 0xB8 }, { 0xBB, 0xBF }, { 0xD7, 0xD7 }, { 0xF7, 0xF7 },
         { 0x060C, 0x060C }, { 0x061B, 0x061B }, { 0x061F, 0x061F }, { 0x06D4, 0x06D4 }, { 0x0964, 0x0965 }, // Arabic, Hindi
-        { 0x2000, 0x200B }, { 0x200E, 0x2018 }, { 0x201A, 0x206F },                                         // dashes, quotes
+        { 0x2000, 0x200A }, { 0x2010, 0x2018 }, { 0x201A, 0x2029 }, { 0x202F, 0x205F },                     // dashes, quotes
         { 0x20A0, 0x2BFF },                                                                                 // currency, symbols, older emoji
+        { 0x115F, 0x1160 }, { 0x3164, 0x3164 }, { 0xFFA0, 0xFFA0 },                                         // Korean fillers, which look like a space
         { 0x3000, 0x3003 }, { 0x3008, 0x3020 }, { 0x3030, 0x3030 },                                         // Chinese, Japanese
-        { 0xD800, 0xDFFF }, { 0xFE00, 0xFE1F }, { 0xFE30, 0xFE6F }, { 0xFEFF, 0xFEFF },
+        { 0xD800, 0xDFFF }, { 0xFE10, 0xFE1F }, { 0xFE30, 0xFE6F },
         { 0xFF01, 0xFF0F }, { 0xFF1A, 0xFF20 }, { 0xFF3B, 0xFF40 }, { 0xFF5B, 0xFF65 }, { 0xFFE0, 0xFFFF },
-        { 0x1F000, 0x1FBFF }, { 0xE0000, 0xE007F } // emoji
+        { 0x1F000, 0x1FBFF }, { 0xE0020, 0xE007F } // emoji, and the tags of a flag
     };
     return std::any_of(std::begin(ranges), std::end(ranges), [c](const auto& r) { return c >= r.first && c <= r.second; });
 }
@@ -289,6 +299,7 @@ bool IsInWord(const std::string& text, size_t pos, bool before)
 bool HasEntryWithPunctuation(const std::set<std::string>& list, const std::string& text)
 {
     static const std::string joiner = "\xE2\x80\x8D"; // U+200D
+    static const std::string tag = "\xF3\xA0\x81";    // the first bytes of the tags behind a flag
     const std::set<std::string> plains = { Lower(text), LowerAll(text) };
     for (const auto& entry : list) {
         const auto words = Words(entry, IsPunctuation);
@@ -299,7 +310,7 @@ bool HasEntryWithPunctuation(const std::set<std::string>& list, const std::strin
         for (const auto& plain : plains) {
             for (size_t pos = plain.find(entry); pos != std::string::npos; pos = plain.find(entry, pos + 1)) {
                 const size_t end = pos + entry.size();
-                const bool isPart = isSymbol ? plain.compare(end, joiner.size(), joiner) == 0 || (pos >= joiner.size() && plain.compare(pos - joiner.size(), joiner.size(), joiner) == 0)
+                const bool isPart = isSymbol ? plain.compare(end, joiner.size(), joiner) == 0 || plain.compare(end, tag.size(), tag) == 0 || (pos >= joiner.size() && plain.compare(pos - joiner.size(), joiner.size(), joiner) == 0)
                                              : IsInWord(plain, pos, true) || IsInWord(plain, end, false);
                 if (!isPart) return true;
             }
@@ -349,6 +360,13 @@ bool SMSMessage::PassesBlacklist() const
             return false;
         }
     }
+    // as it came too: next to a \uXXXX, a backslash in the message is shown between all letters after it
+    for (const auto& word : SplitAt(_rawMessage, BLACKLIST_SEPARATORS)) {
+        if (IsListed(_blacklist, word)) {
+            spdlog::debug("Blacklist failed on '{}'", word);
+            return false;
+        }
+    }
     return true;
 }
 
@@ -357,6 +375,10 @@ bool SMSMessage::PassesWhitelist() const
     LoadWhiteList();
 
     for (const auto& text : AsSeen(_rawMessage)) {
+        if (IsBlank(text) && !IsBlank(_rawMessage)) {
+            spdlog::debug("Whitelist failed on a message that shows nothing");
+            return false;
+        }
         bool hasWord = false, hasSymbol = false;
         for (const auto& part : SplitAt(text, WHITELIST_SEPARATORS)) {
             const auto words = Words(part, [](char32_t c) { return IsPunctuation(c) && !IsLetterSymbol(c); });
