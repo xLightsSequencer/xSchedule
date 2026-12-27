@@ -148,8 +148,11 @@ bool JsonConfig::Save()
             return false;
         }
         out << _data.dump(4) << "\n";
-        if (!out.good()) {
+        // a full disk may only show once the last of the buffer is written
+        out.close();
+        if (out.fail()) {
             spdlog::error("Unable to write settings file {}.", tmp.string());
+            std::filesystem::remove(tmp, ec);
             return false;
         }
     }

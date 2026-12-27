@@ -16,6 +16,10 @@
 #include <set>
 #include <string>
 
+#ifdef __WXMSW__
+#include <windows.h>
+#endif
+
 namespace fs = std::filesystem;
 using nlohmann::json;
 
@@ -52,6 +56,23 @@ struct TempDir {
         fs::remove_all(dir, ec);
     }
     fs::path File() const { return dir / "settings.json"; }
+};
+
+// Makes writing to a file fail as on a full disk, although it can be opened. What is written stays in the stream's
+// buffer at first, so with a small file it is closing the file that fails.
+struct FailingWrites {
+#ifdef __WXMSW__
+    HANDLE handle;
+    explicit FailingWrites(const fs::path& file) {
+        // the contents are locked by another handle
+        handle = ::CreateFileW(file.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, 0, nullptr);
+        REQUIRE(handle != INVALID_HANDLE_VALUE);
+        REQUIRE(::LockFile(handle, 0, 0, 1024 * 1024, 0));
+    }
+    ~FailingWrites() { ::CloseHandle(handle); }
+#else
+    explicit FailingWrites(const fs::path& file) { fs::create_symlink("/dev/full", file); }
+#endif
 };
 
 std::set<std::string> Entries(wxConfigBase& c) {
@@ -233,6 +254,36 @@ TEST_CASE("A settings file that can't be read is kept aside", "[config]") {
     CHECK_FALSE(c.Load());
     CHECK_FALSE(fs::exists(tmp.File()));
     CHECK(ReadAll(tmp.dir / "settings.json.bad") == "{ not json");
+}
+
+TEST_CASE("A settings file is kept when the new one can't be written", "[config]") {
+#if !defined(__WXMSW__) && !defined(__linux__)
+    SKIP("no way to make a write fail here");
+#endif
+    TempDir tmp;
+    {
+        JsonConfig c(tmp.File(), "xSchedule");
+        c.Write("SchedulerLastDir", wxString("D:\\Show"));
+    }
+    const std::string before = ReadAll(tmp.File());
+    const fs::path newFile = tmp.dir / "settings.json.tmp";
+    JsonConfig c(tmp.File(), "xSchedule");
+    REQUIRE(c.Load());
+    {
+        FailingWrites full(newFile);
+        CHECK_FALSE(c.Save());
+    }
+    CHECK(ReadAll(tmp.File()) == before);
+    CHECK_FALSE(fs::exists(newFile));
+    {
+        FailingWrites full(newFile);
+        c.Write("SyncMode", 1L);
+    }
+    CHECK(ReadAll(tmp.File()) == before);
+
+    // once there is room again, the change is saved too
+    CHECK(c.Save());
+    CHECK(FileJson(tmp.File()) == json{ { "SchedulerLastDir", "D:\\Show" }, { "SyncMode", 1 } });
 }
 
 TEST_CASE("A settings.json from a pixelpropshop fork build is converted", "[config]") {
