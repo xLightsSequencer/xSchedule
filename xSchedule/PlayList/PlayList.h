@@ -386,6 +386,8 @@ public:
     PlayListItemText* GetRunningText(const std::string& name);
     bool IsFirstStepPlaying();
     bool IsLastStepPlaying();
+    // whether an "every step" step plays alongside the current step
+    bool PlaysWithCurrentStep(const PlayListStep* everyStep);
     void StartEveryStep(int loops);
     void StopEveryStep();
     void RestartEveryStep();

@@ -559,11 +559,7 @@ bool PlayList::Frame(uint8_t* buffer, size_t size, bool outputframe) {
         }
 
         for (auto it : _everySteps) {
-            if (IsFirstStepPlaying() && it->GetEveryStepExcludeFirst()) {
-                // we dont play this step
-            } else if (IsLastStepPlaying() && it->GetEveryStepExcludeLast()) {
-                // we dont play this step
-            } else {
+            if (PlaysWithCurrentStep(it)) {
                 it->Frame(buffer, size, outputframe);
             }
         }
@@ -960,6 +956,11 @@ void PlayList::TogglePause() {
     }
 
     _currentStep->Pause(IsPaused());
+    for (auto it : _everySteps) {
+        if (PlaysWithCurrentStep(it)) {
+            it->Pause(IsPaused());
+        }
+    }
 }
 
 int PlayList::Suspend(bool suspend) {
@@ -990,6 +991,11 @@ int PlayList::Suspend(bool suspend) {
     }
 
     _currentStep->Suspend(suspend);
+    for (auto it : _everySteps) {
+        if (PlaysWithCurrentStep(it)) {
+            it->Suspend(suspend);
+        }
+    }
 
     return _currentStep->GetFrameMS();
 }
@@ -1104,13 +1110,14 @@ bool PlayList::MoveToNextStep(bool suppressNext) {
     return success;
 }
 
+bool PlayList::PlaysWithCurrentStep(const PlayListStep* everyStep) {
+    return !(IsFirstStepPlaying() && everyStep->GetEveryStepExcludeFirst()) &&
+           !(IsLastStepPlaying() && everyStep->GetEveryStepExcludeLast());
+}
+
 void PlayList::RestartEveryStep() {
     for (auto it : _everySteps) {
-        if (IsFirstStepPlaying() && it->GetEveryStepExcludeFirst()) {
-            // we dont play this step
-        } else if (IsLastStepPlaying() && it->GetEveryStepExcludeLast()) {
-            // we dont play this step
-        } else {
+        if (PlaysWithCurrentStep(it)) {
             it->Restart();
         }
     }
@@ -1118,11 +1125,7 @@ void PlayList::RestartEveryStep() {
 
 void PlayList::StartEveryStep(int loops) {
     for (auto it : _everySteps) {
-        if (IsFirstStepPlaying() && it->GetEveryStepExcludeFirst()) {
-            // we dont play this step
-        } else if (IsLastStepPlaying() && it->GetEveryStepExcludeLast()) {
-            // we dont play this step
-        } else {
+        if (PlaysWithCurrentStep(it)) {
             it->Start(loops);
         }
     }
@@ -1130,11 +1133,7 @@ void PlayList::StartEveryStep(int loops) {
 
 void PlayList::StopEveryStep() {
     for (auto it : _everySteps) {
-        if (IsFirstStepPlaying() && it->GetEveryStepExcludeFirst()) {
-            // we dont play this step
-        } else if (IsLastStepPlaying() && it->GetEveryStepExcludeLast()) {
-            // we dont play this step
-        } else {
+        if (PlaysWithCurrentStep(it)) {
             it->Stop();
         }
     }
