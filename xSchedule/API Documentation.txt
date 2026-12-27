@@ -31,8 +31,8 @@ Request format:
 	page can match replies to requests (useful over websockets).
 
 	Where a command takes several parameters they are separated by commas, eg Parameters=<playlist name>,<step name>. A comma
-	inside a value must be written as \, (backslash comma), also for a command that takes a single name. Queries take a name
-	as it is.
+	inside a value must be written as \, (backslash comma), also for a command that takes a single name. A query that
+	takes a single name takes it as it is.
 
 	Wherever a playlist, step, schedule, playlist item or button is named you can instead pass id:<id> using the id returned
 	by the queries below (ids are valid for this session only). Playlist and schedule names are not case sensitive.
@@ -576,6 +576,7 @@ http://<host:port>/xyzzy2?c=<command>&p=<parameters>&r=<reference>
 		reset - reset to a pristine state
 		highscore - get the high score
 	While a game is open the websocket status messages are game states instead of GetPlayingStatus and game events are sent as {"xyzzyevent":"<event>"}.
+	A game is closed when no request for it (q or any other) has arrived for 15 seconds, so a page that only listens to the websocket messages has to send q now and then.
 
 http://<host:port>/<wwwroot>/<file>
 

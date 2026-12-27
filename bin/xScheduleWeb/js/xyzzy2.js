@@ -167,6 +167,9 @@ function updateXyzzy2(response) {
 }
 
 function xyzzy2Command(c, p) {
+  if (c == 'close') {
+    xyzzy2Status = "0"; // not to keep a game open that somebody else starts
+  }
   if (socket.readyState <= '1') {
     if (p != undefined) {
       socket.send('{"Type":"xyzzy2","c":"' + c + '","p":"' + p + '"}');

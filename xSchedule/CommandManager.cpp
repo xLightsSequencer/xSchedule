@@ -247,8 +247,19 @@ std::string CommandManager::JoinParameters(const std::string& command, const std
         return cmd == nullptr || cmd->_parms == -1 ? std::numeric_limits<size_t>::max() - 1 : std::get<1>(cmd->GetMandatoryParametersCount());
     };
     if (command == "Run command at end of current step") {
-        // the command to run and then its parameters
-        return CommandParameters::JoinEntered(p1, p2, p3, 1 + most(p1.substr(0, p1.find(','))));
+        // the command to run, and then its parameters, which can start in the same box
+        const size_t comma = p1.find(',');
+        const std::string name = p1.substr(0, comma);
+        const std::string first = comma == std::string::npos ? "" : p1.substr(comma + 1);
+        std::string entered;
+        if (!first.empty()) {
+            entered = CommandParameters::JoinEntered(first, p2, p3, most(name));
+        } else if (!p2.empty()) {
+            entered = CommandParameters::JoinEntered(p2, p3, "", most(name));
+        } else {
+            entered = CommandParameters::JoinEntered(p3, "", "", most(name));
+        }
+        return entered.empty() ? name : name + "," + entered;
     }
     return CommandParameters::JoinEntered(p1, p2, p3, most(command));
 }

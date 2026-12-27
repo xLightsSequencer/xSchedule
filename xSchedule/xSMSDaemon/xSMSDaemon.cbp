@@ -141,6 +141,7 @@
 		<Unit filename="../../xlights/src-core/xLightsVersion.h" />
 		<Unit filename="../CommandManager.cpp" />
 		<Unit filename="../CommandManager.h" />
+		<Unit filename="../CommandParameters.h" />
 		<Unit filename="../xScheduleConfig.cpp" />
 		<Unit filename="../JsonConfig.cpp" />
 		<Unit filename="../xScheduleConfig.h" />

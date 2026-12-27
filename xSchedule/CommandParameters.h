@@ -10,7 +10,6 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
-#include <wx/arrstr.h>
 #include <wx/string.h>
 
 #include <initializer_list>
@@ -18,7 +17,7 @@
 #include <utility>
 
 // A command's parameters are one text, separated by commas. A comma that belongs to a value, such as a song's name,
-// is written \, (see API Documentation.txt).
+// is written \, and wxSplit, which splits them up, also reads \\ as one backslash (see API Documentation.txt).
 
 namespace CommandParameters {
 
@@ -26,7 +25,7 @@ namespace CommandParameters {
 inline std::string Escape(const std::string& value) {
     std::string res;
     for (const char c : value) {
-        if (c == ',') {
+        if (c == ',' || c == '\\') {
             res += '\\';
         }
         res += c;
@@ -64,7 +63,9 @@ inline std::string Join(std::initializer_list<std::string> values) {
 inline size_t Count(const std::string& parameters) {
     size_t res = parameters.empty() ? 0 : 1;
     for (size_t i = 0; i < parameters.size(); ++i) {
-        if (parameters[i] == ',' && (i == 0 || parameters[i - 1] != '\\')) {
+        if (parameters[i] == '\\' && i + 1 < parameters.size() && (parameters[i + 1] == ',' || parameters[i + 1] == '\\')) {
+            ++i;
+        } else if (parameters[i] == ',') {
             ++res;
         }
     }
@@ -73,7 +74,8 @@ inline size_t Count(const std::string& parameters) {
 
 // The up to three parameters of an event, button or Run Command item. They are joined as typed, so several values
 // typed in one box, or a comma already written \, keep working. When that gives more than the command takes
-// (maxParameters), the commas can only be part of the values, such as a playlist's name typed with a comma.
+// (maxParameters), the commas can only be part of the values, such as a playlist's name typed with a comma. Not so
+// when a command that takes several has them all in one box: there is no telling which comma belongs to a value.
 inline std::string JoinEntered(const std::string& p1, const std::string& p2, const std::string& p3, size_t maxParameters) {
     std::string typed = p1;
     std::string escaped = EscapeTyped(p1);
@@ -83,16 +85,18 @@ inline std::string JoinEntered(const std::string& p1, const std::string& p2, con
             escaped += "," + EscapeTyped(p);
         }
     }
-    if (Count(typed) <= maxParameters) {
+    if (Count(typed) <= maxParameters || (p2.empty() && p3.empty() && maxParameters != 1)) {
         return typed;
     }
     return escaped;
 }
 
-// the value of a command that takes one parameter, without the escaping
+// The value of a command that takes one parameter: only \, is changed. Everything else stays as it is written,
+// so a network folder keeps its two backslashes.
 inline wxString Single(const wxString& parameters) {
-    const wxArrayString values = wxSplit(parameters, ',');
-    return values.size() == 1 ? values[0] : parameters;
+    wxString res = parameters;
+    res.Replace("\\,", ",");
+    return res;
 }
 
 // "command,parameters": the parameters are kept as they are written, for the command to split up when it runs
