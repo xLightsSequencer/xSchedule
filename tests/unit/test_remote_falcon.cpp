@@ -146,7 +146,8 @@ TEST_CASE("Remote Falcon errors: the same one is logged once until it goes well 
     CHECK(e.IsNew("mode", "HTTP 404"));
     CHECK_FALSE(e.IsNew("mode", "HTTP 404"));
 
-    e.WentWell("mode");
+    CHECK(e.WentWell("mode"));       // worth a line in the log ...
+    CHECK_FALSE(e.WentWell("mode")); // ... but only the first time
     CHECK_FALSE(e.IsFailing("mode"));
     CHECK(e.IsFailing("playlist"));
     CHECK(e.IsNew("mode", "HTTP 404"));
@@ -154,20 +155,21 @@ TEST_CASE("Remote Falcon errors: the same one is logged once until it goes well 
     CHECK(e.IsNew("playlist", "HTTP 403"));
 }
 
-TEST_CASE("Remote Falcon request: one that xSchedule did not take is kept for the same account", "[remotefalcon]")
+TEST_CASE("Remote Falcon request: one that xSchedule did not take is kept for the same account and playlist", "[remotefalcon]")
 {
     RemoteFalconKeptRequest kept;
-    CHECK_FALSE(kept.Take("token").has_value());
+    CHECK_FALSE(kept.Take("token", "Main").has_value());
     CHECK_FALSE(kept.Drop().has_value());
 
-    kept.Keep("token", "Song");
-    CHECK(kept.Take("token") == "Song");
-    CHECK_FALSE(kept.Take("token").has_value()); // only once, unless it is kept again
+    kept.Keep("token", "Main", "Song");
+    CHECK(kept.Take("token", "Main") == "Song");
+    CHECK_FALSE(kept.Take("token", "Main").has_value()); // only once, unless it is kept again
 
-    kept.Keep("token", "Song");
-    CHECK_FALSE(kept.Take("other").has_value());
+    kept.Keep("token", "Main", "Song");
+    CHECK_FALSE(kept.Take("other", "Main").has_value());
+    CHECK_FALSE(kept.Take("token", "Second").has_value());
     CHECK(kept.Drop() == "Song");
-    CHECK_FALSE(kept.Take("token").has_value());
+    CHECK_FALSE(kept.Take("token", "Main").has_value());
 }
 
 TEST_CASE("Remote Falcon request: only one that xSchedule will not play is offered again", "[remotefalcon]")
@@ -238,21 +240,20 @@ TEST_CASE("Remote Falcon worker: background calls let the others go first", "[re
 TEST_CASE("Remote Falcon worker: when the time is up, Finish only makes the call to keep", "[remotefalcon]")
 {
     std::string order;
-    std::promise<void> release;
-    auto released = release.get_future();
     RemoteFalconWorker w;
-    w.Post([&] { released.wait(); }); // so that none of the others can run before Finish() has been called
+    // holds up the others until Finish() has begun, and with it until its time is up
+    w.Post([&] {
+        const auto end = Clock::now() + 10s;
+        while (!w.IsFinishing() && Clock::now() < end) {
+            std::this_thread::sleep_for(1ms);
+        }
+    });
     auto post = [&](char c, CALL_KIND kind) { w.Post([&order, c] { order += c; }, kind); };
     post('a', CALL_KIND::CK_NORMAL);
     post('b', CALL_KIND::CK_KEEP_LAST);
     post('c', CALL_KIND::CK_BACKGROUND);
     post('d', CALL_KIND::CK_KEEP_LAST);
     post('e', CALL_KIND::CK_NORMAL);
-    std::thread later([&] {
-        std::this_thread::sleep_for(100ms);
-        release.set_value();
-    });
     w.Finish(0ms);
-    later.join();
     CHECK(order == "d");
 }

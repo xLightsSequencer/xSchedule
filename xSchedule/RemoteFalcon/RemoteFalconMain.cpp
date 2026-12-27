@@ -50,8 +50,15 @@
 
 namespace {
 // Lives as long as the worker, the only thread that uses it, so the request is not lost when the plugin is turned off and
-// on again. Closing xSchedule or loading another show folder does lose it.
+// on again, unless the queue is cleared on start. Closing xSchedule or loading another show folder does lose it.
 RemoteFalconKeptRequest __keptRequest;
+
+void DropKeptRequest(const std::string& why)
+{
+    if (auto request = __keptRequest.Drop(); request.has_value()) {
+        spdlog::warn("Remote Falcon: the request for {} was not played: {}.", *request, why);
+    }
+}
 
 // Shared by the windows of a plugin that is turned off and on again, so what the old one still had to say (turn viewer
 // control off) goes out before what the new one says. Ended by FinishCalls().
@@ -81,7 +88,7 @@ struct RequestJob {
 //helper functions
 static const std::string NOT_REACHED = "Remote Falcon could not be reached.";
 
-// what can go wrong again and again, for the log
+// what can go wrong again and again, as named in the log
 static const std::string ASK_MODE = "mode";
 static const std::string ASK_VIEWER_CONTROL = "viewer control";
 static const std::string ASK_PLAYLIST = "playlist";
@@ -222,8 +229,15 @@ void RemoteFalconFrame::AddMessage(MESSAGE_LEVEL msgLevel, const std::string& ms
 // Logs the same error to the same question only once, until that goes well again; details may differ each time
 void RemoteFalconFrame::LogError(const std::string& what, const std::string& error, const std::string& details)
 {
-    if (_errors.IsNew(what, error) || what == ASK_COMMAND) {
+    if (what == ASK_COMMAND || _errors.IsNew(what, error)) {
         AddMessage(MESSAGE_LEVEL::ML_ERROR, "ERROR: " + error + (details.empty() ? "" : ": " + details));
+    }
+}
+
+void RemoteFalconFrame::WentWell(const std::string& what)
+{
+    if (_errors.WentWell(what)) {
+        AddMessage(MESSAGE_LEVEL::ML_WARN, "Remote Falcon answers again (" + what + ").");
     }
 }
 
@@ -251,7 +265,7 @@ bool RemoteFalconFrame::LogSuccess(const std::string& what, const Answer& answer
         nlohmann::json const val = nlohmann::json::parse(answer.text);
         std::string message = JsonAsString(val, "message");
         if (val.is_object() && (message.empty() || message == "Success")) {
-            _errors.WentWell(what);
+            WentWell(what);
             AddMessage(MESSAGE_LEVEL::ML_DEBUG, "    OK.");
             return true;
         }
@@ -276,7 +290,7 @@ void RemoteFalconFrame::PurgeQueue()
 {
     AddMessage(MESSAGE_LEVEL::ML_INFO, "Clearing remote falcon list of songs.");
     Ask([](RemoteFalcon& rf, int* code) {
-            __keptRequest.Drop();
+            DropKeptRequest("the queue was cleared");
             return rf.PurgeQueue(code);
         },
         [this](const Answer& answer) {
@@ -409,9 +423,7 @@ RemoteFalconFrame::~RemoteFalconFrame()
 void RemoteFalconFrame::FinishCalls()
 {
     __worker.Finish(std::chrono::seconds(5));
-    if (auto request = __keptRequest.Drop(); request.has_value()) {
-        spdlog::warn("Remote Falcon request for {} was not played.", *request);
-    }
+    DropKeptRequest("the plugin was closed");
 }
 
 void RemoteFalconFrame::OnQuit(wxCommandEvent& event)
@@ -647,7 +659,7 @@ bool RemoteFalconFrame::SetMode(const Answer& answer)
             HyperlinkCtrl1->SetURL("https://" + _subdomain + "." + SpecialOptions::GetOption("RemoteFalconURL", "remotefalcon.com"));
             AddMessage(MESSAGE_LEVEL::ML_INFO, "SUBDOMAIN: " + _subdomain);
         }
-        _errors.WentWell(ASK_MODE);
+        WentWell(ASK_MODE);
         return true;
     } catch (const std::exception& ex) {
         LogError(ASK_MODE, ex.what());
@@ -686,11 +698,11 @@ static void DoGetAndPlayRequest(RequestJob& job)
 
     const std::string token = job.remoteFalcon.GetToken();
     std::string next;
-    if (auto kept = __keptRequest.Take(token); kept.has_value()) {
+    if (auto kept = __keptRequest.Take(token, job.playlist); kept.has_value()) {
         next = *kept;
     } else {
         if (auto other = __keptRequest.Drop(); other.has_value()) {
-            job.log(MESSAGE_LEVEL::ML_WARN, "The request for " + *other + " was for another Remote Falcon account, so it is dropped.");
+            job.log(MESSAGE_LEVEL::ML_WARN, "The request for " + *other + " was for another Remote Falcon account or playlist, so it is dropped.");
         }
         next = FetchRequest(job);
     }
@@ -703,7 +715,7 @@ static void DoGetAndPlayRequest(RequestJob& job)
 
     if (!*job.takeRequests) { // the plugin was stopped while we asked
         job.log(MESSAGE_LEVEL::ML_INFO, "The request for " + next + " is kept until the plugin is started again.");
-        __keptRequest.Keep(token, next);
+        __keptRequest.Keep(token, job.playlist, next);
         return;
     }
 
@@ -725,7 +737,7 @@ static void DoGetAndPlayRequest(RequestJob& job)
     switch (GetRequestResult(result)) {
     case REQUEST_RESULT::RR_NOT_ASKED:
         job.log(MESSAGE_LEVEL::ML_WARN, "xSchedule was busy and did not take the request for " + next + ", so it is asked again.");
-        __keptRequest.Keep(token, next);
+        __keptRequest.Keep(token, job.playlist, next);
         return;
     case REQUEST_RESULT::RR_REFUSED:
         job.log(MESSAGE_LEVEL::ML_WARN, "The request for " + next + " can't be played, so it is dropped: " + result);
@@ -748,7 +760,7 @@ void RemoteFalconFrame::GetAndPlayRequest(const std::string& playing)
         mailbox->Put([this, error, details]() { LogError(ASK_REQUEST, error, details); });
     };
     job.wentWell = [this, mailbox]() {
-        mailbox->Put([this]() { _errors.WentWell(ASK_REQUEST); });
+        mailbox->Put([this]() { WentWell(ASK_REQUEST); });
     };
     job.playlist = _playlist;
     job.playing = playing;

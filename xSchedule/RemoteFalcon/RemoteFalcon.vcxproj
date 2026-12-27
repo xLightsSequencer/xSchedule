@@ -242,6 +242,7 @@
     <ClInclude Include="..\xScheduleConfig.h" />
     <ClInclude Include="..\JsonConfig.h" />
     <ClInclude Include="..\PluginDialogs.h" />
+    <ClInclude Include="..\PluginThreadCall.h" />
     <ClInclude Include="..\PluginTurnOffPrompt.h" />
     <ClInclude Include="..\OpenTextFile.h" />
     <ClInclude Include="..\WindowGeometry.h" />

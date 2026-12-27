@@ -129,7 +129,8 @@ public:
     // what: what was asked. Returns false if that went wrong in the same way last time.
     bool IsNew(const std::string& what, const std::string& error) { return std::exchange(_errors[what], error) != error; }
     bool IsFailing(const std::string& what) const { return _errors.count(what) != 0; }
-    void WentWell(const std::string& what) { _errors.erase(what); }
+    // returns true if it went wrong last time
+    bool WentWell(const std::string& what) { return _errors.erase(what) != 0; }
     void Clear() { _errors.clear(); }
 
 private:
@@ -141,16 +142,16 @@ private:
 class RemoteFalconKeptRequest
 {
 public:
-    void Keep(const std::string& token, const std::string& name) { _request = { token, name }; }
+    void Keep(const std::string& token, const std::string& playlist, const std::string& name) { _request = { token, playlist, name }; }
 
-    // the request to offer again, if there is one for this account
-    std::optional<std::string> Take(const std::string& token)
+    // the request to offer again, if there is one for this account and playlist
+    std::optional<std::string> Take(const std::string& token, const std::string& playlist)
     {
-        if (!_request.has_value() || _request->token != token) return std::nullopt;
+        if (!_request.has_value() || _request->token != token || _request->playlist != playlist) return std::nullopt;
         return Drop();
     }
 
-    // whichever account it is for
+    // whichever account and playlist it is for
     std::optional<std::string> Drop()
     {
         auto request = std::exchange(_request, std::nullopt);
@@ -160,6 +161,7 @@ public:
 private:
     struct Request {
         std::string token;
+        std::string playlist;
         std::string name;
     };
     std::optional<Request> _request;

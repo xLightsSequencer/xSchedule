@@ -82,6 +82,7 @@ class RemoteFalconFrame : public wxFrame
     void DoAddMessage(const std::string& msg);
     void Ask(std::function<std::string(RemoteFalcon&, int*)> call, std::function<void(const Answer&)> onAnswer, CALL_KIND kind = CALL_KIND::CK_NORMAL);
     void LogError(const std::string& what, const std::string& error, const std::string& details = "");
+    void WentWell(const std::string& what);
     bool CheckAnswer(const std::string& what, const Answer& answer);
     bool LogSuccess(const std::string& what, const Answer& answer);
     void AskViewerControl(bool enable);

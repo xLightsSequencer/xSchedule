@@ -75,6 +75,13 @@ public:
         _finishing = false;
     }
 
+    // for the unit tests, which have to know that Finish() has begun
+    bool IsFinishing()
+    {
+        std::lock_guard<std::mutex> l(_lock);
+        return _finishing;
+    }
+
 private:
     struct Call {
         CALL_KIND kind;

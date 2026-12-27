@@ -29,13 +29,15 @@ XSCHEDULE RELEASE NOTES
                                Activate/Deactivate specified schedule accept id:<id> and any case (issue #110)
     -bug (derwin)              Clear playlist queue no longer stops sync remotes when the queue isn't playing (issue #111)
     -bug (ryanbuzzanca)        Remote Falcon: stopping the plugin or opening its Options no longer freezes the lights
-                               or loses the request being fetched: that one plays after the next start (issue #184)
+                               or loses the request being fetched: that one plays after the next start, unless the
+                               queue is cleared on start (issue #184)
     -bug (ryanbuzzanca)        Remote Falcon: plugin commands, and starting the plugin, no longer freeze the lights
                                until Remote Falcon answers. An error is shown in the plugin's window (issue #185)
     -bug (ryanbuzzanca)        Remote Falcon: if the internet isn't up when the plugin starts, the mode and viewer
                                control are asked for again until it answers, so votes are played (issue #186)
     -bug (ryanbuzzanca)        Remote Falcon: viewer_control stop holds until viewer_control start, or until the plugin
                                is started again with "Enable/Disable Remote Falcon Website" on (issue #192)
+    -bug (ryanbuzzanca)        Remote Falcon: after the token is changed, the new account also gets the playlist
     -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
                                Messages no longer stops the show while the window is open (issue #98)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
