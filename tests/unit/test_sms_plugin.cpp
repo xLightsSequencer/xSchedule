@@ -2,6 +2,7 @@
 // is ever sent.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -182,14 +183,16 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
         }
     }
     SECTION("a lower limit keeps only the ones processed first, and a higher one gives the others back") {
-        options.SetMaximumMessagesPerPhone(5);
+        const int high = GENERATE(5, 0); // 0 is no limit
+        CAPTURE(high);
+        options.SetMaximumMessagesPerPhone(high);
         TestService service(&options);
         std::vector<SMSMessage> sent;
         for (int i = 0; i < 6; ++i) {
             sent.push_back(Text("+1001", "text " + std::to_string(i)));
             Receive(service, sent.back());
         }
-        REQUIRE(service.GetMessages().size() == 5);
+        REQUIRE(service.GetMessages().size() == (high == 0 ? 6 : 5));
         options.SetMaximumMessagesPerPhone(1);
         SECTION("in the order they were sent") {}
         SECTION("also when the service gives the newest first") {
@@ -202,12 +205,13 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
             CHECK(messages.size() == 1);
             CHECK((!messages.empty() && messages[0]._message == "text 0"));
         }
-        options.SetMaximumMessagesPerPhone(5);
+        options.SetMaximumMessagesPerPhone(high);
         service.Reset(&options);
         for (const auto& msg : sent) Receive(service, msg);
-        std::set<std::string> back;
+        std::set<std::string> back, expected{ "text 0", "text 1", "text 2", "text 3", "text 4" };
+        if (high == 0) expected.insert("text 5");
         for (const auto& msg : service.GetMessages()) back.insert(msg._message);
-        CHECK(back == std::set<std::string>{ "text 0", "text 1", "text 2", "text 3", "text 4" });
+        CHECK(back == expected);
     }
     SECTION("messages stay when Timezone Adjust is changed") {
         options.SetMaximumMessagesPerPhone(1);
@@ -333,6 +337,20 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
         Receive(service, first);
         Receive(service, Text("+1001", "second"));
         CHECK(service.GetMessages().size() == 1);
+    }
+    SECTION("messages of days ago are forgotten while there is no limit") {
+        options.SetMaximumMessagesPerPhone(0);
+        options.SetMaxMessageAge(0);
+        TestService service(&options);
+        Receive(service, Text("+1001", "days ago", 5000));
+        options.SetMaxMessageAge(120);
+        Receive(service, Text("+1002", "hello"));
+        options.SetMaximumMessagesPerPhone(1);
+        service.Reset(&options);
+        Receive(service, Text("+1001", "today"));
+        const auto messages = service.GetMessages();
+        CHECK(messages.size() == 1);
+        CHECK((!messages.empty() && messages[0]._message == "today"));
     }
     SECTION("an empty message, which is looked at again at every retrieval, doesn't use up the limit") {
         options.SetMaximumMessagesPerPhone(1);

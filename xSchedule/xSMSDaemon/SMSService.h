@@ -63,16 +63,16 @@ class SMSService
 
     SMSDaemonOptions* _options;
 
-    // Whether a message is one of the first max processed from its phone (0 is no limit). It is remembered: a message
-    // can be retrieved again, for example after a change of options, and isn't one more then. An empty one doesn't
-    // count, nor do test messages, which are never retrieved again.
+    // Whether a message is one of the first max processed from its phone (0 is no limit). It is remembered, also without
+    // a limit, as there can be one later: a message can be retrieved again, for example after a change of options, and
+    // isn't one more then. An empty one doesn't count, nor do test messages, which are never retrieved again.
     bool IsWithinMaximumPerPhone(int max, const SMSMessage& msg)
     {
-        if (max == 0 || msg._from == "TEST") return true;
+        if (msg._from == "TEST") return true;
         auto& counted = _countedMessages[msg._from];
         const auto it = std::find(counted.begin(), counted.end(), msg);
-        if (it != counted.end()) return it - counted.begin() < max; // the limit can be lower now
-        if (counted.size() >= (size_t)max) return false;
+        if (it != counted.end()) return max == 0 || it - counted.begin() < max; // the limit can be lower now
+        if (max != 0 && counted.size() >= (size_t)max) return false;
         if (msg._rawMessage != "") counted.push_back(msg);
         return true;
     }
@@ -303,8 +303,16 @@ class SMSService
             if (maxAgeMins != 0)
             {
                 const int adjustMins = _options->GetTimezoneAdjust();
-                _rejectedMessages.erase(std::remove_if(_rejectedMessages.begin(), _rejectedMessages.end(),
-                    [maxAgeMins, adjustMins](const SMSMessage& m) { return m.GetAgeMins(adjustMins) >= maxAgeMins + 2 * 780; }), _rejectedMessages.end());
+                const auto isOld = [maxAgeMins, adjustMins](const SMSMessage& m) { return m.GetAgeMins(adjustMins) >= maxAgeMins + 2 * 780; };
+                std::erase_if(_rejectedMessages, isOld);
+                // with a maximum per phone the old ones go on counting, and there are never more than that
+                if (_options->GetMaximumMessagesPerPhone() == 0)
+                {
+                    for (auto& it : _countedMessages)
+                    {
+                        std::erase_if(it.second, isOld);
+                    }
+                }
             }
 
             // Only add if not too old
