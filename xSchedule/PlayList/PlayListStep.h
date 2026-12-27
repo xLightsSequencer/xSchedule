@@ -174,6 +174,11 @@ public:
     static bool IsLastFrame(size_t frameMS, size_t lengthMS, size_t frameLenMS) {
         return lengthMS <= frameLenMS || frameMS >= lengthMS - frameLenMS;
     }
+    // where the last frame of a step or item lengthMS long starts. Moving to lengthMS itself would put out an empty frame.
+    static size_t LastFrameMS(size_t lengthMS, size_t frameLenMS) {
+        if (lengthMS == 0 || frameLenMS == 0) return lengthMS;
+        return (lengthMS - 1) / frameLenMS * frameLenMS;
+    }
     size_t GetFrameMS();
     // start decoding the audio of this step's items in the background ahead of the step starting
     void PreloadAudio();
@@ -182,6 +187,18 @@ public:
     // true when a step posDiff ms ahead (or, negative, behind) has to jump rather than be corrected frame by frame
     static bool IsFarOut(long posDiff, size_t acceptableJitter) {
         return std::abs(posDiff) > (long)(acceptableJitter * 2);
+    }
+    // the frame that is one closer to the master. Counted from the position, not from the item's frame count or from
+    // the master's frame: with sound, the position is where the step is and need not be a whole number of frames.
+    static size_t CorrectedFrame(size_t positionMS, long posDiff, size_t frameLenMS) {
+        const size_t frame = positionMS / frameLenMS;
+        if (posDiff < 0) return frame + 1;
+        return frame == 0 ? 0 : frame - 1;
+    }
+    // how far the step's other sounds may be from the item the step is timed by. Moving a sound can be heard, so
+    // unless that item jumped they are left alone until they are clearly off.
+    static size_t SoundTolerance(bool jumped, size_t acceptableJitter, size_t frameLenMS) {
+        return std::max(acceptableJitter, jumped ? frameLenMS : (size_t)200);
     }
     PlayListItem* FindRunProcessNamed(const std::string& item);
     AudioManager* GetAudioManager();

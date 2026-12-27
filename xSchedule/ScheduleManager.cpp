@@ -2574,7 +2574,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     if (p != nullptr) {
                         PlayListStep* s = p->GetRunningStep();
                         if (s != nullptr) {
-                            long long ms = CommandLimits::StepPositionMS(wxAtoi(parameters), (long long)s->GetLengthMS());
+                            const long long lastFrame = (long long)PlayListStep::LastFrameMS(s->GetLengthMS(), s->GetFrameMS());
+                            long long ms = std::min(CommandLimits::StepPositionMS(wxAtoi(parameters), (long long)s->GetLengthMS()), lastFrame);
                             s->SetSyncPosition((size_t)ms, 0, true); // exactly there: the jitter is for following a master
                         } else {
                             result = false;
@@ -2593,8 +2594,9 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             long ms = wxAtoi(parameters);
                             if (ms < 0)
                                 ms = 0;
-                            if ((size_t)ms > s->GetLengthMS())
-                                ms = s->GetLengthMS();
+                            const size_t lastFrame = PlayListStep::LastFrameMS(s->GetLengthMS(), s->GetFrameMS());
+                            if ((size_t)ms > lastFrame)
+                                ms = (long)lastFrame;
                             s->SetSyncPosition((size_t)ms, 0, true); // exactly there: the jitter is for following a master
                         } else {
                             result = false;

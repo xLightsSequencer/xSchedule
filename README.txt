@@ -48,11 +48,12 @@ XSCHEDULE RELEASE NOTES
                                item moves along (issue #141)
     -bug (ryanbuzzanca)        Audio delay: the sound starts when the delay is over also when a schedule starts the
                                playlist, after pausing or moving the position, and when the delay doesn't fall on a
-                               frame (issue #142)
+                               frame. A video in a media player waits for its delay too (issue #142)
     -bug (ryanbuzzanca)        Late starting scheduled sequence uses time: a playlist that waits behind another one
                                stays silent (issue #150)
     -bug (ryanbuzzanca)        Jumping to a step of a paused playlist plays its lights as well as its sound, and a
-                               paused playlist stays paused and silent after Play specified playlist now then resume
+                               paused playlist stays paused and silent after Play specified playlist now then resume.
+                               A step without an FSEQ or sound that was left while paused plays normally the next time
                                (issue #151)
     -bug (ryanbuzzanca)        Every step items pause and wait together with their playlist (issue #152)
     -bug (ryanbuzzanca)        A step with a rest of step Fade gets shorter when its longest item does, and no longer

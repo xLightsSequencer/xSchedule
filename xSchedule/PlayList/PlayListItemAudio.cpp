@@ -60,9 +60,10 @@ bool PlayListItemAudio::SetPosition(size_t frame, size_t ms) {
     // wxASSERT(abs((long)frame * _msPerFrame - (long)ms) < _msPerFrame);
     bool res = false;
 
-    _currentFrame = frame;
+    // frame counts frames of the step, which need not be as long as _msPerFrame
+    _currentFrame = ms / _msPerFrame;
     if (_audioManager != nullptr) {
-        _sound.SetPosition(*_audioManager, frame * _msPerFrame, _delay);
+        _sound.SetPosition(*_audioManager, ms, _delay);
         res = true;
     }
 

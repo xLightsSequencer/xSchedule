@@ -65,6 +65,37 @@ TEST_CASE("A step far from where it should be jumps, forward as well as back", "
     CHECK(PlayListStep::IsFarOut(-1, 0));
 }
 
+TEST_CASE("A small correction goes one frame towards the master", "[playlist][sync]") {
+    CHECK(PlayListStep::CorrectedFrame(20000, -60, 50) == 401);
+    CHECK(PlayListStep::CorrectedFrame(20050, 30, 50) == 400);
+    // behind, but in the same frame as the master: with sound the position is not a whole number of frames
+    CHECK(PlayListStep::CorrectedFrame(20005, -44, 50) == 401);
+    CHECK(PlayListStep::CorrectedFrame(30, 25, 50) == 0);
+}
+
+TEST_CASE("A separate sound follows a jump closely, and otherwise only when it is clearly off", "[playlist][sync]") {
+    // a jump: to within a frame, which is how exact the lights are
+    CHECK(PlayListStep::SoundTolerance(true, 20, 50) == 50);
+    CHECK(PlayListStep::SoundTolerance(true, 0, 25) == 25);
+    CHECK(PlayListStep::SoundTolerance(true, 100, 50) == 100);
+    // no jump: moving a sound can be heard, also when no jitter is accepted
+    CHECK(PlayListStep::SoundTolerance(false, 20, 50) == 200);
+    CHECK(PlayListStep::SoundTolerance(false, 0, 50) == 200);
+    CHECK(PlayListStep::SoundTolerance(false, 500, 50) == 500);
+}
+
+TEST_CASE("The last frame of a step", "[playlist][length]") {
+    CHECK(PlayListStep::LastFrameMS(180000, 50) == 179950);
+    CHECK(PlayListStep::LastFrameMS(180010, 50) == 180000); // a part of a frame at the end
+    CHECK(PlayListStep::LastFrameMS(20, 50) == 0);
+    CHECK(PlayListStep::LastFrameMS(0, 50) == 0);
+    CHECK(PlayListStep::LastFrameMS(1000, 0) == 1000);
+    // and the step ends there
+    for (size_t length : { 180000, 180010, 180049, 20 }) {
+        CHECK(PlayListStep::IsLastFrame(PlayListStep::LastFrameMS(length, 50), length, 50));
+    }
+}
+
 TEST_CASE("The sound starts on the first frame at or after its delay", "[playlist][delay]") {
     FakeAudio audio;
     DelayedAudio sound;

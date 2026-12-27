@@ -14,6 +14,7 @@
 
 #include "PlayListItemFSEQVideo.h"
 #include "PlayListItemFSEQVideoPanel.h"
+#include "PlayListStep.h"
 #include "PlayerFrame.h"
 #include "PlayerWindow.h"
 #include "../xlights/src-core/media/AudioManager.h"
@@ -477,7 +478,7 @@ void PlayListItemFSEQVideo::FastSetDuration() {
 bool PlayListItemFSEQVideo::Advance(int seconds) {
     const bool hasSound = ControlsTiming() && _audioManager != nullptr;
     long newPos = hasSound ? (long)GetPositionMS() : (long)(_currentFrame * GetFrameMS());
-    newPos = std::max(0L, std::min(newPos + seconds * 1000L, (long)GetDurationMS()));
+    newPos = std::max(0L, std::min(newPos + seconds * 1000L, (long)PlayListStep::LastFrameMS(GetDurationMS(), GetFrameMS())));
     _currentFrame = newPos / GetFrameMS();
     _frameClock.Reset();
 
@@ -553,7 +554,11 @@ void PlayListItemFSEQVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_
     }
 
     if (ms < _delay) {
-        // do nothing
+        // moved back into the delay
+        if (_frame != nullptr && _frame->GetState() == wxMEDIASTATE_PLAYING) {
+            _frame->Pause();
+            _frame->Seek(0);
+        }
     } else {
         long adjustedMS = ms - _delay;
 
@@ -696,10 +701,9 @@ void PlayListItemFSEQVideo::Suspend(bool suspend) {
     } else {
         if (_window != nullptr)
             _window->Show();
-        if (_frame != nullptr) {
-            _frame->Play();
+        // the next frame plays it, unless the playlist is paused as well
+        if (_frame != nullptr)
             _frame->Show();
-        }
     }
 }
 
@@ -709,12 +713,9 @@ void PlayListItemFSEQVideo::Pause(bool pause) {
         _sound.Pause(*_audioManager, pause);
     }
 
-    if (_frame != nullptr) {
-        if (pause) {
-            _frame->Pause();
-        } else {
-            _frame->Play();
-        }
+    // when it goes on the next frame plays it, but not while the playlist is suspended or the delay isn't over
+    if (_frame != nullptr && pause) {
+        _frame->Pause();
     }
 }
 
@@ -809,6 +810,7 @@ bool PlayListItemFSEQVideo::SetPosition(size_t frame, size_t ms) {
     // wxASSERT(abs((long)frame * _msPerFrame - (long)ms) < _msPerFrame);
     bool res = false;
 
+    frame = std::min(frame, PlayListStep::LastFrameMS(GetDurationMS(), _msPerFrame) / _msPerFrame);
     _currentFrame = frame;
     _frameClock.Reset();
     if (_audioManager != nullptr) {

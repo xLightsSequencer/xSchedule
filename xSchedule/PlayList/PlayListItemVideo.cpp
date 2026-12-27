@@ -243,7 +243,11 @@ void PlayListItemVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fr
     //logger_base.debug("Video rendering frame %ld for video %s.", (long)ms, (const char *)GetNameNoTime().c_str());
 
     if (ms < _delay) {
-        // dont display anything
+        // dont display anything, also after moving back into the delay
+        if (_frame != nullptr && _frame->GetState() == wxMEDIASTATE_PLAYING) {
+            _frame->Pause();
+            _frame->Seek(0);
+        }
     }
     else {
         wxStopWatch sw;
@@ -385,22 +389,16 @@ void PlayListItemVideo::Suspend(bool suspend)
     }
     else {
         if (_window != nullptr) _window->Show();
-        if (_frame != nullptr) {
-            _frame->Play();
-            _frame->Show();
-        }
+        // the next frame plays it, unless the playlist is paused as well
+        if (_frame != nullptr) _frame->Show();
     }
 }
 
 void PlayListItemVideo::Pause(bool pause)
 {
-    if (_frame != nullptr) {
-        if (pause) {
-            _frame->Pause();
-        }
-        else {
-            _frame->Play();
-        }
+    // when it goes on the next frame plays it, but not while the playlist is suspended or the delay isn't over
+    if (_frame != nullptr && pause) {
+        _frame->Pause();
     }
 }
 

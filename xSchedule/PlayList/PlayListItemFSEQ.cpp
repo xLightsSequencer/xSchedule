@@ -10,6 +10,7 @@
 
 #include "PlayListItemFSEQ.h"
 #include "PlayListItemFSEQPanel.h"
+#include "PlayListStep.h"
 #include "../xlights/src-core/media/AudioManager.h"
 #include "../xlights/src-core/render/FSEQFile.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
@@ -377,7 +378,7 @@ void PlayListItemFSEQ::FastSetDuration() {
 bool PlayListItemFSEQ::Advance(int seconds) {
     const bool hasSound = ControlsTiming() && _audioManager != nullptr;
     long newPos = hasSound ? (long)GetPositionMS() : (long)(_currentFrame * GetFrameMS());
-    newPos = std::max(0L, std::min(newPos + seconds * 1000L, (long)GetDurationMS()));
+    newPos = std::max(0L, std::min(newPos + seconds * 1000L, (long)PlayListStep::LastFrameMS(GetDurationMS(), GetFrameMS())));
     _currentFrame = newPos / GetFrameMS();
     _frameClock.Reset();
 
@@ -551,6 +552,7 @@ std::list<std::string> PlayListItemFSEQ::GetMissingFiles() {
 bool PlayListItemFSEQ::SetPosition(size_t frame, size_t ms) {
     // wxASSERT(abs((long)frame * _msPerFrame - (long)ms) < _msPerFrame);
 
+    frame = std::min(frame, PlayListStep::LastFrameMS(GetDurationMS(), _msPerFrame) / _msPerFrame);
     _currentFrame = frame;
     _frameClock.Reset();
     if (_audioManager != nullptr) {
