@@ -113,9 +113,14 @@ void EventPingPanel::Save(EventBase* event)
 {
     EventPing* e = (EventPing*)event;
     e->SetFailures(SpinCtrl_PingFailures->GetValue());
-    // the list shows names; the pinger reports addresses
+    // the list shows names; the pinger reports addresses. A controller that has no address yet goes by its name.
     const int selection = Choice_IPs->GetSelection();
-    e->SetIP(selection > 0 ? _addresses[selection - 1] : "All");
+    if (selection > 0) {
+        const size_t i = selection - 1;
+        e->SetIP(_addresses[i].empty() ? _names[i] : _addresses[i]);
+    } else {
+        e->SetIP("All");
+    }
     e->SetOnceOnly(CheckBox_FireOnce->GetValue());
 }
 
