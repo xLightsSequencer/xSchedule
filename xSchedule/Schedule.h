@@ -74,6 +74,8 @@ class Schedule
     void GetDateRange(const wxDateTime& now, wxDateTime& start, wxDateTime& end) const;
     // the start or end date in the given year: the holiday plus its offset, or the fixed date moved to that year
     wxDateTime DateFor(bool start, int year) const;
+    // the end of the every year season that starts on start in the given year
+    wxDateTime SeasonEnd(const wxDateTime& start, int year) const;
     // the year of the holiday a stored date was resolved from (the offset can carry it into another year)
     int HolidayYear(bool start) const;
     // for every year schedules: the season running on today, otherwise the next one

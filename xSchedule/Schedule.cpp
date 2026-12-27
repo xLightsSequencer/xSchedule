@@ -624,6 +624,15 @@ int Schedule::HolidayYear(bool start) const
     return (stored - wxDateSpan::Days(start ? _startHolidayOffset : _endHolidayOffset)).GetYear();
 }
 
+wxDateTime Schedule::SeasonEnd(const wxDateTime& start, int year) const
+{
+    const wxDateTime end = DateFor(false, year);
+    // from 29 February to 28 February is a whole year, also in the years where both are 28 February
+    auto isLeapDay = [](const wxDateTime& d) { return d.GetMonth() == wxDateTime::Feb && d.GetDay() == 29; };
+    const bool wholeYear = end.IsSameDate(start) && _startHoliday.empty() && isLeapDay(_startDate) && !(_endHoliday.empty() && isLeapDay(_endDate));
+    return end < start || wholeYear ? DateFor(false, year + 1) : end; // the season runs past New Year
+}
+
 void Schedule::GetCurrentOrNextSeason(const wxDateTime& today, wxDateTime& start, wxDateTime& end) const
 {
     const wxDateTime day = today.GetDateOnly();
@@ -632,8 +641,7 @@ void Schedule::GetCurrentOrNextSeason(const wxDateTime& today, wxDateTime& start
     for (int year = day.GetYear(); year <= day.GetYear() + 2; ++year)
     {
         wxDateTime s = DateFor(true, year);
-        wxDateTime e = DateFor(false, year);
-        if (e < s) e = DateFor(false, year + 1);
+        wxDateTime e = SeasonEnd(s, year);
         if (s > day)
         {
             start = s;
@@ -685,8 +693,7 @@ void Schedule::GetDateRange(const wxDateTime& now, wxDateTime& start, wxDateTime
         for (int year : { n.GetYear() + 1, n.GetYear(), n.GetYear() - 1 })
         {
             start = DateFor(true, year);
-            end = DateFor(false, year);
-            if (end < start) end = DateFor(false, year + 1); // the season runs past New Year
+            end = SeasonEnd(start, year);
             if (start <= n) break;
         }
     }

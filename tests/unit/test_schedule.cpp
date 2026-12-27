@@ -1079,6 +1079,14 @@ TEST_CASE("Schedules that start or end on 29 February", "[schedule]") {
         CHECK(A::ActiveAt(s, D(31, 3, 2029, 20, 0)));
         CHECK_FALSE(A::ActiveAt(s, D(1, 4, 2029, 20, 0)));
     }
+    SECTION("from it to 28 February, every year") {
+        A::Dates(s, D(29, 2, 2028), D(28, 2, 2029));
+        s.SetEveryYear(true);
+        for (wxDateTime d = D(1, 1, 2027); d < D(1, 1, 2030); d += wxDateSpan::Day()) {
+            INFO(d.FormatISODate().ToStdString());
+            REQUIRE(A::ActiveAt(s, d + wxTimeSpan::Hours(20)));
+        }
+    }
 }
 
 TEST_CASE("All day from 00:00 to 00:00 includes the end date", "[schedule]") {
