@@ -11,6 +11,7 @@
 #include "SMSMessage.h"
 #include "SMSDaemonOptions.h"
 #include "MagicWord.h"
+#include "SMSReplyQueue.h"
 #include "SMSText.h"
 
 class SMSService;
@@ -20,7 +21,7 @@ class RetrieveThread : public wxThread
     SMSService* _service;
     std::atomic_bool _stop = {false};
     std::atomic_bool _running = {false};
-    uint32_t _interval = 30000;
+    std::atomic<uint32_t> _interval = {30000};
 
 public:
     RetrieveThread(SMSService* service, uint32_t interval);
@@ -28,12 +29,13 @@ public:
     bool IsOk() const { return _running; }
     virtual void* Entry() override;
     void Stop() { _stop = true; }
+    void SetInterval(uint32_t interval) { _interval = interval; } // also for the wait that is going on
 };
 
 class SMSService
 {
     // _threadLock guards _messages and _lastRetrieved, which the UI and web handlers read; it is never held across
-    // a network call. _addLock serialises AddMessage (which filters, censors and replies over the network) and
+    // a network call. _addLock serialises AddMessage (which filters and censors over the network) and
     // guards _rejectedMessages and _msgsReceivedFromPhone, which only AddMessage uses. Order: _addLock first.
     std::recursive_mutex _threadLock;
     std::recursive_mutex _addLock;
@@ -42,6 +44,7 @@ class SMSService
     std::vector<SMSMessage> _rejectedMessages;
     wxDateTime _lastRetrieved = wxInvalidDateTime;
     std::map<std::string, int> _msgsReceivedFromPhone;
+    SMSReplyQueue _replies{ [this](const std::string& number, const std::string& message) { SendSMS(number, message); } };
 
     protected:
 
@@ -71,8 +74,8 @@ class SMSService
 
     public:
 
-        // The retrieve thread calls virtual functions, so it is started by Start() once the derived service is
-        // fully built, and each derived service stops it in its own destructor.
+        // The retrieve thread and the replies call virtual functions, so the thread is started by Start() once the
+        // derived service is fully built, and each derived service stops both in its own destructor.
         SMSService(SMSDaemonOptions* options) : _options(options)
         {
         }
@@ -80,9 +83,10 @@ class SMSService
         {
             StopThread();
         }
+        uint32_t GetRetrieveIntervalMS() const { return _options->GetRetrieveInterval() * 1000; }
         void Start()
         {
-            StartThread(_options->GetRetrieveInterval() * 1000);
+            StartThread(GetRetrieveIntervalMS());
         }
 
         // nlohmann decodes \uXXXX escapes to UTF-8, which the message handling here can't take, so the escapes are
@@ -128,12 +132,18 @@ class SMSService
         }
         void StopThread()
         {
+            _replies.RequestStop();
             if (_thread != nullptr)
             {
                 _thread->Stop();
                 _thread->Wait(wxTHREAD_WAIT_BLOCK);
                 delete _thread;
                 _thread = nullptr;
+            }
+            const size_t dropped = _replies.Stop();
+            if (dropped > 0)
+            {
+                spdlog::warn("Stopped with {} SMS replies still to be sent. They are not sent.", dropped);
             }
         }
         std::string GetUser()
@@ -197,6 +207,10 @@ class SMSService
             std::lock_guard<std::recursive_mutex> lock(_threadLock);
             _options = options;
             _messages.clear();
+            if (_thread != nullptr)
+            {
+                _thread->SetInterval(GetRetrieveIntervalMS());
+            }
         }
         void Display(const SMSMessage& msg)
         {
@@ -217,7 +231,7 @@ class SMSService
             if (successMessage != "" &&
                 (_options->GetMaxMsgAgeMinsForResponse() == 0 || msg.GetAgeMins() < _options->GetMaxMsgAgeMinsForResponse()))
             {
-                SendSMS(msg._from, successMessage);
+                _replies.Add(msg._from, successMessage);
             }
         }
         bool Moderate(int id, bool moderate)
@@ -239,7 +253,6 @@ class SMSService
                     }
                 }
             }
-            // the reply goes out without the lock held
             if (reply) {
                 SendSuccessMessage(accepted, _options->GetSuccessMessage());
             }
@@ -262,7 +275,7 @@ class SMSService
             if (rejectMessage != "" &&
                 (_options->GetMaxMsgAgeMinsForResponse() == 0 || msg.GetAgeMins() < _options->GetMaxMsgAgeMinsForResponse()))
             {
-                SendSMS(msg._from, rejectMessage);
+                _replies.Add(msg._from, rejectMessage);
             }
         }
         bool AddMessage(SMSMessage& msg)
@@ -529,10 +542,11 @@ inline void* RetrieveThread::Entry()
         }
         else
         {
-            wxDateTime next = wxDateTime::Now() + wxTimeSpan(0, 0, 0, _interval);
-            spdlog::debug("Next message retrieval at {}.", next.FormatTime().ToStdString());
+            // the interval can change while this waits
+            const wxDateTime last = wxDateTime::Now();
+            spdlog::debug("Next message retrieval at {}.", (last + wxTimeSpan(0, 0, 0, _interval.load())).FormatTime().ToStdString());
 
-            while (!_stop && wxDateTime::Now() < next)
+            while (!_stop && wxDateTime::Now() < last + wxTimeSpan(0, 0, 0, _interval.load()))
             {
                 wxMilliSleep(100);
             }

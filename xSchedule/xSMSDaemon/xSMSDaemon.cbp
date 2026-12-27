@@ -155,6 +155,7 @@
 		<Unit filename="SMSDaemonoptions.h" />
 		<Unit filename="SMSMessage.cpp" />
 		<Unit filename="SMSQueueAnswer.h" />
+		<Unit filename="SMSReplyQueue.h" />
 		<Unit filename="SMSService.h" />
 		<Unit filename="SMSSettingsDialog.cpp" />
 		<Unit filename="MagicWord.h" />
