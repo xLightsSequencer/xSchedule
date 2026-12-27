@@ -138,6 +138,81 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
         Receive(service, msg);
         CHECK(service.GetMessages().size() == 1);
     }
+    SECTION("the messages let through come back after a change of options, also when more were sent") {
+        for (int limit : { 1, 3 }) {
+            for (int newLimit : { limit, 5 }) {
+                CAPTURE(limit, newLimit);
+                options.SetMaximumMessagesPerPhone(limit);
+                TestService service(&options);
+                std::vector<SMSMessage> sent;
+                for (int i = 0; i < 6; ++i) {
+                    sent.push_back(Text("+1001", "text " + std::to_string(i)));
+                }
+                auto retrieve = [&] {
+                    for (const auto& msg : sent) Receive(service, msg);
+                };
+                auto there = [&] {
+                    std::vector<std::string> res;
+                    for (const auto& msg : service.GetMessages()) res.push_back(msg._message);
+                    return res;
+                };
+                retrieve();
+                const auto before = there();
+                REQUIRE(before.size() == (size_t)limit);
+                options.SetMaximumMessagesPerPhone(newLimit);
+                for (int i = 0; i < 2; ++i) {
+                    service.Reset(&options);
+                    retrieve();
+                    CHECK(there() == before);
+                }
+                // new ones up to the limit
+                for (int i = 0; i < 6; ++i) {
+                    Receive(service, Text("+1001", "new " + std::to_string(i)));
+                }
+                CHECK(service.GetMessages().size() == (size_t)newLimit);
+            }
+        }
+    }
+    SECTION("a message that comes back with a higher maximum age isn't one more") {
+        options.SetMaximumMessagesPerPhone(1);
+        options.SetMaxMessageAge(10);
+        TestService service(&options);
+        auto msg = Text("+1001", "hello", 9);
+        Receive(service, msg);
+        REQUIRE(service.GetMessages().size() == 1);
+        service.PrepareMessages(9); // as when it is a minute older
+        REQUIRE(service.GetMessages().empty());
+        options.SetMaxMessageAge(60);
+        service.Reset(&options);
+        Receive(service, msg);
+        CHECK(service.GetMessages().size() == 1);
+        Receive(service, Text("+1001", "one too many"));
+        CHECK(service.GetMessages().size() == 1);
+    }
+    SECTION("no limit for a while doesn't give one more") {
+        options.SetMaximumMessagesPerPhone(1);
+        TestService service(&options);
+        const auto first = Text("+1001", "first");
+        Receive(service, first);
+        for (int limit : { 0, 1 }) {
+            options.SetMaximumMessagesPerPhone(limit);
+            service.Reset(&options);
+            Receive(service, first);
+        }
+        Receive(service, Text("+1001", "second"));
+        CHECK(service.GetMessages().size() == 1);
+
+        // the one that counts isn't retrieved again
+        options.AddMagicWord(Word("snow", "Play"));
+        Receive(service, Text("+1002", "snow"));
+        const auto unlimited = Text("+1002", "hello");
+        for (int limit : { 0, 1 }) {
+            options.SetMaximumMessagesPerPhone(limit);
+            service.Reset(&options);
+            Receive(service, unlimited);
+            CHECK(service.GetMessages().size() == (limit == 0 ? 1 : 0));
+        }
+    }
     SECTION("a message that isn't retrieved again after a change of options still counts") {
         options.SetMaximumMessagesPerPhone(2);
         options.SetMaxMessageAge(120);
@@ -180,15 +255,18 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
         CHECK(service.GetMessages().size() == 1);
     }
     SECTION("a blank message, which is looked at again at every retrieval, doesn't use up the limit") {
-        options.SetMaximumMessagesPerPhone(2);
-        options.SetRejectProfanity(false);
-        TestService service(&options);
-        const auto blank = Text("+1001", "");
-        for (int i = 0; i < 5; ++i) {
-            Receive(service, blank);
+        options.SetMaximumMessagesPerPhone(1);
+        for (bool reject : { false, true }) {
+            CAPTURE(reject);
+            options.SetRejectProfanity(reject);
+            TestService service(&options);
+            const auto blank = Text("+1001", "");
+            for (int i = 0; i < 5; ++i) {
+                Receive(service, blank);
+            }
+            Receive(service, Text("+1001", "hello"));
+            CHECK(service.GetMessages().size() == 1);
         }
-        Receive(service, Text("+1001", "hello"));
-        CHECK(service.GetMessages().size() == 1);
     }
     SECTION("0 is no limit") {
         options.SetMaximumMessagesPerPhone(0);
@@ -289,25 +367,29 @@ TEST_CASE("Text for the sign arrives as it was typed", "[sms]") {
     CHECK(SMSText::ToWide("caf\xE9") == L"caf\u00E9"); // not UTF-8
 }
 
-TEST_CASE("A long SMS isn't cut in the middle of a character", "[sms]") {
+TEST_CASE("A long SMS is cut after a number of whole characters", "[sms]") {
     CHECK(SMSText::Cut("abc", 3) == "abc");
     CHECK(SMSText::Cut("abcd", 3) == "abc");
-    CHECK(SMSText::Cut("ab\xC3\xA9", 3) == "ab");
-    CHECK(SMSText::Cut("ab\xC3\xA9", 4) == "ab\xC3\xA9");
-    CHECK(SMSText::Cut("ab\xC3\xA9" "d", 4) == "ab\xC3\xA9");
+    CHECK(SMSText::Cut("ab\xC3\xA9", 2) == "ab");
+    CHECK(SMSText::Cut("ab\xC3\xA9", 3) == "ab\xC3\xA9");
+    CHECK(SMSText::Cut("ab\xC3\xA9" "d", 3) == "ab\xC3\xA9");
+    CHECK(SMSText::Cut("caf\xE9s", 4) == "caf\xE9"); // not UTF-8
 
-    // letters the service sent as \uXXXX, and one that takes two of those
-    const std::string e = "ab!!u!!00e9";
-    for (size_t length = 2; length < e.size(); ++length) {
-        CAPTURE(length);
-        CHECK(SMSText::Cut(e + "c", length) == "ab");
+    // letters the service sent as \uXXXX, and an emoji, which takes two of those
+    const std::string e = "!!u!!00e9", smile = "!!u!!D83d!!u!!de00";
+    const std::string text = e + "a" + smile + "!" + e + "\xC3\xA9";
+    CHECK(SMSText::Cut(text, 1) == e);
+    CHECK(SMSText::Cut(text, 2) == e + "a");
+    CHECK(SMSText::Cut(text, 3) == e + "a" + smile);
+    CHECK(SMSText::Cut(text, 4) == e + "a" + smile + "!");
+    CHECK(SMSText::Cut(text, 5) == e + "a" + smile + "!" + e);
+    CHECK(SMSText::Cut(text, 6) == text);
+    CHECK(SMSText::Cut(text, 100) == text);
+    for (const auto& odd : { std::string("!!u!!00"), std::string("!!u!!d83d"), std::string("!!"), std::string("\x80\x80") }) {
+        CAPTURE(odd);
+        CHECK(!SMSText::Cut(odd, 1).empty());
+        CHECK(SMSText::Cut(odd, 100) == odd);
     }
-    CHECK(SMSText::Cut(e + "c", e.size()) == e);
-    CHECK(SMSText::Cut(e + e, e.size() + 5) == e + "ab");
-    const std::string smile = "ab!!u!!D83d!!u!!de00";
-    CHECK(SMSText::Cut(smile + "c", smile.size()) == smile);
-    CHECK(SMSText::Cut(smile + "c", smile.size() - 1) == "ab");
-    CHECK(SMSText::Cut(smile + "c", 11) == "ab");
 
     SMSDaemonOptions options;
     options.SetMaxMessageLength(10);
@@ -315,7 +397,29 @@ TEST_CASE("A long SMS isn't cut in the middle of a character", "[sms]") {
     TestService service(&options);
     Receive(service, Text("+1", "Joyeux No\xC3\xABl"));
     REQUIRE(service.GetMessages().size() == 1);
-    CHECK(service.GetMessages()[0]._message == "JOYEUX NO");
+    const auto shown = SMSText::ToWide(service.GetMessages()[0]._message);
+    CHECK(shown.substr(0, 9) == L"JOYEUX NO");
+    CHECK((shown.substr(9) == L"\u00CB" || shown.substr(9) == L"\u00EB")); // whether it becomes a capital depends on the locale
+}
+
+TEST_CASE("A long SMS that starts with an emoji is shown", "[sms]") {
+    SMSDaemonOptions options;
+    options.SetMaxMessageLength(15);
+    const std::string tree = "!!u!!d83c!!u!!df84";
+    TestService service(&options);
+    Receive(service, Text("+1", tree + " Merry Christmas"));
+    REQUIRE(service.GetMessages().size() == 1);
+    CHECK(service.GetMessages()[0]._message == tree + " Merry Christm");
+    CHECK(service.GetMessages()[0]._wmessage == std::wstring{ wchar_t(0xD83C), wchar_t(0xDF84) } + L" Merry Christm");
+
+    SECTION("and is short enough when oversized messages are ignored") {
+        options.SetIgnoreOversizedMessages(true);
+        Receive(service, Text("+1", tree));
+        Receive(service, Text("+1", tree + " Merry Christm"));
+        CHECK(service.GetMessages().size() == 3);
+        Receive(service, Text("+1", tree + " Merry Christma"));
+        CHECK(service.GetMessages().size() == 3);
+    }
 }
 
 TEST_CASE("An SMS with both escaped and plain accented letters is read right", "[sms]") {
@@ -411,7 +515,11 @@ TEST_CASE("An SMS reply that waited too long isn't sent", "[sms]") {
     service.SendSuccessMessage(Text("+1003", "c"), "Thanks");
     REQUIRE(WaitFor([&] { return late.GetAgeMins() >= 10; }));
     service.answers = true;
-    REQUIRE(WaitFor([&] { return service.Sent() > 0 && service.sent.back() == "+1003 Thanks"; }));
+    REQUIRE(WaitFor([&] {
+        std::lock_guard<std::mutex> l(service.lock);
+        return !service.sent.empty() && service.sent.back() == "+1003 Thanks";
+    }));
+    std::lock_guard<std::mutex> l(service.lock);
     CHECK(service.sent == std::vector<std::string>{ "+1001 Thanks", "+1003 Thanks" });
 }
 

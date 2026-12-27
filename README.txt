@@ -12,14 +12,16 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        SMS plugin: allowing a message no longer holds up the lights while the reply is sent.
                                Replies go out in the background, one after another (issue #187)
     -bug (ryanbuzzanca)        SMS plugin: Maximum Messages Per Phone Number is saved, and a limit of 1 lets through 1
-                               message, not 2 (issue #188)
+                               message, not 2. Ok in Options doesn't count messages again (issue #188)
     -bug (ryanbuzzanca)        SMS plugin: pressing Ok in Options no longer doubles the magic words, and a deleted
-                               magic word stops working. Copies made earlier are removed (issue #189)
+                               magic word stops working. Copies made earlier are removed. Options that can't be saved
+                               are used all the same, and the plugin says so (issue #189)
     -bug (ryanbuzzanca)        SMS plugin: messages older than an hour count as old as they are, instead of twice that,
                                so they stay up to Maximum Message Age (issue #190)
     -bug (ryanbuzzanca)        The SMS web page shows all messages when about 25 or more are waiting (issue #191)
     -bug (ryanbuzzanca)        SMS plugin: a Default Message with a comma is shown, and accented letters in it and in
-                               the parameters of magic words are right (issue #193)
+                               the parameters of magic words are right. Maximum Message Length counts an accented
+                               letter or emoji as one character (issue #193)
     -bug (ryanbuzzanca)        SMS plugin: a new Message Retrieve Interval is used as soon as you press Ok (issue #194)
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action

@@ -429,7 +429,7 @@ void xSMSDaemonFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
             {
                 // the file still has the old ones
                 ApplyOptions();
-                ShowPluginMessage(this, _("The SMS options could not be saved. They are used until xSchedule is closed."), _("SMS"));
+                ShowPluginMessage(this, _("The SMS options could not be saved. They are used until SMS is turned off or xSchedule is closed."), _("SMS"));
             }
         }
         Start();

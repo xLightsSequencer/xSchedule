@@ -34,16 +34,16 @@ public:
 
 class SMSService
 {
-    // _threadLock guards _messages, _lastRetrieved and _msgsReceivedFromPhone, which the UI and web handlers use; it
-    // is never held across a network call. _addLock serialises AddMessage (which filters and censors over the network)
-    // and guards _rejectedMessages, which only AddMessage uses. Order: _addLock first.
+    // _threadLock guards _messages and _lastRetrieved, which the UI and web handlers use; it is never held across a
+    // network call. _addLock serialises AddMessage (which filters and censors over the network) and guards
+    // _rejectedMessages and _countedMessages, which only AddMessage uses. Order: _addLock first.
     std::recursive_mutex _threadLock;
     std::recursive_mutex _addLock;
     RetrieveThread* _thread = nullptr;
     std::vector<SMSMessage> _messages;
     std::vector<SMSMessage> _rejectedMessages;
     wxDateTime _lastRetrieved = wxInvalidDateTime;
-    std::map<std::string, int> _msgsReceivedFromPhone;
+    std::map<std::string, std::vector<SMSMessage>> _countedMessages; // by phone, for the maximum per phone
     SMSReplyQueue _replies{ [this](const SMSMessage& to, const std::string& reply) {
         // again, as it can have waited for the ones before it
         if (IsRecentEnoughForResponse(to)) {
@@ -63,30 +63,15 @@ class SMSService
 
     SMSDaemonOptions* _options;
 
-    int GetMessagesReceivedFromPhone(const std::string& phone)
+    // Whether a message is one of the first max from its phone. It is remembered: a message can be retrieved again, for
+    // example after a change of options, and isn't one more then. A blank one doesn't count.
+    bool IsWithinMaximumPerPhone(int max, const SMSMessage& msg)
     {
-        std::lock_guard<std::recursive_mutex> lock(_threadLock);
-        if (_msgsReceivedFromPhone.find(phone) == _msgsReceivedFromPhone.end())
-        {
-            return 0;
-        }
-        return _msgsReceivedFromPhone[phone];
-    }
-
-    bool MessagesBelowMaximumMessageCount(int max, const std::string& phone)
-    {
-        std::lock_guard<std::recursive_mutex> lock(_threadLock);
-        const int received = ++_msgsReceivedFromPhone[phone];
-
-        return (max == 0 || received <= max);
-    }
-
-    // for a message that is retrieved, and counted, again
-    void MessageNotCounted(const std::string& phone)
-    {
-        std::lock_guard<std::recursive_mutex> lock(_threadLock);
-        const auto count = _msgsReceivedFromPhone.find(phone);
-        if (count != _msgsReceivedFromPhone.end() && count->second > 0) --count->second;
+        auto& counted = _countedMessages[msg._from];
+        if (std::find(counted.begin(), counted.end(), msg) != counted.end()) return true;
+        if (counted.size() >= (size_t)max) return false;
+        if (msg._rawMessage != "") counted.push_back(msg);
+        return true;
     }
 
     public:
@@ -223,16 +208,7 @@ class SMSService
         {
             std::lock_guard<std::recursive_mutex> lock(_threadLock);
             _options = options;
-            // The messages that aren't too old are retrieved again, and counted again. The others stay counted: those
-            // too old by now aren't added again, nor are those in _rejectedMessages (magic words too).
-            const int maxAgeMins = _options->GetMaxMessageAge();
-            for (const auto& it : _messages)
-            {
-                if (maxAgeMins == 0 || it.GetAgeMins() < maxAgeMins)
-                {
-                    MessageNotCounted(it._from);
-                }
-            }
+            // the messages that aren't too old are retrieved again
             _messages.clear();
             if (_thread != nullptr)
             {
@@ -348,7 +324,7 @@ class SMSService
                 {
                     if (!_options->GetUsePhoneBlacklist() || msg.PassesPhoneBlacklist())
                     {
-                        if (_options->GetMaximumMessagesPerPhone() == 0 || MessagesBelowMaximumMessageCount(_options->GetMaximumMessagesPerPhone(), msg._from))
+                        if (_options->GetMaximumMessagesPerPhone() == 0 || IsWithinMaximumPerPhone(_options->GetMaximumMessagesPerPhone(), msg))
                         {
                             if (!_options->GetUseLocalBlacklist() || msg.PassesBlacklist())
                             {
@@ -365,15 +341,15 @@ class SMSService
 
                                     if (msg._message != "")
                                     {
-                                        int maxMessageLen = _options->GetMaxMessageLength();
-                                        if (maxMessageLen != 0 && msg._message.size() > (size_t)maxMessageLen &&
-                                            !_options->GetIgnoreOversizedMessages())
+                                        const int maxMessageLen = _options->GetMaxMessageLength();
+                                        const std::string cut = maxMessageLen == 0 ? msg._message : SMSText::Cut(msg._message, maxMessageLen);
+                                        if (!_options->GetIgnoreOversizedMessages())
                                         {
-                                            msg._message = SMSText::Cut(msg._message, maxMessageLen);
+                                            msg._message = cut;
                                         }
 
                                         // messages have to be under the max
-                                        if (maxMessageLen == 0 || msg._message.size() <= (size_t)maxMessageLen)
+                                        if (msg._message == cut)
                                         {
                                             if (!_options->GetAcceptOneWordOnly() || msg._message.find(" ") == std::string::npos)
                                             {
@@ -473,8 +449,6 @@ class SMSService
                                             SendRejectMessage(msg, _options->GetRejectMessage());
                                         } else {
                                             spdlog::warn("Rejected Msg: Blank : '{}'", msg.GetLog().ToStdString());
-                                            // not remembered: the censoring service may not have answered
-                                            MessageNotCounted(msg._from);
                                         }
                                     }
                                 }
@@ -494,7 +468,7 @@ class SMSService
                         }
                         else
                         {
-                            spdlog::warn("Rejected Msg: Too many messages from number : {} : {} > {}", msg.GetLog().ToStdString(), GetMessagesReceivedFromPhone(msg._from), _options->GetMaximumMessagesPerPhone());
+                            spdlog::warn("Rejected Msg: Too many messages from number : {} : more than {}", msg.GetLog().ToStdString(), _options->GetMaximumMessagesPerPhone());
                             _rejectedMessages.push_back(msg);
                             //SendRejectMessage(msg, _options.GetRejectMessage()); //  - we dont want to do this
                         }

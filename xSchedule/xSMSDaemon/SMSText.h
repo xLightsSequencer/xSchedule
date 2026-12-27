@@ -28,26 +28,30 @@ inline std::wstring ToWide(const std::string& text)
     return res.ToStdWstring();
 }
 
-// The first maxBytes of a message, without half a character at the end. A character can be UTF-8, or text such as
-// !!u!!00e9 (see SMSService::ProtectUnicodeEscapes), of which an emoji takes two.
-inline std::string Cut(const std::string& text, size_t maxBytes)
+// The bytes of the character that starts at pos. It can be UTF-8, or text such as !!u!!00e9 (see
+// SMSService::ProtectUnicodeEscapes), of which an emoji takes two.
+inline size_t CharacterSize(const std::string& text, size_t pos)
 {
-    if (text.size() <= maxBytes) return text;
-    size_t end = maxBytes;
-    while (end > 0 && ((unsigned char)text[end] & 0xC0) == 0x80) {
-        --end;
-    }
     constexpr size_t ESCAPE = 9; // !!u!!XXXX
-    auto escapeAt = [&text](size_t pos) { return text.compare(pos, 5, "!!u!!") == 0; };
-    for (size_t pos = end > ESCAPE ? end - ESCAPE + 1 : 0; pos < end; ++pos) {
-        if (escapeAt(pos)) {
-            end = pos;
-        }
+    auto isEscape = [&text](size_t p) { return p + ESCAPE <= text.size() && text.compare(p, 5, "!!u!!") == 0; };
+    if (isEscape(pos)) {
+        // the first half of an emoji is D800 to DBFF
+        const bool half = (text[pos + 5] == 'd' || text[pos + 5] == 'D') && std::string("89abAB").find(text[pos + 6]) != std::string::npos;
+        return half && isEscape(pos + ESCAPE) ? 2 * ESCAPE : ESCAPE;
     }
-    // the first half of an emoji is D800 to DBFF
-    if (end >= ESCAPE && escapeAt(end - ESCAPE) && (text[end - 4] == 'd' || text[end - 4] == 'D') &&
-        std::string("89abAB").find(text[end - 3]) != std::string::npos) {
-        end -= ESCAPE;
+    size_t end = pos + 1;
+    while (end < text.size() && ((unsigned char)text[end] & 0xC0) == 0x80) {
+        ++end;
+    }
+    return end - pos;
+}
+
+// the first maxCharacters of a message; never empty when there is something to cut
+inline std::string Cut(const std::string& text, size_t maxCharacters)
+{
+    size_t end = 0;
+    for (size_t i = 0; i < maxCharacters && end < text.size(); ++i) {
+        end += CharacterSize(text, end);
     }
     return text.substr(0, end);
 }
