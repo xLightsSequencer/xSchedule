@@ -119,7 +119,8 @@ public:
         _pingSentAt = now;
         _pingWaiting = true;
     }
-    void PingAnswered() {
+    // Anything the broker sends shows that it is there: behind a queue of messages its answer to a ping can take a while.
+    void Heard() {
         _pingWaiting = false;
     }
     bool IsPingOverdue(Time now) const {
@@ -155,7 +156,8 @@ class ListenerMQTT : public ListenerBase {
     std::string _password = "";
     std::string _clientId = "xSchedule";
     int _port = 1883;
-    // a new one for every connection: once a wxSocketClient has seen the other end close, it says so for good
+    // A new one for every connection: a wxSocketClient that has seen the other end close keeps reporting that. Made
+    // and used on the listener thread only.
     std::unique_ptr<wxSocketClient> _client;
     // topics still to send a subscribe for; filled on the main thread, sent by the listener thread, which is the
     // only thread that uses the socket

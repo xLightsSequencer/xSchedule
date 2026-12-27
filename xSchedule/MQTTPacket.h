@@ -20,7 +20,7 @@
 namespace MQTTPacketBuilder {
 
 // the longest text a packet can hold
-constexpr size_t MAX_STRING = 0xFFFF;
+inline constexpr size_t MAX_STRING = 0xFFFF;
 
 // 7 bits a byte, lowest first; the top bit says that another byte follows
 inline void AppendInt(std::vector<uint8_t>& pb, int value) {

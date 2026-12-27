@@ -314,9 +314,14 @@ TEST_CASE("MQTT keep alive", "[mqtt]") {
     CHECK(t.IsPingOverdue(start + 60s));
 
     SECTION("an answer") {
-        t.PingAnswered();
+        t.Heard();
         CHECK_FALSE(t.IsPingOverdue(start + 1h));
         CHECK_FALSE(t.IsPingDue(start + 79s));
+        CHECK(t.IsPingDue(start + 80s));
+    }
+    SECTION("more packets don't put off the next ping") {
+        t.Heard();
+        t.Heard();
         CHECK(t.IsPingDue(start + 80s));
     }
     SECTION("no answer: a new connection starts afresh") {

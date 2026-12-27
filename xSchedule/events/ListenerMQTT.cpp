@@ -19,6 +19,14 @@
 
 #include <wx/socket.h>
 
+#ifndef __WXMSW__
+#include <cerrno>
+#include <fcntl.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
 #include <log.h>
 
 namespace {
@@ -33,6 +41,41 @@ std::string MQTTRefusedReason(int returnCode)
     default: return "reason " + std::to_string(returnCode);
     }
 }
+
+// Reads what has arrived without waiting. Above 0: the number of bytes; 0: nothing to read; below 0: the connection has gone.
+// Not wxSocketClient::Read: it takes a connection that Windows has given up (WSAECONNABORTED) for one with nothing to
+// read yet and tries again for ever, and outside Windows it waits.
+int ReadArrived(wxSocketClient& client, uint8_t* buffer, size_t size)
+{
+#ifdef __WXMSW__
+    const int read = ::recv(client.GetSocket(), (char*)buffer, (int)size, 0);
+    if (read < 0 && WSAGetLastError() == WSAEWOULDBLOCK) return 0;
+#else
+    const int read = (int)::recv(client.GetSocket(), buffer, size, MSG_DONTWAIT);
+    if (read < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return 0;
+#endif
+    return read > 0 ? read : -1; // a read of nothing: the other end has closed the connection
+}
+
+#ifndef __WXMSW__
+// Outside Windows a wxSOCKET_BLOCK socket waits in connect() for as long as the system likes, which is minutes when the
+// broker's computer is off, and Stop() on the main thread waits for the listener thread. So try the address first.
+bool AcceptsConnections(const wxIPV4address& addr, int waitMS)
+{
+    const int s = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (s < 0) return false;
+    ::fcntl(s, F_SETFL, ::fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+    bool ok = ::connect(s, addr.GetAddressData(), (socklen_t)addr.GetAddressDataLen()) == 0;
+    if (!ok && errno == EINPROGRESS) {
+        pollfd waiting{ s, POLLOUT, 0 };
+        int error = 0;
+        socklen_t size = sizeof(error);
+        ok = ::poll(&waiting, 1, waitMS) == 1 && ::getsockopt(s, SOL_SOCKET, SO_ERROR, &error, &size) == 0 && error == 0;
+    }
+    ::close(s);
+    return ok;
+}
+#endif
 }
 
 ListenerMQTT::ListenerMQTT(ListenerManager* listenerManager, const std::string& ip, int port, const std::string& username, const std::string& password, const std::string& clientId, const std::string& localIP) : ListenerBase(listenerManager, localIP)
@@ -93,8 +136,15 @@ bool ListenerMQTT::Connect()
     addr.Hostname(_ip);
     addr.Service(_port);
 
-    // NOWAIT_READ: a read with nothing to read returns, instead of waiting for the socket's own timeout of 10 minutes
-    _client = std::make_unique<wxSocketClient>(wxSOCKET_NOWAIT_READ);
+#ifndef __WXMSW__
+    if (!AcceptsConnections(addr, 500)) {
+        return false;
+    }
+#endif
+
+    // wxSOCKET_BLOCK: the socket belongs to this thread alone. Without it the main thread's event loop watches it too.
+    _client = std::make_unique<wxSocketClient>(wxSOCKET_BLOCK);
+    _client->SetTimeout(5); // for sending; the default is 10 minutes
     if (!_client->Connect(addr, false)) {
         _client->WaitOnConnect(0, 500); // also true when the broker refuses
     }
@@ -143,17 +193,16 @@ bool ListenerMQTT::Send(const std::vector<uint8_t>& packet)
 
 bool ListenerMQTT::Receive(long waitMS)
 {
-    _client->WaitForRead(0, waitMS);
-    if (_stop) return true;
+    // also true when the connection has gone
+    if (!_client->WaitForRead(0, waitMS) || _stop) return true;
 
     uint8_t buffer[1500];
-    _client->Read(buffer, sizeof(buffer));
-    const size_t read = _client->LastReadCount();
-    // the broker closed the connection (a read of nothing), or it broke off (an error); nothing to read is neither
-    if (read == 0) return !_client->IsClosed() && !_client->Error();
-
-    _rx.insert(_rx.end(), buffer, buffer + read);
-    return true;
+    const int read = ReadArrived(*_client, buffer, sizeof(buffer));
+    if (read > 0) {
+        _rx.insert(_rx.end(), buffer, buffer + read);
+        _timer.Heard();
+    }
+    return read > 0 || (read == 0 && _client->IsConnected());
 }
 
 void ListenerMQTT::Lost(const std::string& why)
@@ -247,9 +296,7 @@ void ListenerMQTT::Poll()
         if (packet.type == 3) {
             spdlog::debug("MQTT Topic: {}.", packet.topic);
             _listenerManager->ProcessPacket(GetType(), packet.topic, packet.payload);
-        } else if (packet.type == 13) {
-            _timer.PingAnswered();
-        } else if (packet.type != 9) { // SUBACK
+        } else if (packet.type != 9 && packet.type != 13) { // SUBACK, PINGRESP
             spdlog::debug("Unexpected MQTT Packet: {}.", packet.type);
         }
         _rx.erase(_rx.begin(), _rx.begin() + packet.length);
