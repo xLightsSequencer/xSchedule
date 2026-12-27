@@ -168,14 +168,11 @@ OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options) {
 
     if (pathLen >= 10 && path.substr(0, 10) == "/Timecode/") {
         _isSync = true;
+        // the rest of the path is the name, which may have slashes of its own: the master sends names as they are
         if (options->GetRemotePath() == "/Timecode/%STEPNAME%") {
             _stepName = path.substr(10);
-            if (_stepName.find('/') != std::string::npos)
-                return;
         } else {
             _timingName = path.substr(10);
-            if (_timingName.find('/') != std::string::npos)
-                return;
         }
         int32_t i = -1;
         float f = -1;

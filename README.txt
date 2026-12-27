@@ -32,6 +32,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        OSC remotes read the time or frame number that an xSchedule master sends, also for
                                songs that are not 20 frames a second, instead of jumping to the start of the song or
                                stopping (issue #138)
+    -bug (ryanbuzzanca)        OSC remotes no longer go back to the start of a song again and again when the name of
+                               its step has a / in it (issue #211)
     -bug (ryanbuzzanca)        OSC remotes follow a master that sends Progress (issue #172)
     -bug (ryanbuzzanca)        OSC remotes with the /Timecode/%TIMINGITEM% path find the step by its timing item, also
                                when the step has a name of its own (issue #174)

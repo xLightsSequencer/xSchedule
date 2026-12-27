@@ -114,6 +114,30 @@ TEST_CASE("OSC remote reads the numbers its master sends", "[osc][sync]") {
     }
 }
 
+TEST_CASE("A slash in the name of a step or timing item is part of the name", "[osc][sync]") {
+    OSCOptions options;
+    for (const std::string name : { "Ho/Ho", "A/B/C", "/Lead", "Trail/", "Dou//ble" }) {
+        CAPTURE(name);
+        options.SetRemotePath("/Timecode/%STEPNAME%");
+        Use(options, OSCTIME::TIME_SECONDS);
+        auto step = Receive(OSCPacket("/Timecode/" + name, 20.0f), options);
+        REQUIRE(step.IsSync());
+        CHECK(step.GetStepName() == name);
+        CHECK(step.GetTimingName() == "");
+        CHECK(step.GetMS() == 20000);
+
+        options.SetRemotePath("/Timecode/%TIMINGITEM%");
+        Use(options, OSCFRAME::FRAME_DEFAULT);
+        auto item = Receive(OSCPacket("/Timecode/" + name, (int32_t)400), options);
+        REQUIRE(item.IsSync());
+        CHECK(item.GetStepName() == "");
+        CHECK(item.GetTimingName() == name);
+        CHECK(item.GetFrame() == 400);
+
+        CHECK_FALSE(Receive(OSCPacket("/Timecode/" + name), options).IsSync()); // no number
+    }
+}
+
 TEST_CASE("OSC progress is a part of the step", "[osc][sync]") {
     OSCOptions options;
     Use(options, OSCFRAME::FRAME_PROGRESS);
