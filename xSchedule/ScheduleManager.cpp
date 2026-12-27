@@ -337,6 +337,23 @@ int ScheduleManager::Sync(const std::string& filename, long ms) {
     return 50; // this is a problem
 }
 
+// Stops the playlist now instead of posting EVT_STOP: when the master goes to its next song the start is already
+// waiting behind this sync, so the event would come after it and stop the new song.
+int ScheduleManager::StopForSync(PlayList* playlist) {
+    const int frameMS = playlist->GetFrameMS();
+    PlayList* p = GetRunningPlayList(playlist->GetId());
+    if (p != nullptr) {
+        StopPlayList(p, false, !GetOptions()->IsRemoteAllOff(), true);
+    }
+
+    // brings the window up to date
+    wxCommandEvent event(EVT_DOCHECKSCHEDULE);
+    wxPostEvent(wxGetApp().GetTopWindow(), event);
+
+    _listenerManager->SetFrameMS(frameMS);
+    return frameMS;
+}
+
 int ScheduleManager::DoSync(const std::string& filename, long ms) {
     // spdlog::debug("DoSync Enter");
 
@@ -364,12 +381,7 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
         if (ms == 0xFFFFFFFF || ms == -1) {
             // timecode stop: as an FPP stop does
             spdlog::debug("Remote sync with no filename ... stop.");
-            wxCommandEvent event(EVT_STOP);
-            event.SetInt(pl->GetId());
-            if (!GetOptions()->IsRemoteAllOff()) {
-                event.SetString("sustain");
-            }
-            wxPostEvent(wxGetApp().GetTopWindow(), event);
+            return StopForSync(pl);
         } else if (shouldberunning != nullptr) {
             ms = stepMS;
             if (shouldberunning != pl->GetRunningStep()) {
@@ -443,12 +455,7 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
     if (pls != nullptr) {
         if (ms == 0xFFFFFFFF || ms == -1) {
             if (pls->GetNameNoTime() == filename) {
-                wxCommandEvent event(EVT_STOP);
-                event.SetInt(pl->GetId());
-                if (!GetOptions()->IsRemoteAllOff()) {
-                    event.SetString("sustain");
-                }
-                wxPostEvent(wxGetApp().GetTopWindow(), event);
+                return StopForSync(pl);
             }
         } else if (ms == 0xFFFFFFFE || ms == -2) {
             // pause
