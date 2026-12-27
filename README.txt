@@ -21,6 +21,8 @@ XSCHEDULE RELEASE NOTES
                                (issue #143)
     -bug (ryanbuzzanca)        Play specified playlist next: starts also with a paused schedule behind the song, and in
                                the middle of a step if something else takes the place of the playlist it waits for
+    -bug (ryanbuzzanca)        A playlist started by hand carries on after Play specified playlist now then resume, also
+                               when Play specified playlist next was waiting for it
     -bug (ryanbuzzanca)        Jump to specified step and Restart step in current playlist also end a pause for the
                                lights (issue #134)
     -bug (ryanbuzzanca)        Setting Force Local IP back to blank in Options no longer crashes xSchedule or turns off
