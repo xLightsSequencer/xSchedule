@@ -38,6 +38,8 @@ XSCHEDULE RELEASE NOTES
                                (issue #161)
     -bug (ryanbuzzanca)        Virtual matrices no longer flicker while nothing is playing or in test mode, when output
                                processing is used (issue #163)
+    -bug (ryanbuzzanca)        Playlist editor: Add FSEQ, Add FSEQ + Video and Add Audio Only put the songs after the
+                               current step also when an item in it is selected (issue #168)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
                                on every frame, which could hold up the lights on a slow or network drive (issue #113)
     -bug (derwin)              Windows: MIDI events, MIDI timecode and MIDI playlist items no longer crash
