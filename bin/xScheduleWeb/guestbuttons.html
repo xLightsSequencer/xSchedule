@@ -51,7 +51,10 @@
 	socket.addEventListener('message', function(event) {
 		var response = JSON.parse(event.data);
 
-		if (response.result == 'not logged in') {
+		// With a token (pass) this page needs no login. Without a reference it is no answer to this page: the
+		// server tells every open page that the password has changed.
+		var passwordChanged = pass != "" && (response.reference == undefined || response.reference == "");
+		if (response.result == 'not logged in' && !passwordChanged) {
 			window.location.href = "login.html";
 		}
 		if (response.result == 'failed' && response.message == 'Login failed.') {

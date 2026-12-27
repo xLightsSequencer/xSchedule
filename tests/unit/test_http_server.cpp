@@ -28,9 +28,9 @@ TEST_CASE("A web server port that is in use is tried again until it is free", "[
     REQUIRE(init.IsOk());
     REQUIRE(wxSocketBase::Initialize());
     {
-        // another program has the port
+        // another program has the port, on every address as the server does: Windows lets the two share it otherwise
         wxIPV4address address;
-        address.LocalHost();
+        address.AnyAddress();
         address.Service(0);
         auto other = std::make_unique<wxSocketServer>(address);
         REQUIRE(other->IsOk());
