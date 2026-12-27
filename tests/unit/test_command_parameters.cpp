@@ -2,10 +2,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "CommandManager.h"
 #include "CommandParameters.h"
 #include "PlayList/PlayListStep.h"
 
 #include <limits>
+#include <tuple>
 
 namespace {
 wxArrayString Split(const wxString& parameters) {
@@ -39,7 +41,7 @@ TEST_CASE("Parameters are counted as they are split", "[command]") {
 }
 
 TEST_CASE("Event and Run Command parameters with a comma", "[command]") {
-    // a playlist picked from the list, for a command that takes one
+    // a playlist with a comma in its name, for a command that takes one
     CHECK(CommandParameters::JoinEntered("Kids, Early", "", "", 1) == "Kids\\, Early");
     CHECK(CommandParameters::JoinEntered("Kids, Early", "Song 1", "", 2) == "Kids\\, Early,Song 1");
 
@@ -49,6 +51,28 @@ TEST_CASE("Event and Run Command parameters with a comma", "[command]") {
     CHECK(CommandParameters::JoinEntered("Kids\\, Early", "", "", 1) == "Kids\\, Early");
     CHECK(CommandParameters::JoinEntered("Enqueue playlist step", "Main,Song 1", "", std::numeric_limits<size_t>::max()) == "Enqueue playlist step,Main,Song 1");
     CHECK(CommandParameters::JoinEntered("", "", "", 0) == "");
+}
+
+TEST_CASE("A comma that is already escaped isn't escaped again", "[command]") {
+    const auto split = Split(CommandParameters::JoinEntered("Kids\\, Early", "Joy, Peace", "", 2));
+    REQUIRE(split.size() == 2);
+    CHECK(split[0] == "Kids, Early");
+    CHECK(split[1] == "Joy, Peace");
+}
+
+TEST_CASE("The command decides how many parameters were entered", "[command]") {
+    const CommandManager commands;
+    CHECK(commands.JoinParameters("Play specified playlist", "Kids, Early", "", "") == "Kids\\, Early");
+    CHECK(commands.JoinParameters("Play playlist step", "Main,Song 1", "", "") == "Main,Song 1");
+    CHECK(commands.JoinParameters("Play playlist step", "Main", "Joy, Peace and Love", "") == "Main,Joy\\, Peace and Love");
+
+    // the command to run at the end of the step counts, not that this command takes any number of parameters
+    CHECK(commands.JoinParameters("Run command at end of current step", "Enqueue playlist step", "Songs", "Joy, Peace and Love") ==
+          "Enqueue playlist step,Songs,Joy\\, Peace and Love");
+    CHECK(commands.JoinParameters("Run command at end of current step", "Enqueue playlist step", "Songs,Song 1", "") == "Enqueue playlist step,Songs,Song 1");
+    CHECK(commands.JoinParameters("Run command at end of current step", "Stop all now", "", "") == "Stop all now");
+
+    CHECK(commands.JoinParameters("Not a command", "a,b", "c", "") == "a,b,c");
 }
 
 TEST_CASE("A command run at the end of a step keeps its parameters as written", "[command]") {

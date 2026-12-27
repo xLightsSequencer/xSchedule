@@ -2879,7 +2879,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
 
                     if (b != nullptr) {
                         std::string c = b->GetCommand();
-                        std::string p = b->GetParameters();
+                        std::string p = _commandManager.JoinParameters(c, b->GetParameters(), "", "");
 
                         // a button can press another, but buttons that end up pressing themselves would never finish
                         static constexpr int MAX_BUTTON_PRESSES = 10;
@@ -2984,7 +2984,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         }
                     } else {
                         result = false;
-                        msg = "Only scheduled and immediately played playlists can be restarted.";
+                        msg = GetRunningPlayList() == nullptr ? "No playlist is playing." : "Only scheduled and immediately played playlists can be restarted.";
                     }
                     scheduleChanged = true;
                 } else if (command == "Bring to foreground") {
@@ -3168,7 +3168,7 @@ bool ScheduleManager::Action(const wxString& label, PlayList* selplaylist, PlayL
 
     if (b != nullptr) {
         std::string command = b->GetCommand();
-        std::string parameters = b->GetParameters();
+        std::string parameters = _commandManager.JoinParameters(command, b->GetParameters(), "", "");
 
         return Action(command, parameters, "", selplaylist, selplayliststep, selschedule, rate, msg);
     } else {

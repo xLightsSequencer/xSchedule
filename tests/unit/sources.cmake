@@ -13,6 +13,9 @@ set(XS_TEST_SOURCES
     # playlist branch step conditions
     ${XS_SRC}/PlayList/BranchCondition.cpp
 
+    # what each command takes (built without the checks that need a running show)
+    ${XS_SRC}/CommandManager.cpp
+
     # output processing (frame data manipulation)
     ${XS_SRC}/OutputProcess.cpp
     ${XS_SRC}/OutputProcessColourOrder.cpp

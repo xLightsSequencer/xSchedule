@@ -14,6 +14,7 @@
 #include <wx/filename.h>
 
 #include "WebServer.h"
+#include "CommandParameters.h"
 #include "xScheduleMain.h"
 #include "ScheduleManager.h"
 #include "xScheduleApp.h"
@@ -127,7 +128,7 @@ static bool GuestMayCommand(const std::string& pass, const wxString& command, co
         return false;
     }
     auto sm = xScheduleFrame::GetScheduleManager();
-    UserButton* b = sm->GetOptions()->GetButton(sm->DecodeButton(parameters.ToStdString()));
+    UserButton* b = sm->GetOptions()->GetButton(sm->DecodeButton(CommandParameters::Single(parameters).ToStdString()));
     return b != nullptr && b->GetLabel().rfind("GB_", 0) == 0;
 }
 

@@ -241,10 +241,16 @@ Command* CommandManager::GetCommand(std::string name) const
 
 std::string CommandManager::JoinParameters(const std::string& command, const std::string& p1, const std::string& p2, const std::string& p3) const
 {
-    const Command* cmd = GetCommand(command);
-    // -1: any number of parameters
-    const size_t most = cmd == nullptr || cmd->_parms == -1 ? std::numeric_limits<size_t>::max() : std::get<1>(cmd->GetMandatoryParametersCount());
-    return CommandParameters::JoinEntered(p1, p2, p3, most);
+    // the most parameters the command takes; -1 is any number
+    auto most = [this](const std::string& name) {
+        const Command* cmd = GetCommand(name);
+        return cmd == nullptr || cmd->_parms == -1 ? std::numeric_limits<size_t>::max() - 1 : std::get<1>(cmd->GetMandatoryParametersCount());
+    };
+    if (command == "Run command at end of current step") {
+        // the command to run and then its parameters
+        return CommandParameters::JoinEntered(p1, p2, p3, 1 + most(p1.substr(0, p1.find(','))));
+    }
+    return CommandParameters::JoinEntered(p1, p2, p3, most(command));
 }
 
 std::string CommandManager::GetCommandParametersTip(const std::string command) const

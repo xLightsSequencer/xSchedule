@@ -1,6 +1,7 @@
 var xyzzy2Status = "0";
 var xyzzy2Name;
 var xyzzy2Matrix;
+var xyzzy2LastKeepAlive = 0;
 var lastScore;
 // not started = "0"
 // Waiting for name = "1"
@@ -131,6 +132,11 @@ function xyzzy2StatusAJAX() {
 
 function updateXyzzy2(response) {
   if (response.result == 'running') {
+    // xSchedule closes the game 15 seconds after the last request, so ask now and then while playing over the socket
+    if (xyzzy2Status == '3' && Date.now() - xyzzy2LastKeepAlive > 5000) {
+      xyzzy2LastKeepAlive = Date.now();
+      xyzzy2Command('q');
+    }
     //update Score
     $("#xyzzyCurrentScore").html("Your Score: " + response.score);
 

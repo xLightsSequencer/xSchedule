@@ -34,6 +34,18 @@ inline std::string Escape(const std::string& value) {
     return res;
 }
 
+// the same for a value somebody typed, who may have written a comma as \, already
+inline std::string EscapeTyped(const std::string& value) {
+    std::string res;
+    for (const char c : value) {
+        if (c == ',' && (res.empty() || res.back() != '\\')) {
+            res += '\\';
+        }
+        res += c;
+    }
+    return res;
+}
+
 // values in the form Command::IsValid and ScheduleManager::Action split up again
 inline std::string Join(std::initializer_list<std::string> values) {
     std::string res;
@@ -59,16 +71,16 @@ inline size_t Count(const std::string& parameters) {
     return res;
 }
 
-// The up to three parameters of an event or Run Command item. They are joined as typed, so several values typed in
-// one box, or a comma already written \, keep working. When that gives more than the command takes
-// (maxParameters), the commas can only be part of the values, such as a playlist picked from the list.
+// The up to three parameters of an event, button or Run Command item. They are joined as typed, so several values
+// typed in one box, or a comma already written \, keep working. When that gives more than the command takes
+// (maxParameters), the commas can only be part of the values, such as a playlist's name typed with a comma.
 inline std::string JoinEntered(const std::string& p1, const std::string& p2, const std::string& p3, size_t maxParameters) {
     std::string typed = p1;
-    std::string escaped = Escape(p1);
+    std::string escaped = EscapeTyped(p1);
     for (const auto& p : { p2, p3 }) {
         if (!p.empty()) {
             typed += "," + p;
-            escaped += "," + Escape(p);
+            escaped += "," + EscapeTyped(p);
         }
     }
     if (Count(typed) <= maxParameters) {

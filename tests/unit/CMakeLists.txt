@@ -82,7 +82,7 @@ target_include_directories(xschedule_testlib PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}                 # support/
     ${XL_ROOT}/tests/unit)                    # xLights' support/TempDir.h
 # Same defines as the application build (xSchedule.cbp / xSchedule.vcxproj).
-target_compile_definitions(xschedule_testlib PUBLIC wxUSE_UNICODE EXCLUDENETWORKUI DISCOVERYONLY)
+target_compile_definitions(xschedule_testlib PUBLIC wxUSE_UNICODE EXCLUDENETWORKUI DISCOVERYONLY EXCLUDE_COMMAND_VALIDATION)
 if(WIN32)
     target_compile_definitions(xschedule_testlib PUBLIC __MSVC__ NOMINMAX _CRT_SECURE_NO_WARNINGS)
 else()

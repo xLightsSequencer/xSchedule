@@ -3410,8 +3410,7 @@ void xScheduleFrame::UpdateStatus(bool force)
         UserButton* b = __schedule->GetOptions()->GetButton((*it)->GetLabel().ToStdString());
 
         if (b != nullptr) {
-            [[maybe_unused]] wxString command = b->GetCommand();
-            wxString parameters = b->GetParameters();
+            wxString parameters = __schedule->GetCommandManager()->JoinParameters(b->GetCommand(), b->GetParameters(), "", "");
             Command* c = b->GetCommandObj();
             wxString msg;
             if (c != nullptr && c->IsValid(parameters, playlist, step, schedule, __schedule, msg, __schedule->IsQueuedPlaylistRunning())) {
