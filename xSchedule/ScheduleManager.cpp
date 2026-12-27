@@ -1502,6 +1502,7 @@ int ScheduleManager::CheckSchedule() {
     }
 
     std::list<RunningSchedule*> todelete;
+    bool hardStopped = false;
     for (const auto& it : _activeSchedules) {
         if (!it->GetSchedule()->CheckActive()) {
             if (!it->GetPlayList()->IsRunning()) {
@@ -1515,9 +1516,7 @@ int ScheduleManager::CheckSchedule() {
                         // only the schedule's own copy ends: anything else playing, even the same playlist started by
                         // hand, carries on without a black frame
                         it->Stop();
-                        if (GetRunningPlayList() == nullptr) {
-                            AllOff();
-                        }
+                        hardStopped = true;
                         todelete.push_back(it);
                     } else if (it->GetSchedule()->IsStopAtEndOfLoop()) {
                         // finish the current pass through the playlist (and its end steps) then stop
@@ -1540,8 +1539,8 @@ int ScheduleManager::CheckSchedule() {
         delete it;
     }
 
-    if (todelete.size() > 0 && _activeSchedules.size() == 0 && GetRunningPlayList() == nullptr) {
-        // Last active schedule removed and nothing else is playing ... lets blank the show
+    if (todelete.size() > 0 && (hardStopped || _activeSchedules.size() == 0) && GetRunningPlayList() == nullptr) {
+        // A schedule cut short or the last active one removed, and nothing else is playing ... lets blank the show
         AllOff();
     }
 
