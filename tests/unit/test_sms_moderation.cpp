@@ -80,6 +80,14 @@ struct Lists {
     }
 };
 
+// whether a message is shown after all steps in the plugin
+bool IsShown(SMSDaemonOptions& options, const std::string& text) {
+    CountingService service(&options);
+    auto msg = Text(text);
+    service.AddMessage(msg);
+    return !service.GetMessages().empty();
+}
+
 void CheckBlacklist(const std::vector<std::string>& messages, bool passes) {
     for (const auto& text : messages) {
         CAPTURE(text);
@@ -103,6 +111,9 @@ void CheckWhitelist(const std::vector<std::string>& messages, bool passes) {
 #define JOINER "\xE2\x80\x8D"      // U+200D
 #define APOSTROPHE "\xE2\x80\x99"  // U+2019
 #define E_ACUTE "\xC3\xA9"
+#define BOM "\xEF\xBB\xBF"
+#define FLAG "\xF0\x9F\x87\xA8\xF0\x9F\x87\xA6"         // Canada
+#define FLAG_LISTED "\xF0\x9F\x87\xBA\xF0\x9F\x87\xB8"  // USA
 }
 
 TEST_CASE("The SMS success response is sent once", "[sms]") {
@@ -154,12 +165,15 @@ TEST_CASE("The SMS blacklist finds a word next to any punctuation or emoji", "[s
     CheckBlacklist({ "hello", "badwords", "a badwordy one", "badword's", "badword" APOSTROPHE "s", "bad word", "b!dwords", "ab!dword", "children", "or", "a=b", "elan",
                      E_ACUTE "lans", "\xC3\xA9t" E_ACUTE, SMILE, "hi " SMILE "!", "\xD0\xBF\xD0\xBB\xD0\xBE\xD1\x85\xD0\xBE\xD0\xB9", ANGRY JOINER SMILE },
                    true);
+    // between single quotes, but not with more letters after the apostrophe
+    CheckBlacklist({ "'b!dword'", "'sh!+'", "\xE2\x80\x98" "b!dword" APOSTROPHE, "say 'b!dword', no", "''b!dword''", "b!dword" APOSTROPHE JOINER, "b!dword" JOINER SMILE }, false);
+    CheckBlacklist({ "b!dword's", "b!dword" APOSTROPHE "s", "l'b!dword", "b!dword" JOINER "s" }, true);
     // the end of the file is not an entry: these have nothing between two of the characters
     CheckBlacklist({ "hello. world", "wow... nice", "hello  world", "#lights", "bad phrase" }, true);
 }
 
 TEST_CASE("The SMS whitelist accepts a word next to any punctuation or emoji", "[sms]") {
-    Lists lists({}, { "goodword", "merry", "anna", "maria", "d'arc", "o" APOSTROPHE "brien", "zo" E_ACUTE, SMILE,
+    Lists lists({}, { "goodword", "merry", "anna", "maria", "d'arc", "o" APOSTROPHE "brien", "zo" E_ACUTE, SMILE, FLAG_LISTED,
                       "\xE0\xA4\x95\xE0\xA4\xBE\xE0\xA4\xAE",                                       // Hindi, with a vowel sign
                       "\xD9\x85\xDB\x8C\xE2\x80\x8C\xD8\xAE\xD9\x88\xD8\xA7\xD9\x87\xD9\x85" });    // Persian, with a joiner inside
 
@@ -173,4 +187,57 @@ TEST_CASE("The SMS whitelist accepts a word next to any punctuation or emoji", "
                      "\xE0\xA4\x95\xE0\xA4\xBE",                    // a part of the word
                      ANGRY, HEART EMOJI, ANGRY ANGRY, "\xE2\x80\xA6" }, // no word at all
                    false);
+    // symbols that are letters, also those of flags, can spell a word
+    CheckWhitelist({ "goodw\xE2\x93\x9E\xE2\x93\xA1\xE2\x93\x93", "merry \xE2\x93\x91\xE2\x93\x90\xE2\x93\x93",      // circled ord, bad
+                     "merry \xF0\x9F\x84\xB1\xF0\x9F\x84\xB0\xF0\x9F\x84\xB3",                                  // squared BAD
+                     "merry \xF0\x9F\x85\xB1\xF0\x9F\x85\xB0", "merry \xF0\x9F\x84\x91", "merry \xE2\x92\x9D",   // black squares, in brackets
+                     "merry \xE2\x84\xAC", "merry \xE2\x85\xBE\xE2\x85\xB0\xE2\x85\xBC",                          // script B, Roman numerals dil
+                     "merry \xF0\x9F\x87\xA7\xF0\x9F\x87\xA6\xF0\x9F\x87\xA9\xF0\x9F\x87\xA9", "merry" FLAG }, // flag letters BADD
+                   false);
+    CheckWhitelist({ "merry " FLAG_LISTED, FLAG_LISTED, "merry \xE2\x91\xA0" }, true); // circled 1
+}
+
+TEST_CASE("The SMS blacklist finds a word next to a comma", "[sms]") {
+    Lists lists({ "badword" }, { "good", "word", "goodword" });
+    SMSDaemonOptions options;
+
+    options.SetUseLocalBlacklist(true);
+    for (const std::string text : { "hi,badword", "badword,hi", "hi, badword", "bad,word", "hi,badword!", "hi,b\xD0\xB0" "d,badword" }) {
+        CAPTURE(text);
+        CHECK_FALSE(IsShown(options, text));
+        CHECK_FALSE(IsShown(options, Escaped(text)));
+    }
+    for (const std::string text : { "hi,there", "hi, there", "1,000", "bad,words" }) {
+        CAPTURE(text);
+        CHECK(IsShown(options, text));
+    }
+    options.SetUseLocalBlacklist(false);
+
+    // the text is shown without the comma, so that is the word that has to be good
+    options.SetUseLocalWhitelist(true);
+    CHECK(IsShown(options, "good, word"));
+    CHECK(IsShown(options, "goo,d"));
+    CHECK_FALSE(IsShown(options, "word,good"));
+}
+
+TEST_CASE("The SMS word lists see escaped letters as they are shown", "[sms]") {
+    Lists lists({ "badword" }, {});
+    // !!u!!XXXX typed by a visitor, and \uXXXX typed next to a real one
+    for (const std::string text : { "!!u!!0062adword", "!!U!!0062adword", "!!U!!0062ADWORD", "!!u!!0x62adword", "!!u!!  62adword", "badword!!u!!00", "!!u!!00e9 \\u0062adword" }) {
+        CAPTURE(text);
+        CHECK_FALSE(Text(text).PassesBlacklist());
+    }
+    CHECK(Text("!!u!!0063adword").PassesBlacklist());
+    CHECK(Text("\\u0062adword").PassesBlacklist()); // shown like this
+}
+
+TEST_CASE("The SMS lists can have spaces and Windows line ends", "[sms]") {
+    Lists lists({ BOM "badword\r", "b!dword \r", "awful ", "\tterrible\t", "\r", " " }, { BOM "goodword\r", "merry ", "" });
+    CheckBlacklist({ "badword", "b!dword", "awful", "so terrible!" }, false);
+    CheckBlacklist({ "hello. world", "hello" }, true);
+    CheckWhitelist({ "goodword", "goodword merry" }, true);
+    CheckWhitelist({ "other", "goodword other" }, false);
+
+    lists.Write("PhoneBlacklist.txt", { BOM "+1001 \r", "+1002\r" });
+    CHECK_FALSE(Text("hello").PassesPhoneBlacklist());
 }

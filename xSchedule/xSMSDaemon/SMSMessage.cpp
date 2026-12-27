@@ -3,7 +3,7 @@
 #include <wx/stdpaths.h>
 
 #include <algorithm>
-#include <charconv>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <utility>
@@ -91,30 +91,47 @@ void AppendCharacter(std::string& text, char32_t c)
     }
 }
 
-// The message with the characters the service sent as \uXXXX, which are kept as !!u!!XXXX (see
-// SMSService::ProtectUnicodeEscapes), as UTF-8. An emoji takes two of those.
-std::string WithoutEscapes(const std::string& text)
+// The message as UTF-8, with the characters the service sent as \uXXXX, which are kept as !!u!!XXXX (see
+// SMSService::ProtectUnicodeEscapes), as they are shown. An emoji takes two of those. It reads them exactly as
+// SMSService::AddMessage does, which also takes what a visitor typed, such as !!U!!0062 or, next to a real one, \u0062.
+std::string WithoutEscapes(std::string text)
 {
+    if (!Contains(text, "!!u!!") && !Contains(text, "!!U!!")) return text;
+    Replace(text, "!!u!!", "\\u");
+    Replace(text, "!!U!!", "\\u");
+
     std::string res;
     char32_t half = 0;
+    bool backslash = false;
     for (size_t pos = 0; pos < text.size();) {
-        unsigned int c = 0;
-        const char* digits = text.data() + pos + 5;
-        if (text.compare(pos, 5, "!!u!!") == 0 && pos + 9 <= text.size() && std::from_chars(digits, digits + 4, c, 16).ptr == digits + 4) {
-            pos += 9;
+        char32_t c = NextCharacter(text, pos);
+        if (!backslash && c == '\\') {
+            backslash = true;
+            continue;
+        }
+        if (backslash && c == 'u') {
+            backslash = false;
+            std::string digits;
+            while (digits.size() < 4 && pos < text.size()) {
+                digits += (char)NextCharacter(text, pos);
+            }
+            if (digits.size() < 4) break;
+            unsigned int value = 0;
+            sscanf(digits.c_str(), "%x", &value);
+            c = value & 0xFFFF;
             if (c >= 0xD800 && c < 0xDC00) {
                 half = c;
-            } else if (c >= 0xDC00 && c < 0xE000) {
-                if (half != 0) AppendCharacter(res, 0x10000 + ((half - 0xD800) << 10) + (c - 0xDC00));
-                half = 0;
-            } else {
-                AppendCharacter(res, c);
-                half = 0;
+                continue;
             }
-        } else {
-            res += text[pos++];
-            half = 0;
+            if (c >= 0xDC00 && c < 0xE000) {
+                if (half == 0) continue;
+                c = 0x10000 + ((half - 0xD800) << 10) + (c - 0xDC00);
+            }
+        } else if (backslash) {
+            res += '\\';
         }
+        AppendCharacter(res, c);
+        half = 0;
     }
     return res;
 }
@@ -137,6 +154,12 @@ bool IsPunctuation(char32_t c)
     return std::any_of(std::begin(ranges), std::end(ranges), [c](const auto& r) { return c >= r.first && c <= r.second; });
 }
 
+// Symbols that are letters, which can spell a word: circled or squared ones, Roman numerals, those of flags.
+bool IsLetterSymbol(char32_t c)
+{
+    return (c >= 0x2100 && c <= 0x214F) || (c >= 0x2160 && c <= 0x2188) || (c >= 0x249C && c <= 0x24E9) || (c >= 0x1F110 && c <= 0x1F189) || (c >= 0x1F1E6 && c <= 0x1F1FF);
+}
+
 // the parts of a text between the characters separator says yes to
 template <typename F>
 std::vector<std::string> Split(const std::string& text, F separator)
@@ -157,11 +180,12 @@ std::vector<std::string> Split(const std::string& text, F separator)
 }
 
 // the words of a text; an apostrophe or joiner only belongs to a word when it is inside it
-std::vector<std::string> Words(const std::string& text)
+template <typename F>
+std::vector<std::string> Words(const std::string& text, F separator)
 {
     static const std::vector<std::string> marks = { "'", "\xE2\x80\x99", "\xE2\x80\x8C", "\xE2\x80\x8D" }; // ', U+2019, U+200C, U+200D
     std::vector<std::string> res;
-    for (auto word : Split(text, IsPunctuation)) {
+    for (auto word : Split(text, separator)) {
         for (bool found = true; found;) {
             found = false;
             for (const auto& mark : marks) {
@@ -198,17 +222,23 @@ std::vector<std::string> SplitAt(const std::string& text, const char* separators
     return Split(text, [separators](char32_t c) { return c != 0 && c < 0x80 && strchr(separators, (char)c) != nullptr; });
 }
 
-// whether a character of a word ends right before pos, or starts there
+// Whether a word goes on before pos, or from there. An apostrophe or joiner only belongs to it when a letter or digit
+// follows.
 bool IsInWord(const std::string& text, size_t pos, bool before)
 {
-    if (before) {
-        if (pos == 0) return false;
-        --pos;
-        while (pos > 0 && ((unsigned char)text[pos] & 0xC0) == 0x80) {
+    while (before ? pos > 0 : pos < text.size()) {
+        if (before) {
             --pos;
+            while (pos > 0 && ((unsigned char)text[pos] & 0xC0) == 0x80) {
+                --pos;
+            }
         }
+        size_t next = pos;
+        const char32_t c = NextCharacter(text, next);
+        if (c != '\'' && c != 0x2019 && c != 0x200C && c != 0x200D) return !IsPunctuation(c);
+        if (!before) pos = next;
     }
-    return pos < text.size() && !IsPunctuation(NextCharacter(text, pos));
+    return false;
 }
 
 // An entry of the list that holds punctuation itself, such as "b!tch" or an emoji, wherever it is in the text: a word as
@@ -219,7 +249,7 @@ bool HasEntryWithPunctuation(const std::set<std::string>& list, const std::strin
     std::string plain = Lower(text);
     Replace(plain, variation, "");
     for (std::string entry : list) {
-        const auto words = Words(entry);
+        const auto words = Words(entry, IsPunctuation);
         if (words.size() == 1 && words[0] == entry) continue;
         Replace(entry, variation, "");
         if (entry.empty() || entry.find_first_of(BLACKLIST_SEPARATORS) != std::string::npos) continue;
@@ -241,20 +271,23 @@ bool SMSMessage::PassesBlacklist() const
 {
     LoadBlackList();
 
-    const std::string text = WithoutEscapes(_rawMessage);
-    auto words = SplitAt(text, BLACKLIST_SEPARATORS);
-    for (const auto& word : Words(text)) {
-        words.push_back(word);
-    }
-    for (const auto& word : words) {
-        if (IsListed(_blacklist, word)) {
-            spdlog::debug("Blacklist failed on '{}'", word);
+    // with the commas too: "hi,badword" is shown as "hibadword"
+    for (const auto& message : std::set<std::string>{ _rawMessage, _receivedMessage }) {
+        const std::string text = WithoutEscapes(message);
+        auto words = SplitAt(text, BLACKLIST_SEPARATORS);
+        for (const auto& word : Words(text, IsPunctuation)) {
+            words.push_back(word);
+        }
+        for (const auto& word : words) {
+            if (IsListed(_blacklist, word)) {
+                spdlog::debug("Blacklist failed on '{}'", word);
+                return false;
+            }
+        }
+        if (HasEntryWithPunctuation(_blacklist, text)) {
+            spdlog::debug("Blacklist failed on '{}'", text);
             return false;
         }
-    }
-    if (HasEntryWithPunctuation(_blacklist, text)) {
-        spdlog::debug("Blacklist failed on '{}'", text);
-        return false;
     }
     return true;
 }
@@ -266,7 +299,7 @@ bool SMSMessage::PassesWhitelist() const
     const std::string text = WithoutEscapes(_rawMessage);
     bool hasWord = false, hasSymbol = false;
     for (const auto& part : SplitAt(text, WHITELIST_SEPARATORS)) {
-        const auto words = Words(part);
+        const auto words = Words(part, [](char32_t c) { return IsPunctuation(c) && !IsLetterSymbol(c); });
         if (!IsListed(_whitelist, part)) { // an entry can be an emoji
             for (const auto& word : words) {
                 if (!IsListed(_whitelist, word)) {

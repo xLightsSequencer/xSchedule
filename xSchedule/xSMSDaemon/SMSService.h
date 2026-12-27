@@ -269,6 +269,7 @@ class SMSService
             std::lock_guard<std::recursive_mutex> addLock(_addLock);
             bool added = false;
 
+            msg._receivedMessage = msg._rawMessage;
             Replace(msg._rawMessage, ",", ""); // remove commas from messages as these cause issues
 
             int maxAgeMins = _options->GetMaxMessageAge();

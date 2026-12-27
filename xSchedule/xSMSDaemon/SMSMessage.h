@@ -13,7 +13,6 @@
 #include <wx/wx.h>
 #include <wx/uri.h>
 #include <wx/regex.h>
-#include <wx/tokenzr.h>
 #include <wx/filename.h>
 
 // percent-encodes text (as UTF-8) for use as a URL query value
@@ -50,6 +49,7 @@ class SMSMessage
     int _id;
     wxDateTime _timestamp;
 	std::string _rawMessage;
+	std::string _receivedMessage; // _rawMessage before the commas were removed
 	std::string _message;
 	std::wstring _wmessage;
 	std::string _from;
@@ -174,6 +174,9 @@ class SMSMessage
         std::string line;
         while (t) {
             std::getline(t, line);
+            if (line.starts_with("\xEF\xBB\xBF")) line.erase(0, 3); // Notepad can write this at the start of a file
+            line.erase(0, line.find_first_not_of(" \t\r"));
+            line.erase(line.find_last_not_of(" \t\r") + 1);
             set.insert(Lower(line));
         }
         t.close();
