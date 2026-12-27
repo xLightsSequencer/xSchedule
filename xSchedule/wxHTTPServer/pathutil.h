@@ -79,7 +79,8 @@ class HttpLogins
 public:
     using Clock = std::chrono::steady_clock;
 
-    void SetPassword(const std::string& password);
+    // false when it is the password there was already
+    bool SetPassword(const std::string& password);
     const std::string& GetPassword() const { return _password; }
     void SetTimeout(Clock::duration timeout) { _timeout = timeout; }
 

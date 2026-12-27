@@ -50,44 +50,43 @@ HttpServer::~HttpServer()
 
 bool HttpServer::Start(const HttpContext &context)
 {
-    
     wxASSERT(!_server || (_server && _server->IsClosed()));
 
-	if (_server && _server->IsConnected())
-		Stop();
+    if (_server && _server->IsConnected())
+        Stop();
 
-	_context = context;
+    _context = context;
 
-	Listen(true);
+    Listen(true);
 
-	// also while the port can't be opened, to try it again
-	_sweep.Start(5000);
+    // also while the port can't be opened, to try it again
+    _sweep.Start(5000);
 
-	return IsListening();
+    return IsListening();
 }
 
 bool HttpServer::Listen(bool logFailure)
 {
-	// Create the address - defaults to localhost:0 initially
-	_address.Service(_context.Port);
+    // Create the address - defaults to localhost:0 initially
+    _address.Service(_context.Port);
 
-	if (logFailure)
-	{
-		wxLogMessage(_("starting server on %s:%u..."), _address.IPAddress(), _address.Service());
-		spdlog::info("starting server on {}:{}...", _address.IPAddress().ToStdString(), _address.Service());
-	}
+    if (logFailure)
+    {
+        wxLogMessage(_("starting server on %s:%u..."), _address.IPAddress(), _address.Service());
+        spdlog::info("starting server on {}:{}...", _address.IPAddress().ToStdString(), _address.Service());
+    }
 
-	// Create the socket
-	delete _server;
-	_server = new wxSocketServer(_address, wxSOCKET_REUSEADDR);
+    // Create the socket
+    delete _server;
+    _server = new wxSocketServer(_address, wxSOCKET_REUSEADDR);
 
-	// We use IsOk() here to see if the server is really listening
+    // We use IsOk() here to see if the server is really listening
     if (!_server->IsOk())
     {
         if (logFailure)
         {
             wxLogError(_("unable to start the server on the specified port"));
-            spdlog::error("unable to start the server on port {}, it will be tried again every few seconds", _address.Service());
+            spdlog::error("Unable to start the web server on port {}. Another program may be using it, or xSchedule may not be allowed to. It is tried again every few seconds.", _address.Service());
         }
         return false;
     }

@@ -56,7 +56,7 @@ http://<host:port>/xScheduleLogin?Credential=<credential hash>
 
 	This API is used to log into the web server where a password has been configured. The <credential hash> value is the MD5 hash of a string which is the concatenation of the ip address of the requesting machine (as seen by xSchedule - to help work this out this is returned in several of the other API calls) and the password the user has set ... for example something like "127.0.0.1Password".
 
-	Once logged in that ip address is considered logged in until either the timeout period expires (Options > Web interface > Timeout, as measured since the last request it made; status messages pushed to its websockets do not count) or an unsuccessful attempt is made to login again ... which will immediately log that IP address out.
+	Once logged in that ip address is considered logged in until either the timeout period expires (Options > Web interface > Timeout, as measured since the last request it made; status messages pushed to its websockets do not count), the password is changed, or an unsuccessful attempt is made to login again ... which will immediately log that IP address out.
 
 	After 5 failed logins in a row from an ip address it is locked out for 30 seconds, and after that each further failure locks it out for another 30 seconds until it logs in successfully. While locked out every login fails with the message "Too many failed logins. Try again later." even if the credential is right.
 

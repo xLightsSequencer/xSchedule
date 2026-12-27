@@ -1032,8 +1032,6 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     _timer.Start(_useHalfFrames ? rate / 2 : rate, false, "FrameTimer");
     _timerSchedule.Start(500, false, "ScheduleTimer");
 
-    UpdateWebAddressLabel();
-
     StaticBitmap_WebIcon->SetBitmap(_nowebicon);
     StaticBitmap_Slow->SetBitmap(_nowebicon);
     _webIconDisplayed = false;
@@ -1156,6 +1154,7 @@ void xScheduleFrame::LoadSchedule()
                                __schedule->GetOptions()->GetAllowUnauth(), __schedule->GetOptions()->GetDefaultPage());
 
     UpdateShowDirLabel();
+    UpdateWebAddressLabel(true);
 
     spdlog::debug("Adding IPs to ping.");
     AddIPs();
@@ -1174,25 +1173,17 @@ void xScheduleFrame::LoadSchedule()
     spdlog::debug("Schedule loaded.");
 }
 
-// Setting a label repaints (and on some platforms re-measures) it even when the text is unchanged, and
-// these are updated on every frame or second.
-static void SetLabelIfChanged(wxStaticText* label, const wxString& text)
+// The address of the web page, or why there is none; the web server keeps trying a port that is not available.
+// Finding our own address can take a while, so it isn't looked up again when only the web server's state changed.
+void xScheduleFrame::UpdateWebAddressLabel(bool findAddress)
 {
-    if (label->GetLabel() != text) {
-        label->SetLabel(text);
+    if (findAddress) {
+        _ourIP = __schedule->GetOurIP();
     }
-}
-
-// the address of the web page, or why there is none; the web server keeps trying a port that is in use
-void xScheduleFrame::UpdateWebAddressLabel()
-{
-    const wxString port = wxString::Format("%d", __schedule->GetOptions()->GetWebServerPort());
     _webAddressShown = _webServer == nullptr || _webServer->IsListening();
-    if (_webAddressShown) {
-        SetLabelIfChanged(StaticText_IP, "    " + __schedule->GetOurIP() + ":" + port + "   ");
-    } else {
-        SetLabelIfChanged(StaticText_IP, "    Web server: port " + port + " is not available   ");
-    }
+    const std::string port = std::to_string(__schedule->GetOptions()->GetWebServerPort());
+    StaticText_IP->SetLabel(_webAddressShown ? "    " + _ourIP + ":" + port + "   " : "    Web server: port " + port + " is not available   ");
+    FlexGridSizer6->Layout();
 }
 
 void xScheduleFrame::UpdateShowDirLabel()
@@ -1929,6 +1920,15 @@ void xScheduleFrame::LoadShowDir()
     }
 }
 
+// Setting a label repaints (and on some platforms re-measures) it even when the text is unchanged, and
+// these are updated on every frame or second.
+static void SetLabelIfChanged(wxStaticText* label, const wxString& text)
+{
+    if (label->GetLabel() != text) {
+        label->SetLabel(text);
+    }
+}
+
 // The status fills are light colors meant for black text, so dark mode gets a darker shade of the same color.
 static wxColour StatusFill(const wxColour& light)
 {
@@ -2350,7 +2350,7 @@ void xScheduleFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
         OutputManager::SetRetryOpen(__schedule->GetOptions()->IsRetryOpen());
         __schedule->GetOutputManager()->SetSyncEnabled(__schedule->GetOptions()->IsSync());
 
-        UpdateWebAddressLabel();
+        UpdateWebAddressLabel(true);
 
         VideoReader::SetHardwareAcceleratedVideo(__schedule->GetOptions()->IsHardwareAcceleratedVideo());
         ApplyLogLevel(__schedule->GetOptions()->GetLogLevel());
@@ -4232,14 +4232,13 @@ void xScheduleFrame::UpdateUI(bool force)
 
     Brightness->SetValue(__schedule->GetBrightness());
 
+    if (_webServer != nullptr && _webServer->IsListening() != _webAddressShown) {
+        UpdateWebAddressLabel(false);
+    }
+
     if (!minimiseUIUpdates) {
 
         SetLabelIfChanged(StaticText_PacketsPerSec, wxString::Format("Packets/Sec: %d", __schedule->GetPPS()));
-        // only on a change: finding our address can take a while
-        if (_webServer != nullptr && _webServer->IsListening() != _webAddressShown) {
-            UpdateWebAddressLabel();
-        }
-
         if (__schedule->GetWebRequestToggle()) {
             if (!_webIconDisplayed) {
                 StaticBitmap_WebIcon->SetBitmap(_webicon);

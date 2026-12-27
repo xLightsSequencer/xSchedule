@@ -781,10 +781,8 @@ WebServer::WebServer(int port, bool apionly, const wxString& password, int mins,
     context.RequestHandler = MyRequestHandler;
     context.MessageHandler = MyMessageHandler;
 
-    if (!Start(context)) {
-        // no message box here: nobody may be there to close it, and the show must start
-        spdlog::error("Error starting web server. You may already have a program listening on port {}.", port);
-    }
+    // no message box when it fails: nobody may be there to close it, and the show must start
+    Start(context);
 }
 
 WebServer::~WebServer()
@@ -805,7 +803,19 @@ void WebServer::SetPasswordTimeout(int mins)
 
 void WebServer::SetPassword(const wxString& password)
 {
-    __logins.SetPassword(password.ToStdString());
+    if (!__logins.SetPassword(password.ToStdString())) {
+        return;
+    }
+    spdlog::debug("Security: The password changed, everybody has to log in again.");
+
+    // an open page would otherwise keep showing its last status
+    const wxString message = "{\"result\":\"not logged in\"}";
+    for (const auto& it : _connections) {
+        if (it.second->IsWebSocket() && !IsLoggedIn(ClientIP(*it.second))) {
+            WebSocketMessage wsm(message);
+            it.second->SendMessage(wsm);
+        }
+    }
 }
 
 void WebServer::SetDefaultPage(const std::string& defaultPage)

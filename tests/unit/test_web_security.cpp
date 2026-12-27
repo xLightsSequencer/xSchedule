@@ -109,10 +109,17 @@ TEST_CASE("Logins last while they are used, and end with a new password", "[web]
     CHECK_FALSE(logins.Use("a", t + 51min));
 
     logins.Add("a", t);
-    logins.SetPassword("one"); // OK in the options without a change
+    CHECK_FALSE(logins.SetPassword("one")); // OK in the options without a change
     CHECK(logins.IsLoggedIn("a", t));
-    logins.SetPassword("two");
+    CHECK(logins.SetPassword("two"));
     CHECK_FALSE(logins.IsLoggedIn("a", t));
+    logins.SetPassword("one");
+    CHECK_FALSE(logins.IsLoggedIn("a", t));
+
+    // taking the password away and setting it again doesn't bring logins back
+    logins.Add("a", t);
+    logins.SetPassword("");
+    CHECK(logins.IsLoggedIn("b", t));
     logins.SetPassword("one");
     CHECK_FALSE(logins.IsLoggedIn("a", t));
 
