@@ -13,7 +13,10 @@
 #include <wx/xml/xml.h>
 
 #include <memory>
+#include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 // RGBEffects normally loads the show folder's xlights_rgbeffects.xml, found through the running app. The tests
 // don't link RGBEffects.cpp; instead these definitions serve the layout from g_layout.
@@ -61,11 +64,45 @@ void SetLayout(const std::string& models) {
     g_layout = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><xrgb><models>" + models + "</models></xrgb>";
 }
 
-std::unique_ptr<MatrixMapper> FromModel(const std::string& model) {
+std::unique_ptr<MatrixMapper> FromModel(const std::string& model, OutputManager& om = OM()) {
     wxXmlNode n(nullptr, wxXML_ELEMENT_NODE, "Matrix");
     n.AddAttribute("Name", "test");
     n.AddAttribute("FromModel", model);
-    return std::make_unique<MatrixMapper>(&OM(), &n);
+    return std::make_unique<MatrixMapper>(&om, &n);
+}
+
+// Two controllers with two universes each: House (1 and 2) and Tree (3 and 4). They are inactive, so not even pinged.
+void LoadControllers(OutputManager& om, int houseChannels = 510) {
+    const std::string house = std::to_string(houseChannels);
+    REQUIRE(om.LoadFromText("", "<Networks computer=\"x\">"
+                                "<Controller Id=\"1\" Name=\"House\" Type=\"Ethernet\" IP=\"127.0.1.1\" Protocol=\"E131\" ActiveState=\"Inactive\">"
+                                "<network NetworkType=\"E131\" ComPort=\"127.0.1.1\" BaudRate=\"1\" MaxChannels=\"" + house + "\"/>"
+                                "<network NetworkType=\"E131\" ComPort=\"127.0.1.1\" BaudRate=\"2\" MaxChannels=\"" + house + "\"/></Controller>"
+                                "<Controller Id=\"2\" Name=\"Tree\" Type=\"Ethernet\" IP=\"127.0.1.2\" Protocol=\"E131\" ActiveState=\"Inactive\">"
+                                "<network NetworkType=\"E131\" ComPort=\"127.0.1.2\" BaudRate=\"3\" MaxChannels=\"510\"/>"
+                                "<network NetworkType=\"E131\" ComPort=\"127.0.1.2\" BaudRate=\"4\" MaxChannels=\"510\"/></Controller>"
+                                "</Networks>"));
+}
+
+// every way to write a start channel, all of them channel 1535 with the controllers above
+const std::vector<std::string> SAME_START = { "1535", "!Tree:515", "#4:5", "#127.0.1.2:4:5" };
+// these can't be found and give 0
+const std::vector<std::string> NO_START = { "", "junk", "9:1", "!Gone:1", "#9:1", "#127.0.1.9:4:5" };
+
+// the first channel of the pixel at x, y (y = 0 is the bottom row), worked out strand by strand
+size_t WiredChannel(bool vertical, const std::string& corner, int strings, int strands, int stringLength, size_t start, int x, int y) {
+    const int perStrand = stringLength / strands;
+    const int width = vertical ? strings * strands : perStrand;
+    const int height = vertical ? perStrand : strings * strands;
+    const int fromSide = corner.find("Left") != std::string::npos ? x : width - 1 - x;
+    const int fromEnd = corner.find("Bottom") != std::string::npos ? y : height - 1 - y;
+    const int strand = vertical ? fromSide : fromEnd;
+    int node = vertical ? fromEnd : fromSide;
+    bool back = (strand % strands) % 2 == 1; // every second strand of a string runs back
+    // Horizontal from the top with an even number of strands starts at the other side. Kept here as it is today.
+    if (!vertical && corner.find("Top") != std::string::npos && strands % 2 == 0) back = !back;
+    if (back) node = perStrand - 1 - node;
+    return start + ((size_t)strand * perStrand + node) * 3;
 }
 
 std::unique_ptr<wxXmlNode> Model(std::initializer_list<std::pair<const char*, const char*>> attrs) {
@@ -169,6 +206,109 @@ TEST_CASE("Matrix with a strands per string of 0 does not divide by zero", "[mat
     auto mm = FromModel("Zero");
     CHECK(mm->GetStrandsPerString() == 1);
     CHECK(mm->GetWidth() == 10);
+}
+
+TEST_CASE("Every pixel of a matrix gets its own channel", "[matrixmapper][map]") {
+    OutputManager om;
+    LoadControllers(om);
+    // output:channel only works with a networks file from before controllers
+    OutputManager old;
+    REQUIRE(old.LoadFromText("", "<Networks>"
+                                 "<network NetworkType=\"E131\" ComPort=\"127.0.1.1\" BaudRate=\"1\" MaxChannels=\"510\" Enabled=\"No\"/>"
+                                 "<network NetworkType=\"E131\" ComPort=\"127.0.1.1\" BaudRate=\"2\" MaxChannels=\"510\" Enabled=\"No\"/></Networks>"));
+    REQUIRE(old.DecodeStartChannel("2:5") > 0);
+
+    struct Start {
+        OutputManager* om;
+        std::string text;
+        size_t channel;
+    };
+    std::vector<Start> starts = { { &old, "2:5", (size_t)old.DecodeStartChannel("2:5") } };
+    for (const auto& s : SAME_START) starts.push_back({ &om, s, 1535 });
+    for (const auto& s : NO_START) starts.push_back({ &om, s, 0 });
+
+    for (const char* orientation : { "Horizontal", "Vertical" }) {
+        for (const char* corner : { "Top Left", "Top Right", "Bottom Left", "Bottom Right" }) {
+            for (int strands : { 1, 2, 3, 4 }) {
+                for (const auto& [outputs, text, start] : starts) {
+                    CAPTURE(orientation, corner, strands, text);
+                    MatrixMapper mm(outputs, 3, strands, 5 * strands, orientation, corner, text, "test", "");
+                    const bool vertical = mm.GetOrientation() == "Vertical";
+                    REQUIRE(mm.GetWidth() * mm.GetHeight() == 3 * 5 * strands);
+                    REQUIRE(mm.GetStartChannelAsNumber() == (long)start);
+                    int wrong = 0;
+                    for (int x = 0; x < mm.GetWidth(); ++x) {
+                        for (int y = 0; y < mm.GetHeight(); ++y) {
+                            const size_t expected = WiredChannel(vertical, corner, 3, strands, 5 * strands, start, x, y);
+                            if (mm.Map(x, y) != expected) ++wrong;
+                        }
+                    }
+                    CHECK(wrong == 0);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("A model's matrix maps the same for every way to write its start channel", "[matrixmapper][map]") {
+    OutputManager om;
+    LoadControllers(om);
+    const std::vector<std::string> kinds = {
+        R"(DisplayAs="Horiz Matrix" parm1="4" parm2="6" parm3="2" StartSide="B" Dir="R")",
+        R"(DisplayAs="Vert Matrix" parm1="4" parm2="6" parm3="3" StartSide="T" Dir="L")",
+        R"(DisplayAs="Matrix" NumStrings="4" NodesPerString="6" StrandsPerString="1" Vertical="true" StartSide="B" Dir="L")",
+        R"(DisplayAs="Tree" NumStrings="4" NodesPerString="6" StrandsPerString="1" StrandDir="Horizontal")",
+        R"(DisplayAs="Tree 360" NumStrings="4" NodesPerString="6" StrandsPerString="2")",
+        R"(DisplayAs="Tree Flat" NumStrings="4" NodesPerString="6" StrandsPerString="2")",
+        R"(DisplayAs="Tree Ribbon" NumStrings="4" NodesPerString="6" StrandsPerString="2")",
+        R"(DisplayAs="Sphere" NumStrings="4" NodesPerString="6" StrandsPerString="3")",
+        R"(DisplayAs="Custom" CustomWidth="3" CustomHeight="2" CustomModel="1,2,;,4,3")",
+        R"(DisplayAs="Custom" CustomWidth="3" CustomHeight="2" CustomModelCompressed="1,0,0;2,0,1;4,1,1;3,1,2")",
+    };
+    const auto channels = [&](const std::string& kind, const std::string& start) {
+        SetLayout("<model name=\"M\" " + kind + " StartChannel=\"" + start + "\"/>");
+        auto mm = FromModel("M", om);
+        REQUIRE(mm->IsValid());
+        std::vector<size_t> res;
+        if (kind.find("Custom") != std::string::npos) {
+            for (int y = 0; y < 2; ++y) {
+                for (int x = 0; x < 3; ++x) res.push_back(MatrixMapperTestAccess::MapCustom(*mm, x, y));
+            }
+        } else {
+            for (int y = 0; y < mm->GetHeight(); ++y) {
+                for (int x = 0; x < mm->GetWidth(); ++x) res.push_back(mm->Map(x, y));
+            }
+        }
+        return res;
+    };
+    for (const auto& kind : kinds) {
+        const auto plain = channels(kind, "1535");
+        REQUIRE(plain.size() >= 6);
+        CHECK(std::set<size_t>(plain.begin(), plain.end()).size() >= 4); // the nodes are apart
+        for (const auto& start : SAME_START) {
+            CAPTURE(kind, start);
+            CHECK(channels(kind, start) == plain);
+        }
+        const auto none = channels(kind, "0");
+        for (const auto& start : NO_START) {
+            CAPTURE(kind, start);
+            CHECK(channels(kind, start) == none);
+        }
+    }
+}
+
+TEST_CASE("A matrix follows its controller when the controllers are loaded again", "[matrixmapper][map]") {
+    OutputManager om;
+    LoadControllers(om);
+    MatrixMapper mm(&om, 2, 1, 3, "Horizontal", "Top Left", "!Tree:1", "test", "");
+    CHECK(mm.GetStartChannelAsNumber() == 1021);
+    CHECK(mm.Map(0, 1) == 1021);
+    CHECK(mm.Map(2, 0) == 1021 + 5 * 3);
+
+    LoadControllers(om, 300); // the controller before it got smaller
+    CHECK(mm.GetStartChannelAsNumber() == 601);
+    CHECK(mm.Map(0, 1) == 601);
+    CHECK(mm.Map(2, 0) == 601 + 5 * 3);
 }
 
 TEST_CASE("Custom model data", "[matrixmapper][custom]") {
