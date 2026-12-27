@@ -9,6 +9,7 @@
 #include <wx/xml/xml.h>
 
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <utility>
@@ -547,6 +548,57 @@ TEST_CASE("A season is at most a year long", "[calendar][season]") {
     REQUIRE(year.timing.size() == 1);
     CHECK(year.timing[0].nights == 366);
     CHECK(Listed(CheckSeason(Show(), D(4, 12, 2026), 30)).empty());
+}
+
+TEST_CASE("A season checked a few nights at a time", "[calendar][season]") {
+    // issue #165: checked in one go it held up the light frames
+    TestShow t;
+    AddBusyShow(t);
+    const wxDateTime first = D(1, 11, 2026);
+    const int count = 200;
+    const auto whole = Listed(CheckSeason(t.show, first, count));
+    REQUIRE(whole.size() > 50);
+
+    SECTION("does one night a turn when there is no time for more, and finds the same") {
+        SeasonChecker checker(t.show, first, count);
+        CHECK(checker.GetCount() == count);
+        for (int i = 0; i < count; ++i) {
+            REQUIRE(checker.GetChecked() == i);
+            REQUIRE_FALSE(checker.IsDone());
+            REQUIRE(checker.CheckFor(std::chrono::microseconds(0)) == (i == count - 1));
+        }
+        CHECK(checker.IsDone());
+        CHECK(Listed(checker.GetResult()) == whole);
+        // nothing is added after that
+        CHECK(checker.CheckFor(std::chrono::hours(1)));
+        CHECK(checker.GetChecked() == count);
+        CHECK(Listed(checker.GetResult()) == whole);
+    }
+    SECTION("does them all in one turn when there is time") {
+        SeasonChecker checker(t.show, first, count);
+        CHECK(checker.CheckFor(std::chrono::hours(1)));
+        CHECK(checker.GetChecked() == count);
+        CHECK(Listed(checker.GetResult()) == whole);
+    }
+    SECTION("keeps to the show it started with when schedules are edited or deleted meanwhile") {
+        SeasonChecker checker(t.show, first, count);
+        for (int i = 0; i < 40; ++i) checker.CheckFor(std::chrono::microseconds(0));
+        t.owned[0]->SetName("Renamed");
+        t.owned[0]->SetPriority(9);
+        t.owned[1]->SetEnabled(false);
+        for (int i = 0; i < 40; ++i) checker.CheckFor(std::chrono::microseconds(0));
+        t.owned.clear();
+        t.show = Show();
+        CHECK(checker.CheckFor(std::chrono::hours(1)));
+        CHECK(Listed(checker.GetResult()) == whole);
+        CHECK(checker.GetShow().schedules[0].schedule->GetName() == "Main");
+    }
+    SECTION("nothing to check is done at once") {
+        SeasonChecker checker(t.show, first, 0);
+        CHECK(checker.IsDone());
+        CHECK(checker.CheckFor(std::chrono::microseconds(0)));
+        CHECK(checker.GetChecked() == 0);
+    }
 }
 
 namespace {

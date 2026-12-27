@@ -39,6 +39,8 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of
                                listing them as steps of their own (issue #95)
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
+    -bug (ryanbuzzanca)        Check Season no longer stops the lights while it works, shows its results sooner,
+                               and no longer crashes if the show folder was changed while it was open (issue #165)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)
     -bug (derwin)              Song#:MM:SS timecode: a remote plays the same song as the master when the MIDI timecode

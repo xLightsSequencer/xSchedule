@@ -19,6 +19,9 @@
 
 #include <wx/datetime.h>
 
+#include <chrono>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -167,5 +170,36 @@ struct SeasonCheck {
 
 // Checks count nights (at most a year) from first. Inactive schedules are left out.
 SeasonCheck CheckSeason(const Show& show, const wxDateTime& first, int count);
+
+// CheckSeason a few nights at a time, so that a long check does not hold up the main thread (which makes the light
+// frames). It works on its own copies of the schedules: they can be edited or deleted before it is done.
+class SeasonChecker {
+public:
+    SeasonChecker(const Show& show, const wxDateTime& first, int count);
+
+    // checks nights until the budget is used up, but always at least one; true when all are checked
+    bool CheckFor(std::chrono::microseconds budget);
+    bool IsDone() const { return _checked == _count; }
+    int GetCount() const { return _count; }
+    int GetChecked() const { return _checked; }
+    // the show as it was at the start: what the result's entries refer to
+    const Show& GetShow() const { return _show; }
+    const SeasonCheck& GetResult() const { return _result; } // complete once IsDone()
+
+private:
+    void CheckNight();
+    const std::vector<Window>& WindowsOf(const wxDateTime& night);
+
+    Show _show;
+    std::vector<std::shared_ptr<const Schedule>> _schedules; // what _show points to
+    int _count = 0;
+    int _checked = 0;
+    wxDateTime _next;
+    SeasonCheck _result;
+    bool _shown = false;            // a night with a show has been seen
+    std::vector<wxDateTime> _empty; // the nights without one since the last
+    // a night's play-by-play also needs the windows of the nights either side, so each is kept until it's not needed
+    std::map<wxDateTime, std::vector<Window>> _windows;
+};
 
 } // namespace ScheduleCalendar

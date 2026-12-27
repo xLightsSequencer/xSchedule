@@ -21,28 +21,56 @@
 //*)
 
 #include <wx/datetime.h>
+#include <wx/timer.h>
 
 #include <functional>
+#include <optional>
+#include <utility>
 #include <vector>
 
+#include "ScheduleCalendar.h"
+
 class ScheduleManager;
+
+// a virtual list: it asks for the text of the rows on screen, so a year with thousands of clashes shows at once
+class SeasonResultsList: public wxListView
+{
+    std::function<wxString(long, long)> _text;
+
+    wxString OnGetItemText(long item, long column) const override { return _text ? _text(item, column) : wxString(); }
+
+    public:
+        using wxListView::wxListView;
+        void SetTextSource(std::function<wxString(long, long)> text) { _text = std::move(text); }
+};
 
 // The Calendar tab's "Check season...": a range of nights checked at once (ScheduleCalendar::CheckSeason) for nights
 // without a show, same priority clashes, skipped nights and song timing problems
 class SeasonCheckDialog: public wxDialog
 {
-    // what double-clicking a row does
+    // a finding of the check
     struct Row {
-        wxUint32 schedule = 0; // edit this schedule ...
-        wxDateTime night;      // ... or open this night
+        enum class Kind { Timing, Clash, Skipped, NoShow };
+        Kind kind = Kind::Timing;
+        size_t first = 0; // index into the check's list of that kind
+        size_t last = 0;  // for NoShow: the last night of the run
     };
 
     ScheduleManager* _manager = nullptr;
     std::function<void(wxUint32)> _edit;
     std::function<void(const wxDateTime&)> _openNight;
+    // The check is done a few nights each time the timer goes off: the light frames are made on this thread too.
+    // While it runs there are no rows, just a line saying how far it is.
+    std::optional<ScheduleCalendar::SeasonChecker> _checker;
+    wxTimer _checkTimer;
+    bool _checking = false;
     std::vector<Row> _rows;
 
     void Check();
+    void ContinueCheck();
+    void ShowResults();
+    void SizeColumns();
+    wxString RowText(long item, long column) const;
     void ValidateWindow();
     void ActivateSelected();
 
@@ -59,7 +87,7 @@ class SeasonCheckDialog: public wxDialog
 		wxButton* Button_Open;
 		wxDatePickerCtrl* DatePickerCtrl_From;
 		wxDatePickerCtrl* DatePickerCtrl_To;
-		wxListView* ListView_Results;
+		SeasonResultsList* ListView_Results;
 		wxStaticText* StaticText1;
 		wxStaticText* StaticText2;
 		wxStaticText* StaticText_Summary;
