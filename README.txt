@@ -51,6 +51,9 @@ XSCHEDULE RELEASE NOTES
                                midnight (issue #91)
     -bug (derwin)              Late starting scheduled sequence uses time: repeating schedules that fire on time start
                                at the beginning, and every 90 minutes keeps to its times if xSchedule starts late (issue #90)
+    -bug (ryanbuzzanca)        A song that is queued, or chosen with "Jump to specified step ... at the end of current
+                               step", while another one plays is loaded in the background too, so the lights no
+                               longer stop for a moment when it starts (issue #158)
     -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
                                also excluded from random (issue #89)
     -bug (derwin)              Editing a playlist with two or more "every step" steps no longer loses one of them

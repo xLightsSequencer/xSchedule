@@ -568,7 +568,8 @@ bool PlayList::Frame(uint8_t* buffer, size_t size, bool outputframe) {
             }
         }
 
-        if (_preloadedFor != _currentStep) {
+        const bool changed = _upNext.Update(GetNextStepInOrder(), _forceNextStep);
+        if (changed || _preloadedFor != _currentStep) {
             _preloadedFor = _currentStep;
             PreloadNextStep();
         }
@@ -579,11 +580,23 @@ bool PlayList::Frame(uint8_t* buffer, size_t size, bool outputframe) {
     return false;
 }
 
+// The step after the current one, going by the playlist's order or the end steps being asked for. Null when shuffled:
+// the step is chosen when it starts. This is called on every frame, so it has to stay cheap.
+PlayListStep* PlayList::GetNextStepInOrder() const {
+    if (IsRandom()) {
+        return nullptr;
+    }
+    if (_jumpToEndStepsAtEndOfCurrentStep) {
+        return _lastOnlyOnce && !_steps.empty() ? _steps.back() : nullptr;
+    }
+    return NextInOrder(_steps, _currentStep, _looping && !_lastLoop);
+}
+
 // Decode the audio of the step most likely to play next while the current one plays, so the step change doesn't
 // stall output. This is only a hint: branches, step loops and shuffling aren't predicted, and a wrong guess just
 // means that step decodes its audio when it starts, as it always did.
 void PlayList::PreloadNextStep() {
-    if (_currentStep == nullptr || IsRandom()) {
+    if (_currentStep == nullptr) {
         return;
     }
 
@@ -591,8 +604,9 @@ void PlayList::PreloadNextStep() {
     PlayListStep* next = nullptr;
     if (_forceNextStep != "") {
         next = GetStep(_forceNextStep);
-    } else {
-        next = NextInOrder(_steps, _currentStep, _looping && !_lastLoop);
+    }
+    if (next == nullptr) {
+        next = GetNextStepInOrder();
     }
 
     if (next != nullptr && next->GetBranch() != nullptr) {

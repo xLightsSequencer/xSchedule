@@ -31,6 +31,7 @@ class PlayListItem;
 class ScheduleOptions;
 
 class PlayList {
+    friend struct PlayListTestAccess; // tests/unit
 protected:
 #pragma region Member Variables
     int _reentrancyCounter;
@@ -64,12 +65,27 @@ protected:
     std::string _forceNextStep;
     std::list<wxUint32> _played;
     PlayListStep* _preloadedFor = nullptr; // the step that was playing when the next step's audio was last preloaded (compared only)
+    // What decides which step plays after the current one, to work it out again when that changes while the step plays:
+    // a jump is asked for, a song is queued, looping or shuffle is switched
+    struct UpNext {
+        const void* inOrder = nullptr;
+        std::string forced;
+
+        // true if anything is different from the last time
+        bool Update(const void* nowInOrder, const std::string& nowForced) {
+            if (inOrder == nowInOrder && forced == nowForced) return false;
+            inOrder = nowInOrder;
+            forced = nowForced;
+            return true;
+        }
+    } _upNext;
 #pragma endregion Member Variables
 
     void PreloadNextStep();
 
     int GetPos(PlayListStep* step);
     PlayListStep* GetPriorStep();
+    PlayListStep* GetNextStepInOrder() const;
     void ForgetChildren();
     void DeleteChildren();
     static bool IsInSlaveMode();
