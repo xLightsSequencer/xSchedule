@@ -7,12 +7,24 @@
 
 #include <wx/xml/xml.h>
 
+#include <algorithm>
 #include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 // Friend of Schedule (see Schedule.h) so the date/time logic can be driven with a
 // fixed "now" instead of the wall clock.
 struct ScheduleTestAccess {
     static bool ActiveAt(Schedule& s, const wxDateTime& now) { return s.CheckActiveAt(now); }
+    // when a window that starts on this day would start
+    static wxDateTime StartOn(const Schedule& s, const wxDateTime& day) {
+        wxDateTime start = day;
+        s.SetTime(start, s._startTime, s._startTimeString, s._onOffsetMins);
+        start.SetSecond(0);
+        start.SetMillisecond(0);
+        return start;
+    }
     static bool OkDOW(Schedule& s, const wxDateTime& d) { return s.IsOkDOW(d); }
     static bool OkNthDay(Schedule& s, const wxDateTime& d) { return s.IsOkNthDay(d); }
     static void Dates(Schedule& s, const wxDateTime& start, const wxDateTime& end) {
@@ -390,6 +402,191 @@ TEST_CASE("Next start looks further than a week ahead", "[schedule]") {
     SECTION("disabled") {
         s.SetEnabled(false);
         CHECK(s.GetNextStartAfter(from) == wxDateTime((time_t)0));
+    }
+}
+
+TEST_CASE("Next start of an every year schedule", "[schedule]") {
+    const wxDateTime never((time_t)0);
+    Schedule s;
+    s.SetEveryYear(true);
+
+    SECTION("a season within the year") {
+        A::Dates(s, D(1, 10, 2020), D(31, 10, 2020));
+        A::Times(s, 18, 22);
+        CHECK(s.GetNextStartAfter(D(30, 9, 2026, 12)) == D(1, 10, 2026, 18));
+        CHECK(s.GetNextStartAfter(D(1, 10, 2026, 17, 59)) == D(1, 10, 2026, 18));
+        CHECK(s.GetNextStartAfter(D(1, 10, 2026, 18)) == D(2, 10, 2026, 18)); // after, not at
+        CHECK(s.GetNextStartAfter(D(31, 10, 2026, 12)) == D(31, 10, 2026, 18));
+        CHECK(s.GetNextStartAfter(D(31, 10, 2026, 18)) == D(1, 10, 2027, 18));
+        CHECK(s.GetNextStartAfter(D(5, 11, 2026, 12)) == D(1, 10, 2027, 18));
+        CHECK(s.GetNextStartAfter(D(31, 12, 2026, 23, 59)) == D(1, 10, 2027, 18));
+        CHECK(s.GetNextStartAfter(D(1, 1, 2027)) == D(1, 10, 2027, 18));
+    }
+    SECTION("a season over New Year, past midnight") {
+        A::Dates(s, D(28, 11, 2020), D(6, 1, 2021));
+        A::Times(s, 20, 2);
+        CHECK(s.GetNextStartAfter(D(31, 12, 2026, 23)) == D(1, 1, 2027, 20));
+        CHECK(s.GetNextStartAfter(D(1, 1, 2027, 1)) == D(1, 1, 2027, 20));
+        CHECK(s.GetNextStartAfter(D(6, 1, 2027, 21)) == D(28, 11, 2027, 20));
+        CHECK(s.GetNextStartAfter(D(7, 1, 2027, 1)) == D(28, 11, 2027, 20)); // the last night still runs
+        CHECK(s.GetNextStartAfter(D(1, 6, 2027)) == D(28, 11, 2027, 20));
+    }
+    SECTION("one night, New Year's Eve") {
+        A::Dates(s, D(31, 12, 2020), D(31, 12, 2020));
+        A::Times(s, 18, 1);
+        CHECK(s.GetNextStartAfter(D(1, 1, 2027)) == D(31, 12, 2027, 18));
+        CHECK(s.GetNextStartAfter(D(31, 12, 2026, 18)) == D(31, 12, 2027, 18));
+    }
+    SECTION("days of the week, nth days and skip dates") {
+        A::Dates(s, D(1, 12, 2020), D(24, 12, 2020));
+        A::Times(s, 17, 22);
+        A::DOW(s, "Sun");
+        CHECK(s.GetNextStartAfter(D(2, 2, 2026)) == D(6, 12, 2026, 17));
+        CHECK(s.GetNextStartAfter(D(21, 12, 2026)) == D(5, 12, 2027, 17));
+        A::DOW(s, "MonTueWedThuFriSatSun");
+        s.SetSkipDates({ D(1, 12, 2020), D(2, 12, 2020) }); // on every year
+        CHECK(s.GetNextStartAfter(D(2, 2, 2026)) == D(3, 12, 2026, 17));
+        s.SetSkipDates({});
+        s.SetNthDay(10);
+        s.SetNthDayOffset(0); // 340th day of the year
+        CHECK(s.GetNextStartAfter(D(25, 12, 2026)) == D(6, 12, 2027, 17));
+    }
+    SECTION("no start within the days looked at") {
+        A::Dates(s, D(1, 10, 2020), D(31, 10, 2020));
+        A::Times(s, 18, 22);
+        CHECK(s.GetNextStartAfter(D(5, 11, 2026, 12), 329) == never); // 330 days away
+        CHECK(s.GetNextStartAfter(D(5, 11, 2026, 12), 330) == D(1, 10, 2027, 18));
+        s.SetNthDay(1000);
+        s.SetNthDayOffset(999);
+        CHECK(s.GetNextStartAfter(D(5, 11, 2026, 12)) == never);
+        A::DOW(s, "");
+        s.SetNthDay(1);
+        CHECK(s.GetNextStartAfter(D(5, 11, 2026, 12)) == never);
+    }
+}
+
+namespace {
+// Compares GetNextStartAfter with a plain search that tries every single day. Asked over six years around two leap
+// years: every 13 days, and on the days around New Year, the end of February and the first and last start of each season.
+void CheckNextStarts(const Schedule& s) {
+    const wxDateTime first = D(1, 1, 2023);
+    const wxDateTime last = D(1, 1, 2029);
+    std::vector<wxDateTime> starts;
+    for (wxDateTime day = first; day < last + wxDateSpan::Days(400); day += wxDateSpan::Day()) {
+        const wxDateTime start = A::StartOn(s, day);
+        if (s.IsActiveAt(start)) starts.push_back(start);
+    }
+    std::vector<wxDateTime> edges;
+    auto addEdge = [&](const wxDateTime& start) {
+        for (int d = -2; d <= 2; ++d) edges.push_back(start.GetDateOnly() + wxDateSpan::Days(d));
+    };
+    for (size_t k = 1; k < starts.size(); ++k) {
+        if ((starts[k] - starts[k - 1]).GetDays() > 20) {
+            addEdge(starts[k - 1]);
+            addEdge(starts[k]);
+        }
+    }
+
+    int wrong = 0;
+    auto check = [&](const wxDateTime& from, int maxDays) {
+        const wxDateTime got = s.GetNextStartAfter(from, maxDays);
+        const auto it = std::upper_bound(starts.begin(), starts.end(), from);
+        const bool found = it != starts.end() && it->GetDateOnly() <= from.GetDateOnly() + wxDateSpan::Days(maxDays);
+        const wxDateTime want = found ? *it : wxDateTime((time_t)0);
+        if (got != want && ++wrong <= 3) {
+            FAIL_CHECK("asked " << from.Format("%Y-%m-%d %H:%M").ToStdString() << ", " << maxDays << " days: " << got.Format("%Y-%m-%d %H:%M").ToStdString()
+                                << " instead of " << want.Format("%Y-%m-%d %H:%M").ToStdString());
+        }
+    };
+    int i = 0;
+    for (wxDateTime day = first; day < last; day += wxDateSpan::Day(), ++i) {
+        const int md = (day.GetMonth() + 1) * 100 + day.GetDay();
+        const bool edge = md >= 1230 || md <= 102 || (md >= 227 && md <= 301) || std::find(edges.begin(), edges.end(), day) != edges.end();
+        if (i % 13 != 0 && !edge) continue;
+        check(day + wxTimeSpan::Hours(i % 24), 400);
+        if (edge) {
+            check(A::StartOn(s, day), 400); // the start itself doesn't count
+            check(day + wxTimeSpan::Minutes(23 * 60 + 59), i % 380);
+        }
+    }
+}
+
+struct Season {
+    wxDateTime start;
+    wxDateTime end;
+};
+struct Filter {
+    const char* dow;
+    int nthDay;
+    int nthDayOffset;
+};
+
+void CheckSeasons(const std::vector<Season>& seasons) {
+    const std::vector<std::pair<const char*, const char*>> times = { { "18:00", "22:00" }, { "20:00", "02:00" }, { "19:00", "19:00" }, { "00:00", "00:00" }, { "sunset", "00:30" } };
+    const std::vector<Filter> filters = { { "MonTueWedThuFriSatSun", 1, 0 }, { "FriSat", 1, 0 }, { "MonTueWedThuFriSatSun", 2, 0 }, { "MonTueWedThuFriSatSun", 7, 3 }, { "Sun", 3, 1 }, { "MonTueWedThuFriSatSun", 365, 40 } };
+    size_t n = 0;
+    for (const auto& season : seasons) {
+        for (const auto& [on, off] : times) {
+            const Filter& f = filters[n++ % filters.size()];
+            Schedule s;
+            A::Dates(s, season.start, season.end);
+            s.SetEveryYear(true);
+            s.SetStartTime(on);
+            s.SetEndTime(off);
+            A::DOW(s, f.dow);
+            s.SetNthDay(f.nthDay);
+            s.SetNthDayOffset(f.nthDayOffset);
+            if (n % 4 == 0) s.SetSkipDates({ season.start, D(1, 1, 2020) });
+            INFO(season.start.Format("%d %b").ToStdString() << " to " << season.end.Format("%d %b").ToStdString() << ", " << on << "-" << off << ", " << f.dow
+                                                            << ", day " << f.nthDay << "/" << f.nthDayOffset);
+            CheckNextStarts(s);
+        }
+    }
+    SUCCEED();
+}
+} // namespace
+
+TEST_CASE("Next start of an every year schedule is the one a day by day search finds", "[schedule]") {
+    SECTION("fixed dates") {
+        CheckSeasons({ { D(1, 10, 2020), D(31, 10, 2020) },
+                       { D(28, 11, 2020), D(6, 1, 2021) },
+                       { D(31, 12, 2020), D(31, 12, 2020) },
+                       { D(1, 1, 2020), D(1, 1, 2020) },
+                       { D(31, 12, 2020), D(1, 1, 2021) },
+                       { D(1, 1, 2020), D(31, 12, 2020) },
+                       { D(2, 1, 2020), D(1, 1, 2021) },
+                       { D(15, 6, 2020), D(12, 6, 2021) },
+                       { D(28, 2, 2021), D(1, 3, 2021) } });
+    }
+    SECTION("29 February") {
+        // wxWidgets objects to that date in other years; here only the two answers have to agree
+        struct NoAsserts {
+            wxAssertHandler_t old = wxSetAssertHandler(nullptr);
+            ~NoAsserts() { wxSetAssertHandler(old); }
+        } noAsserts;
+        CheckSeasons({ { D(29, 2, 2020), D(29, 2, 2020) }, { D(29, 2, 2020), D(31, 3, 2020) }, { D(25, 11, 2019), D(29, 2, 2020) } });
+    }
+    SECTION("holidays") {
+        struct Range {
+            const char* start;
+            int startOffset;
+            const char* end;
+            int endOffset;
+        };
+        for (const Range& r : std::vector<Range>{ { "thanksgiving_us", 1, "epiphany", 0 }, { "newyearsday", -5, "newyearsday", 3 }, { "easter", -2, "easter", 1 }, { "christmas", 10, "valentines", 0 }, { "newyearsday", -300, "newyearsday", -290 } }) {
+            for (const auto& [on, off] : std::vector<std::pair<int, int>>{ { 18, 22 }, { 20, 2 } }) {
+                Schedule s;
+                A::Times(s, on, off);
+                s.SetEveryYear(true);
+                s.SetStartHoliday(r.start);
+                s.SetStartHolidayOffset(r.startOffset);
+                s.SetEndHoliday(r.end);
+                s.SetEndHolidayOffset(r.endOffset);
+                INFO(r.start << " " << r.startOffset << " to " << r.end << " " << r.endOffset << " at " << on);
+                CheckNextStarts(s);
+            }
+        }
+        SUCCEED();
     }
 }
 
