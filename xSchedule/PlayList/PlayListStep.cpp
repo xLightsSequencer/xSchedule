@@ -741,6 +741,7 @@ void PlayListStep::Restart()
 {
     spdlog::info("Playlist step {} restarting.", (const char*)GetNameNoTime().c_str());
 
+    _pause = 0;
     _startTime = NowMS();
     {
         ReentrancyCounter rec(_reentrancyCounter);

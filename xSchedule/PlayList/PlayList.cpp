@@ -1159,6 +1159,7 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
     }
     bool success = true;
 
+    _pauseTime = 0;
     _lastLoop = false;
     _loopStep = false;
     _forceNextStep = "";
