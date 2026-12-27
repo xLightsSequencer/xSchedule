@@ -40,6 +40,10 @@ XSCHEDULE RELEASE NOTES
                                processing is used (issue #163)
     -bug (ryanbuzzanca)        Playlist editor: Add FSEQ, Add FSEQ + Video and Add Audio Only put the songs after the
                                current step also when an item in it is selected (issue #168)
+    -bug (ryanbuzzanca)        Check Schedule no longer reports a matrix that ends exactly at the last channel as too
+                               long (issue #161)
+    -bug (ryanbuzzanca)        Event playlists run once per frame when nothing else is playing, instead of twice (issue
+                               #163)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
                                on every frame, which could hold up the lights on a slow or network drive (issue #113)
     -bug (derwin)              Windows: MIDI events, MIDI timecode and MIDI playlist items no longer crash
