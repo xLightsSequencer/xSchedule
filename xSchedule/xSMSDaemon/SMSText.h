@@ -28,13 +28,26 @@ inline std::wstring ToWide(const std::string& text)
     return res.ToStdWstring();
 }
 
-// the first maxBytes of a UTF-8 text, without half a character at the end
+// The first maxBytes of a message, without half a character at the end. A character can be UTF-8, or text such as
+// !!u!!00e9 (see SMSService::ProtectUnicodeEscapes), of which an emoji takes two.
 inline std::string Cut(const std::string& text, size_t maxBytes)
 {
     if (text.size() <= maxBytes) return text;
     size_t end = maxBytes;
     while (end > 0 && ((unsigned char)text[end] & 0xC0) == 0x80) {
         --end;
+    }
+    constexpr size_t ESCAPE = 9; // !!u!!XXXX
+    auto escapeAt = [&text](size_t pos) { return text.compare(pos, 5, "!!u!!") == 0; };
+    for (size_t pos = end > ESCAPE ? end - ESCAPE + 1 : 0; pos < end; ++pos) {
+        if (escapeAt(pos)) {
+            end = pos;
+        }
+    }
+    // the first half of an emoji is D800 to DBFF
+    if (end >= ESCAPE && escapeAt(end - ESCAPE) && (text[end - 4] == 'd' || text[end - 4] == 'D') &&
+        std::string("89abAB").find(text[end - 3]) != std::string::npos) {
+        end -= ESCAPE;
     }
     return text.substr(0, end);
 }

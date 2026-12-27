@@ -10,6 +10,7 @@
 #include <atomic>
 #include <chrono>
 #include <cwchar>
+#include <functional>
 #include <future>
 #include <stdexcept>
 #include <thread>
@@ -75,6 +76,7 @@ public:
     std::mutex lock;
     std::vector<std::string> sent;
     std::thread::id sentOn;
+    std::atomic_bool answers{ true }; // false: whatever is being sent waits
 
     explicit CountingService(SMSDaemonOptions* options) : SMSService(options) {}
     ~CountingService() override { StopThread(); }
@@ -84,6 +86,7 @@ public:
         return false;
     }
     bool SendSMS(const std::string& number, const std::string& message) override {
+        WaitFor([this] { return answers.load(); });
         std::lock_guard<std::mutex> l(lock);
         sent.push_back(number + " " + message);
         sentOn = std::this_thread::get_id();
@@ -135,6 +138,58 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
         Receive(service, msg);
         CHECK(service.GetMessages().size() == 1);
     }
+    SECTION("a message that isn't retrieved again after a change of options still counts") {
+        options.SetMaximumMessagesPerPhone(2);
+        options.SetMaxMessageAge(120);
+        options.AddMagicWord(Word("snow", "Play"));
+        TestService service(&options);
+        SECTION("too old by now") {
+            Receive(service, Text("+1001", "an old one", 90));
+            SECTION("and taken off the list") {
+                options.SetMaxMessageAge(60);
+                service.PrepareMessages(60);
+                REQUIRE(service.GetMessages().empty());
+            }
+            SECTION("and still on the list") {
+                options.SetMaxMessageAge(60);
+            }
+        }
+        SECTION("a magic word") {
+            Receive(service, Text("+1001", "snow"));
+        }
+        const auto kept = Text("+1001", "hello");
+        Receive(service, kept);
+        for (int i = 0; i < 3; ++i) { // pressing OK more often doesn't help either
+            service.Reset(&options);
+            Receive(service, kept);
+        }
+        Receive(service, Text("+1001", "one too many"));
+        const auto messages = service.GetMessages();
+        CHECK(messages.size() == 1);
+        CHECK((!messages.empty() && messages[0]._message == "hello"));
+    }
+    SECTION("a message that came in before there was a limit doesn't give one more") {
+        options.SetMaximumMessagesPerPhone(0);
+        TestService service(&options);
+        const auto first = Text("+1001", "first");
+        Receive(service, first);
+        options.SetMaximumMessagesPerPhone(1);
+        service.Reset(&options);
+        Receive(service, first);
+        Receive(service, Text("+1001", "second"));
+        CHECK(service.GetMessages().size() == 1);
+    }
+    SECTION("a blank message, which is looked at again at every retrieval, doesn't use up the limit") {
+        options.SetMaximumMessagesPerPhone(2);
+        options.SetRejectProfanity(false);
+        TestService service(&options);
+        const auto blank = Text("+1001", "");
+        for (int i = 0; i < 5; ++i) {
+            Receive(service, blank);
+        }
+        Receive(service, Text("+1001", "hello"));
+        CHECK(service.GetMessages().size() == 1);
+    }
     SECTION("0 is no limit") {
         options.SetMaximumMessagesPerPhone(0);
         TestService service(&options);
@@ -167,6 +222,14 @@ TEST_CASE("SMS options are the same after saving and loading", "[sms]") {
     CHECK(next.GetMagicWords().size() == 2);
     REQUIRE(next.FindMagicWord([] { auto m = Text("+1", ""); m._message = "Snow!"; return m; }()));
 
+    SECTION("a folder that isn't there is reported and changes nothing") {
+        next.SetPhone("+1001");
+        CHECK_FALSE(next.Save(folder + "/nowhere"));
+        CHECK(next.IsDirty());
+        CHECK(next.GetPhone() == "+1001");
+        CHECK(next.Save(folder));
+        CHECK_FALSE(next.IsDirty());
+    }
     SECTION("a deleted magic word no longer works") {
         next.DeleteMagicWord(next.GetMagicWords().front()->GetId());
         next.Save(folder);
@@ -233,6 +296,19 @@ TEST_CASE("A long SMS isn't cut in the middle of a character", "[sms]") {
     CHECK(SMSText::Cut("ab\xC3\xA9", 4) == "ab\xC3\xA9");
     CHECK(SMSText::Cut("ab\xC3\xA9" "d", 4) == "ab\xC3\xA9");
 
+    // letters the service sent as \uXXXX, and one that takes two of those
+    const std::string e = "ab!!u!!00e9";
+    for (size_t length = 2; length < e.size(); ++length) {
+        CAPTURE(length);
+        CHECK(SMSText::Cut(e + "c", length) == "ab");
+    }
+    CHECK(SMSText::Cut(e + "c", e.size()) == e);
+    CHECK(SMSText::Cut(e + e, e.size() + 5) == e + "ab");
+    const std::string smile = "ab!!u!!D83d!!u!!de00";
+    CHECK(SMSText::Cut(smile + "c", smile.size()) == smile);
+    CHECK(SMSText::Cut(smile + "c", smile.size() - 1) == "ab");
+    CHECK(SMSText::Cut(smile + "c", 11) == "ab");
+
     SMSDaemonOptions options;
     options.SetMaxMessageLength(10);
     options.SetUpperCase(true);
@@ -258,26 +334,36 @@ TEST_CASE("SMS replies are sent in order on another thread", "[sms]") {
     std::atomic_bool started{ false };
     std::thread::id sentOn;
 
-    SMSReplyQueue queue([&](const std::string& number, const std::string& message) {
+    SMSReplyQueue queue([&](const SMSMessage& to, const std::string& message) {
         started = true;
         released.wait();
         std::lock_guard<std::mutex> l(lock);
         sentOn = std::this_thread::get_id();
-        sent.push_back(number + " " + message);
+        sent.push_back(to._from + " " + message);
         if (message == "2") throw std::runtime_error("no connection"); // the ones after it are still sent
     });
+    // before the queue is destroyed, which waits for the one being sent: also when a check below fails
+    bool isReleased = false;
+    auto letGo = [&] {
+        if (!isReleased) release.set_value();
+        isReleased = true;
+    };
+    struct AtEnd {
+        std::function<void()> f;
+        ~AtEnd() { f(); }
+    } atEnd{ letGo };
     auto count = [&] {
         std::lock_guard<std::mutex> l(lock);
         return sent.size();
     };
 
     for (int i = 1; i <= 4; ++i) {
-        queue.Add("+1", std::to_string(i)); // returns although the first is still being sent
+        queue.Add(Text("+1", ""), std::to_string(i)); // returns although the first is still being sent
     }
     CHECK(count() == 0);
 
     SECTION("all of them") {
-        release.set_value();
+        letGo();
         REQUIRE(WaitFor([&] { return count() == 4; }));
         CHECK(sent == std::vector<std::string>{ "+1 1", "+1 2", "+1 3", "+1 4" });
         CHECK(sentOn != std::this_thread::get_id());
@@ -286,13 +372,13 @@ TEST_CASE("SMS replies are sent in order on another thread", "[sms]") {
     SECTION("stopping finishes the one being sent and drops the others") {
         REQUIRE(WaitFor([&] { return started.load(); }));
         queue.RequestStop();
-        queue.Add("+1", "5"); // too late
-        release.set_value();
+        queue.Add(Text("+1", ""), "5"); // too late
+        letGo();
         CHECK(queue.Stop() == 4);
         CHECK(count() == 1);
         CHECK(sent == std::vector<std::string>{ "+1 1" });
 
-        queue.Add("+1", "6"); // and it can be used again
+        queue.Add(Text("+1", ""), "6"); // and it can be used again
         CHECK(WaitFor([&] { return count() == 2; }));
     }
 }
@@ -309,6 +395,62 @@ TEST_CASE("Allowing an SMS queues the reply", "[sms]") {
     std::lock_guard<std::mutex> l(service.lock);
     CHECK(service.sentOn != std::this_thread::get_id());
     CHECK(service.sent[0] == "+1001 Thanks");
+}
+
+TEST_CASE("An SMS reply that waited too long isn't sent", "[sms]") {
+    SMSDaemonOptions options;
+    options.SetMaxMessageAge(0);
+    options.SetMaxMsgAgeMinsForResponse(10);
+    CountingService service(&options);
+    service.answers = false;
+    service.SendSuccessMessage(Text("+1001", "a"), "Thanks");
+    auto late = Text("+1002", "b", 10);
+    late._timestamp += wxTimeSpan::Seconds(2); // too old in 2 seconds
+    service.SendSuccessMessage(late, "Thanks");
+    service.SendRejectMessage(late, "Sorry");
+    service.SendSuccessMessage(Text("+1003", "c"), "Thanks");
+    REQUIRE(WaitFor([&] { return late.GetAgeMins() >= 10; }));
+    service.answers = true;
+    REQUIRE(WaitFor([&] { return service.Sent() > 0 && service.sent.back() == "+1003 Thanks"; }));
+    CHECK(service.sent == std::vector<std::string>{ "+1001 Thanks", "+1003 Thanks" });
+}
+
+TEST_CASE("SMS account settings can be read while they are changed", "[sms]") {
+    TempDir dir;
+    const std::string folder = dir.path.string();
+    const std::string a(40, 'a'), b(90, 'b');
+    SMSDaemonOptions options;
+    auto set = [&](const std::string& text) {
+        options.SetUser(text);
+        options.SetSID(text);
+        options.SetToken(text);
+        options.SetPhone(text);
+        options.SetSuccessMessage(text);
+        options.SetRejectMessage(text);
+    };
+    set(a);
+    options.Save(folder);
+    CountingService service(&options);
+
+    std::atomic_bool done{ false };
+    std::atomic<int> wrong{ 0 };
+    std::thread reader([&] { // as the threads that fetch messages and send replies do
+        while (!done) {
+            for (const auto& text : { service.GetUser(), service.GetSID(), service.GetToken(), service.GetPhone(),
+                                      options.GetSuccessMessage().ToStdString(), options.GetRejectMessage().ToStdString() }) {
+                if (text != a && text != b) ++wrong;
+            }
+        }
+    });
+    for (int i = 0; i < 1000; ++i) {
+        for (int j = 0; j < 20; ++j) {
+            set(j % 2 == 0 ? b : a);
+        }
+        if (i % 10 == 0) options.Load(folder);
+    }
+    done = true;
+    reader.join();
+    CHECK(wrong == 0);
 }
 
 TEST_CASE("A new retrieve interval is used at once", "[sms]") {
@@ -381,11 +523,19 @@ TEST_CASE("A plugin's long answer to a web request arrives whole or not at all",
         }
 
         __answer = std::wstring(300000, L'x');
-        CHECK_FALSE(PluginWebAnswer::Get(plugin, "c", L"", L"", L"a \"r\"", res));
+        CHECK_FALSE(PluginWebAnswer::Get(plugin, "c", L"", L"", L"a \"r\"\r\n\t\\", res));
         const auto json = nlohmann::json::parse(wxString(res).utf8_string());
         CHECK(json["result"] == "failed");
-        CHECK(json["reference"] == "a \"r\"");
+        CHECK(json["reference"] == "a \"r\"\r\n\t\\");
     }
+
+    // the longest answer that isn't taken as cut off
+    __answer = std::wstring(PluginWebAnswer::MAX_CHARS - 2, L'x');
+    CHECK(PluginWebAnswer::Get(AnswerCutOff, "c", L"", L"", L"r", res));
+    CHECK(res == __answer);
+    __answer += L'x';
+    CHECK_FALSE(PluginWebAnswer::Get(AnswerCutOff, "c", L"", L"", L"r", res));
+
     CHECK_FALSE(PluginWebAnswer::Get(AnswerNothing, "c", L"", L"", L"r", res));
     CHECK(res.empty());
 }

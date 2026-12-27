@@ -21,23 +21,25 @@
 
 #include <log.h>
 
+#include "SMSMessage.h"
+
 // Sends the replies to visitors one after another, in the order they were added, on a thread of its own: sending one
 // waits for the SMS service's answer, and a reply can be added on xSchedule's main thread, which makes the light
 // frames (issue #187). The thread starts with the first reply.
 class SMSReplyQueue
 {
 public:
-    using Send = std::function<void(const std::string& number, const std::string& message)>;
+    using Send = std::function<void(const SMSMessage& to, const std::string& reply)>;
 
     explicit SMSReplyQueue(Send send) : _send(std::move(send)) {}
     ~SMSReplyQueue() { Stop(); }
     SMSReplyQueue(const SMSReplyQueue&) = delete;
     SMSReplyQueue& operator=(const SMSReplyQueue&) = delete;
 
-    void Add(const std::string& number, const std::string& message)
+    void Add(const SMSMessage& to, const std::string& reply)
     {
         std::lock_guard<std::mutex> lock(_lock);
-        _replies.emplace_back(number, message);
+        _replies.emplace_back(to, reply);
         if (_stopping) return; // Stop() drops it
         if (!_thread.joinable()) {
             _thread = std::thread([this]() { Run(); });
@@ -93,7 +95,7 @@ private:
     const Send _send;
     std::mutex _lock; // guards _replies and _stopping
     std::condition_variable _wake;
-    std::deque<std::pair<std::string, std::string>> _replies;
+    std::deque<std::pair<SMSMessage, std::string>> _replies;
     bool _stopping = false;
     std::thread _thread;
 };

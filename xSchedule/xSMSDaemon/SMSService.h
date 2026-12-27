@@ -44,7 +44,20 @@ class SMSService
     std::vector<SMSMessage> _rejectedMessages;
     wxDateTime _lastRetrieved = wxInvalidDateTime;
     std::map<std::string, int> _msgsReceivedFromPhone;
-    SMSReplyQueue _replies{ [this](const std::string& number, const std::string& message) { SendSMS(number, message); } };
+    SMSReplyQueue _replies{ [this](const SMSMessage& to, const std::string& reply) {
+        // again, as it can have waited for the ones before it
+        if (IsRecentEnoughForResponse(to)) {
+            SendSMS(to._from, reply);
+        } else {
+            spdlog::info("Reply not sent, the message is too old by now: {}", to.GetLog().ToStdString());
+        }
+    } };
+
+    bool IsRecentEnoughForResponse(const SMSMessage& msg) const
+    {
+        const int maxAgeMins = _options->GetMaxMsgAgeMinsForResponse();
+        return maxAgeMins == 0 || msg.GetAgeMins() < maxAgeMins;
+    }
 
     protected:
 
@@ -66,6 +79,14 @@ class SMSService
         const int received = ++_msgsReceivedFromPhone[phone];
 
         return (max == 0 || received <= max);
+    }
+
+    // for a message that is retrieved, and counted, again
+    void MessageNotCounted(const std::string& phone)
+    {
+        std::lock_guard<std::recursive_mutex> lock(_threadLock);
+        const auto count = _msgsReceivedFromPhone.find(phone);
+        if (count != _msgsReceivedFromPhone.end() && count->second > 0) --count->second;
     }
 
     public:
@@ -202,9 +223,17 @@ class SMSService
         {
             std::lock_guard<std::recursive_mutex> lock(_threadLock);
             _options = options;
-            // the messages that aren't too old are retrieved again, and counted again
+            // The messages that aren't too old are retrieved again, and counted again. The others stay counted: those
+            // too old by now aren't added again, nor are those in _rejectedMessages (magic words too).
+            const int maxAgeMins = _options->GetMaxMessageAge();
+            for (const auto& it : _messages)
+            {
+                if (maxAgeMins == 0 || it.GetAgeMins() < maxAgeMins)
+                {
+                    MessageNotCounted(it._from);
+                }
+            }
             _messages.clear();
-            _msgsReceivedFromPhone.clear();
             if (_thread != nullptr)
             {
                 _thread->SetInterval(GetRetrieveIntervalMS());
@@ -226,10 +255,9 @@ class SMSService
         virtual bool RetrieveMessages() = 0;
         void SendSuccessMessage(const SMSMessage& msg, const wxString& successMessage)
         {
-            if (successMessage != "" &&
-                (_options->GetMaxMsgAgeMinsForResponse() == 0 || msg.GetAgeMins() < _options->GetMaxMsgAgeMinsForResponse()))
+            if (successMessage != "" && IsRecentEnoughForResponse(msg))
             {
-                _replies.Add(msg._from, successMessage);
+                _replies.Add(msg, successMessage);
             }
         }
         bool Moderate(int id, bool moderate)
@@ -270,10 +298,9 @@ class SMSService
         }
         void SendRejectMessage(const SMSMessage& msg, const wxString& rejectMessage)
         {
-            if (rejectMessage != "" &&
-                (_options->GetMaxMsgAgeMinsForResponse() == 0 || msg.GetAgeMins() < _options->GetMaxMsgAgeMinsForResponse()))
+            if (rejectMessage != "" && IsRecentEnoughForResponse(msg))
             {
-                _replies.Add(msg._from, rejectMessage);
+                _replies.Add(msg, rejectMessage);
             }
         }
         bool AddMessage(SMSMessage& msg)
@@ -446,6 +473,8 @@ class SMSService
                                             SendRejectMessage(msg, _options->GetRejectMessage());
                                         } else {
                                             spdlog::warn("Rejected Msg: Blank : '{}'", msg.GetLog().ToStdString());
+                                            // not remembered: the censoring service may not have answered
+                                            MessageNotCounted(msg._from);
                                         }
                                     }
                                 }
