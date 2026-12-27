@@ -897,3 +897,15 @@ TEST_CASE("Every 90 minutes fires only at its own times when started late", "[sc
     CHECK(s.ShouldFireAt(D(5, 12, 2026, 0, 30), before));
     CHECK_FALSE(s.ShouldFireAt(D(5, 12, 2026, 1, 30), before));
 }
+
+TEST_CASE("Changing the days of the week is a change to save", "[schedule]") {
+    // issue #136
+    Schedule s;
+    s.ClearDirty();
+    s.SetDOW(true, true, true, true, true, true, true);
+    CHECK_FALSE(s.IsDirty()); // Ok without a change
+    s.SetDOW(false, true, true, true, true, true, true);
+    CHECK(s.IsDirty());
+    CHECK_FALSE(s.IsOnDOW("Mon"));
+    CHECK(s.IsOnDOW("Sun"));
+}

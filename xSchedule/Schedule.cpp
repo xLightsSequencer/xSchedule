@@ -432,14 +432,18 @@ bool Schedule::IsOnDOW(const std::string& dow) const
 
 void Schedule::SetDOW(bool mon, bool tue, bool wed, bool thu, bool fri, bool sat, bool sun)
 {
-    _dow = "";
-    if (mon) _dow += "Mon";
-    if (tue) _dow += "Tue";
-    if (wed) _dow += "Wed";
-    if (thu) _dow += "Thu";
-    if (fri) _dow += "Fri";
-    if (sat) _dow += "Sat";
-    if (sun) _dow += "Sun";
+    std::string dow;
+    if (mon) dow += "Mon";
+    if (tue) dow += "Tue";
+    if (wed) dow += "Wed";
+    if (thu) dow += "Thu";
+    if (fri) dow += "Fri";
+    if (sat) dow += "Sat";
+    if (sun) dow += "Sun";
+    if (_dow != dow) {
+        _dow = dow;
+        _changeCount++;
+    }
 }
 
 std::optional<bool> Schedule::SunWindowAllDay(const wxDateTime& date) const
