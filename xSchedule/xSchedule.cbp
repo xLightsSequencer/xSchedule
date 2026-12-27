@@ -513,6 +513,7 @@
 		<Unit filename="RemapDialog.h" />
 		<Unit filename="RemoteModeConfigDialog.cpp" />
 		<Unit filename="RemoteModeConfigDialog.h" />
+		<Unit filename="RemoteSync.h" />
 		<Unit filename="RestoreBackupDialog.cpp" />
 		<Unit filename="RestoreBackupDialog.h" />
 		<Unit filename="RGBEffects.cpp" />

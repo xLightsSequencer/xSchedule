@@ -23,6 +23,10 @@ XSCHEDULE RELEASE NOTES
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
     -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer
                                fire them, and they act on the selected schedule's playlist like the button (issue #105)
+    -bug (ryanbuzzanca)        FPP remotes no longer play another song when the master plays a sequence that none of
+                               their playlists has (issue #137)
+    -bug (ryanbuzzanca)        FPP remotes ignore a stop for a song that is not playing, instead of showing that song
+                               for a moment or stopping the next one (issue #153)
     -bug (ryanbuzzanca)        Art-Net timecode master: a looping playlist no longer tells remotes to stop each time it
                                starts again (issue #173)
     -bug (ryanbuzzanca)        MIDI timecode master: the time is no longer a minute ahead for a moment when the minute

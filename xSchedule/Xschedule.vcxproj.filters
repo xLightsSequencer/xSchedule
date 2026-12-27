@@ -1108,6 +1108,7 @@
     <ClInclude Include="SyncMIDI.h" />
     <ClInclude Include="SyncArtNet.h" />
     <ClInclude Include="RemoteModeConfigDialog.h" />
+    <ClInclude Include="RemoteSync.h" />
     <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="StashKey.h" />

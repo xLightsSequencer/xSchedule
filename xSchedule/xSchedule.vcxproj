@@ -755,6 +755,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="ReentrancyCounter.h" />
     <ClInclude Include="RemapDialog.h" />
     <ClInclude Include="RemoteModeConfigDialog.h" />
+    <ClInclude Include="RemoteSync.h" />
     <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="RGBEffects.h" />
     <ClInclude Include="RunningSchedule.h" />

@@ -1,11 +1,46 @@
-// What sync masters send and what remotes do with it: Art-Net timecode and MIDI timecode.
+// What sync masters send and what remotes do with it: FPP, Art-Net timecode and MIDI timecode.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "MIDIQuarterFrames.h"
+#include "RemoteSync.h"
 #include "events/ListenerARTNet.h"
 
+#include <string>
 #include <vector>
+
+namespace {
+constexpr long STOP = 0xFFFFFFFF; // as the listeners pass it
+constexpr long PAUSE = 0xFFFFFFFE;
+constexpr long RESUME = 0xFFFFFFFD;
+} // namespace
+
+TEST_CASE("An FPP remote only follows sequences it has a step for", "[fpp][sync]") {
+    CHECK(RemoteSync::FollowsFPPSync("a.fseq", "Song A", 12000));
+    CHECK(RemoteSync::FollowsFPPSync("a.fseq", "Song A", STOP));
+    CHECK_FALSE(RemoteSync::FollowsFPPSync("unknown.fseq", "", 0));
+    CHECK_FALSE(RemoteSync::FollowsFPPSync("unknown.fseq", "", 12000));
+    CHECK_FALSE(RemoteSync::FollowsFPPSync("unknown.fseq", "", STOP));
+    // no file name at all: only a stop means something
+    CHECK_FALSE(RemoteSync::FollowsFPPSync("", "", 12000));
+    CHECK(RemoteSync::FollowsFPPSync("", "", STOP));
+}
+
+TEST_CASE("A stop for a step that is not playing is ignored", "[sync]") {
+    // as the listeners pass them, and as they are after an event's int
+    for (long code : { STOP, PAUSE, RESUME, -1L, -2L, -3L }) {
+        CAPTURE(code);
+        CHECK(RemoteSync::IsCodeForAnotherStep("Song A", "", code));
+        CHECK(RemoteSync::IsCodeForAnotherStep("Song A", "Song B", code));
+        CHECK_FALSE(RemoteSync::IsCodeForAnotherStep("Song A", "Song A", code));
+        // timecode names no step
+        CHECK_FALSE(RemoteSync::IsCodeForAnotherStep("", "Song B", code));
+    }
+    // a position starts the step
+    CHECK_FALSE(RemoteSync::IsCodeForAnotherStep("Song A", "Song B", 0));
+    CHECK_FALSE(RemoteSync::IsCodeForAnotherStep("Song A", "", 12000));
+    CHECK_FALSE(RemoteSync::IsCodeForAnotherStep("Song A", "", -4));
+}
 
 TEST_CASE("Art-Net timecode is all zeros only for a stop", "[artnet][sync]") {
     std::vector<uint8_t> packet(19, 0);

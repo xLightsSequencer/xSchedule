@@ -23,6 +23,7 @@
 #include "OutputProcess.h"
 #include "OutputProcessExcludeDim.h"
 #include "Pinger.h"
+#include "RemoteSync.h"
 #include "RunningSchedule.h"
 #include "ScheduleManager.h"
 #include "xScheduleConfig.h"
@@ -341,6 +342,12 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
 
     PlayList* pl = GetRunningPlayList();
     PlayListStep* pls = nullptr;
+
+    const std::string playing = pl != nullptr && pl->GetRunningStep() != nullptr ? pl->GetRunningStep()->GetNameNoTime() : std::string();
+    if (RemoteSync::IsCodeForAnotherStep(filename, playing, ms)) {
+        spdlog::debug("Remote sync {} for step '{}' ignored: it is not playing.", ms, filename);
+        return pl != nullptr ? pl->GetFrameMS() : 50;
+    }
 
     // adjust the time we received by the desired latency
     if (ms >= 0) {

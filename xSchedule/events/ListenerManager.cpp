@@ -10,6 +10,7 @@
 
 #include "ListenerManager.h"
 #include <wx/wx.h>
+#include "../RemoteSync.h"
 #include "../ScheduleManager.h"
 #include "../ScheduleOptions.h"
 #include "../StepTimecode.h"
@@ -832,7 +833,10 @@ void ListenerManager::DoSync(const std::string& filename, long ms, const std::st
 
     if ((_sync == 1 && type == "FPP") || (_sync == 6 && type == "FPP CSV"))
     {
-        _lastFrameMS = _scheduleManager->Sync(_scheduleManager->FindStepForFSEQ(filename), ms);
+        const std::string step = filename.empty() ? std::string() : _scheduleManager->FindStepForFSEQ(filename);
+        if (RemoteSync::FollowsFPPSync(filename, step, ms)) {
+            _lastFrameMS = _scheduleManager->Sync(step, ms);
+        }
     }
     else if ((_sync == 3 && type == "ARTNet") ||
         (_sync == 2 && type == "OSC") ||
