@@ -1109,6 +1109,7 @@
     <ClInclude Include="RemoteModeConfigDialog.h" />
     <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="ShowBackups.h" />
+    <ClInclude Include="ShowFileStamp.h" />
     <ClInclude Include="StashKey.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />

@@ -1775,6 +1775,24 @@ bool xScheduleFrame::PromptToSaveSchedule(bool canCancel)
     return true;
 }
 
+void xScheduleFrame::SaveScheduleUnattended()
+{
+    if (__schedule == nullptr || !__schedule->IsDirty()) {
+        return;
+    }
+    if (__schedule->IsShowFileUnreadable() || __schedule->IsShowFileChangedOutside()) {
+        spdlog::warn("Unsaved changes to the schedule are not saved: the show file {}.", __schedule->IsShowFileUnreadable() ? "could not be read, so it is left as it is" : "was changed outside xSchedule, and that one is used");
+    }
+    else if (__schedule->Save()) {
+        spdlog::info("Unsaved changes to the schedule were saved without asking, because a command changes the show folder.");
+    }
+    else {
+        spdlog::error("Unsaved changes to the schedule could not be saved and are lost.");
+    }
+    // dealt with: don't ask about them when the schedule is unloaded
+    __schedule->ClearDirty();
+}
+
 void xScheduleFrame::OnMenuItem_SaveSelected(wxCommandEvent& event)
 {
     SaveSchedule();
@@ -2448,6 +2466,7 @@ void xScheduleFrame::RunAction(wxCommandEvent& event)
     }
 }
 
+// for the command; the menu item is OnMenuItem_ShowFolderSelected
 void xScheduleFrame::ChangeShowFolder(wxCommandEvent& event)
 {
     auto newShowFolder = event.GetString();
@@ -2456,6 +2475,7 @@ void xScheduleFrame::ChangeShowFolder(wxCommandEvent& event)
         newShowFolder = __schedule->GetShowDir();
     }
     spdlog::debug("Changing show folder to {}.", newShowFolder.ToStdString());
+    SaveScheduleUnattended();
     _showDir = newShowFolder.ToStdString();
     SaveShowDir();
     _timerSchedule.Stop();

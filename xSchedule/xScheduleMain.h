@@ -112,6 +112,8 @@ class xScheduleFrame : public xlFrame {
     void UpdateShowDirLabel();
     // offers to save unsaved changes before the schedule is unloaded; false if the user chose to keep it (canCancel only)
     bool PromptToSaveSchedule(bool canCancel);
+    // saves unsaved changes without asking anything, for a command: nobody may be at the computer to answer
+    void SaveScheduleUnattended();
     void GetActionSelection(PlayList*& playlist, PlayListStep*& step, Schedule*& schedule);
     void DeleteSelectedItem();
     void ValidateWindow();

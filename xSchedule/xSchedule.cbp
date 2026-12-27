@@ -534,6 +534,7 @@
 		<Unit filename="SetDialog.h" />
 		<Unit filename="ShowBackups.cpp" />
 		<Unit filename="ShowBackups.h" />
+		<Unit filename="ShowFileStamp.h" />
 		<Unit filename="StashKey.h" />
 		<Unit filename="StepTimecode.h" />
 		<Unit filename="CommandLimits.h" />

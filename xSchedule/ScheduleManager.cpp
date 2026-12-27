@@ -126,6 +126,7 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
     _lastSavedChangeCount = 0;
     _changeCount = 0;
     wxXmlDocument doc;
+    _showFileStamp = ShowFileStamp(showDir + "/" + GetScheduleFile());
     doc.Load(showDir + "/" + GetScheduleFile());
 
     std::string backgroundPlayList = "";
@@ -702,6 +703,7 @@ bool ScheduleManager::Save() {
     }
     ClearDirty();
     _showFileUnreadable = false;
+    _showFileStamp = ShowFileStamp(file);
     spdlog::info("Saved Schedule to {}.", file);
     return true;
 }
