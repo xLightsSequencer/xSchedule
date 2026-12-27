@@ -108,7 +108,7 @@ public:
                             wxString timestamp = m.value("date", std::string());
                             wxString::const_iterator end;
                             msg._timestamp.ParseFormat(timestamp, "%Y-%m-%d %H:%M:%S", &end);
-                            msg._timestamp += wxTimeSpan(0, _options->GetTimezoneAdjust());
+                            msg.AdjustTime(_options->GetTimezoneAdjust());
                             wxASSERT(end == timestamp.end());
                             msg._from = m.value("contact", std::string());
                             msg._rawMessage = m.value("message", std::string());

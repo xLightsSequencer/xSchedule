@@ -7,6 +7,7 @@
 
 #include <wx/xml/xml.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cwchar>
@@ -44,6 +45,12 @@ SMSMessage Text(const std::string& from, const std::string& text, int ageMins = 
     msg._timestamp = wxDateTime::Now().MakeGMT() - wxTimeSpan::Minutes(ageMins);
     msg._from = from;
     msg._rawMessage = text;
+    return msg;
+}
+
+// as the services do it for Timezone Adjust
+SMSMessage Adjusted(SMSMessage msg, int mins) {
+    msg.AdjustTime(mins);
     return msg;
 }
 
@@ -173,6 +180,63 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
             }
         }
     }
+    SECTION("a lower limit keeps only the first ones") {
+        options.SetMaximumMessagesPerPhone(5);
+        TestService service(&options);
+        std::vector<SMSMessage> sent;
+        for (int i = 0; i < 6; ++i) {
+            sent.push_back(Text("+1001", "text " + std::to_string(i)));
+            Receive(service, sent.back());
+        }
+        REQUIRE(service.GetMessages().size() == 5);
+        options.SetMaximumMessagesPerPhone(1);
+        SECTION("in the order they were sent") {}
+        SECTION("also when the service gives the newest first") {
+            std::reverse(sent.begin(), sent.end());
+        }
+        for (int i = 0; i < 2; ++i) {
+            service.Reset(&options);
+            for (const auto& msg : sent) Receive(service, msg);
+            const auto messages = service.GetMessages();
+            CHECK(messages.size() == 1);
+            CHECK((!messages.empty() && messages[0]._message == "text 0"));
+        }
+    }
+    SECTION("messages stay when Timezone Adjust is changed") {
+        options.SetMaximumMessagesPerPhone(1);
+        options.SetMaxMessageAge(0);
+        TestService service(&options);
+        const auto msg = Text("+1001", "hello");
+        for (int mins : { 0, 60, -300 }) {
+            CAPTURE(mins);
+            Receive(service, Adjusted(msg, mins));
+            Receive(service, Adjusted(msg, mins + 60)); // on its way when the setting was changed
+            const auto messages = service.GetMessages();
+            CHECK(messages.size() == 1);
+            CHECK((!messages.empty() && messages[0]._timestamp == Adjusted(msg, mins)._timestamp));
+            service.Reset(&options);
+        }
+    }
+    SECTION("a magic word doesn't run again when Timezone Adjust is changed") {
+        options.SetMaximumMessagesPerPhone(0);
+        options.AddMagicWord(Word("snow", "Play"));
+        TestService service(&options);
+        const auto msg = Text("+1001", "snow");
+        __commands.clear();
+        for (int mins : { 0, 60 }) {
+            Receive(service, Adjusted(msg, mins));
+            service.Reset(&options);
+        }
+        CHECK(__commands.size() == 1);
+    }
+    SECTION("test messages aren't limited") {
+        options.SetMaximumMessagesPerPhone(1);
+        TestService service(&options);
+        wxArrayString texts;
+        for (int i = 0; i < 3; ++i) texts.Add("test " + std::to_string(i));
+        service.AddTestMessages(texts);
+        CHECK(service.GetMessages().size() == 3);
+    }
     SECTION("a message that comes back with a higher maximum age isn't one more") {
         options.SetMaximumMessagesPerPhone(1);
         options.SetMaxMessageAge(10);
@@ -254,15 +318,15 @@ TEST_CASE("The maximum messages per phone number lets that many through", "[sms]
         Receive(service, Text("+1001", "second"));
         CHECK(service.GetMessages().size() == 1);
     }
-    SECTION("a blank message, which is looked at again at every retrieval, doesn't use up the limit") {
+    SECTION("an empty message, which is looked at again at every retrieval, doesn't use up the limit") {
         options.SetMaximumMessagesPerPhone(1);
         for (bool reject : { false, true }) {
             CAPTURE(reject);
             options.SetRejectProfanity(reject);
             TestService service(&options);
-            const auto blank = Text("+1001", "");
+            const auto empty = Text("+1001", "");
             for (int i = 0; i < 5; ++i) {
-                Receive(service, blank);
+                Receive(service, empty);
             }
             Receive(service, Text("+1001", "hello"));
             CHECK(service.GetMessages().size() == 1);

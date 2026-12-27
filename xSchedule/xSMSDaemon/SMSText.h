@@ -46,7 +46,7 @@ inline size_t CharacterSize(const std::string& text, size_t pos)
     return end - pos;
 }
 
-// the first maxCharacters of a message; never empty when there is something to cut
+// the first maxCharacters of a message; from 1 up it leaves something of any message that isn't empty
 inline std::string Cut(const std::string& text, size_t maxCharacters)
 {
     size_t end = 0;

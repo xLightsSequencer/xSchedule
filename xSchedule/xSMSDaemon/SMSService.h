@@ -63,12 +63,15 @@ class SMSService
 
     SMSDaemonOptions* _options;
 
-    // Whether a message is one of the first max from its phone. It is remembered: a message can be retrieved again, for
-    // example after a change of options, and isn't one more then. A blank one doesn't count.
+    // Whether a message is one of the first max from its phone (0 is no limit). It is remembered: a message can be
+    // retrieved again, for example after a change of options, and isn't one more then. An empty one doesn't count, nor
+    // do test messages, which are never retrieved again.
     bool IsWithinMaximumPerPhone(int max, const SMSMessage& msg)
     {
+        if (max == 0 || msg._from == "TEST") return true;
         auto& counted = _countedMessages[msg._from];
-        if (std::find(counted.begin(), counted.end(), msg) != counted.end()) return true;
+        const auto it = std::find(counted.begin(), counted.end(), msg);
+        if (it != counted.end()) return it - counted.begin() < max; // the limit can be lower now
         if (counted.size() >= (size_t)max) return false;
         if (msg._rawMessage != "") counted.push_back(msg);
         return true;
@@ -208,7 +211,7 @@ class SMSService
         {
             std::lock_guard<std::recursive_mutex> lock(_threadLock);
             _options = options;
-            // the messages that aren't too old are retrieved again
+            // the messages that aren't too old are retrieved again, except test messages
             _messages.clear();
             if (_thread != nullptr)
             {
@@ -324,7 +327,8 @@ class SMSService
                 {
                     if (!_options->GetUsePhoneBlacklist() || msg.PassesPhoneBlacklist())
                     {
-                        if (_options->GetMaximumMessagesPerPhone() == 0 || IsWithinMaximumPerPhone(_options->GetMaximumMessagesPerPhone(), msg))
+                        const int maxPerPhone = _options->GetMaximumMessagesPerPhone();
+                        if (IsWithinMaximumPerPhone(maxPerPhone, msg))
                         {
                             if (!_options->GetUseLocalBlacklist() || msg.PassesBlacklist())
                             {
@@ -468,7 +472,7 @@ class SMSService
                         }
                         else
                         {
-                            spdlog::warn("Rejected Msg: Too many messages from number : {} : more than {}", msg.GetLog().ToStdString(), _options->GetMaximumMessagesPerPhone());
+                            spdlog::warn("Rejected Msg: Too many messages from number : {} : more than {}", msg.GetLog().ToStdString(), maxPerPhone);
                             _rejectedMessages.push_back(msg);
                             //SendRejectMessage(msg, _options.GetRejectMessage()); //  - we dont want to do this
                         }
@@ -508,7 +512,8 @@ class SMSService
             for (auto m : msgs)
             {
                 SMSMessage msg;
-                msg._timestamp = wxDateTime::Now().MakeGMT() + (suppressTimezoneAdjust ? 0 : wxTimeSpan(0, _options->GetTimezoneAdjust()));
+                msg._timestamp = wxDateTime::Now().MakeGMT();
+                if (!suppressTimezoneAdjust) msg.AdjustTime(_options->GetTimezoneAdjust());
                 msg._from = "TEST";
                 msg._rawMessage = m;
                 AddMessage(msg);

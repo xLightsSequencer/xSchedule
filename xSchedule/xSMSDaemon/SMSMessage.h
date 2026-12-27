@@ -48,7 +48,8 @@ class SMSMessage
     static wxFileName FindList(const std::string& name);
 
     int _id;
-    wxDateTime _timestamp;
+    wxDateTime _timestamp; // Timezone Adjust included
+    int _timeAdjustMins = 0;
 	std::string _rawMessage;
 	std::string _message;
 	std::wstring _wmessage;
@@ -138,6 +139,19 @@ class SMSMessage
         return _id;
     }
 
+    // for Timezone Adjust
+    void AdjustTime(int mins)
+    {
+        _timestamp += wxTimeSpan(0, mins);
+        _timeAdjustMins += mins;
+    }
+
+    // as the service gave it
+    wxDateTime GetSentTime() const
+    {
+        return _timestamp - wxTimeSpan(0, _timeAdjustMins);
+    }
+
     int GetAgeMins() const
     {
         wxTimeSpan age = wxDateTime::Now().MakeGMT() - _timestamp;
@@ -149,9 +163,10 @@ class SMSMessage
         return _id == i;
     }
 
+	// the same message, also when it was retrieved with another Timezone Adjust
 	bool operator==(const SMSMessage& other) const
 	{
-		return _timestamp == other._timestamp && _rawMessage == other._rawMessage;
+		return GetSentTime() == other.GetSentTime() && _rawMessage == other._rawMessage;
 	}
 
     bool operator<(const SMSMessage& other) const
