@@ -141,7 +141,7 @@ class SMSMessage
     int GetAgeMins() const
     {
         wxTimeSpan age = wxDateTime::Now().MakeGMT() - _timestamp;
-        return age.GetDays() * 24 * 60 + age.GetHours() * 60 + age.GetMinutes();
+        return age.GetMinutes(); // the whole age, days and hours included
     }
 
     bool operator==(const int i) const
