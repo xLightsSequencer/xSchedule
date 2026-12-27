@@ -28,7 +28,7 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        FPP remotes ignore a stop for a song that is not playing, instead of showing that song
                                for a moment or stopping the next one (issue #153)
     -bug (ryanbuzzanca)        FPP remotes no longer stop the next song as it starts, which left the lights off for up
-                               to 0.2 seconds when the master went from one song to the next
+                               to 0.2 seconds when the master went from one song to the next (issue #206)
     -bug (ryanbuzzanca)        OSC remotes read the time that an xSchedule master sends, instead of jumping to the
                                start of the song or stopping (issue #138)
     -bug (ryanbuzzanca)        OSC remotes follow a master that sends Progress (issue #172)
