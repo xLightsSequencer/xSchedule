@@ -14,6 +14,31 @@
 #include "../xlights/src-core/outputs/SerialOutput.h"
 #include "ListenerManager.h"
 
+#ifdef __linux__
+#include <termios.h>
+#endif
+
+namespace {
+// Asks the port to show where the breaks between DMX frames are. Windows can't, and on macOS this would undo the port's
+// speed, so there they have to be worked out.
+bool MarkBreaks([[maybe_unused]] SerialPort& port)
+{
+#ifdef __linux__
+    struct Access : SerialPort {
+        static int Fd(SerialPort& p) { return p.*(&Access::_fd); }
+    };
+    const int fd = Access::Fd(port);
+    termios settings;
+    if (tcgetattr(fd, &settings) != 0) return false;
+    settings.c_iflag &= ~(IGNBRK | BRKINT);
+    settings.c_iflag |= PARMRK;
+    return tcsetattr(fd, TCSANOW, &settings) == 0;
+#else
+    return false;
+#endif
+}
+}
+
 ListenerSerial::ListenerSerial(ListenerManager* listenerManager, const std::string& commPort, const std::string& serialConfig, int baudRate, const std::string& protocol) : ListenerBase(listenerManager, "")
 {
     _serial = nullptr;
@@ -86,6 +111,7 @@ void ListenerSerial::StartProcess(const std::string& localIP)
     else
     {
         spdlog::debug("    Serial port {} open.", (const char*)_commPort.c_str());
+        _breaksMarked = _protocol == "OpenDMX" && MarkBreaks(*_serial);
         _isOk = true;
     }
 }
@@ -107,6 +133,7 @@ void ListenerSerial::PortLost()
     StopProcess();
     _valid = 0;
     _openDMX.Clear();
+    _toldNoSilence = false;
 }
 
 void ListenerSerial::Poll()
@@ -168,9 +195,20 @@ void ListenerSerial::Poll()
     }
     else if (_protocol == "OpenDMX")
     {
-        _openDMX.Add(_buffer, (size_t)_valid, std::chrono::steady_clock::now(), [this](uint8_t* channels, size_t count) {
+        const auto now = std::chrono::steady_clock::now();
+        const auto onFrame = [this](uint8_t* channels, size_t count) {
             _listenerManager->ProcessPacket(GetType(), _commPort, channels, (long)count, 0);
-        });
+        };
+        if (_breaksMarked) {
+            _openDMX.AddMarked(_buffer, (size_t)_valid, now, onFrame);
+        } else {
+            _openDMX.Add(_buffer, (size_t)_valid, now, onFrame);
+        }
         _valid = 0;
+
+        if (!_toldNoSilence && _openDMX.Skipped() > 100 * OpenDMXFrames::FRAME) {
+            spdlog::warn("OpenDMX on {}: the sender leaves no pause between its frames, so where they start can't be seen. Its events wait for one.", _commPort);
+            _toldNoSilence = true;
+        }
     }
 }

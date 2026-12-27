@@ -2,6 +2,7 @@
 // outside what was received.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "OSCPacket.h"
 #include "events/EventPing.h"
@@ -314,6 +315,15 @@ struct OpenDMXLine {
     void Read(const uint8_t* data, size_t size) {
         frames.Add(data, size, now, [this](const uint8_t* channels, size_t count) { seen.emplace_back(channels, channels + count); });
     }
+    void ReadMarked(const uint8_t* data, size_t size) {
+        frames.AddMarked(data, size, now, [this](const uint8_t* channels, size_t count) { seen.emplace_back(channels, channels + count); });
+    }
+    void QuietMarked(int ms) {
+        for (int i = 0; i < ms; i += 2) {
+            now += std::chrono::milliseconds(2);
+            ReadMarked(nullptr, 0);
+        }
+    }
     void Send(const Bytes& b, size_t piece = 50) {
         for (size_t i = 0; i < b.size(); i += piece) {
             Read(b.data() + i, std::min(piece, b.size() - i));
@@ -337,77 +347,221 @@ Bytes OpenDMX(size_t channels, uint8_t add = 0) {
 Bytes Channels(const Bytes& frame) {
     return Bytes(frame.begin() + 1, frame.end());
 }
+// what an adapter gives for these frames: some give the break before a frame as one more 0
+Bytes OnTheLine(const std::vector<Bytes>& frames, bool breakByte) {
+    Bytes b;
+    for (const auto& f : frames) {
+        if (breakByte) b.push_back(0);
+        b.insert(b.end(), f.begin(), f.end());
+    }
+    return b;
+}
+std::vector<Bytes> AllChannels(const std::vector<Bytes>& frames) {
+    std::vector<Bytes> res;
+    for (const auto& f : frames) res.push_back(Channels(f));
+    return res;
+}
 } // namespace
 
 TEST_CASE("OpenDMX frames", "[serial]") {
+    const bool breakByte = GENERATE(false, true);
+    CAPTURE(breakByte);
     OpenDMXLine line;
-    const Bytes full = OpenDMX(512);
+    line.Quiet(30);
+    Bytes full = OpenDMX(512);
+    full[512] = 0;
+    const Bytes other = OpenDMX(512, 50);
 
     SECTION("a frame in pieces of any size") {
-        for (size_t piece : { 1, 7, 50, 62, 512, 513 }) {
+        for (size_t piece : { 1, 7, 50, 62, 512, 513, 514 }) {
             CAPTURE(piece);
             line.seen.clear();
-            line.Send(full, piece);
-            CHECK(line.seen == std::vector<Bytes>{ Channels(full) });
+            line.Send(OnTheLine({ full }, breakByte), piece);
             line.Quiet(30);
+            CHECK((line.seen == AllChannels({ full })));
+            line.Quiet(100);
             CHECK(line.seen.size() == 1); // and only once
         }
     }
-    SECTION("frames straight after each other") {
-        Bytes b = full;
-        const Bytes second = OpenDMX(512, 50);
-        b.insert(b.end(), second.begin(), second.end());
-        line.Send(b);
-        CHECK(line.seen == std::vector<Bytes>{ Channels(full), Channels(second) });
+    SECTION("channels 1 and up are 0") {
+        Bytes dark = full;
+        for (int i = 1; i < 20; i++) dark[i] = 0;
+        line.Send(OnTheLine({ dark }, breakByte));
+        line.Quiet(30);
+        CHECK((line.seen == AllChannels({ dark })));
     }
-    SECTION("a sender with fewer channels: the silence ends its frame") {
-        const Bytes few = OpenDMX(24);
-        for (int i = 1; i <= 3; i++) {
-            line.Send(few, 10);
-            CHECK(line.seen.size() == (size_t)i - 1);
-            line.Quiet(24);
-            REQUIRE(line.seen.size() == (size_t)i);
-            CHECK(line.seen.back() == Channels(few));
+    SECTION("frames straight after each other, then a pause") {
+        for (int count = 2; count <= 9; count++) {
+            CAPTURE(count);
+            std::vector<Bytes> frames;
+            for (int i = 0; i < count; i++) frames.push_back(i % 2 == 0 ? full : other);
+            line.seen.clear();
+            line.Send(OnTheLine(frames, breakByte));
+            line.Quiet(30);
+            CHECK((line.seen == AllChannels(frames)));
         }
     }
-    SECTION("a frame cut short does not shift the next one") {
-        line.Send(Bytes(full.begin(), full.begin() + 200));
+    SECTION("frames straight after each other without end") {
+        // the last channel and the first ones are 0, so the bytes around a break look alike for a while
+        Bytes f = full;
+        for (int i = 1; i < 10; i++) f[i] = 0;
+        for (int i = 490; i <= 512; i++) f[i] = 0;
+        line.Send(OnTheLine(std::vector<Bytes>(50, f), breakByte), 62);
+        CHECK(line.seen.size() >= 40);
+        CHECK((line.seen == AllChannels(std::vector<Bytes>(line.seen.size(), f))));
+        // everything off for a while: the bytes don't show where a frame starts
+        line.Send(OnTheLine(std::vector<Bytes>(20, Bytes(513)), breakByte), 62);
+        line.Send(OnTheLine(std::vector<Bytes>(9, f), breakByte), 62);
         line.Quiet(30);
-        line.seen.clear();
-        line.Send(full);
-        CHECK(line.seen == std::vector<Bytes>{ Channels(full) });
+        REQUIRE(line.seen.size() == 79);
+        CHECK((line.seen[69] == Channels(Bytes(513))));
+        CHECK((line.seen[70] == Channels(f)));
+        CHECK((line.seen[78] == Channels(f)));
+    }
+    SECTION("a sender with fewer channels: the same number of bytes twice is its frame") {
+        const Bytes few = OpenDMX(24);
+        for (int i = 1; i <= 4; i++) {
+            line.Send(OnTheLine({ few }, false), 10); // channel 1 is not 0, so there is no break byte
+            line.Quiet(24);
+            REQUIRE(line.seen.size() == (size_t)i - 1);
+        }
+        CHECK((line.seen.back() == Channels(few)));
+        // the pause was too short to be seen
+        line.Send(OnTheLine({ few, few }, false), 10);
+        line.Quiet(24);
+        CHECK((line.seen == std::vector<Bytes>(5, Channels(few))));
+    }
+    SECTION("a sender with fewer channels, with break bytes") {
+        const Bytes few = OpenDMX(24);
+        for (int i = 0; i < 4; i++) {
+            line.Send(OnTheLine({ few }, true), 10);
+            line.Quiet(24);
+        }
+        CHECK((line.seen == std::vector<Bytes>(3, Channels(few))));
+    }
+    SECTION("the port is opened in the middle of a frame") {
+        OpenDMXLine late;
+        const Bytes b = OnTheLine({ full, full, full }, breakByte);
+        const size_t cut = breakByte ? 101 : 100;
+        REQUIRE(b[cut] == 0);
+        for (int i = 0; i < 3; i++) {
+            late.Send(i == 0 ? Bytes(b.begin() + cut, b.end()) : b); // three frames at a time, with pauses
+            late.Quiet(30);
+        }
+        CHECK((late.seen == AllChannels(std::vector<Bytes>(6, full))));
     }
     SECTION("an adapter that pauses in the middle of a frame") {
-        line.Send(Bytes(full.begin(), full.begin() + 124));
-        line.Quiet(16); // what an FTDI chip holds back
-        CHECK(line.seen.empty());
-        line.Send(Bytes(full.begin() + 124, full.begin() + 248));
-        line.Quiet(30); // longer: what has arrived is passed on, and the rest still belongs to it
-        line.Send(Bytes(full.begin() + 248, full.end()));
-        CHECK(line.seen.back() == Channels(full));
-    }
-    SECTION("a block of frames cut in the middle of one, at a channel that is 0") {
-        Bytes b;
-        for (int i = 0; i < 4; i++) b.insert(b.end(), full.begin(), full.end());
-        const size_t cut = 3 * 513 + 100;
+        const Bytes b = OnTheLine({ full }, breakByte);
+        const size_t cut = breakByte ? 101 : 100;
         REQUIRE(b[cut] == 0);
-        line.Send(Bytes(b.begin(), b.begin() + cut), 513);
-        line.Quiet(100);
+        line.Send(Bytes(b.begin(), b.begin() + cut));
+        line.Quiet(16); // what an FTDI chip holds back
+        line.Send(Bytes(b.begin() + cut, b.end()));
+        line.Quiet(30);
+        CHECK((line.seen == AllChannels({ full })));
+        // longer: that frame is lost, but nothing ends up on another channel
         line.seen.clear();
-        line.Send(Bytes(b.begin() + cut, b.end()), 513);
-        CHECK(line.seen == std::vector<Bytes>{ Channels(full) });
+        line.Send(Bytes(b.begin(), b.begin() + cut));
+        line.Quiet(30);
+        line.Send(Bytes(b.begin() + cut, b.end()));
+        line.Quiet(30);
+        CHECK(line.seen.empty());
+        line.Send(b);
+        line.Quiet(30);
+        CHECK((line.seen == AllChannels({ full })));
     }
     SECTION("reads held up in the middle of a frame are no silence") {
-        line.Send(Bytes(full.begin(), full.begin() + 100));
+        const Bytes b = OnTheLine({ full }, breakByte);
+        line.Send(Bytes(b.begin(), b.begin() + 100));
         line.now += std::chrono::milliseconds(200);
-        line.Send(Bytes(full.begin() + 100, full.end())); // starts with channel 100, which is 0
-        CHECK(line.seen == std::vector<Bytes>{ Channels(full) });
+        line.Send(Bytes(b.begin() + 100, b.end()));
+        line.Quiet(30);
+        CHECK((line.seen == AllChannels({ full })));
     }
-    SECTION("nothing before the first start code counts") {
-        Bytes b{ 5, 6, 7 };
-        b.insert(b.end(), full.begin(), full.end());
-        line.Send(b);
-        CHECK(line.seen == std::vector<Bytes>{ Channels(full) });
+    SECTION("another start code is not for us") {
+        Bytes text = full;
+        text[0] = 0x17;
+        line.Send(OnTheLine({ text }, false));
+        line.Quiet(30);
+        CHECK(line.seen.empty());
+    }
+}
+
+TEST_CASE("OpenDMX frames that can't be told apart give no events", "[serial]") {
+    OpenDMXLine line;
+    Bytes f = OpenDMX(512);
+
+    SECTION("no pause since the port was opened") {
+        const Bytes b = OnTheLine(std::vector<Bytes>(30, f), true);
+        line.Send(Bytes(b.begin() + 101, b.end()));
+        CHECK(line.seen.empty());
+        CHECK(line.frames.Skipped() == b.size() - 101);
+        line.Quiet(30);
+        line.Send(OnTheLine({ f }, true));
+        line.Quiet(30);
+        CHECK((line.seen == AllChannels({ f })));
+        CHECK(line.frames.Skipped() == 0);
+    }
+    SECTION("everything is off from the start") {
+        line.Quiet(30);
+        line.Send(OnTheLine(std::vector<Bytes>(9, Bytes(513)), false));
+        line.Send(OnTheLine(std::vector<Bytes>(9, f), false));
+        CHECK(line.seen.empty());
+    }
+}
+
+// Linux marks a break in what is read
+TEST_CASE("OpenDMX frames with their breaks marked", "[serial]") {
+    OpenDMXLine line;
+    auto send = [&](const std::vector<Bytes>& frames, size_t piece) {
+        Bytes b;
+        for (const auto& f : frames) {
+            b.insert(b.end(), { 0xFF, 0, 0 });
+            for (uint8_t c : f) {
+                b.push_back(c);
+                if (c == 0xFF) b.push_back(0xFF);
+            }
+        }
+        for (size_t i = 0; i < b.size(); i += piece) line.ReadMarked(b.data() + i, std::min(piece, b.size() - i));
+    };
+    Bytes full = OpenDMX(512);
+    full[1] = full[2] = full[512] = 0;
+    full[7] = full[8] = 0xFF;
+    full[9] = 0;
+    const Bytes few = OpenDMX(24);
+
+    for (size_t piece : { 1, 2, 3, 50, 5000 }) {
+        CAPTURE(piece);
+        line.seen.clear();
+        send({ full, full, full }, piece); // no pause anywhere
+        CHECK((line.seen == AllChannels({ full, full, full })));
+        line.seen.clear();
+        send({ few, few, few, full }, piece); // a shorter frame ends where the next one starts
+        CHECK((line.seen == AllChannels({ few, few, few, full })));
+    }
+    SECTION("the port is opened in the middle of a frame") {
+        OpenDMXLine late;
+        late.ReadMarked(&full[10], 100);
+        CHECK(late.seen.empty());
+        std::swap(late, line);
+        send({ full }, 50);
+        CHECK((line.seen == AllChannels({ full })));
+    }
+    SECTION("another start code is not for us") {
+        line.seen.clear();
+        Bytes text = full;
+        text[0] = 0x17;
+        send({ text, full }, 50);
+        CHECK((line.seen == AllChannels({ full })));
+    }
+    SECTION("no breaks are marked after all: goes by the pauses") {
+        OpenDMXLine other;
+        const Bytes f = OpenDMX(512); // no 0xFF in it
+        for (int i = 0; i < 3; i++) {
+            other.QuietMarked(30);
+            other.ReadMarked(f.data(), f.size());
+        }
+        CHECK((other.seen == AllChannels({ f, f })));
     }
 }
 
