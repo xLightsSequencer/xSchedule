@@ -984,7 +984,14 @@ wxDateTime Schedule::GetNextDayToTry(const wxDateTime& day) const
 
 wxDateTime Schedule::GetNextStartAfter(const wxDateTime& from, int maxDays) const
 {
+    int daysTried = 0;
+    return FindNextStart(from, maxDays, daysTried);
+}
+
+wxDateTime Schedule::FindNextStart(const wxDateTime& from, int maxDays, int& daysTried) const
+{
     const wxDateTime never((time_t)0);
+    daysTried = 0;
     if (!_enabled || _dow.empty())
     {
         return never;
@@ -1002,6 +1009,7 @@ wxDateTime Schedule::GetNextStartAfter(const wxDateTime& from, int maxDays) cons
 
     for (; day <= last; day = GetNextDayToTry(day))
     {
+        ++daysTried;
         wxDateTime start = day;
         SetTime(start, _startTime, _startTimeString, _onOffsetMins);
         start.SetSecond(0);
