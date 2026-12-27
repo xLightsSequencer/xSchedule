@@ -85,10 +85,12 @@ inline void ShowPluginDialog(wxDialog* dlg, int okButtonId, std::function<void(b
             parent->Enable();
             parent->Raise();
         }
-        PluginDialogs::Closed().push_back(wxWeakRef<wxDialog>(dlg));
+        const wxWeakRef<wxDialog> weak(dlg);
         if (onClose) {
             onClose(*pressed == okButtonId);
         }
+        // not before onClose: that can show another dialog, which deletes the closed ones, and this one is still in use
+        PluginDialogs::Closed().push_back(weak);
     });
 
     dlg->CentreOnParent();

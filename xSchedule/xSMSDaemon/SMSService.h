@@ -332,12 +332,13 @@ class SMSService
                     std::lock_guard<std::recursive_mutex> lock(_threadLock);
                     std::erase_if(_earlierMessages, isOld);
                 }
-                // with a maximum per phone the old ones go on counting, and there are never more than that
+                // with a maximum per phone the old ones go on counting
                 if (_options->GetMaximumMessagesPerPhone() == 0)
                 {
-                    for (auto& it : _countedMessages)
+                    for (auto it = _countedMessages.begin(); it != _countedMessages.end();)
                     {
-                        std::erase_if(it.second, isOld);
+                        std::erase_if(it->second, isOld);
+                        it = it->second.empty() ? _countedMessages.erase(it) : std::next(it);
                     }
                 }
             }
