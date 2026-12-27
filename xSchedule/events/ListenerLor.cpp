@@ -70,7 +70,10 @@ void ListenerLor::Poll() {
         d[idx++] = 0x81;
         d[idx++] = 0x56;
         d[idx++] = 0x0;
-        _serial->Write((char*)d, idx);
+        if (_serial->Write((char*)d, idx) < 0) {
+            PortLost();
+            return;
+        }
     }
 
     if (sw2.Time() >= 100) {
@@ -86,7 +89,10 @@ void ListenerLor::Poll() {
             d[idx++] = 0x64;
             d[idx++] = 0x2D;
             d[idx++] = 0x0;
-            _serial->Write((char*)d, idx);
+            if (_serial->Write((char*)d, idx) < 0) {
+                PortLost();
+                return;
+            }
             rcv_state = WAITING_FOR_FE;
 
             sw3.Start(0);
@@ -94,7 +100,11 @@ void ListenerLor::Poll() {
             // while nothing is there, rather than spinning for the whole 50ms
             while (rcv_state != PROCESS_DATA && !_stop && (sw3.Time() < 50)) {
                 int bytes_read = _serial->Read((char*)(_buffer), 128);
-                if (bytes_read <= 0) {
+                if (bytes_read < 0) {
+                    PortLost();
+                    return;
+                }
+                if (bytes_read == 0) {
                     wxMilliSleep(1);
                     continue;
                 }
@@ -155,7 +165,10 @@ void ListenerLor::Poll() {
                 d[idx++] = 0x69;
                 d[idx++] = 0x2D;
                 d[idx++] = 0x0;
-                _serial->Write((char*)d, idx);
+                if (_serial->Write((char*)d, idx) < 0) {
+                    PortLost();
+                    return;
+                }
 
                 rcv_state = IDLE;
             }
