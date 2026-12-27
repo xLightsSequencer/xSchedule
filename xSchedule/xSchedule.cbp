@@ -531,6 +531,7 @@
 		<Unit filename="ScheduleManager.h" />
 		<Unit filename="ScheduleOptions.cpp" />
 		<Unit filename="ScheduleOptions.h" />
+		<Unit filename="SerialPing.h" />
 		<Unit filename="SetDialog.cpp" />
 		<Unit filename="SetDialog.h" />
 		<Unit filename="ShowBackups.cpp" />

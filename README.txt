@@ -48,6 +48,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Changing the mode or closing the Events dialog no longer stops the lights for up to a
                                second when there is an FPP event, or after an E1.31, Art-Net or MQTT event was
                                removed (issue #180)
+    -bug (ryanbuzzanca)        A serial controller on an FPP that stops answering no longer freezes the lights. It is
+                               now pinged once a minute like network controllers, also for Ping events (issue #183)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)
     -bug (derwin)              Song#:MM:SS timecode: a remote plays the same song as the master when the MIDI timecode

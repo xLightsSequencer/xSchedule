@@ -762,6 +762,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="ScheduleDialog.h" />
     <ClInclude Include="ScheduleManager.h" />
     <ClInclude Include="ScheduleOptions.h" />
+    <ClInclude Include="SerialPing.h" />
     <ClInclude Include="SetDialog.h" />
     <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="ShowFileStamp.h" />

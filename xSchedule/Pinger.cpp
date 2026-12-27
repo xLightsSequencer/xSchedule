@@ -15,8 +15,10 @@
 #include "../xlights/src-core/outputs/ControllerSerial.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 #include "events/ListenerManager.h"
+#include "SerialPing.h"
 #include "Diagnostics.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -98,6 +100,10 @@ APinger::APinger(ListenerManager* lm, Controller* controller) {
     _why = "Output";
     if (dynamic_cast<ControllerEthernet*>(controller) != nullptr) {
         _ip = dynamic_cast<ControllerEthernet*>(controller)->GetIP();
+    } else if (dynamic_cast<ControllerSerial*>(controller) != nullptr) {
+        // a port on an FPP: the address of the FPP. Never blank, which every Ping event would take for its own.
+        _ip = controller->GetIP();
+        if (_ip.empty()) _ip = dynamic_cast<ControllerSerial*>(controller)->GetPort();
     }
 
     CheckLocal();
@@ -254,6 +260,14 @@ Pinger::Pinger(ListenerManager* listenerManager, OutputManager* outputManager) {
                 created.push_back(GetID(it));
                 _pingers.push_back(new APinger(listenerManager, it));
             }
+        }
+    }
+
+    // After the others: GetPinger() finds the first with an address, and an FPP can be a network controller as well
+    for (const auto& it : controllers) {
+        if (SerialPing::IsOverNetwork(dynamic_cast<ControllerSerial*>(it)) && std::find(created.begin(), created.end(), GetID(it)) == created.end()) {
+            created.push_back(GetID(it));
+            _pingers.push_back(new APinger(listenerManager, it));
         }
     }
 }
