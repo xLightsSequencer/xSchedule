@@ -58,7 +58,7 @@ void ListenerE131::Stop()
     if (!_stop)
     {
         spdlog::debug("E131 listener stopping.");
-        // the socket belongs to the listener thread: its 1 second read timeout ends the wait
+        // the socket belongs to the listener thread, which checks for a stop every STOP_CHECK_MS
         if (_thread != nullptr)
         {
             _stop = true;
@@ -244,15 +244,14 @@ void ListenerE131::Poll()
 
         //wxStopWatch sw;
         //logger_base.debug("Trying to read E131 packet.");
+        // Read() waits up to a second for a packet, so wait here instead, where a stop is noticed soon
+        if (!_socket->WaitForRead(0, STOP_CHECK_MS) || _stop)
+            return;
         _socket->Read(&buffer[0], sizeof(buffer));
         if (_stop) return;
         //logger_base.debug(" Read done. %ldms", sw.Time());
 
-        if (_socket->GetLastIOReadSize() == 0)
-        {
-            _socket->WaitForRead(0, 50);
-        }
-        else
+        if (_socket->GetLastIOReadSize() != 0)
         {
             // The DMX values start at offset 126 (after the 0x00 start code at 125). The root layer length counts
             // from offset 16 to the end of the packet, so the number of values is length - 110. Never trust it

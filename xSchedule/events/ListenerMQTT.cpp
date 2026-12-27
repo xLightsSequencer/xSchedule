@@ -252,8 +252,8 @@ void ListenerMQTT::Poll()
     SendPendingSubscribes();
 
     //spdlog::debug("Polling for MQTT packet.");
-    _client.WaitForRead(0, 500);
-    if (_stop)
+    // a short wait, so that a stop is noticed soon while the broker has nothing to say
+    if (!_client.WaitForRead(0, STOP_CHECK_MS) || _stop)
         return;
 
     unsigned char buffer[1500];
