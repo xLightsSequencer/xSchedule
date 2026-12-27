@@ -111,6 +111,8 @@ void CheckWhitelist(const std::vector<std::string>& messages, bool passes) {
 #define JOINER "\xE2\x80\x8D"      // U+200D
 #define APOSTROPHE "\xE2\x80\x99"  // U+2019
 #define E_ACUTE "\xC3\xA9"
+#define DOT "\xC2\xB7"             // U+00B7
+#define SNOWMAN "\xE2\x98\x83"     // U+2603
 #define BOM "\xEF\xBB\xBF"
 #define FLAG "\xF0\x9F\x87\xA8\xF0\x9F\x87\xA6"         // Canada
 #define FLAG_LISTED "\xF0\x9F\x87\xBA\xF0\x9F\x87\xB8"  // USA
@@ -168,6 +170,9 @@ TEST_CASE("The SMS blacklist finds a word next to any punctuation or emoji", "[s
     // between single quotes, but not with more letters after the apostrophe
     CheckBlacklist({ "'b!dword'", "'sh!+'", "\xE2\x80\x98" "b!dword" APOSTROPHE, "say 'b!dword', no", "''b!dword''", "b!dword" APOSTROPHE JOINER, "b!dword" JOINER SMILE }, false);
     CheckBlacklist({ "b!dword's", "b!dword" APOSTROPHE "s", "l'b!dword", "b!dword" JOINER "s" }, true);
+    // the middle dot is a letter in some languages, but not at the end of a word
+    CheckBlacklist({ "badword" DOT, DOT "badword", "b!dword" DOT, "badword" APOSTROPHE DOT }, false);
+    CheckBlacklist({ "bad" DOT "word", "badword" DOT "s" }, true);
     // the end of the file is not an entry: these have nothing between two of the characters
     CheckBlacklist({ "hello. world", "wow... nice", "hello  world", "#lights", "bad phrase" }, true);
 }
@@ -192,9 +197,30 @@ TEST_CASE("The SMS whitelist accepts a word next to any punctuation or emoji", "
                      "merry \xF0\x9F\x84\xB1\xF0\x9F\x84\xB0\xF0\x9F\x84\xB3",                                  // squared BAD
                      "merry \xF0\x9F\x85\xB1\xF0\x9F\x85\xB0", "merry \xF0\x9F\x84\x91", "merry \xE2\x92\x9D",   // black squares, in brackets
                      "merry \xE2\x84\xAC", "merry \xE2\x85\xBE\xE2\x85\xB0\xE2\x85\xBC",                          // script B, Roman numerals dil
-                     "merry \xF0\x9F\x87\xA7\xF0\x9F\x87\xA6\xF0\x9F\x87\xA9\xF0\x9F\x87\xA9", "merry" FLAG }, // flag letters BADD
+                     "merry \xF0\x9F\x87\xA7\xF0\x9F\x87\xA6\xF0\x9F\x87\xA9\xF0\x9F\x87\xA9", "merry" FLAG, // flag letters BADD
+                     "merry\xF0\x9F\x86\x8E", "merry\xE2\x82\xB3\xE2\x82\xB4\xE2\x82\xB4", "merry \xC2\xA9" },                  // AB button, currency signs, (c)
                    false);
     CheckWhitelist({ "merry " FLAG_LISTED, FLAG_LISTED, "merry \xE2\x91\xA0" }, true); // circled 1
+}
+
+TEST_CASE("The SMS word lists don't see invisible characters", "[sms]") {
+    Lists lists({ "badword", "b!dword", "aw" "\xE2\x80\x8B" "ful" }, { "goodword", "merry", "anna", SNOWMAN EMOJI });
+    // soft hyphen, zero width space, right to left mark, word joiner, variation selector, byte order mark, tag, control character
+    for (const std::string invisible : { "\xC2\xAD", "\xE2\x80\x8B", "\xE2\x80\x8F", "\xE2\x81\xA0", EMOJI, BOM, "\xF3\xA0\x81\x81", "\x01" }) {
+        CheckBlacklist({ "bad" + invisible + "word", invisible + "badword", "b" + invisible + "!dword", "a" + invisible + "wful!" }, false);
+        CheckBlacklist({ "good" + invisible + "word", invisible }, true);
+        // shown as one word, which isn't in the list
+        CheckWhitelist({ "merry" + invisible + "anna", "merry" + invisible + invisible + "anna goodword" }, false);
+        CheckWhitelist({ "good" + invisible + "word", "merry" + invisible + " anna", SNOWMAN + invisible }, true);
+    }
+    CheckWhitelist({ SNOWMAN, SNOWMAN EMOJI, "merry " SNOWMAN EMOJI }, true);
+}
+
+TEST_CASE("The SMS word lists handle text that isn't UTF-8", "[sms]") {
+    Lists lists({ "badword" }, { "goodword" });
+    CHECK(Text("caf\xE9").PassesBlacklist());
+    CHECK_FALSE(Text("caf\xE9 badword!").PassesBlacklist());
+    CHECK_FALSE(Text("goodword caf\xE9").PassesWhitelist());
 }
 
 TEST_CASE("The SMS blacklist finds a word next to a comma", "[sms]") {
@@ -223,7 +249,8 @@ TEST_CASE("The SMS blacklist finds a word next to a comma", "[sms]") {
 TEST_CASE("The SMS word lists see escaped letters as they are shown", "[sms]") {
     Lists lists({ "badword" }, {});
     // !!u!!XXXX typed by a visitor, and \uXXXX typed next to a real one
-    for (const std::string text : { "!!u!!0062adword", "!!U!!0062adword", "!!U!!0062ADWORD", "!!u!!0x62adword", "!!u!!  62adword", "badword!!u!!00", "!!u!!00e9 \\u0062adword" }) {
+    for (const std::string text : { "!!u!!0062adword", "!!U!!0062adword", "!!U!!0062ADWORD", "!!u!!0x62adword", "!!u!!  62adword", "badword!!u!!00", "!!u!!00e9 \\u0062adword",
+                                   "!!u!!9" E_ACUTE " badword", "!!u!!20" E_ACUTE "badword", "!!u!!9" E_ACUTE E_ACUTE E_ACUTE "badword" }) {
         CAPTURE(text);
         CHECK_FALSE(Text(text).PassesBlacklist());
     }

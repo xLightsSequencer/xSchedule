@@ -92,9 +92,10 @@ void AppendCharacter(std::string& text, char32_t c)
 }
 
 // The message as UTF-8, with the characters the service sent as \uXXXX, which are kept as !!u!!XXXX (see
-// SMSService::ProtectUnicodeEscapes), as they are shown. An emoji takes two of those. It reads them exactly as
+// SMSService::ProtectUnicodeEscapes), as they are shown. An emoji takes two of those. It reads them as
 // SMSService::AddMessage does, which also takes what a visitor typed, such as !!U!!0062 or, next to a real one, \u0062.
-std::string WithoutEscapes(std::string text)
+// byBytes: the four digits are the next four bytes, not characters.
+std::string WithoutEscapes(std::string text, bool byBytes)
 {
     if (!Contains(text, "!!u!!") && !Contains(text, "!!U!!")) return text;
     Replace(text, "!!u!!", "\\u");
@@ -113,7 +114,7 @@ std::string WithoutEscapes(std::string text)
             backslash = false;
             std::string digits;
             while (digits.size() < 4 && pos < text.size()) {
-                digits += (char)NextCharacter(text, pos);
+                digits += byBytes ? text[pos++] : (char)NextCharacter(text, pos);
             }
             if (digits.size() < 4) break;
             unsigned int value = 0;
@@ -136,6 +137,37 @@ std::string WithoutEscapes(std::string text)
     return res;
 }
 
+// Characters that aren't seen, such as a soft hyphen or a zero width space. Not white space, nor the zero width joiners,
+// which change the letters or emoji next to them.
+bool IsInvisible(char32_t c)
+{
+    if (c < 0x20) return c < '\t' || c > '\r';
+    static const std::pair<char32_t, char32_t> ranges[] = {
+        { 0x7F, 0x84 }, { 0x86, 0x9F }, { 0xAD, 0xAD }, { 0x034F, 0x034F }, { 0x061C, 0x061C }, { 0x180B, 0x180F }, { 0x200B, 0x200B }, { 0x200E, 0x200F },
+        { 0x202A, 0x202E }, { 0x2060, 0x206F }, { 0xFE00, 0xFE0F }, { 0xFEFF, 0xFEFF }, { 0xFFF9, 0xFFFB }, { 0xE0000, 0xE0FFF }
+    };
+    return std::any_of(std::begin(ranges), std::end(ranges), [c](const auto& r) { return c >= r.first && c <= r.second; });
+}
+
+std::string WithoutInvisible(const std::string& text)
+{
+    std::string res;
+    for (size_t pos = 0; pos < text.size();) {
+        const size_t start = pos;
+        const char32_t c = NextCharacter(text, pos);
+        // a byte that isn't UTF-8 can be a letter in an old character set
+        if (!IsInvisible(c) || (c >= 0x80 && pos - start == 1)) res.append(text, start, pos - start);
+    }
+    return res;
+}
+
+// The message as it is seen. A visitor can type a code with another letter, such as an accented one, among its digits.
+// Then it matters whether the digits are taken as bytes or as characters, so both are looked at.
+std::set<std::string> AsSeen(const std::string& message)
+{
+    return { WithoutInvisible(WithoutEscapes(message, true)), WithoutInvisible(WithoutEscapes(message, false)) };
+}
+
 // Punctuation, symbols and emoji. Not the apostrophe, nor other marks used inside words of some languages, such as the
 // middle dot (Catalan) and the zero width joiners (Persian, Hindi).
 bool IsPunctuation(char32_t c)
@@ -154,10 +186,14 @@ bool IsPunctuation(char32_t c)
     return std::any_of(std::begin(ranges), std::end(ranges), [c](const auto& r) { return c >= r.first && c <= r.second; });
 }
 
-// Symbols that are letters, which can spell a word: circled or squared ones, Roman numerals, those of flags.
+// Symbols that are letters or look like them, which can spell a word: circled or squared ones, Roman numerals, those of
+// flags, currency signs, (c) and (r).
 bool IsLetterSymbol(char32_t c)
 {
-    return (c >= 0x2100 && c <= 0x214F) || (c >= 0x2160 && c <= 0x2188) || (c >= 0x249C && c <= 0x24E9) || (c >= 0x1F110 && c <= 0x1F189) || (c >= 0x1F1E6 && c <= 0x1F1FF);
+    static const std::pair<char32_t, char32_t> ranges[] = {
+        { 0xA2, 0xA5 }, { 0xA9, 0xA9 }, { 0xAE, 0xAE }, { 0x20A0, 0x20CF }, { 0x2100, 0x214F }, { 0x2160, 0x2188 }, { 0x249C, 0x24E9 }, { 0x1F110, 0x1F1AD }, { 0x1F1E6, 0x1F1FF }
+    };
+    return std::any_of(std::begin(ranges), std::end(ranges), [c](const auto& r) { return c >= r.first && c <= r.second; });
 }
 
 // the parts of a text between the characters separator says yes to
@@ -179,11 +215,11 @@ std::vector<std::string> Split(const std::string& text, F separator)
     return res;
 }
 
-// the words of a text; an apostrophe or joiner only belongs to a word when it is inside it
+// the words of a text; an apostrophe, joiner or middle dot only belongs to a word when it is inside it
 template <typename F>
 std::vector<std::string> Words(const std::string& text, F separator)
 {
-    static const std::vector<std::string> marks = { "'", "\xE2\x80\x99", "\xE2\x80\x8C", "\xE2\x80\x8D" }; // ', U+2019, U+200C, U+200D
+    static const std::vector<std::string> marks = { "'", "\xE2\x80\x99", "\xE2\x80\x8C", "\xE2\x80\x8D", "\xC2\xB7" }; // ', U+2019, U+200C, U+200D, U+00B7
     std::vector<std::string> res;
     for (auto word : Split(text, separator)) {
         for (bool found = true; found;) {
@@ -204,13 +240,20 @@ std::vector<std::string> Words(const std::string& text, F separator)
     return res;
 }
 
+// in small letters, as far as the system's language settings know them; empty if it isn't UTF-8
+std::string LowerAll(const std::string& text)
+{
+    return wxString::FromUTF8(text).Lower().utf8_string();
+}
+
 bool IsListed(const std::set<std::string>& list, const std::string& word)
 {
-    if (list.contains(Lower(word)) || list.contains(wxString::FromUTF8(word).Lower().utf8_string())) return true;
+    if (list.contains(Lower(word))) return true;
+    if (const std::string lower = LowerAll(word); !lower.empty() && list.contains(lower)) return true;
     // phones type a curly apostrophe
     std::string straight = word;
     Replace(straight, "\xE2\x80\x99", "'");
-    return straight != word && list.contains(Lower(straight));
+    return straight != word && IsListed(list, straight);
 }
 
 // the characters that always split a message into words, and can't be part of an entry in the lists
@@ -222,8 +265,8 @@ std::vector<std::string> SplitAt(const std::string& text, const char* separators
     return Split(text, [separators](char32_t c) { return c != 0 && c < 0x80 && strchr(separators, (char)c) != nullptr; });
 }
 
-// Whether a word goes on before pos, or from there. An apostrophe or joiner only belongs to it when a letter or digit
-// follows.
+// Whether a word goes on before pos, or from there. An apostrophe, joiner or middle dot only belongs to it when a
+// letter or digit follows.
 bool IsInWord(const std::string& text, size_t pos, bool before)
 {
     while (before ? pos > 0 : pos < text.size()) {
@@ -235,7 +278,7 @@ bool IsInWord(const std::string& text, size_t pos, bool before)
         }
         size_t next = pos;
         const char32_t c = NextCharacter(text, next);
-        if (c != '\'' && c != 0x2019 && c != 0x200C && c != 0x200D) return !IsPunctuation(c);
+        if (c != '\'' && c != 0x2019 && c != 0x200C && c != 0x200D && c != 0xB7) return !IsPunctuation(c);
         if (!before) pos = next;
     }
     return false;
@@ -245,21 +288,21 @@ bool IsInWord(const std::string& text, size_t pos, bool before)
 // a whole word, an emoji not as a part of another one.
 bool HasEntryWithPunctuation(const std::set<std::string>& list, const std::string& text)
 {
-    static const std::string joiner = "\xE2\x80\x8D", variation = "\xEF\xB8\x8F"; // U+200D, U+FE0F: "show as an emoji"
-    std::string plain = Lower(text);
-    Replace(plain, variation, "");
-    for (std::string entry : list) {
+    static const std::string joiner = "\xE2\x80\x8D"; // U+200D
+    const std::set<std::string> plains = { Lower(text), LowerAll(text) };
+    for (const auto& entry : list) {
         const auto words = Words(entry, IsPunctuation);
         if (words.size() == 1 && words[0] == entry) continue;
-        Replace(entry, variation, "");
         if (entry.empty() || entry.find_first_of(BLACKLIST_SEPARATORS) != std::string::npos) continue;
         const bool isSymbol = words.empty();
         if (isSymbol && (unsigned char)entry[0] < 0x80) continue; // "=" is only found by itself
-        for (size_t pos = plain.find(entry); pos != std::string::npos; pos = plain.find(entry, pos + 1)) {
-            const size_t end = pos + entry.size();
-            const bool isPart = isSymbol ? plain.compare(end, joiner.size(), joiner) == 0 || (pos >= joiner.size() && plain.compare(pos - joiner.size(), joiner.size(), joiner) == 0)
-                                         : IsInWord(plain, pos, true) || IsInWord(plain, end, false);
-            if (!isPart) return true;
+        for (const auto& plain : plains) {
+            for (size_t pos = plain.find(entry); pos != std::string::npos; pos = plain.find(entry, pos + 1)) {
+                const size_t end = pos + entry.size();
+                const bool isPart = isSymbol ? plain.compare(end, joiner.size(), joiner) == 0 || (pos >= joiner.size() && plain.compare(pos - joiner.size(), joiner.size(), joiner) == 0)
+                                             : IsInWord(plain, pos, true) || IsInWord(plain, end, false);
+                if (!isPart) return true;
+            }
         }
     }
     return false;
@@ -267,13 +310,30 @@ bool HasEntryWithPunctuation(const std::set<std::string>& list, const std::strin
 
 } // namespace
 
+void SMSMessage::LoadList(std::set<std::string>& set, const wxFileName& file)
+{
+    std::ifstream t;
+    t.open(file.GetFullPath().ToStdString());
+    std::string line;
+    while (t) {
+        std::getline(t, line);
+        // also the mark Notepad can write at the start of a file
+        line = WithoutInvisible(line);
+        line.erase(0, line.find_first_not_of(" \t\r"));
+        line.erase(line.find_last_not_of(" \t\r") + 1);
+        set.insert(Lower(line));
+    }
+    t.close();
+}
+
 bool SMSMessage::PassesBlacklist() const
 {
     LoadBlackList();
 
     // with the commas too: "hi,badword" is shown as "hibadword"
-    for (const auto& message : std::set<std::string>{ _rawMessage, _receivedMessage }) {
-        const std::string text = WithoutEscapes(message);
+    std::set<std::string> texts = AsSeen(_rawMessage);
+    texts.merge(AsSeen(_receivedMessage));
+    for (const auto& text : texts) {
         auto words = SplitAt(text, BLACKLIST_SEPARATORS);
         for (const auto& word : Words(text, IsPunctuation)) {
             words.push_back(word);
@@ -296,28 +356,29 @@ bool SMSMessage::PassesWhitelist() const
 {
     LoadWhiteList();
 
-    const std::string text = WithoutEscapes(_rawMessage);
-    bool hasWord = false, hasSymbol = false;
-    for (const auto& part : SplitAt(text, WHITELIST_SEPARATORS)) {
-        const auto words = Words(part, [](char32_t c) { return IsPunctuation(c) && !IsLetterSymbol(c); });
-        if (!IsListed(_whitelist, part)) { // an entry can be an emoji
-            for (const auto& word : words) {
-                if (!IsListed(_whitelist, word)) {
-                    spdlog::debug("Whitelist failed on '{}'", word);
-                    return false;
+    for (const auto& text : AsSeen(_rawMessage)) {
+        bool hasWord = false, hasSymbol = false;
+        for (const auto& part : SplitAt(text, WHITELIST_SEPARATORS)) {
+            const auto words = Words(part, [](char32_t c) { return IsPunctuation(c) && !IsLetterSymbol(c); });
+            if (!IsListed(_whitelist, part)) { // an entry can be an emoji
+                for (const auto& word : words) {
+                    if (!IsListed(_whitelist, word)) {
+                        spdlog::debug("Whitelist failed on '{}'", word);
+                        return false;
+                    }
+                }
+                if (words.empty()) {
+                    hasSymbol = true;
+                    continue;
                 }
             }
-            if (words.empty()) {
-                hasSymbol = true;
-                continue;
-            }
+            hasWord = true;
         }
-        hasWord = true;
-    }
-    // emoji that aren't in the list are fine next to a word, but not by themselves
-    if (hasSymbol && !hasWord) {
-        spdlog::debug("Whitelist failed on '{}'", text);
-        return false;
+        // emoji that aren't in the list are fine next to a word, but not by themselves
+        if (hasSymbol && !hasWord) {
+            spdlog::debug("Whitelist failed on '{}'", text);
+            return false;
+        }
     }
     return true;
 }
