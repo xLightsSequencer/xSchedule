@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "PlayList/AudioPreload.h"
+#include "PlayList/PlayList.h"
 
 #include "media/AudioManager.h"
 
@@ -11,6 +12,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <list>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -180,5 +182,51 @@ TEST_CASE("Two steps that play the same file load it each for themselves", "[pre
     std::unique_ptr<AudioManager> audio(second.TakeOrCreate(song.file, ""));
     CHECK(g_decoder.Decoded(song.file) == 2); // the second one still had its own
     audio.reset();
+    CHECK(g_decoder.HeldBecomes(0));
+}
+
+namespace {
+// a playlist step with one song
+struct SongStep {
+    TempSong song;
+    AudioPreload preload;
+    void PreloadAudio() { preload.Start(song.file, ""); }
+    void DiscardPreload() { preload.Discard(); }
+};
+} // namespace
+
+TEST_CASE("Jumping around holds only the song of the last guess", "[playlist][preload]") {
+    // issue #162: every song that was loaded for a wrong guess stayed in memory
+    SongStep a, b, c, d;
+    const std::list<SongStep*> steps{ &a, &b, &c, &d };
+    auto guess = [&](SongStep* next) {
+        PlayList::DiscardPreloadsExcept(steps, next);
+        next->PreloadAudio();
+    };
+
+    guess(&b);
+    REQUIRE(g_decoder.WaitFor([&] { return g_decoder.decoded[b.song.file] == 1; }));
+    guess(&d);
+    REQUIRE(g_decoder.WaitFor([&] { return g_decoder.decoded[d.song.file] == 1; }));
+    CHECK(g_decoder.HeldBecomes(1));
+
+    // the same guess again keeps what is loaded
+    guess(&d);
+    std::unique_ptr<AudioManager> playing(d.preload.TakeOrCreate(d.song.file, ""));
+    CHECK(g_decoder.Decoded(d.song.file) == 1);
+
+    // back to a song that was let go, and away again while it is being decoded
+    {
+        SlowDecode slow;
+        guess(&b);
+        REQUIRE(g_decoder.WaitFor([] { return g_decoder.decoding == 1; }));
+        guess(&c);
+    }
+    REQUIRE(g_decoder.WaitFor([&] { return g_decoder.decoded[c.song.file] == 1; }));
+    CHECK(g_decoder.HeldBecomes(2)); // the one playing and the last guess
+
+    // stopped: nothing is kept
+    playing.reset();
+    PlayList::DiscardPreloadsExcept(steps, nullptr);
     CHECK(g_decoder.HeldBecomes(0));
 }

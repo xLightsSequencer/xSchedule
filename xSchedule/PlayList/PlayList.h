@@ -81,6 +81,8 @@ protected:
     PlayListStep* StepAfter(PlayListStep* from, bool& didloop, bool peek);
     PlayListStep* FollowBranches(PlayListStep* step, bool& didloop, bool peek);
     PlayListStep* FindBranchStep(const BranchTarget& target);
+    // nothing plays next: let go of audio that was loaded ahead, and work out the next step again if one still plays
+    void DiscardPreloads();
     // copies all steps, or only onlyStep when it is not null
     PlayList(PlayList& playlist, bool newid, const PlayListStep* onlyStep);
 
@@ -174,6 +176,9 @@ public:
         return _random || _alwaysShuffle;
     }
     bool SetRandom(bool random) {
+        if (_random != random) {
+            DiscardPreloads();
+        }
         _random = random;
         if (random)
             _played.clear();
@@ -295,6 +300,13 @@ public:
         played.push_back(res->GetId());
         return res;
     }
+    // Lets go of the audio that was loaded ahead for any of steps but keep. A song takes about 0.5 MB a second.
+    template <typename Steps>
+    static void DiscardPreloadsExcept(const Steps& steps, const typename Steps::value_type keep) {
+        for (const auto& it : steps) {
+            if (it != keep) it->DiscardPreload();
+        }
+    }
     std::string GetStepStartTime(PlayListStep* step) const;
     std::string GetStepRemoteStartTime(PlayListStep* step) const;
     long GetStepStartTimeMS(size_t index) const;
@@ -358,7 +370,8 @@ public:
     void StartSuspended(bool loop = false, bool random = false, int loops = -1, const std::string& step = "");
     int Suspend(bool suspend);
     bool IsSuspended() const;
-    void Stop();
+    // startsAgain keeps the audio loaded for the next step, for when that is started straight away
+    void Stop(bool startsAgain = false);
     void StopAtEndOfCurrentStep() {
         _stopAtEndOfCurrentStep = true;
     }

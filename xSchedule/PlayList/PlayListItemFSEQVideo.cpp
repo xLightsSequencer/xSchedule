@@ -287,6 +287,12 @@ void PlayListItemFSEQVideo::PreloadAudio() {
     }
 }
 
+void PlayListItemFSEQVideo::DiscardPreload() {
+    if (!_fastStartAudio) {
+        _preload.Discard();
+    }
+}
+
 wxXmlNode* PlayListItemFSEQVideo::Save() {
     wxXmlNode* node = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, GetType());
 
