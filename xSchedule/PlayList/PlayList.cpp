@@ -1011,6 +1011,7 @@ bool PlayList::JumpToPriorStep() {
 
     _currentStep->Start(-1);
     StartEveryStep(-1);
+    StaySuspended();
 
     return success;
 }
@@ -1041,6 +1042,7 @@ bool PlayList::JumpToNextStep() {
     // a step repeating for "play n times" keeps the count of plays it has left
     _currentStep->Start(_currentStep == previous ? _currentStep->GetLoopsLeft() : -1);
     StartEveryStep(-1);
+    StaySuspended();
     return success;
 }
 
@@ -1145,6 +1147,15 @@ void PlayList::RestartCurrentStep() {
     if (_currentStep != nullptr)
         _currentStep->Restart();
     RestartEveryStep();
+    StaySuspended();
+}
+
+// Starting a step starts its sound, so when the step changes while the playlist waits for its turn it has to be
+// suspended again
+void PlayList::StaySuspended() {
+    if (IsSuspended()) {
+        Suspend(true);
+    }
 }
 
 bool PlayList::JumpToStep(PlayListStep* pls) {
@@ -1171,6 +1182,7 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
     if (_currentStep != nullptr && _currentStep == pls) {
         _currentStep->Restart();
         RestartEveryStep();
+        StaySuspended();
         return success;
     }
 
@@ -1186,6 +1198,7 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
 
     _currentStep->Start(-1);
     StartEveryStep(-1);
+    StaySuspended();
 
     return success;
 }

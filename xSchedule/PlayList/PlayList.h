@@ -67,6 +67,7 @@ protected:
 #pragma endregion Member Variables
 
     void PreloadNextStep();
+    void StaySuspended();
 
     int GetPos(PlayListStep* step);
     PlayListStep* GetPriorStep();
