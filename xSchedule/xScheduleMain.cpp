@@ -2668,7 +2668,7 @@ void xScheduleFrame::ShowCalendarMonth(const wxDateTime& date)
 void xScheduleFrame::OpenCalendarNight(const wxDateTime& night)
 {
     if (__schedule == nullptr) return;
-    CalendarNightDialog dlg(this, __schedule, night, [this](wxUint32 id) { EditScheduleById(id); });
+    CalendarNightDialog dlg(this, night, [this](wxUint32 id) { EditScheduleById(id); });
     dlg.ShowModal();
 }
 
