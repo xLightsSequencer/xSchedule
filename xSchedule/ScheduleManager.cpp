@@ -14,6 +14,7 @@
 #include <wx/filename.h>
 #include <wx/log.h>
 #include <wx/msgdlg.h>
+#include <wx/mstream.h>
 #include <wx/sckaddr.h>
 #include <wx/socket.h>
 #include <wx/wfstream.h>
@@ -656,8 +657,7 @@ void ScheduleManager::SetDirty() {
     _changeCount++;
 }
 
-bool ScheduleManager::Save() {
-    wxXmlDocument doc;
+void ScheduleManager::MakeShowXml(wxXmlDocument& doc) {
     wxXmlNode* root = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, "xSchedule");
     doc.SetRoot(root);
 
@@ -685,6 +685,24 @@ bool ScheduleManager::Save() {
     }
 
     _unknownNodes.AddTo(root);
+}
+
+bool ScheduleManager::SaveToBackups(std::string& error) {
+    wxXmlDocument doc;
+    MakeShowXml(doc);
+    wxMemoryOutputStream out;
+    if (!doc.Save(out)) {
+        error = "Could not write the show.";
+        return false;
+    }
+    std::string content(out.GetSize(), '\0');
+    out.CopyTo(content.data(), content.size());
+    return ShowBackups::Add(_showDir, GetScheduleFile(), content, wxDateTime::Now(), error);
+}
+
+bool ScheduleManager::Save() {
+    wxXmlDocument doc;
+    MakeShowXml(doc);
 
     // write to a temporary file that replaces the show file only once it is complete,
     // so a failed save (disk full, folder not writable) cannot damage the existing schedule

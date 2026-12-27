@@ -1781,14 +1781,26 @@ void xScheduleFrame::SaveScheduleUnattended()
     if (__schedule == nullptr || !__schedule->IsDirty()) {
         return;
     }
-    if (__schedule->IsShowFileUnreadable() || __schedule->IsShowFileChangedOutside()) {
-        spdlog::warn("Unsaved changes to the schedule are not saved: the show file {}.", __schedule->IsShowFileUnreadable() ? "could not be read, so it is left as it is" : "was changed outside xSchedule, and that one is used");
+    std::string why;
+    if (__schedule->IsShowFileUnreadable()) {
+        why = "the show file could not be read, so it is left as it is";
     }
-    else if (__schedule->Save()) {
+    else if (__schedule->IsShowFileChangedOutside()) {
+        why = "the show file was changed outside xSchedule, so it is left as it is";
+    }
+    else if (!__schedule->Save()) {
+        why = "the show file could not be written";
+    }
+
+    std::string error;
+    if (why.empty()) {
         spdlog::info("Unsaved changes to the schedule were saved without asking, because a command changes the show folder.");
     }
+    else if (__schedule->SaveToBackups(error)) {
+        spdlog::warn("Unsaved changes to the schedule are not in the show: {}. The show with them is the newest backup (File > Restore from Backup).", why);
+    }
     else {
-        spdlog::error("Unsaved changes to the schedule could not be saved and are lost.");
+        spdlog::error("Unsaved changes to the schedule are lost: {}, and no backup could be made of them. {}", why, error);
     }
     // dealt with: don't ask about them when the schedule is unloaded
     __schedule->ClearDirty();

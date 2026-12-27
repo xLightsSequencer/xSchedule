@@ -44,6 +44,8 @@ size_t Prune(const std::string& showDir, const std::string& showFile, size_t kee
 // copies the show file into the backup folder. Does nothing when there is no show file or it matches the newest
 // backup. Keeps only the newest KEEP backups.
 bool Take(const std::string& showDir, const std::string& showFile, const wxDateTime& now, std::string& error);
+// adds a show that isn't the show file as a backup taken now
+bool Add(const std::string& showDir, const std::string& showFile, const std::string& content, const wxDateTime& now, std::string& error);
 // puts a backup in place of the show file, backing up the show file first
 bool Restore(const std::string& showDir, const std::string& showFile, const std::string& backupFile, const wxDateTime& now, std::string& error);
 

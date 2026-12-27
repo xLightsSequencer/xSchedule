@@ -142,6 +142,7 @@ class ScheduleManager {
     std::string GetPingStatus();
     std::string FormatTime(size_t timems);
     void CreateBrightnessArray();
+    void MakeShowXml(wxXmlDocument& doc);
     void ManageBackground();
     bool DoText(PlayListItemText* pliText, const wxString& text, const wxString& properties);
     void StartVirtualMatrices();
@@ -235,6 +236,8 @@ public:
     bool IsShowFileChangedOutside() const {
         return _showFileStamp.ChangedSince();
     }
+    // keeps the show as it is now, unsaved changes included, as a backup and leaves the show file alone
+    bool SaveToBackups(std::string& error);
     void SetDirty();
     void ClearDirty();
     size_t GetTotalChannels() const;

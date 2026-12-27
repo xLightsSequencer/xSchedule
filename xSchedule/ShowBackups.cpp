@@ -194,7 +194,11 @@ bool Take(const std::string& showDir, const std::string& showFile, const wxDateT
         std::string newest;
         if (ReadFile(existing.front().file, newest) && newest == current) return true;
     }
+    return Add(showDir, showFile, current, now, error);
+}
 
+bool Add(const std::string& showDir, const std::string& showFile, const std::string& content, const wxDateTime& now, std::string& error)
+{
     const std::string folder = Folder(showDir);
     if (!wxDir::Exists(folder)) {
         wxLogNull quiet;
@@ -206,7 +210,7 @@ bool Take(const std::string& showDir, const std::string& showFile, const wxDateT
 
     int count = 1;
     while (FileExists(Join(folder, NameFor(showFile, now, count)))) ++count;
-    if (!WriteFile(Join(folder, NameFor(showFile, now, count)), current, error)) return false;
+    if (!WriteFile(Join(folder, NameFor(showFile, now, count)), content, error)) return false;
 
     Prune(showDir, showFile, KEEP);
     return true;
