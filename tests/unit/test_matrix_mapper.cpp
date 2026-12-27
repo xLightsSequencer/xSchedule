@@ -203,16 +203,56 @@ TEST_CASE("Custom model data", "[matrixmapper][custom]") {
     }
 }
 
-TEST_CASE("Custom model mapping outside the grid gives the start channel", "[matrixmapper][custom]") {
-    SetLayout(R"(<model name="C" DisplayAs="Custom" CustomWidth="2" CustomHeight="2" CustomModelCompressed="1,0,0;2,1,1" StartChannel="10"/>)");
+TEST_CASE("A matrix from a custom model maps like the same panel as a matrix model", "[matrixmapper][custom]") {
+    // 3 x 2, wired row by row from the top left
+    SetLayout(R"(<model name="Grid" DisplayAs="Horiz Matrix" parm1="2" parm2="3" parm3="1" StartSide="T" Dir="L" StartChannel="10"/>)"
+              R"(<model name="Plain" DisplayAs="Custom" CustomModel="1,2,3;4,5,6" StartChannel="10"/>)"
+              R"(<model name="Compressed" DisplayAs="Custom" CustomModelCompressed="1,0,0;2,0,1;3,0,2;4,1,0;5,1,1;6,1,2" StartChannel="10"/>)");
+    auto grid = FromModel("Grid");
+    REQUIRE(grid->Map(0, 1) == 10); // the top left, as y counts from the bottom
+    for (const char* name : { "Plain", "Compressed" }) {
+        INFO(name);
+        auto mm = FromModel(name);
+        REQUIRE(mm->IsValid());
+        CHECK(mm->GetWidth() == 3);
+        CHECK(mm->GetHeight() == 2);
+        CHECK(mm->GetChannels() == 18);
+        for (int x = 0; x < 3; ++x) {
+            for (int y = 0; y < 2; ++y) {
+                CHECK(mm->Map(x, y) == grid->Map(x, y));
+            }
+        }
+    }
+}
+
+TEST_CASE("Places in a custom model without a node have no pixel", "[matrixmapper][custom]") {
+    SetLayout(R"(<model name="C" DisplayAs="Custom" CustomWidth="2" CustomHeight="2" CustomModelCompressed="1,0,0;2,1,1" StartChannel="10"/>)"
+              R"(<model name="Zero" DisplayAs="Custom" CustomModel="0,1" StartChannel="10"/>)"
+              R"(<model name="NoStart" DisplayAs="Custom" CustomModel="1,2" StartChannel="!Gone:1"/>)"
+              R"(<model name="Deep" DisplayAs="Custom" Depth="2" CustomModel="1|2" StartChannel="10"/>)");
+    constexpr size_t none = MatrixMapper::NO_PIXEL;
     auto mm = FromModel("C");
     REQUIRE(mm->IsValid());
-    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 0, 0) == 10 + 1 * 3);
-    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 1, 1) == 10 + 2 * 3);
-    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 1, 0) == 10);  // no node there
-    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 0, 2) == 10);  // one row past the end
-    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 2, 0) == 10);  // one column past the end
-    CHECK(MatrixMapperTestAccess::MapCustom(*mm, -1, 0) == 10);
+    CHECK(mm->GetChannels() == 6);
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 0, 1) == 10); // top left
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 1, 0) == 13); // bottom right
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 1, 1) == none); // no node there
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 0, 2) == none); // one row past the end
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 2, 0) == none); // one column past the end
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, -1, 0) == none);
+    CHECK(MatrixMapperTestAccess::MapCustom(*mm, 0, -1) == none);
+
+    auto zero = FromModel("Zero");
+    CHECK(MatrixMapperTestAccess::MapCustom(*zero, 0, 0) == none);
+    CHECK(MatrixMapperTestAccess::MapCustom(*zero, 1, 0) == 10);
+
+    CHECK(MatrixMapperTestAccess::MapCustom(*FromModel("NoStart"), 1, 0) == none); // a controller that isn't there
+
+    auto deep = FromModel("Deep"); // more than one layer isn't supported
+    CHECK_FALSE(deep->IsValid());
+    CHECK(deep->GetWidth() == 0);
+    CHECK(deep->GetHeight() == 0);
+    CHECK(MatrixMapperTestAccess::MapCustom(*deep, 0, 0) == none);
 }
 
 TEST_CASE("Show folders compare as folders", "[xlights]") {

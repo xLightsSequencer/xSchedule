@@ -4646,8 +4646,9 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
 
     m = GetOptions()->GetMatrices();
     for (auto n = m->begin(); n != m->end(); ++n) {
-        if ((*n)->GetStartChannelAsNumber() + (*n)->GetChannels() >= (size_t)_outputManager->GetTotalChannels()) {
-            wxString msg = wxString::Format("    ERR: Matrix '%s' is meant to finish at channel %ld but last available channel is %ld.", (*n)->GetName().c_str(), (long)((*n)->GetStartChannelAsNumber() + (*n)->GetChannels()), (long)_outputManager->GetTotalChannels());
+        const long lastChannel = (*n)->GetStartChannelAsNumber() + (long)(*n)->GetChannels() - 1;
+        if (lastChannel > (long)_outputManager->GetTotalChannels()) {
+            wxString msg = wxString::Format("    ERR: Matrix '%s' is meant to finish at channel %ld but last available channel is %ld.", (*n)->GetName().c_str(), lastChannel, (long)_outputManager->GetTotalChannels());
             LogAndWrite(f, msg.ToStdString());
             errcount++;
         }

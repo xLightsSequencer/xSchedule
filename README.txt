@@ -34,6 +34,8 @@ XSCHEDULE RELEASE NOTES
                                and no longer slows down the show (issue #160)
     -bug (ryanbuzzanca)        Text item: %HOUR12% and %AMPM% show 12 PM at noon and 12 AM at midnight instead of 00 AM
                                (issue #167)
+    -bug (ryanbuzzanca)        Text and Screen Map items work on a matrix made from a custom model, which stayed dark
+                               (issue #161)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
                                on every frame, which could hold up the lights on a slow or network drive (issue #113)
     -bug (derwin)              Windows: MIDI events, MIDI timecode and MIDI playlist items no longer crash
