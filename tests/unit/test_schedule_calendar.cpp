@@ -156,6 +156,18 @@ TEST_CASE("Calendar nights", "[calendar]") {
     }
 }
 
+TEST_CASE("Counting nights over a clock change", "[calendar]") {
+    // issue #166: counted by elapsed time a range with the day the clocks go forward in it was a night short. Every
+    // six weeks of a year, so that it is in some of them whatever this computer's time zone.
+    for (wxDateTime d = D(1, 1, 2027); d < D(1, 1, 2028); d += wxDateSpan::Day()) {
+        INFO(d.FormatISODate().ToStdString());
+        REQUIRE(DaysBetween(d, d + wxDateSpan::Days(41)) == 41);
+        REQUIRE(DaysBetween(d, d + wxDateSpan::Day()) == 1);
+    }
+    CHECK(DaysBetween(D(5, 3, 2027), D(5, 3, 2027)) == 0);
+    CHECK(DaysBetween(D(5, 3, 2027), D(1, 3, 2027)) == -4);
+}
+
 TEST_CASE("Calendar follows a schedule that starts on a holiday", "[calendar]") {
     TestShow t;
     int pl = t.Playlist("Show", { { "Song", 5 } });

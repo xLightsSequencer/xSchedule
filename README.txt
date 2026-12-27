@@ -53,6 +53,8 @@ XSCHEDULE RELEASE NOTES
                                midnight instead of missing a firing (issue #148)
     -bug (ryanbuzzanca)        Schedules on from 00:00 to 00:00 also run on their end date, so a one day schedule
                                works. If you set the end date a day late to get that day, set it back (issue #149)
+    -bug (ryanbuzzanca)        Web calendar and Check Season no longer leave out the last night when the clocks go
+                               forward in the period shown (issue #166)
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)

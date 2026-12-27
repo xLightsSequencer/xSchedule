@@ -3620,13 +3620,13 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
         wxDateTime from;
         wxDateTime to;
         if (parts.size() < 2 || !from.ParseISODate(parts[0].Trim().Trim(false)) || !to.ParseISODate(parts[1].Trim().Trim(false)) ||
-            to < from || (to - from).GetDays() > 61) {
+            to < from || ScheduleCalendar::DaysBetween(from, to) > 61) {
             result = false;
             msg = "Expected the first and last night, YYYY-MM-DD,YYYY-MM-DD, at most 62 nights apart.";
         } else {
             const bool inactive = parts.size() > 2 && parts[2].Trim().Trim(false).Lower() == "inactive";
             const auto show = GetCalendarShow();
-            const auto nights = ScheduleCalendar::NightsFrom(show, from, (to - from).GetDays() + 1, inactive);
+            const auto nights = ScheduleCalendar::NightsFrom(show, from, ScheduleCalendar::DaysBetween(from, to) + 1, inactive);
             auto when = [](const wxDateTime& t) { return t.Format("%Y-%m-%d %H:%M").ToStdString(); };
             data = "{\"nights\":[";
             for (size_t i = 0; i < nights.size(); ++i) {
