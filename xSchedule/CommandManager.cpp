@@ -244,7 +244,7 @@ std::string CommandManager::JoinParameters(const std::string& command, const std
     // the most parameters the command takes; -1 is any number
     auto most = [this](const std::string& name) {
         const Command* cmd = GetCommand(name);
-        return cmd == nullptr || cmd->_parms == -1 ? std::numeric_limits<size_t>::max() - 1 : std::get<1>(cmd->GetMandatoryParametersCount());
+        return cmd == nullptr || cmd->_parms == -1 ? std::numeric_limits<size_t>::max() : std::get<1>(cmd->GetMandatoryParametersCount());
     };
     if (command == "Run command at end of current step") {
         // the command to run, and then its parameters, which can start in the same box

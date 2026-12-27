@@ -59,6 +59,13 @@ function openXyzzy2() {
   }
 }
 
+// Esc and a tap next to the window close it too
+$('#xyzzy2').on('hidden.bs.modal', function() {
+  if (xyzzy2Status == '2' || xyzzy2Status == '3') {
+    xyzzy2Command('close');
+  }
+});
+
 function startXyzzy2() {
   $('body').addClass('disableSelection');
   // if mobile {
@@ -118,6 +125,10 @@ socket.addEventListener('message', function(event) {
 function xyzzy2StatusAJAX() {
 
   var timer = window.setInterval(function() {
+    if (xyzzy2Status != '2') {
+      window.clearInterval(timer);
+      return;
+    }
     $.ajax({
       url: '/xyzzy2?c=q',
       success: function(response) {
