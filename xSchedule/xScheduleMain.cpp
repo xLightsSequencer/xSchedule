@@ -2017,7 +2017,9 @@ std::string xScheduleFrame::GetScheduleName(Schedule* schedule, const std::list<
         {
             if (it->GetSchedule()->GetId() == schedule->GetId())
             {
-                return schedule->GetName() + " [NOW until " + it->GetSchedule()->GetNextEndTime() + "]"; // +wxString::Format(" Id:%i", schedule->GetId()).ToStdString();
+                // a running show that was deactivated and is still finishing has no end time; it starts afresh after that
+                const Schedule* s = it->GetSchedule()->IsActive() ? it->GetSchedule() : schedule;
+                return schedule->GetName() + " [NOW until " + s->GetNextEndTime() + "]"; // +wxString::Format(" Id:%i", schedule->GetId()).ToStdString();
             }
         }
     }
