@@ -145,7 +145,6 @@ class ScheduleManager {
     void StartVirtualMatrices();
     void StopVirtualMatrices();
     void StartStep(const std::string stepName);
-    void StartTiming(const std::string timgingName);
     PlayListItem* FindRunProcessNamed(const std::string& item) const;
     void TestFrame(uint8_t* buffer, long totalChannels, long msec);
 

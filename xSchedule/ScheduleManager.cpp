@@ -378,7 +378,7 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
         // dont touch the playlist but need to work out which step should be playing
         long stepMS = 0;
         PlayListStep* shouldberunning = pl->GetStepAtTime(ms, stepMS);
-        if (ms == 0xFFFFFFFF || ms == -1) {
+        if (RemoteSync::IsStop(ms)) {
             // timecode stop: as an FPP stop does
             spdlog::debug("Remote sync with no filename ... stop.");
             return StopForSync(pl);
@@ -453,7 +453,7 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
     }
 
     if (pls != nullptr) {
-        if (ms == 0xFFFFFFFF || ms == -1) {
+        if (RemoteSync::IsStop(ms)) {
             if (pls->GetNameNoTime() == filename) {
                 return StopForSync(pl);
             }
@@ -5209,45 +5209,6 @@ size_t ScheduleManager::GetStepLengthMS(const std::string& stepName) const {
         }
     }
     return 0;
-}
-
-void ScheduleManager::StartTiming(const std::string timingName) {
-    // find this fseq file and run it
-    PlayList* pl = GetRunningPlayList();
-    PlayListStep* pls = nullptr;
-    if (pl != nullptr) {
-        pls = pl->GetStepWithTimingName(timingName);
-        StopPlayList(pl, false);
-    }
-
-    if (pls == nullptr) {
-        for (auto it = _playLists.begin(); it != _playLists.end(); ++it) {
-            pls = (*it)->GetStepWithTimingName(timingName);
-
-            if (pls != nullptr) {
-                pl = *it;
-                break;
-            }
-        }
-    }
-
-    if (pl != nullptr && pls != nullptr) {
-        spdlog::debug("... Starting {} {}.", pl->GetNameNoTime(), pls->GetNameNoTime());
-
-        size_t rate = 0;
-        PlayPlayList(pl, rate, false, pls->GetNameNoTime(), true);
-
-        if (_overrideMS != 0) {
-            rate = _overrideMS;
-        }
-
-        wxCommandEvent event1(EVT_FRAMEMS);
-        event1.SetInt(rate);
-        wxPostEvent(wxGetApp().GetTopWindow(), event1);
-
-        wxCommandEvent event2(EVT_SCHEDULECHANGED);
-        wxPostEvent(wxGetApp().GetTopWindow(), event2);
-    }
 }
 
 void ScheduleManager::StartStep(const std::string stepName) {
