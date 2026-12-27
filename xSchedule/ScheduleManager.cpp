@@ -1350,7 +1350,12 @@ bool ScheduleManager::StartPlayNextIfReady() {
         return false;
     }
     PlayList* running = GetRunningPlayList();
-    if (running != nullptr && !running->IsSuspended()) {
+    // once the song queue has paused for it, a schedule behind the queue that the user paused counts as running
+    RunningSchedule* rs = GetRunningSchedule();
+    const bool queueWaits = rs != nullptr && rs->GetPlayList()->IsPaused() &&
+                            rs->GetSchedule()->GetPriority() <= Schedule::GetMaxSchedulePriorityBelowQueued() &&
+                            _queuedSongs->IsRunning() && _queuedSongs->IsSuspended();
+    if (running != nullptr && !running->IsSuspended() && !queueWaits) {
         return false;
     }
 
@@ -1562,8 +1567,9 @@ int ScheduleManager::CheckSchedule() {
 
                         PlayList* actuallyRunningPlaylist = GetRunningPlayList();
 
-                        // the song queue is put aside above, so it isn't waited for: a step that stands still never ends
-                        if (actuallyRunningPlaylist != nullptr && actuallyRunningPlaylist != it->GetPlayList() && actuallyRunningPlaylist != _queuedSongs && it->GetSchedule()->GetGracefullyInterrupt()) {
+                        // not waited for, as a step that stands still never ends: the song queue, which is put aside
+                        // above, and a playlist that the user paused
+                        if (actuallyRunningPlaylist != nullptr && actuallyRunningPlaylist != it->GetPlayList() && actuallyRunningPlaylist != _queuedSongs && !actuallyRunningPlaylist->IsPaused() && it->GetSchedule()->GetGracefullyInterrupt()) {
                             spdlog::info("   Playlist {} being gracefully interrupted by schedule {} on Playlist {}.", actuallyRunningPlaylist->GetNameNoTime(), it->GetSchedule()->GetName(), it->GetPlayList()->GetNameNoTime());
                             actuallyRunningPlaylist->SetSuspendAtEndOfCurrentStep();
                             if (!it->GetPlayList()->IsRunning() &&
