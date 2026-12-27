@@ -59,7 +59,8 @@ int ReadArrived(wxSocketClient& client, uint8_t* buffer, size_t size)
 
 #ifndef __WXMSW__
 // Outside Windows a wxSOCKET_BLOCK socket waits in connect() for as long as the system likes, which is minutes when the
-// broker's computer is off, and Stop() on the main thread waits for the listener thread. So try the address first.
+// broker's computer is off, and Stop() on the main thread waits for the listener thread. So try the address first. Only a
+// broker that goes away in the instant between this and the real connection can still hold it up.
 bool AcceptsConnections(const wxIPV4address& addr, int waitMS)
 {
     const int s = ::socket(AF_INET, SOCK_STREAM, 0);
@@ -133,7 +134,11 @@ void ListenerMQTT::StartProcess(const std::string& localIP)
 bool ListenerMQTT::Connect()
 {
     wxIPV4address addr;
-    addr.Hostname(_ip);
+    if (!addr.Hostname(_ip)) {
+        // the address would stay 0.0.0.0, which is this computer on Linux
+        spdlog::warn("MQTT broker {} was not found.", _ip);
+        return false;
+    }
     addr.Service(_port);
 
 #ifndef __WXMSW__
@@ -144,13 +149,19 @@ bool ListenerMQTT::Connect()
 
     // wxSOCKET_BLOCK: the socket belongs to this thread alone. Without it the main thread's event loop watches it too.
     _client = std::make_unique<wxSocketClient>(wxSOCKET_BLOCK);
-    _client->SetTimeout(5); // for sending; the default is 10 minutes
+    _client->SetTimeout(5); // for sending on Windows; the default is 10 minutes
     if (!_client->Connect(addr, false)) {
         _client->WaitOnConnect(0, 500); // also true when the broker refuses
     }
     if (!_client->IsConnected()) {
         return false;
     }
+
+#ifndef __WXMSW__
+    // the socket itself blocks here, so wxWidgets never gets to its own timeout
+    const timeval sendTimeout{ 5, 0 };
+    ::setsockopt(_client->GetSocket(), SOL_SOCKET, SO_SNDTIMEO, &sendTimeout, sizeof(sendTimeout));
+#endif
 
     spdlog::debug("ListenerMQTT connected to {}:{}", _ip, _port);
     if (!Send(MQTTPacketBuilder::MakeConnect(_clientId, _username, _password, (uint16_t)MQTTConnectionTimer::KEEP_ALIVE.count()))) {
