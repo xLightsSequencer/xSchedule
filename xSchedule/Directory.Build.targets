@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Read by MSBuild itself for every project in this folder: xSchedule and its plugins.
+
+  Turns off warnings in code that isn't ours, so that a warning in xSchedule's own code is seen. Each kind is listed for
+  the files that have it: anything new still shows. Don't add xSchedule's own files here, fix those.
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="QuietOtherPeoplesCode" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <ClCompile>
+        <Folder>$([System.IO.Path]::GetDirectoryName('%(FullPath)'))\</Folder>
+      </ClCompile>
+      <!-- the xLights submodule: sizes and doubles stored in smaller numbers, #pragma GCC, unused variables, old names of
+           library functions, and FSEQFile.cpp defining NOMINMAX again -->
+      <ClCompile Condition="$([System.String]::Copy('%(Folder)').Contains('\xlights\'))">
+        <DisableSpecificWarnings>4244;4267;4068;4101;4996;4005</DisableSpecificWarnings>
+      </ClCompile>
+      <!-- its headers in our own files; the last setting keeps the warnings about what our code does with a template -->
+      <ClCompile Condition="!$([System.String]::Copy('%(Folder)').Contains('\xlights\'))">
+        <AdditionalOptions>%(AdditionalOptions) /external:I "$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\xlights'))"</AdditionalOptions>
+        <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+        <ExternalTemplatesDiagnostics>true</ExternalTemplatesDiagnostics>
+      </ClCompile>
+      <!-- libltc 1.3.2 -->
+      <ClCompile Condition="$([System.String]::Copy('%(Folder)').EndsWith('\libltc\'))">
+        <DisableSpecificWarnings>4244;4267</DisableSpecificWarnings>
+      </ClCompile>
+      <!-- PortMidi 217: it keeps device numbers in pointers, and the 32 bits of a MIDI message in a DWORD_PTR -->
+      <ClCompile Condition="$([System.String]::Copy('%(Folder)').EndsWith('\portmidi\'))">
+        <DisableSpecificWarnings>4244;4267;4311;4312</DisableSpecificWarnings>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+</Project>

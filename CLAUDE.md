@@ -34,6 +34,9 @@ cd build_scripts\msw
 call build_xSchedule_x64.cmd
 ```
 
+### Warnings
+xSchedule's own code compiles without warnings on both systems; keep it that way and fix the code rather than silence it. `xSchedule/Directory.Build.targets` (read by MSBuild for xSchedule and its plugins) turns off the listed kinds in files that aren't ours: the `xlights` submodule, `libltc/` and `portmidi/`. wxWidgets' headers turn off C4244 and C4267 in every file that includes them, so check conversions to a smaller type yourself.
+
 ### Unit Tests
 Catch2 tests live in `tests/unit/` (modelled on `xlights/tests/unit`). Standalone CMake project:
 ```bash

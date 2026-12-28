@@ -634,14 +634,16 @@ TEST_CASE("Looking ahead doesn't make the schedule active", "[schedule]") {
 }
 
 TEST_CASE("Fire every N minutes fires at the start time", "[schedule]") {
-    wxDateTime now = wxDateTime::Now();
-    if (now.GetSecond() > 55) {
-        SKIP("too close to the end of a minute");
-    }
     Schedule s;
-    s.SetStartTime(now.Format("%H:%M").ToStdString());
     s.SetFireFrequency("Fire every 30 minutes");
-    CHECK(s.ShouldFire());
+    bool fires = false;
+    for (int i = 0; i < 3; ++i) {
+        const wxString now = wxDateTime::Now().Format("%H:%M");
+        s.SetStartTime(now.ToStdString());
+        fires = s.ShouldFire();
+        if (wxDateTime::Now().Format("%H:%M") == now) break; // otherwise a new minute began in between
+    }
+    CHECK(fires);
 
     s.DidFire();
     CHECK_FALSE(s.ShouldFire()); // not again straight away

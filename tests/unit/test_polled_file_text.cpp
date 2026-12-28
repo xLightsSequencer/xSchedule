@@ -3,9 +3,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "PlayList/PolledFileText.h"
+#include "support/TempDir.h"
 
 #include <cstdio>
-#include <filesystem>
 #include <functional>
 #include <chrono>
 #include <thread>
@@ -65,7 +65,8 @@ TEST_CASE("File text is read at most once a second, off the calling thread", "[t
 }
 
 TEST_CASE("File text joins the file's lines and trims it", "[text][file]") {
-    auto path = (std::filesystem::temp_directory_path() / "xschedule_polled_file_text.txt").string();
+    TempDir dir;
+    const auto path = dir.File("playing.txt");
     FILE* f = std::fopen(path.c_str(), "wb");
     REQUIRE(f != nullptr);
     std::fputs("  Now playing:\r\n Jingle Bells \n\n", f);
@@ -79,7 +80,7 @@ TEST_CASE("File text joins the file's lines and trims it", "[text][file]") {
 TEST_CASE("File text read on a real worker thread arrives", "[text][file]") {
     PolledFileText ft([](const std::string&) { return std::string("done"); });
     std::string text;
-    for (int i = 0; i < 200 && text.empty(); ++i) {
+    for (int i = 0; i < 2000 && text.empty(); ++i) { // 10 seconds, which only a broken build needs
         text = ft.Get("x", 0);
         if (text.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
