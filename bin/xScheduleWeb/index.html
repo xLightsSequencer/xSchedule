@@ -28,6 +28,7 @@
     <link href="css/dataTables.bootstrap.min.css" rel="stylesheet">
     <link href="css/bootstrap-colorpicker.min.css" rel="stylesheet">
     <link href="css/style.css" rel="stylesheet">
+    <link href="css/dark.css" rel="stylesheet" media="(prefers-color-scheme: dark)">
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   </head>
@@ -54,6 +55,7 @@
               <ul class="dropdown-menu"></ul>
             </li>
             <li id="calendar"><a onclick="updatePage('page','calendar')">Calendar</a></li>
+            <li id="buttons"><a onclick="updatePage('page','buttons')">Buttons</a></li>
             <li id="plugins" class="dropdown">
               <a class="dropdown-toggle" data-toggle="dropdown" href="#">Plugins
               <span class="caret"></span></a>
@@ -66,6 +68,8 @@
           <ul class="nav navbar-nav navbar-right">
             <li><a onclick="runCommand('Bring to foreground')">Open xSchedule</a></li>
             <li><a onclick="logout()">Logout</a></li>
+            <!-- phones have the tabs where the footer is -->
+            <li class="visible-xs"><a onclick="openXyzzy()">xSchedule<span id="menuVersion"></span></a></li>
           </ul>
         </div><!--/.nav-collapse -->
       </div>
@@ -86,7 +90,15 @@
 <div id="pageContent"></div>
 
     <footer class="footer-box" id="footer">
-      <p><a onclick='openXyzzy()'>xSchedule</a><a id="version" onclick='openXyzzy2()'></a></p>
+      <!-- phones; in the footer so that pages that hide it (args=noheader) hide the tabs too -->
+      <nav id="tabBar" class="visible-xs">
+        <a data-tab="home" onclick="updatePage('page','home')"><span class="glyphicon glyphicon-play-circle" aria-hidden="true"></span>Home</a>
+        <a data-tab="playlists" onclick="updatePage('page','playlists')"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>Playlists</a>
+        <a data-tab="calendar" onclick="updatePage('page','calendar')"><span class="glyphicon glyphicon-calendar" aria-hidden="true"></span>Calendar</a>
+        <a data-tab="buttons" onclick="updatePage('page','buttons')"><span class="glyphicon glyphicon-th-large" aria-hidden="true"></span>Buttons</a>
+        <a data-tab="settings" onclick="updatePage('page','settings')"><span class="glyphicon glyphicon-cog" aria-hidden="true"></span>Settings</a>
+      </nav>
+      <p class="hidden-xs"><a onclick='openXyzzy()'>xSchedule</a><a id="version" onclick='openXyzzy2()'></a></p>
     </footer>
     <!-- xyzzy name-->
     <div class="modal fade" id="xyzzy" tabindex="-1" role="dialog" aria-labelledby="xyzzy">

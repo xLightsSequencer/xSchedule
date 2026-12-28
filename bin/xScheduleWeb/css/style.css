@@ -329,6 +329,40 @@ table-layout: fixed;
   max-width: 120px;
 }
 
+/* Home page: the player */
+#currentStep .progress {
+  margin-bottom: 5px;
+}
+.player-times {
+  display: flex;
+  justify-content: space-between;
+}
+.player-controls {
+  margin-top: 10px;
+}
+.player-controls .btn {
+  margin-bottom: 5px;
+}
+.player-controls [data-player-toggle] .glyphicon {
+  margin-right: 4px;
+}
+
+/* Buttons page */
+.user-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.user-buttons .btn {
+  min-height: 80px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.user-buttons p {
+  grid-column: 1 / -1;
+}
+
 /* phones: the volume and brightness sliders under their buttons */
 .level-control .level-menu {
   padding: 10px 15px;
@@ -342,4 +376,41 @@ table-layout: fixed;
 
 .calendar-table td.calendar-night {
   cursor: pointer;
+}
+
+/* phones: tabs at the bottom, in place of the footer's text */
+@media (max-width: 767px) {
+  body {
+    padding-bottom: 70px;
+  }
+  #main {
+    padding-bottom: 0;
+  }
+  #footer {
+    height: auto;
+    padding: 0;
+    z-index: 5;
+  }
+  #tabBar {
+    display: flex !important;
+    background-color: #000;
+  }
+  #tabBar a {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 0 6px;
+    color: #ecf0f1;
+    font-size: 12px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  #tabBar a.active {
+    color: #fff;
+    background-color: rgba(0, 0, 0, .5);
+  }
+  #tabBar .glyphicon {
+    display: block;
+    font-size: 20px;
+    margin-bottom: 3px;
+  }
 }

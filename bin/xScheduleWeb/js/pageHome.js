@@ -37,41 +37,23 @@ function checkForUpdate() {
       populateTableIdle();
       $("#controlButtonContainer").html("");
     } else if (playingStatus.status == 'playing') {
-
       if (oldPlayingStatus.status != 'paused') {
         populateTablePlaying();
       }
-
-      var toggleButtons =
-        `<div class="span6 text-center">
-      <button onclick="runCommand('Prior step in current playlist')" class="btn btn-default glyphicon glyphicon-backward" title='Back' type="button"></button>
-      <button id="buttonPlayPause" onclick="runCommand('Pause')" class="btn btn-default glyphicon glyphicon-pause" title='Pause' type="button"></button>
-      <button onclick="runCommand('Stop all now')" class="btn btn-default glyphicon glyphicon-stop" title='Stop All' ype="button"></button>
-      <button onclick="runCommand('Next step in current playlist')" class="btn btn-default glyphicon glyphicon-forward" title='Next' type="button"></button>
-      </div>`;
-      $("#controlButtonContainer").html(toggleButtons);
-
-
+      showPlayerControls(false);
     } else if (playingStatus.status == 'paused') {
       if ($("#playlistItems").html() == undefined) {
         populateTablePlaying();
       }
-      var toggleButtons =
-        `<div class="span6 text-center">
-      <button onclick="runCommand('Prior step in current playlist')" class="btn btn-default glyphicon glyphicon-backward" title='Back' type="button"></button>
-      <button id="buttonPlayPause" onclick="runCommand('Pause')" class="btn btn-default glyphicon glyphicon-play" title='Pause' type="button"></button>
-      <button onclick="runCommand('Stop all now')" class="btn btn-default glyphicon glyphicon-stop" title='Stop All' ype="button"></button>
-      <button onclick="runCommand('Next step in current playlist')" class="btn btn-default glyphicon glyphicon-forward" title='Next' type="button"></button>
-      </div>`;
-      $("#controlButtonContainer").html(toggleButtons);
-
+      showPlayerControls(true);
     }
     dashboardLoadStatus();
   }
 
-  if (playingStatus.status == 'playing') {
+  if (playingStatus.status == 'playing' || playingStatus.status == 'paused') {
     //update "Playing status" box
     dashboardLoadStatus();
+    updatePlayerToggles();
 
     if (oldPlayingStatus.stepid != playingStatus.stepid) {
       $('#table' + oldPlayingStatus.stepid).removeClass('success');
@@ -82,6 +64,37 @@ function checkForUpdate() {
     }
   }
   oldPlayingStatus = playingStatus;
+}
+
+// The buttons under the playing step: previous, pause / resume, stop, next, and shuffle and loop
+function showPlayerControls(paused) {
+  function button(command, icon, title, id) {
+    return `<button type="button" onclick="runCommand('` + command + `')" class="btn btn-default btn-lg"` + (id ? ` id="` + id + `"` : ``) +
+      ` title="` + title + `" aria-label="` + title + `"><span class="glyphicon ` + icon + `" aria-hidden="true"></span></button>\n`;
+  }
+  function toggle(command, key, icon, label, title) {
+    return `<button type="button" onclick="runCommand('` + command + `')" class="btn btn-default" data-player-toggle="` + key + `" aria-pressed="false" title="` + title + `">` +
+      `<span class="glyphicon ` + icon + `" aria-hidden="true"></span> ` + label + `</button>\n`;
+  }
+  $("#controlButtonContainer").html(
+    `<div class="player-controls">` +
+    button('Prior step in current playlist', 'glyphicon-backward', 'Previous step') +
+    button('Pause', paused ? 'glyphicon-play' : 'glyphicon-pause', paused ? 'Resume' : 'Pause', 'buttonPlayPause') +
+    button('Stop all now', 'glyphicon-stop', 'Stop All') +
+    button('Next step in current playlist', 'glyphicon-forward', 'Next step') +
+    `</div><div class="player-controls">` +
+    toggle('Toggle current playlist random', 'random', 'glyphicon-random', 'Shuffle', 'Play the steps of the playlist in random order') +
+    toggle('Toggle current playlist loop', 'playlistlooping', 'glyphicon-refresh', 'Loop playlist', 'Start the playlist again when it ends') +
+    toggle('Toggle loop current step', 'steplooping', 'glyphicon-repeat', 'Loop step', 'Repeat the current step') +
+    `</div>`);
+}
+
+// shows which of shuffle and loop are on
+function updatePlayerToggles() {
+  $('[data-player-toggle]').each(function() {
+    var on = playingStatus[$(this).attr('data-player-toggle')] == 'true';
+    $(this).toggleClass('btn-info', on).toggleClass('btn-default', !on).attr('aria-pressed', on);
+  });
 }
 
 function dashboardLoadStatus() {
@@ -130,9 +143,11 @@ function dashboardLoadStatus() {
     var Playing = `
     <h3>` + escapeHtml(playingStatus.step) + `</h3><h5>Duration: ` + escapeHtml(playingStatus.length.split(".")[0]) + `</h5>
       <div class="progress">
-  <div class="progress-bar" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" style="width: ` + findPercent(playingStatus.length, playingStatus.left) + `;">
-    ` + escapeHtml(playingStatus.left.split(".")[0]) + `
-  </div>
+  <div class="progress-bar" style="width: ` + findPercent(playingStatus.length, playingStatus.left) + `;"></div>
+</div>
+<div class="player-times">
+  <span>Elapsed <strong>` + escapeHtml(playingStatus.position.split(".")[0]) + `</strong></span>
+  <span>Remaining <strong>` + escapeHtml(playingStatus.left.split(".")[0]) + `</strong></span>
 </div>
 <h4>Next: ` + escapeHtml(playingStatus.nextstep) + `</h4>
       `;
@@ -212,6 +227,10 @@ function populateTablePlaying() {
            </tr>`;
         $("#playlistItems").append(playing);
       }
+      // the status that marks these usually came before the table did
+      $('#table' + playingStatus.stepid).addClass('success');
+      $('#table' + playingStatus.nextstepid).addClass('warning');
+
       // load Table Logic
       $('#tableSteps').dataTable({
         "ordering": false,
