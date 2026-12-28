@@ -1092,7 +1092,7 @@ std::string PlayListStep::GetStatus(bool ms)
         fps = wxString::Format(wxT("%i"), (int)(1000 / GetFrameMS())).ToStdString();
     }
     
-    std::string res = "Time: " + FormatTime(GetPosition(), ms) + " Left: " + FormatTime(GetLengthMS() > GetPosition() ? GetLengthMS() - GetPosition() : 0, ms) + " FPS: " + fps;
+    std::string res = "Time: " + FormatTime(GetPosition(), ms) + " Left: " + FormatTime(GetTimeLeft(GetLengthMS(), GetPosition()), ms) + " FPS: " + fps;
 
     //logger_base.debug(res);
 

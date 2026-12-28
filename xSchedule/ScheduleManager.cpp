@@ -30,6 +30,7 @@
 #include "Holidays.h"
 #include "StashKey.h"
 #include "CommandLimits.h"
+#include "CommandParameters.h"
 #include "ShowBackups.h"
 #include "UserButton.h"
 #include "Xyzzy.h"
@@ -1721,7 +1722,7 @@ bool ScheduleManager::IsQueuedPlaylistRunning() const {
 }
 
 // localhost/xScheduleCommand?Command=<command>&Parameters=<comma separated parameters>
-bool ScheduleManager::Action(const wxString& command, const wxString& parameters, const wxString& data, PlayList* selplaylist, PlayListStep* selplayliststep, Schedule* selschedule, size_t& rate, wxString& msg) {
+bool ScheduleManager::Action(const wxString& command, const wxString& parametersIn, const wxString& data, PlayList* selplaylist, PlayListStep* selplayliststep, Schedule* selschedule, size_t& rate, wxString& msg) {
     Diagnostics::Activity activity("running a command", command.ToStdString());
     bool result = true;
     bool scheduleChanged = false;
@@ -1732,20 +1733,22 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
         result = false;
         msg = "Unknown command.";
     } else {
-        if (!cmd->IsValid(parameters, selplaylist, selplayliststep, selschedule, this, msg, IsQueuedPlaylistRunning())) {
+        if (!cmd->IsValid(parametersIn, selplaylist, selplayliststep, selschedule, this, msg, IsQueuedPlaylistRunning())) {
             result = false;
         } else {
             if (_mainThread != wxThread::GetCurrentId()) {
                 spdlog::debug("Action '{}':'{}' arrived not on main thread ... switching threads.",
-                              command.ToStdString(), parameters.ToStdString());
+                              command.ToStdString(), parametersIn.ToStdString());
 
                 // Because of what this function can do calling it on the main thread is dangerous ... so we need to switch threads
-                ActionMessageData* amd = new ActionMessageData(command, parameters, data);
+                ActionMessageData* amd = new ActionMessageData(command, parametersIn, data);
                 amd->_source = Diagnostics::GetCommandSource();
                 wxCommandEvent event(EVT_DOACTION);
                 event.SetClientData(amd);
                 wxPostEvent(wxGetApp().GetTopWindow(), event);
             } else {
+                // the commands with several parameters split them up themselves
+                const wxString parameters = cmd->_parms == 1 ? CommandParameters::Single(parametersIn) : parametersIn;
                 const std::string source = Diagnostics::GetCommandSource();
                 spdlog::info("Command '{}' '{}' from {}.", command.ToStdString(), parameters.ToStdString(), source.empty() ? std::string("xSchedule") : source);
                 if (command == "Stop all now") {
@@ -1839,12 +1842,9 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     scheduleChanged = true;
                 } else if (command == "Play specified playlist") {
                     PlayList* p = GetPlayList(DecodePlayList(parameters));
-
-                    if (p != nullptr) {
-                        if (!PlayPlayList(p, rate)) {
-                            result = false;
-                            msg = "Unable to start playlist.";
-                        }
+                    if (p == nullptr || !PlayPlayList(p, rate)) {
+                        result = false;
+                        msg = "Unable to start playlist.";
                     }
                     scheduleChanged = true;
                 } else if (command == "Play specified playlist next") {
@@ -2749,23 +2749,16 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     PlayList* p = GetRunningPlayList();
 
                     if (p != nullptr) {
-                        wxArrayString parms = wxSplit(parameters, ',');
+                        const auto [stepCommand, stepParameters] = CommandParameters::SplitCommand(parameters);
 
-                        if (parms.Count() > 0) {
-                            std::string newparms = "";
-                            for (size_t i = 1; i < parms.Count(); ++i) {
-                                if (newparms != "")
-                                    newparms += ",";
-                                newparms += parms[i].ToStdString();
-                            }
-
-                            p->SetCommandAtEndOfCurrentStep(parms[0].ToStdString(), newparms);
+                        if (!stepCommand.empty()) {
+                            p->SetCommandAtEndOfCurrentStep(stepCommand.ToStdString(), stepParameters.ToStdString());
 
                             // A song queued at the end of a scheduled playlist's step (Remote Falcon's graceful
                             // interrupt) plays straight after that step: the command only runs once the playlist
                             // has moved on, so pause there, as "play next" does, rather than let the next step
                             // start and then be cut off. That step restarts from its beginning after the queue.
-                            if (parms[0] == "Enqueue playlist step" && p != _immediatePlay && p != _queuedSongs) {
+                            if (stepCommand == "Enqueue playlist step" && p != _immediatePlay && p != _queuedSongs) {
                                 p->SetSuspendAtEndOfCurrentStep();
                             }
                         }
@@ -2886,7 +2879,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
 
                     if (b != nullptr) {
                         std::string c = b->GetCommand();
-                        std::string p = b->GetParameters();
+                        std::string p = _commandManager.JoinParameters(c, b->GetParameters(), "", "");
 
                         // a button can press another, but buttons that end up pressing themselves would never finish
                         static constexpr int MAX_BUTTON_PRESSES = 10;
@@ -2937,29 +2930,27 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         _activeSchedules.remove(rs);
                         delete rs;
 
-                        PlayList* orig = nullptr;
                         PlayList* pl = nullptr;
                         Schedule* sc = nullptr;
 
                         for (const auto& it : _playLists) {
                             if (it->GetId() == plid) {
-                                orig = it;
-                                pl = new PlayList(*it);
+                                pl = it;
                                 break;
                             }
                         }
 
                         if (pl != nullptr) {
-                            auto schs = orig->GetSchedules();
+                            auto schs = pl->GetSchedules();
                             for (const auto& it : schs) {
                                 if (it->GetId() == sid) {
-                                    sc = new Schedule(*it);
+                                    sc = it;
                                     break;
                                 }
                             }
 
                             if (sc != nullptr) {
-                                rs = new RunningSchedule(pl, sc);
+                                rs = new RunningSchedule(pl, sc); // plays its own copies
                                 _activeSchedules.push_back(rs);
                                 rs->GetPlayList()->StartSuspended(loop, random, loopsLeft, step);
 
@@ -2993,7 +2984,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         }
                     } else {
                         result = false;
-                        msg = "Only scheduled and immediately played playlists can be restarted.";
+                        msg = GetRunningPlayList() == nullptr ? "No playlist is playing." : "Only scheduled and immediately played playlists can be restarted.";
                     }
                     scheduleChanged = true;
                 } else if (command == "Bring to foreground") {
@@ -3177,7 +3168,7 @@ bool ScheduleManager::Action(const wxString& label, PlayList* selplaylist, PlayL
 
     if (b != nullptr) {
         std::string command = b->GetCommand();
-        std::string parameters = b->GetParameters();
+        std::string parameters = _commandManager.JoinParameters(command, b->GetParameters(), "", "");
 
         return Action(command, parameters, "", selplaylist, selplayliststep, selschedule, rate, msg);
     } else {
@@ -3573,12 +3564,12 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
                    "\",\"lengthms\":\"" + wxString::Format("%ld", (long)(p->GetRunningStep()->GetLengthMS())) +
                    "\",\"position\":\"" + FormatTime(p->GetRunningStep()->GetPosition()) +
                    "\",\"positionms\":\"" + wxString::Format("%ld", (long)(p->GetRunningStep()->GetPosition())) +
-                   "\",\"left\":\"" + FormatTime(p->GetRunningStep()->GetLengthMS() - p->GetRunningStep()->GetPosition()) +
-                   "\",\"leftms\":\"" + wxString::Format("%ld", (long)(p->GetRunningStep()->GetLengthMS() - p->GetRunningStep()->GetPosition())) +
+                   "\",\"left\":\"" + FormatTime(PlayListStep::GetTimeLeft(p->GetRunningStep()->GetLengthMS(), p->GetRunningStep()->GetPosition())) +
+                   "\",\"leftms\":\"" + wxString::Format("%ld", (long)PlayListStep::GetTimeLeft(p->GetRunningStep()->GetLengthMS(), p->GetRunningStep()->GetPosition())) +
                    "\",\"playlistposition\":\"" + FormatTime(p->GetPosition()) +
                    "\",\"playlistpositionms\":\"" + wxString::Format("%ld", (long)(p->GetPosition())) +
-                   "\",\"playlistleft\":\"" + FormatTime(p->GetLengthMS() - p->GetPosition()) +
-                   "\",\"playlistleftms\":\"" + wxString::Format("%ld", (long)(p->GetLengthMS() - p->GetPosition())) +
+                   "\",\"playlistleft\":\"" + FormatTime(PlayListStep::GetTimeLeft(p->GetLengthMS(), p->GetPosition())) +
+                   "\",\"playlistleftms\":\"" + wxString::Format("%ld", (long)PlayListStep::GetTimeLeft(p->GetLengthMS(), p->GetPosition())) +
                    "\",\"trigger\":\"" + std::string(IsCurrentPlayListScheduled() ? "scheduled" : (_immediatePlay != nullptr) ? "manual"
                                                                                                                               : "queued") +
                    "\",\"schedulename\":\"" + std::string((IsCurrentPlayListScheduled() && rs != nullptr) ? JSONSafe(rs->GetSchedule()->GetName()) : "N/A") +
@@ -4994,6 +4985,12 @@ bool ScheduleManager::DoXyzzy(const wxString& command, const wxString& parameter
     return true;
 }
 
+void ScheduleManager::GetXyzzyStatus(wxString& result) {
+    if (_xyzzy != nullptr) {
+        _xyzzy->Action("q", "", result, "");
+    }
+}
+
 PixelData::PixelData(size_t startChannel, const wxString& data, APPLYMETHOD blendMode) {
     _data = nullptr;
     _startChannel = startChannel;
@@ -5098,7 +5095,7 @@ bool ScheduleManager::DoText(PlayListItemText* pliText, const wxString& text, co
             } else if (pvl == "orientation") {
                 pliText->SetOrientation(pv[1]);
             } else if (pvl == "movement") {
-                pliText->SetOrientation(pv[1]);
+                pliText->SetMovement(pv[1]);
             } else if (pvl == "font") {
                 wxFont font;
                 font.SetNativeFontInfoUserDesc(pv[1]);

@@ -63,9 +63,7 @@ void EventPing::Process(bool success, const std::string& ip, ScheduleManager* sc
             pp2.Replace("%IP%", ip);
             pp3.Replace("%IP%", ip);
 
-            std::string parameters = pp1.ToStdString();
-            if (pp2 != "") parameters += "," + pp2.ToStdString();
-            if (pp3 != "") parameters += "," + pp3.ToStdString();
+            const std::string parameters = scheduleManager->GetCommandManager()->JoinParameters(_command, pp1.ToStdString(), pp2.ToStdString(), pp3.ToStdString());
 
             spdlog::debug("Event fired {}:{}:{}:{} -> {}:{}", GetType(), GetName(), _ip.c_str(), ip,
                 _command.c_str(), parameters);

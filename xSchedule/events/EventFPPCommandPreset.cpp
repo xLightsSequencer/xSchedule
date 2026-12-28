@@ -46,9 +46,7 @@ void EventFPPCommandPreset::Process(const std::string& presetName, ScheduleManag
     p2.Replace("%PRESETNAME%", _presetName);
     p3.Replace("%PRESETNAME%", _presetName);
 
-    std::string parameters = p1.ToStdString();
-    if (p2 != "") parameters += "," + p2.ToStdString();
-    if (p3 != "") parameters += "," + p3.ToStdString();
+    const std::string parameters = scheduleManager->GetCommandManager()->JoinParameters(_command, p1.ToStdString(), p2.ToStdString(), p3.ToStdString());
 
     spdlog::debug("Event fired {}:{} -> {}:{}", GetType(), GetName(), _command.c_str(), parameters);
 

@@ -157,6 +157,10 @@ public:
     static bool IsLastFrame(size_t frameMS, size_t lengthMS, size_t frameLenMS) {
         return lengthMS <= frameLenMS || frameMS >= lengthMS - frameLenMS;
     }
+    // what is left at positionMS; none once a step held open (by a process it waits for, say) runs past its length
+    static size_t GetTimeLeft(size_t lengthMS, size_t positionMS) {
+        return positionMS >= lengthMS ? 0 : lengthMS - positionMS;
+    }
     size_t GetFrameMS();
     // start decoding the audio of this step's items in the background ahead of the step starting
     void PreloadAudio();

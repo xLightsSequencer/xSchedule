@@ -30,6 +30,7 @@
 #include <wx/numdlg.h>
 
 #include "xScheduleMain.h"
+#include "CommandParameters.h"
 #include "Diagnostics.h"
 
 #include <wx/dcmemory.h>
@@ -2432,12 +2433,12 @@ void xScheduleFrame::StatusMsgNotification(wxCommandEvent& event)
 
 void xScheduleFrame::RunAction(wxCommandEvent& event)
 {
-    wxArrayString a = wxSplit(event.GetString(), '|');
+    const auto [command, parameters] = CommandParameters::SplitAction(event.GetString());
 
-    if (a.Count() == 2) {
+    if (!command.empty()) {
         size_t rate = 0;
         wxString msg;
-        __schedule->Action(a[0], a[1], "", nullptr, nullptr, nullptr, rate, msg);
+        __schedule->Action(command, parameters, "", nullptr, nullptr, nullptr, rate, msg);
         if (msg != "") {
             SetTempMessage(msg);
         }
@@ -3409,8 +3410,7 @@ void xScheduleFrame::UpdateStatus(bool force)
         UserButton* b = __schedule->GetOptions()->GetButton((*it)->GetLabel().ToStdString());
 
         if (b != nullptr) {
-            [[maybe_unused]] wxString command = b->GetCommand();
-            wxString parameters = b->GetParameters();
+            wxString parameters = __schedule->GetCommandManager()->JoinParameters(b->GetCommand(), b->GetParameters(), "", "");
             Command* c = b->GetCommandObj();
             wxString msg;
             if (c != nullptr && c->IsValid(parameters, playlist, step, schedule, __schedule, msg, __schedule->IsQueuedPlaylistRunning())) {
@@ -4621,7 +4621,7 @@ void xScheduleFrame::SendStatus()
             {
                 if (__schedule->IsXyzzy())
                 {
-                    __schedule->DoXyzzy("q", "", result, "");
+                    __schedule->GetXyzzyStatus(result);
                 }
 
                 _webServer->SendMessageToAllWebSockets(result);
