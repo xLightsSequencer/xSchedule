@@ -27,7 +27,7 @@ jobs:
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
-      CCACHE_MAXSIZE: 150M   # one build is about 50 MB
+      CCACHE_MAXSIZE: 150M   # one build is about 40 MB
 
     steps:
     - uses: actions/checkout@v5
@@ -74,9 +74,8 @@ jobs:
         sudo cp xlights/ci_scripts/deps_version.txt /etc/wxwidgets_tag
         wx-config --version
 
-    # ccache only reuses an object file when the compiler, its options, the source and every header it includes
-    # are the same, so an older cache can be used for any commit. Only pushes to main save one: pull requests
-    # can read those, and one per pull request push would fill the 10 GB GitHub keeps and drop the useful ones.
+    # An older cache can be used for any commit: ccache compiles a file again when it or a header it includes changed.
+    # Only pushes to main save one (see CLAUDE.md, Caches on GitHub Actions).
     - name: Restore ccache
       id: ccache
       if: github.event_name == 'push' || github.event_name == 'pull_request'

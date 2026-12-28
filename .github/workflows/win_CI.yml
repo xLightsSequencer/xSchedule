@@ -9,8 +9,9 @@ on:
     paths-ignore: [ '**.md', 'README.txt', 'LICENSE', 'tests/**' ]
   workflow_dispatch:
 
+# Per event, so a push doesn't cancel a run started by hand.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -46,8 +47,8 @@ jobs:
     - name: Install ccache
       run: ci_scripts\install_ccache.ps1
 
-    # ccache only reuses an object file when the compiler, its options, the source and every header it includes
-    # are the same, so an older cache can be used for any commit. Only pushes to main save one (see Unit_Tests.yml).
+    # An older cache can be used for any commit: ccache compiles a file again when it or a header it includes changed.
+    # Only pushes to main save one (see CLAUDE.md, Caches on GitHub Actions).
     - name: Restore ccache
       if: github.event_name == 'push' || github.event_name == 'pull_request'
       uses: actions/cache/restore@v5

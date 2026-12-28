@@ -6,6 +6,7 @@
     <CLToolPath>$(MSBuildThisFileDirectory)..\..\.ccache-bin\cl</CLToolPath>
     <MultiProcCL>true</MultiProcCL>   <!-- one compiler call per file, instead of one for all of them -->
     <TrackFileAccess>false</TrackFileAccess>
+    <UseStructuredOutput>false</UseStructuredOutput>   <!-- it would print every warning a second time -->
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>

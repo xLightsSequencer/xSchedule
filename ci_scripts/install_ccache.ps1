@@ -19,9 +19,11 @@ Copy-Item "$dest\$name\ccache.exe" "$dest\cl\cl.exe" -Force
 if ($env:GITHUB_PATH) { $dest | Out-File $env:GITHUB_PATH -Append -Encoding utf8 }
 
 # cl.exe only starts the parts of the compiler that do the work, and ccache by itself looks at cl.exe alone. Give it
-# one name for all of them, so nothing compiled before an update of Visual Studio is used after it.
+# one name for all of them, so nothing compiled before an update of Visual Studio is used after it. Both builds use
+# the default toolset; the runner has older ones too, and hashing those takes time.
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
-$parts = 'cl.exe', 'c1.dll', 'c1xx.dll', 'c2.dll' | ForEach-Object { Get-Item "$vs\VC\Tools\MSVC\*\bin\Host*\x64\$_" }
+$toolset = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt" -Raw).Trim()
+$parts = 'cl.exe', 'c1.dll', 'c1xx.dll', 'c2.dll' | ForEach-Object { Get-Item "$vs\VC\Tools\MSVC\$toolset\bin\Host*\x64\$_" }
 if (@($parts).Count -lt 4) { throw "Visual Studio's compiler was not found in '$vs'" }
 $check = 'string:' + (($parts | Sort-Object FullName | Get-FileHash -Algorithm SHA256 | ForEach-Object { $_.Hash.Substring(0, 16) }) -join '-')
 if ($env:GITHUB_ENV) { "CCACHE_COMPILERCHECK=$check" | Out-File $env:GITHUB_ENV -Append -Encoding ascii }

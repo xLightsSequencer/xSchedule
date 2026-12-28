@@ -4,8 +4,7 @@ name: Unit Tests
 # code under test and every night, so a new build container, runner image or xlights
 # submodule bump that breaks something shows up even on days nothing was pushed. Nightly
 # and manual runs compile everything; pushes and pull requests reuse compiler output with
-# ccache. Only pushes to main save a ccache: pull requests can read those, and one per pull
-# request push would fill the 10 GB GitHub keeps and drop the useful ones.
+# ccache. Only pushes to main save one (see CLAUDE.md, Caches on GitHub Actions).
 on:
   push:
     branches: [ main ]
