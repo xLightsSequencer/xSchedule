@@ -1548,6 +1548,13 @@ int ScheduleManager::CheckSchedule() {
 
     _activeSchedules.sort(compare_runningschedules);
 
+    // One that is past its time but still finishing goes before the queue too. Not when it is paused: it wouldn't finish.
+    for (const auto& it : _activeSchedules) {
+        if (it->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued() && !it->GetSchedule()->CheckActive() && it->GetPlayList()->IsRunning() && !it->GetPlayList()->IsPaused()) {
+            higherThanQueuedPlayListScheduleFound = true;
+        }
+    }
+
     if (_immediatePlay == nullptr) {
         if (higherThanQueuedPlayListScheduleFound && !_queuedSongs->IsSuspended()) {
             _queuedSongs->Suspend(true);
@@ -1562,7 +1569,9 @@ int ScheduleManager::CheckSchedule() {
 
                         PlayList* actuallyRunningPlaylist = GetRunningPlayList();
 
-                        if (actuallyRunningPlaylist != nullptr && actuallyRunningPlaylist != it->GetPlayList() && it->GetSchedule()->GetGracefullyInterrupt()) {
+                        // not waited for, as a step that stands still never ends: the song queue, which is put aside
+                        // above, and a playlist that the user paused
+                        if (actuallyRunningPlaylist != nullptr && actuallyRunningPlaylist != it->GetPlayList() && actuallyRunningPlaylist != _queuedSongs && !actuallyRunningPlaylist->IsPaused() && it->GetSchedule()->GetGracefullyInterrupt()) {
                             spdlog::info("   Playlist {} being gracefully interrupted by schedule {} on Playlist {}.", actuallyRunningPlaylist->GetNameNoTime(), it->GetSchedule()->GetName(), it->GetPlayList()->GetNameNoTime());
                             actuallyRunningPlaylist->SetSuspendAtEndOfCurrentStep();
                             if (!it->GetPlayList()->IsRunning() &&
