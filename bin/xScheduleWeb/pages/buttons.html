@@ -1,0 +1,41 @@
+    <section id="main">
+      <div class="container">
+        <div class="row">
+          <!-- first, so that a phone shows the buttons above the side bar -->
+          <div id="mainContainer" class="col-md-9 col-md-push-3">
+            <div class="panel panel-default">
+              <div class="panel-heading main-color-bg">
+                <h3 class="panel-title">Buttons</h3>
+              </div>
+              <div class="panel-body">
+                <div id="userButtons" class="user-buttons"></div>
+                <p id="guestButtonsNote" class="text-muted" style="display: none;">Buttons marked Guest are also on the <a href="guestbuttons.html" target="_blank" rel="noopener">guest page</a>.</p>
+              </div>
+            </div>
+          </div>
+          <div id="sidebarContainer" class="col-md-3 col-md-pull-9">
+            <div id='sideBar1'></div>
+            <div id='sideBar2'></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Help -->
+
+    <div class="modal fade" id="help" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
+      <div class="modal-dialog" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            <h4 class="modal-title" id="myModalLabel">Help - Buttons</h4>
+          </div>
+          <div class="modal-body">
+            <p>These are the buttons set up in xSchedule under Edit, Options, Buttons.</p>
+            <p>Buttons whose label starts with GB_ are guest buttons. They are also on the guest page.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Page -->
+    <script src="js/pageButtons.js"></script>
