@@ -41,9 +41,9 @@ wxXmlNode* EventPing::Save()
     return en;
 }
 
-void EventPing::Process(bool success, const std::string& ip, ScheduleManager* scheduleManager)
+void EventPing::Process(bool success, const std::string& ip, const std::string& name, ScheduleManager* scheduleManager)
 {
-    if (_ip != "All" && !wxString(_ip).StartsWith(ip)) return;
+    if (_ip != "All" && !IsPingEventFor(_ip, ip, name)) return;
 
     if (success)
     {

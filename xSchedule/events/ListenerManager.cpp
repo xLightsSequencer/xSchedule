@@ -1082,15 +1082,15 @@ void ListenerManager::ProcessPacket(const std::string& source, const std::string
     });
 }
 
-void ListenerManager::ProcessPacket(const std::string& source, bool result, const std::string& ip)
+void ListenerManager::ProcessPacket(const std::string& source, bool result, const std::string& ip, const std::string& name)
 {
     if (!wxIsMainThread() && !IsWanted(source)) return;
 
-    RunOnMainThread([this, source, result, ip]() {
+    RunOnMainThread([this, source, result, ip, name]() {
         if (_pause || _stop) return;
         for (auto& it : *_scheduleManager->GetOptions()->GetEvents()) {
             if (it->GetType() == source) {
-                it->Process(result, ip, _scheduleManager);
+                it->Process(result, ip, name, _scheduleManager);
             }
         }
     });

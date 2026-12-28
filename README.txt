@@ -29,6 +29,12 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        A new web password logs out the pages that used the old one (issue #130)
     -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no
                                longer cut short (issue #96)
+    -bug (ryanbuzzanca)        Ping events set to one controller fire when that controller stops answering, and
+                               not for another whose address begins the same (issue #175)
+    -bug (ryanbuzzanca)        ARTNet Trigger events fire: the OEM, key and sub key were misread. Check events you
+                               had set to other values to make them work (issue #176)
+    -bug (ryanbuzzanca)        LOR input events come back by themselves after the USB adapter was unplugged or reset
+                               (issue #182)
     -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
                                set the physical port now work, and universe 0 can be chosen (issue #100)
     -bug (ryanbuzzanca)        MQTT events work again by themselves after the broker was restarted (issue #177)

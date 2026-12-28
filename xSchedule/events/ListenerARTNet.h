@@ -24,6 +24,21 @@ inline int ArtNetDmxUniverse(const uint8_t* packet)
     return packet[14] | ((packet[15] & 0x7F) << 8);
 }
 
+// An ArtTrigger packet: Oem at bytes 14 and 15 (high byte first), Key at 16 and SubKey at 17. Bytes 12 and 13 are filler.
+struct ArtNetTrigger {
+    int oem = 0;
+    uint8_t keys[2] = { 0, 0 }; // key, sub key
+};
+// false when the packet is too short
+inline bool ParseArtNetTrigger(const uint8_t* packet, long size, ArtNetTrigger& trigger)
+{
+    if (size < 18) return false;
+    trigger.oem = (packet[14] << 8) | packet[15];
+    trigger.keys[0] = packet[16];
+    trigger.keys[1] = packet[17];
+    return true;
+}
+
 class ListenerARTNet : public ListenerBase
 {
     wxDatagramSocket* _socket;
