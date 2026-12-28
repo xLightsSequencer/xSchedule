@@ -19,6 +19,7 @@ XSCHEDULE RELEASE NOTES
                                set the physical port now work, and universe 0 can be chosen (issue #100)
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
+    -bug (ryanbuzzanca)        Crash reports: passwords in the show file and the log are replaced by *** (issue #226)
     -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
     -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer

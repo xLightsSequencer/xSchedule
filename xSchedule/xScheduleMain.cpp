@@ -60,6 +60,7 @@
 #include "OutputProcessingDialog.h"
 #include <wx/clipbrd.h>
 #include "BackgroundPlaylistDialog.h"
+#include "ReportSecrets.h"
 #include "RestoreBackupDialog.h"
 #include "ShowBackups.h"
 #include "MatricesDialog.h"
@@ -90,6 +91,7 @@
 #include "utils/CurlManager.h"
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <chrono>
 
 #include "../xlights/include/xs_save.xpm"
@@ -3482,6 +3484,35 @@ void xScheduleFrame::OnBitmapButton_UnsavedClick(wxCommandEvent& event)
     UpdateUI();
 }
 
+// Only copies without the saved passwords go into the report. They are made in the report's own folder, where the log
+// file already is.
+static void AddFilesWithoutSecrets(wxDebugReport& report, const std::string& showDir)
+{
+    const std::string log = GetLogFileName();
+    std::vector<std::string> showFiles;
+    if (!showDir.empty()) showFiles = { OutputManager::GetNetworksFileName(), ScheduleManager::GetScheduleFile() };
+
+    std::vector<std::string> leftOut;
+    const auto files = ReportSecrets::PrepareFiles(showDir, showFiles, report.GetDirectory().ToStdString(), log, leftOut);
+    for (const auto& it : showFiles) {
+        if (std::find(files.begin(), files.end(), it) != files.end()) report.AddFile(it, it);
+    }
+    wxString name;
+    for (size_t i = 0; report.GetFile(i, &name, nullptr); ++i) {
+        if (name == log && std::find(files.begin(), files.end(), log) == files.end()) {
+            report.RemoveFile(name);
+            if (std::find(leftOut.begin(), leftOut.end(), log) == leftOut.end()) leftOut.push_back(log);
+            break;
+        }
+    }
+
+    if (!leftOut.empty()) {
+        wxString text = "Not in this report, as the passwords in it could not be hidden:\n";
+        for (const auto& it : leftOut) text += it + "\n";
+        report.AddText("left-out.txt", text, "Files left out of this report");
+    }
+}
+
 void xScheduleFrame::CreateDebugReport(xlCrashHandler* crashHandler)
 {
     spdlog::critical("Crash handler called.");
@@ -3491,16 +3522,7 @@ void xScheduleFrame::CreateDebugReport(xlCrashHandler* crashHandler)
         crashHandler->GetDebugReport().SetCompressedFileDirectory(xScheduleFrame::GetScheduleManager()->GetShowDir());
     }
 
-    if (xScheduleFrame::GetScheduleManager() != nullptr) {
-        wxFileName fn(xScheduleFrame::GetScheduleManager()->GetShowDir(), OutputManager::GetNetworksFileName());
-        if (FileExists(fn)) {
-            crashHandler->GetDebugReport().AddFile(fn.GetFullPath(), OutputManager::GetNetworksFileName());
-        }
-
-        if (FileExists(wxFileName(xScheduleFrame::GetScheduleManager()->GetShowDir(), ScheduleManager::GetScheduleFile()))) {
-            crashHandler->GetDebugReport().AddFile(wxFileName(xScheduleFrame::GetScheduleManager()->GetShowDir(), ScheduleManager::GetScheduleFile()).GetFullPath(), ScheduleManager::GetScheduleFile());
-        }
-    }
+    AddFilesWithoutSecrets(crashHandler->GetDebugReport(), xScheduleFrame::GetScheduleManager() != nullptr ? xScheduleFrame::GetScheduleManager()->GetShowDir() : "");
 
     if (xScheduleFrame::GetScheduleManager() != nullptr) {
         xScheduleFrame::GetScheduleManager()->CheckScheduleIntegrity(false);
