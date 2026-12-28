@@ -92,6 +92,7 @@ public:
     virtual void Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) override;
     virtual void Start(long stepLengthMS) override;
     virtual void PreloadAudio() override;
+    virtual void DiscardPreload() override;
     virtual void Stop() override;
     virtual void Restart() override;
     virtual void Pause(bool pause) override;

@@ -152,6 +152,12 @@ void PlayListItemAudio::PreloadAudio() {
     }
 }
 
+void PlayListItemAudio::DiscardPreload() {
+    if (!_fastStartAudio) {
+        _preload.Discard();
+    }
+}
+
 wxXmlNode* PlayListItemAudio::Save() {
     wxXmlNode* node = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, GetType());
 

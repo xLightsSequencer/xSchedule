@@ -444,6 +444,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClCompile Include="RemapDialog.cpp" />
     <ClCompile Include="RemoteModeConfigDialog.cpp" />
     <ClCompile Include="RestoreBackupDialog.cpp" />
+    <ClCompile Include="ReportSecrets.cpp" />
     <ClCompile Include="RGBEffects.cpp" />
     <ClCompile Include="RunningSchedule.cpp" />
     <ClCompile Include="Schedule.cpp" />
@@ -655,7 +656,9 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="ScheduleCalendar.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />
+    <ClInclude Include="MIDIQuarterFrames.h" />
     <ClInclude Include="md5.h" />
+    <ClInclude Include="MQTTPacket.h" />
     <ClInclude Include="MyTreeItemData.h" />
     <ClInclude Include="OptionsDialog.h" />
     <ClInclude Include="OSCPacket.h" />
@@ -743,6 +746,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="PlayList\PlayListItemTestPanel.h" />
     <ClInclude Include="PlayList\PlayListItemText.h" />
     <ClInclude Include="PlayList\PolledFileText.h" />
+    <ClInclude Include="PlayList\TextItemMath.h" />
     <ClInclude Include="PlayList\PlayListItemVideo.h" />
     <ClInclude Include="PlayList\PlayListItemVideoPanel.h" />
     <ClInclude Include="PlayList\PlayListPanel.h" />
@@ -751,11 +755,14 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="PlayList\PlayListStepPanel.h" />
     <ClInclude Include="PlayList\VideoWindowPositionDialog.h" />
     <ClInclude Include="PluginManager.h" />
+    <ClInclude Include="PluginThreadCall.h" />
     <ClInclude Include="ProjectorCodes.h" />
     <ClInclude Include="ReentrancyCounter.h" />
     <ClInclude Include="RemapDialog.h" />
     <ClInclude Include="RemoteModeConfigDialog.h" />
+    <ClInclude Include="RemoteSync.h" />
     <ClInclude Include="RestoreBackupDialog.h" />
+    <ClInclude Include="ReportSecrets.h" />
     <ClInclude Include="RGBEffects.h" />
     <ClInclude Include="RunningSchedule.h" />
     <ClInclude Include="Schedule.h" />
@@ -768,6 +775,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="PlayList\StepClock.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />
+    <ClInclude Include="CommandParameters.h" />
     <ClInclude Include="SustainDialog.h" />
     <ClInclude Include="SyncArtNet.h" />
     <ClInclude Include="FPPSyncTracker.h" />
@@ -791,6 +799,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="xScheduleMain.h" />
     <ClInclude Include="MatrixDialog.h" />
     <ClInclude Include="xSchedulePlugin.h" />
+    <ClInclude Include="XmlText.h" />
     <ClInclude Include="Xyzzy.h" />
     <ClInclude Include="..\xlights\src-core\media\FFmpegAudioDecoder.h" />
     <ClInclude Include="..\xlights\src-core\media\FFmpegVideoReader.h" />

@@ -225,6 +225,12 @@ void PlayListItemFSEQ::PreloadAudio() {
     }
 }
 
+void PlayListItemFSEQ::DiscardPreload() {
+    if (!_fastStartAudio) {
+        _preload.Discard();
+    }
+}
+
 wxXmlNode* PlayListItemFSEQ::Save() {
     wxXmlNode* node = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, GetType());
 
@@ -274,10 +280,10 @@ std::string PlayListItemFSEQ::GetNameNoTime() const {
 void PlayListItemFSEQ::SetFSEQFileName(const std::string& fseqFileName) {
     if (_fseqFileName != fseqFileName) {
         _fseqFileName = fseqFileName;
+        _cachedAudioFilename = ""; // the name inside the sequence chosen before
+        FastSetDuration(); // also with fast start: LoadAudio doesn't read the sequence when there is no audio to load
         if (_fastStartAudio) {
             LoadAudio();
-        } else {
-            FastSetDuration();
         }
         _changeCount++;
     }
@@ -336,6 +342,7 @@ void PlayListItemFSEQ::FastSetDuration() {
         std::unique_ptr<FSEQFile> fseq(FSEQFile::openFSEQFile(_fseqFileName));
 
         if (fseq) {
+            _msPerFrame = fseq->getStepTime();
             af = FixFile("", fseq->getMediaFilename());
 
             if (!_overrideAudio && af != "" && wxFile::Exists(af)) {
@@ -363,6 +370,7 @@ void PlayListItemFSEQ::FastSetDuration() {
         std::unique_ptr<FSEQFile> fseq(FSEQFile::openFSEQFile(_fseqFileName));
         size_t durationFSEQ = 0;
         if (fseq) {
+            _msPerFrame = fseq->getStepTime();
             durationFSEQ = fseq->getTotalTimeMS();
         }
         if (_durationMS == 0) {

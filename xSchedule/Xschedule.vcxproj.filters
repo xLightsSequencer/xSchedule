@@ -479,6 +479,7 @@
     <ClCompile Include="SyncMIDI.cpp" />
     <ClCompile Include="RemoteModeConfigDialog.cpp" />
     <ClCompile Include="RestoreBackupDialog.cpp" />
+    <ClCompile Include="ReportSecrets.cpp" />
     <ClCompile Include="ShowBackups.cpp" />
     <ClCompile Include="PlayList\PlayListItemMIDIPanel.cpp">
       <Filter>PlayList</Filter>
@@ -642,6 +643,7 @@
     <ClInclude Include="ESEQFile.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />
+    <ClInclude Include="MIDIQuarterFrames.h" />
     <ClInclude Include="md5.h" />
     <ClInclude Include="MyTreeItemData.h" />
     <ClInclude Include="OptionsDialog.h" />
@@ -660,6 +662,7 @@
     <ClInclude Include="xScheduleApp.h" />
     <ClInclude Include="xScheduleMain.h" />
     <ClInclude Include="MatrixDialog.h" />
+    <ClInclude Include="XmlText.h" />
     <ClInclude Include="Xyzzy.h" />
     <ClInclude Include="VirtualMatrixDialog.h" />
     <ClInclude Include="VirtualMatricesDialog.h" />
@@ -677,6 +680,7 @@
     <ClInclude Include="FPPRemotesDialog.h" />
     <ClInclude Include="VideoCache.h" />
     <ClInclude Include="ConfigureOSC.h" />
+    <ClInclude Include="MQTTPacket.h" />
     <ClInclude Include="OSCPacket.h" />
     <ClInclude Include="Pinger.h" />
     <ClInclude Include="ReentrancyCounter.h" />
@@ -998,6 +1002,9 @@
     <ClInclude Include="PlayList\PolledFileText.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\TextItemMath.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="PlayList\PlayListItemTextPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
@@ -1113,11 +1120,14 @@
     <ClInclude Include="SyncMIDI.h" />
     <ClInclude Include="SyncArtNet.h" />
     <ClInclude Include="RemoteModeConfigDialog.h" />
+    <ClInclude Include="RemoteSync.h" />
     <ClInclude Include="RestoreBackupDialog.h" />
+    <ClInclude Include="ReportSecrets.h" />
     <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="StashKey.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />
+    <ClInclude Include="CommandParameters.h" />
     <ClInclude Include="PlayList\PlayListItemMIDIPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
@@ -1137,6 +1147,7 @@
       <Filter>PlayList</Filter>
     </ClInclude>
     <ClInclude Include="PluginManager.h" />
+    <ClInclude Include="PluginThreadCall.h" />
     <ClInclude Include="xSchedulePlugin.h" />
     <ClInclude Include="PlayList\PlayListItemPluginPanel.h">
       <Filter>PlayList</Filter>

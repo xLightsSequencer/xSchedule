@@ -86,9 +86,7 @@ void EventBase::ProcessCommand(uint8_t value, ScheduleManager* scheduleManager)
     p2.Replace("%CHVALUE255%", wxString::Format("%d", value255));
     p3.Replace("%CHVALUE255%", wxString::Format("%d", value255));
 
-    std::string parameters = p1.ToStdString();
-    if (p2 != "") parameters += "," + p2.ToStdString();
-    if (p3 != "") parameters += "," + p3.ToStdString();
+    const std::string parameters = scheduleManager->GetCommandManager()->JoinParameters(_command, p1.ToStdString(), p2.ToStdString(), p3.ToStdString());
 
     spdlog::debug("Event fired {}:{} -> {}:{}", GetType(), GetName(), _command.c_str(), parameters);
 

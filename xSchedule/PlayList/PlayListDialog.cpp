@@ -675,6 +675,16 @@ int PlayListDialog::GetPos(const wxTreeItemId& item)
     return i;
 }
 
+wxTreeItemId PlayListDialog::GetSelectedStep()
+{
+    wxTreeItemId item = TreeCtrl_PlayList->GetSelection();
+    if (item.IsOk() && !IsPlayList(item) && !IsPlayListStep(item))
+    {
+        item = TreeCtrl_PlayList->GetItemParent(item);
+    }
+    return item;
+}
+
 void PlayListDialog::OnTreeCtrlMenu(wxCommandEvent &event)
 {
     wxTreeItemId treeitem = TreeCtrl_PlayList->GetSelection();
@@ -1168,7 +1178,7 @@ void PlayListDialog::OnButton_AddFSEQClick(wxCommandEvent& event)
 
     if (FileDialog1->ShowModal() == wxID_OK)
     {
-        wxTreeItemId treeitem = TreeCtrl_PlayList->GetSelection();
+        wxTreeItemId treeitem = GetSelectedStep();
         PlayListStep* step = nullptr;
         if (IsPlayListStep(treeitem))
         {
@@ -1206,7 +1216,7 @@ void PlayListDialog::OnButton_FSEQVideoClick(wxCommandEvent& event)
 
     if (FileDialog1->ShowModal() == wxID_OK)
     {
-        wxTreeItemId treeitem = TreeCtrl_PlayList->GetSelection();
+        wxTreeItemId treeitem = GetSelectedStep();
         PlayListStep* step = nullptr;
         if (IsPlayListStep(treeitem))
         {
@@ -1244,7 +1254,7 @@ void PlayListDialog::OnButton_AddAudioClick(wxCommandEvent& event)
 
     if (FileDialog1->ShowModal() == wxID_OK)
     {
-        wxTreeItemId treeitem = TreeCtrl_PlayList->GetSelection();
+        wxTreeItemId treeitem = GetSelectedStep();
         PlayListStep* step = nullptr;
         if (IsPlayListStep(treeitem))
         {

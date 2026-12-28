@@ -13,7 +13,6 @@
 #include <wx/wx.h>
 #include <wx/uri.h>
 #include <wx/regex.h>
-#include <wx/tokenzr.h>
 #include <wx/filename.h>
 
 // percent-encodes text (as UTF-8) for use as a URL query value
@@ -41,6 +40,8 @@ class SMSMessage
     static std::string _showDir;
     static int __nextId;
 
+    static bool HasBlacklisted(const std::string& message);
+
     public:
     // list files in the show folder are used before the ones installed with xSchedule; a new folder reloads them
     static void SetShowDir(const std::string& showDir);
@@ -50,6 +51,7 @@ class SMSMessage
     int _id;
     wxDateTime _timestamp;
 	std::string _rawMessage;
+    std::string _receivedMessage; // _rawMessage before the commas were removed
 	std::string _message;
 	std::wstring _wmessage;
 	std::string _from;
@@ -167,17 +169,7 @@ class SMSMessage
         return false;
     }
 
-    static void LoadList(std::set<std::string>& set, const wxFileName& file)
-    {
-        std::ifstream t;
-        t.open(file.GetFullPath().ToStdString());
-        std::string line;
-        while (t) {
-            std::getline(t, line);
-            set.insert(Lower(line));
-        }
-        t.close();
-    }
+    static void LoadList(std::set<std::string>& set, const wxFileName& file);
 
     static void LoadBlackList()
     {
@@ -209,22 +201,13 @@ class SMSMessage
         LoadList(_whitelist, fn);
     }
 
-    bool PassesBlacklist() const
-    {
-        LoadBlackList();
+    // commas cause issues in messages; one between two words becomes a space, so they stay apart
+    static std::string WithoutCommas(const std::string& text);
 
-        wxStringTokenizer tkz(_rawMessage, wxT(" ,;:.)([]\\/<>-_*&^%$#~`\"?"));
-        while (tkz.HasMoreTokens())
-        {
-            wxString token = tkz.GetNextToken().Lower();
-            if (_blacklist.find(token.ToStdString()) != _blacklist.end())
-            {
-                spdlog::debug("Blacklist failed on '{}'", token.ToStdString());
-                return false;
-            }
-        }
-        return true;
-    }
+    // no word or phrase of the message is in the blacklist, whatever punctuation or emoji is next to it
+    bool PassesBlacklist() const;
+    // the same for the text as it will be shown, which can be cut to the maximum length
+    bool ShownPassesBlacklist() const;
 
     bool PassesPhoneBlacklist() const
     {
@@ -238,20 +221,6 @@ class SMSMessage
         return false;
     }
 
-    bool PassesWhitelist() const
-    {
-        LoadWhiteList();
-
-        wxStringTokenizer tkz(_rawMessage, wxT(" ,;:.!|)([]\\/<>-_*&^%$#@~`\"?"));
-        while (tkz.HasMoreTokens())
-        {
-            wxString token = tkz.GetNextToken().Lower();
-            if (_whitelist.find(token.ToStdString()) == _whitelist.end())
-            {
-                spdlog::debug("Whitelist failed on '{}'", token.ToStdString());
-                return false;
-            }
-        }
-        return true;
-    }
+    // all words of the message are in the whitelist, whatever punctuation or emoji is next to them
+    bool PassesWhitelist() const;
 };

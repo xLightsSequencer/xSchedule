@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "PluginManager.h"
+#include "PluginThreadCall.h"
 #include "xSchedulePlugin.h"
 #include "xScheduleMain.h"
 #include <wx/stdpaths.h>
@@ -24,22 +25,9 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <memory>
-#include <mutex>
 
 namespace {
-// A plugin call made on one of the plugin's own threads, handed to the main thread. Shared by both sides so that a
-// caller that gives up waiting never leaves the main thread writing into memory the caller has released.
-struct MarshalledPluginAction {
-    std::mutex lock;
-    std::condition_variable cv;
-    bool done = false;
-    bool abandoned = false;
-    bool result = false;
-    std::string response;
-};
-
 // set while xSchedule is stopping or unloading plugins: the main thread may then be waiting for a plugin's threads,
 // so those threads must not wait for the main thread
 std::atomic<int> __pluginsStopping{ 0 };
@@ -571,39 +559,21 @@ bool Action(const char* command, const wchar_t* parameters, const char* data, ch
         // the main thread, where its frame timer changes the same playlists. Run the call there and wait for it.
         // The main thread can itself be waiting for this plugin thread (a plugin stopping waits for its threads),
         // so the wait is bounded and gives up at once while plugins are being stopped.
-        auto state = std::make_shared<MarshalledPluginAction>();
-        bool ran = false;
+        auto call = std::make_shared<PluginThreadCall>();
+        auto outcome = PluginThreadCall::OUTCOME::NOT_STARTED;
         if (__pluginsStopping == 0 && wxTheApp != nullptr) {
-            wxTheApp->CallAfter([state, c, p, d]() {
-                {
-                    std::lock_guard<std::mutex> l(state->lock);
-                    if (state->abandoned) return;
-                }
+            wxTheApp->CallAfter([call, c, p, d]() {
+                if (!call->Start()) return;
                 std::string r;
                 bool res = DoPluginAction(c, p, d, r);
-                std::lock_guard<std::mutex> l(state->lock);
-                state->response = std::move(r);
-                state->result = res;
-                state->done = true;
-                state->cv.notify_all();
+                call->Finish(res, std::move(r));
             });
-
-            std::unique_lock<std::mutex> l(state->lock);
-            const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-            while (!state->done && __pluginsStopping == 0 && std::chrono::steady_clock::now() < giveUp) {
-                state->cv.wait_for(l, std::chrono::milliseconds(50));
-            }
-            if (state->done) {
-                ran = true;
-                response = state->response;
-                result = state->result;
-            } else {
-                state->abandoned = true;
-            }
+            outcome = call->Wait(std::chrono::seconds(5), []() { return __pluginsStopping != 0; }, result, response);
         }
-        if (!ran) {
-            spdlog::warn("Plugin request '{}' from a plugin thread was not run: xSchedule was busy or stopping plugins.", c);
-            response = "{\"result\":\"failed\",\"command\":\"" + JSONSafe(c) + "\",\"message\":\"xSchedule is busy.\"}";
+        if (outcome != PluginThreadCall::OUTCOME::DONE) {
+            const std::string message = PluginThreadCall::GetMessageFor(outcome);
+            spdlog::warn("Plugin request '{}' from a plugin thread got no result: {}", c, message);
+            response = "{\"result\":\"failed\",\"command\":\"" + JSONSafe(c) + "\",\"message\":\"" + message + "\"}";
         }
     }
 
