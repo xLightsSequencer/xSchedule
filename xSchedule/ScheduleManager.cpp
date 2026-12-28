@@ -24,6 +24,7 @@
 #include "OutputProcess.h"
 #include "OutputProcessExcludeDim.h"
 #include "Pinger.h"
+#include "RemovedItems.h"
 #include "RemoteSync.h"
 #include "RunningSchedule.h"
 #include "ScheduleManager.h"
@@ -168,6 +169,11 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
                 backgroundPlayList = n->GetAttribute("PlayList", "");
             }
         }
+        const auto pjlinkItems = FindPJLinkItems(doc.GetRoot());
+        for (const auto& it : pjlinkItems) {
+            spdlog::error("The PJLink item in {} is now an empty projector item: PJLink items no longer exist.", it);
+        }
+        _loadNotice = PJLinkNotice(pjlinkItems);
     } else {
         spdlog::error("Problem loading xml file {}.", (showDir + "/" + GetScheduleFile()));
         // no file is a new show; a file that doesn't load is a damaged one the user must hear about
@@ -742,6 +748,7 @@ bool ScheduleManager::Save() {
     }
     ClearDirty();
     _showFileUnreadable = false;
+    _loadNotice.clear();
     _showFileStamp = ShowFileStamp(file);
     spdlog::info("Saved Schedule to {}.", file);
     return true;

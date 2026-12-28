@@ -95,6 +95,7 @@ class ScheduleManager {
     int _manualOTL = 0;
     std::string _showDir;
     bool _showFileUnreadable = false; // the show file exists but didn't load, so an empty show is open
+    std::string _loadNotice;          // something in the show file the user must look at
     ShowFileStamp _showFileStamp;     // the show file as this show was loaded from or last saved to it
     int _buttonPresses = 0; // PressButton commands being run, one inside another
     int _lastSavedChangeCount = 0;
@@ -233,6 +234,10 @@ public:
     // true until the show is saved over the file: ask before doing that
     bool IsShowFileUnreadable() const {
         return _showFileUnreadable;
+    }
+    // stays in the status bar until the show is saved
+    const std::string& GetLoadNotice() const {
+        return _loadNotice;
     }
     // true if something other than this show has written to the show file since
     bool IsShowFileChangedOutside() const {

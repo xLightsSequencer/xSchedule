@@ -243,6 +243,9 @@ XSCHEDULE RELEASE NOTES
                                after adding several, instead of the order of the items changing by chance (issue #244)
     -bug (ryanbuzzanca)        An ESEQ item keeps its blend mode when you look at it in the playlist editor, and can
                                use all blend modes that an FSEQ item has (issue #245)
+    -bug (ryanbuzzanca)        A show that still has a PJLink item no longer waits at a message box when it loads. The
+                               status bar and the log say which playlist and step need a projector item instead
+                               (issue #246)
     -bug (derwin)              Editing a playlist with two or more "every step" steps no longer loses one of them
 
 2026.09  Dec 15, 2026

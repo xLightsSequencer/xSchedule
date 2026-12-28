@@ -283,7 +283,7 @@ void PlayListStep::Load(OutputManager* outputManager, wxXmlNode* node)
         }
         else if (n->GetName() == "PLIPJLink")
         {
-            wxMessageBox("PJLink playlist item has been removed. Please re-create these using projector playlist item.");
+            // ScheduleManager tells the user
             _items.push_back(new PlayListItemProjector());
         }
         else if (n->GetName() == "PLIProjector")
