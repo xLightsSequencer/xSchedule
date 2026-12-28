@@ -21,6 +21,12 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        An abandoned game closes after 15 seconds also while a web page is open (issue #132)
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (ryanbuzzanca)        SMS plugin: with moderation on, the Success Response is sent when you allow the
+                               message, not already when it arrives (issue #207)
+    -bug (ryanbuzzanca)        SMS plugin: the word lists find a word next to "!", a comma or an emoji. Blacklist.txt
+                               as it comes holds "ho" and "God", so "Thank God!" is now refused too (issue #209)
+    -bug (ryanbuzzanca)        SMS plugin: a space at the end of a line in the word lists no longer hides that entry,
+                               and a new line at the end of Blacklist.txt no longer refuses "hello. world"
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its
                                end and keeps to its loop count, instead of playing forever (issue #88)
     -bug (ryanbuzzanca)        A web server port that is in use no longer holds up the show with a message box. The
