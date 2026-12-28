@@ -561,6 +561,14 @@ thead th {
   }
 }
 
+/* Bootstrap's white text is hard to read on its light green, blue and orange (about 2:1) */
+.btn-success, .btn-success:hover, .btn-success:focus, .btn-success:active, .btn-success.active, .open > .dropdown-toggle.btn-success,
+.btn-info, .btn-info:hover, .btn-info:focus, .btn-info:active, .btn-info.active, .open > .dropdown-toggle.btn-info,
+.btn-warning, .btn-warning:hover, .btn-warning:focus, .btn-warning:active, .btn-warning.active, .open > .dropdown-toggle.btn-warning,
+.btn-success .badge, .btn-info .badge, .btn-warning .badge, .btn-danger .badge {
+  color: #222;
+}
+
 /* phones: tabs at the bottom, in place of the footer's text */
 @media (max-width: 767px) {
   /* the open menu ends above the tabs and scrolls */
