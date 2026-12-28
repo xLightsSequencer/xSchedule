@@ -51,6 +51,10 @@ class SyncMIDI : public SyncBase
         virtual void SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS, uint32_t playlistMS, const std::string& fseq, const std::string& media, const std::string& step, const std::string& timeItem, uint32_t stepno, int overridetimeSecs) const override;
         virtual std::string GetType() const override { return "MIDI"; }
         virtual void SendStop() const override;
+        // true if the timecode device is open now. Can be called again later: the device may be plugged in by then.
+        bool Open();
+        // only for the timecode thread, which is the only one to open the device later
+        bool IsOpen() const { return _midi != nullptr; }
         double GetInterval();
         virtual bool IsReactive() const override { return false; }
         void SendClock() const;

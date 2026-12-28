@@ -68,7 +68,7 @@ void* ListenerThread::Entry() {
         // or that lost its device tries again every 30 seconds instead of staying off until xSchedule restarts.
         auto retryAt = std::chrono::steady_clock::now() + std::chrono::seconds(30);
         while (!_stop && std::chrono::steady_clock::now() < retryAt) {
-            wxMilliSleep(100);
+            wxMilliSleep(ListenerBase::STOP_CHECK_MS);
         }
         if (_stop) {
             break;

@@ -20,7 +20,12 @@ class ListenerThread;
 
 class ListenerBase
 {
+    friend class ListenerThread;
+
     protected:
+        // Stop() runs on the main thread and waits for the listener thread: no wait in Poll() may be much longer than this
+        static constexpr long STOP_CHECK_MS = 20;
+
         std::atomic<bool> _stop;
         ListenerManager* _listenerManager;
         ListenerThread* _thread;

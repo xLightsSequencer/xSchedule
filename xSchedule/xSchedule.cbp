@@ -332,6 +332,7 @@
 		<Unit filename="MatricesDialog.h" />
 		<Unit filename="MatrixDialog.cpp" />
 		<Unit filename="MatrixDialog.h" />
+		<Unit filename="MIDIDeviceName.h" />
 		<Unit filename="MIDIQuarterFrames.h" />
 		<Unit filename="MatrixMapper.cpp" />
 		<Unit filename="MatrixMapper.h" />
@@ -541,10 +542,12 @@
 		<Unit filename="ScheduleManager.h" />
 		<Unit filename="ScheduleOptions.cpp" />
 		<Unit filename="ScheduleOptions.h" />
+		<Unit filename="SerialPing.h" />
 		<Unit filename="SetDialog.cpp" />
 		<Unit filename="SetDialog.h" />
 		<Unit filename="ShowBackups.cpp" />
 		<Unit filename="ShowBackups.h" />
+		<Unit filename="ShowFileStamp.h" />
 		<Unit filename="StashKey.h" />
 		<Unit filename="StepTimecode.h" />
 		<Unit filename="CommandLimits.h" />

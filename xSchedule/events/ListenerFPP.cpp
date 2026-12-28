@@ -55,7 +55,7 @@ void ListenerFPP::Start() {
 void ListenerFPP::Stop() {
     if (!_stop) {
         spdlog::debug("FPP listener stopping.");
-        // the socket belongs to the listener thread: its 1 second read timeout ends the wait
+        // the socket belongs to the listener thread, which checks for a stop every STOP_CHECK_MS
         if (_thread != nullptr) {
             _stop = true;
             _thread->Stop();
@@ -210,16 +210,15 @@ void ListenerFPP::Poll() {
 
         // wxStopWatch sw;
         // logger_base.debug("Trying to read FPP packet.");
+        // Read() waits up to a second for a packet, so wait here instead, where a stop is noticed soon
+        if (!_socket->WaitForRead(0, STOP_CHECK_MS) || _stop)
+            return;
         _socket->Read(&buffer[0], sizeof(buffer));
         if (_stop)
             return;
         // logger_base.debug(" Read done. %ldms", sw.Time());
 
-        if (_socket->GetLastIOReadSize() == 0) {
-            // logger_base.debug("Waiting for read.");
-            _socket->WaitForRead(0, 50);
-            // logger_base.debug("Waiting for read done.");
-        } else {
+        if (_socket->GetLastIOReadSize() != 0) {
             wxIPV4address from;
             // We only process if it did not come from us or we cant determine where it came from
             if (!_socket->GetPeer(from) || !IsValidLocalIP(from)) {

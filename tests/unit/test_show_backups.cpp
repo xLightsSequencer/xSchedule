@@ -132,6 +132,29 @@ TEST_CASE("Taking, listing and pruning backups", "[backups]") {
     CHECK(fs::exists(t.Backups() / "notes.txt"));
 }
 
+TEST_CASE("A show that can't be saved is kept as the newest backup", "[backups]") {
+    TempShow t;
+    std::string error;
+    WriteAll(t.dir / SHOW, "on disk");
+    REQUIRE(ShowBackups::Take(t.Dir(), SHOW, At(2, 12, 0, 0), error));
+    REQUIRE(ShowBackups::Add(t.Dir(), SHOW, "unsaved", At(2, 12, 0, 0), error));
+    CHECK(ReadAll(t.dir / SHOW) == "on disk");
+    const auto list = ShowBackups::List(t.Dir(), SHOW);
+    REQUIRE(list.size() == 2);
+    CHECK(ReadAll(list.front().file) == "unsaved");
+
+    // the same again is not kept twice, so it pushes no older backup out
+    REQUIRE(ShowBackups::Add(t.Dir(), SHOW, "unsaved", At(2, 12, 5, 0), error));
+    CHECK(ShowBackups::List(t.Dir(), SHOW).size() == 2);
+    REQUIRE(ShowBackups::Add(t.Dir(), SHOW, "unsaved, changed", At(2, 12, 6, 0), error));
+    CHECK(ShowBackups::List(t.Dir(), SHOW).size() == 3);
+
+    // no show file at all
+    TempShow empty;
+    REQUIRE(ShowBackups::Add(empty.Dir(), SHOW, "unsaved", At(2, 12, 0, 0), error));
+    CHECK(ShowBackups::List(empty.Dir(), SHOW).size() == 1);
+}
+
 TEST_CASE("Restoring a backup keeps the current show first", "[backups]") {
     TempShow t;
     std::string error;

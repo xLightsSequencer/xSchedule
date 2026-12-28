@@ -161,6 +161,14 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
     -bug (ryanbuzzanca)        Check Season no longer stops the lights while it works, and it and a night's window no
                                longer crash when the show folder is changed while they are open (issue #165)
+    -bug (ryanbuzzanca)        Change show folder command: unsaved changes are saved, with a backup, instead of a
+                               question that stops the show (issue #127)
+    -bug (ryanbuzzanca)        MIDI timecode and playlist items find their device by name. If the timecode device is
+                               missing the show starts without a message box and tries it again (issue #140)
+    -bug (ryanbuzzanca)        Changing the mode or closing the Events dialog no longer stops the lights for up to a
+                               second when there are FPP or FPP CSV events (issue #180)
+    -bug (ryanbuzzanca)        A serial controller on an FPP that stops answering no longer freezes the lights. It is
+                               now pinged once a minute like network controllers, also for Ping events (issue #183)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)
     -bug (derwin)              Song#:MM:SS timecode: a remote plays the same song as the master when the MIDI timecode

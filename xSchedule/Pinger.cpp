@@ -15,8 +15,10 @@
 #include "../xlights/src-core/outputs/ControllerSerial.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 #include "events/ListenerManager.h"
+#include "SerialPing.h"
 #include "Diagnostics.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -92,9 +94,11 @@ public:
     }
 };
 
-APinger::APinger(ListenerManager* lm, Controller* controller) {
+APinger::APinger(ListenerManager* lm, Controller* controller, bool tellsEvents) {
     _listenerManager = lm;
+    _tellsEvents = tellsEvents;
     _controller = controller;
+    _ip = controller->GetIP(); // of a serial port on an FPP: the address of the FPP
     _why = "Output";
     if (dynamic_cast<ControllerEthernet*>(controller) != nullptr) {
         _ip = dynamic_cast<ControllerEthernet*>(controller)->GetIP();
@@ -194,6 +198,8 @@ void APinger::SetPingResult(Output::PINGSTATE result) {
         _failCount++;
     if (result == Output::PINGSTATE::PING_OK || result == Output::PINGSTATE::PING_OPEN || result == Output::PINGSTATE::PING_OPENED || result == Output::PINGSTATE::PING_WEBOK)
         _failCount = 0;
+    if (!_tellsEvents)
+        return;
 
     _listenerManager->ProcessPacket("Ping", GetPingResult(result), _ip, _controllerName);
 }
@@ -255,6 +261,14 @@ Pinger::Pinger(ListenerManager* listenerManager, OutputManager* outputManager) {
                 created.push_back(GetID(it));
                 _pingers.push_back(new APinger(listenerManager, it));
             }
+        }
+    }
+
+    // After the others: GetPinger() finds the first with an address, and an FPP can be a network controller as well
+    for (const auto& it : controllers) {
+        if (SerialPing::HasPinger(dynamic_cast<ControllerSerial*>(it)) && std::find(created.begin(), created.end(), GetID(it)) == created.end()) {
+            created.push_back(GetID(it));
+            _pingers.push_back(new APinger(listenerManager, it, SerialPing::TellsPingEvents(it->GetIP(), _pingers)));
         }
     }
 }

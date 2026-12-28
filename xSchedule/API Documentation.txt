@@ -496,6 +496,10 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 		Change show folder <show folder>
 			Change the show folder to the named show folder (if it exists).
 			If blank is passed the current show folder is reloaded
+			Unsaved changes are saved first, without asking. If the show file could not be read or written, or was changed
+			outside xSchedule since it was loaded, it is left as it is and the show with the changes is kept as a backup in
+			the old show folder: open that show folder first, then use File > Restore from Backup. The log says so; the
+			command still answers ok
 
 		Set mode <mode|mode|mode>
 			Sets the test/master/remote modes of xSchedule. You can have one remote mode and many master modes. If more than one remote

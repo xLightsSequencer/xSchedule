@@ -75,9 +75,8 @@ class xScheduleFrame : public xlFrame {
     bool _timerOutputFrame = false;
     bool _suspendOTL = false;
     Pinger* _pinger = nullptr;
-    // Serial controllers aren't covered by the pinger, so the status list checks them itself. With output off a
-    // check opens and closes the port (and an FPP serial controller is pinged over the network), so the checks are
-    // throttled and the list shows the last result.
+    // Local serial ports aren't covered by the pinger, so the status list checks them itself. With output off a
+    // check opens and closes the port, so the checks are throttled and the list shows the last result.
     struct SerialPingCheck {
         Output::PINGSTATE state = Output::PINGSTATE::PING_UNKNOWN;
         std::chrono::steady_clock::time_point checked;
@@ -115,6 +114,8 @@ class xScheduleFrame : public xlFrame {
     void UpdateWebAddressLabel(bool findAddress);
     // offers to save unsaved changes before the schedule is unloaded; false if the user chose to keep it (canCancel only)
     bool PromptToSaveSchedule(bool canCancel);
+    // saves unsaved changes without asking anything, for a command: nobody may be at the computer to answer
+    void SaveScheduleUnattended();
     void GetActionSelection(PlayList*& playlist, PlayListStep*& step, Schedule*& schedule);
     void DeleteSelectedItem();
     void ValidateWindow();

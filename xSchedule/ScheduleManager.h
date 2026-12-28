@@ -15,6 +15,7 @@
 #include "CommandManager.h"
 #include "Schedule.h"
 #include "ScheduleCalendar.h"
+#include "ShowFileStamp.h"
 #include "SyncManager.h"
 #include "UnknownXmlNodes.h"
 #include "wxMIDI/src/wxMidi.h"
@@ -93,6 +94,7 @@ class ScheduleManager {
     int _manualOTL = 0;
     std::string _showDir;
     bool _showFileUnreadable = false; // the show file exists but didn't load, so an empty show is open
+    ShowFileStamp _showFileStamp;     // the show file as this show was loaded from or last saved to it
     int _buttonPresses = 0; // PressButton commands being run, one inside another
     int _lastSavedChangeCount = 0;
     int _changeCount = 0;
@@ -140,6 +142,7 @@ class ScheduleManager {
     std::string GetPingStatus();
     std::string FormatTime(size_t timems);
     void CreateBrightnessArray();
+    void MakeShowXml(wxXmlDocument& doc);
     void ManageBackground();
     bool DoText(PlayListItemText* pliText, const wxString& text, const wxString& properties);
     void StartVirtualMatrices();
@@ -230,6 +233,12 @@ public:
     bool IsShowFileUnreadable() const {
         return _showFileUnreadable;
     }
+    // true if something other than this show has written to the show file since
+    bool IsShowFileChangedOutside() const {
+        return _showFileStamp.ChangedSince();
+    }
+    // keeps the show as it is now, unsaved changes included, as a backup and leaves the show file alone
+    bool SaveToBackups(std::string& error);
     void SetDirty();
     void ClearDirty();
     size_t GetTotalChannels() const;

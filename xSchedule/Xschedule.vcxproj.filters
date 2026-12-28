@@ -643,6 +643,7 @@
     <ClInclude Include="ESEQFile.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />
+    <ClInclude Include="MIDIDeviceName.h" />
     <ClInclude Include="MIDIQuarterFrames.h" />
     <ClInclude Include="md5.h" />
     <ClInclude Include="MQTTClientId.h" />
@@ -654,6 +655,7 @@
     <ClInclude Include="ScheduleDialog.h" />
     <ClInclude Include="ScheduleManager.h" />
     <ClInclude Include="ScheduleOptions.h" />
+    <ClInclude Include="SerialPing.h" />
     <ClInclude Include="UnknownXmlNodes.h" />
     <ClInclude Include="UserButton.h" />
     <ClInclude Include="WebServer.h" />
@@ -1125,6 +1127,7 @@
     <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="ReportSecrets.h" />
     <ClInclude Include="ShowBackups.h" />
+    <ClInclude Include="ShowFileStamp.h" />
     <ClInclude Include="StashKey.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />
