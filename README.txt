@@ -230,6 +230,17 @@ XSCHEDULE RELEASE NOTES
                                started. Check the offset of a schedule whose dates started in an earlier year (issue #92)
     -bug (ryanbuzzanca)        A schedule with a priority above 10 finishes its step or loop at its off time before a
                                requested song plays, instead of being cut off (issue #222)
+    -bug (ryanbuzzanca)        Play last step only once: a step you ask to jump to during the last step plays, instead
+                               of the playlist ending (issue #249)
+    -bug (ryanbuzzanca)        A playlist that loops with a Branch step ends at the schedule's off time, also with Play
+                               last step only once or Stop at the end of the playlist loop. A Branch that goes back
+                               counts as the end of the loop then (issue #237)
+    -bug (ryanbuzzanca)        A shuffled playlist ends after its off time also when you jump to one of its steps then
+    -bug (ryanbuzzanca)        Add to the current schedule n minutes during the last song: the show goes on, instead
+                               of ending after that song (issue #241)
+    -bug (ryanbuzzanca)        A scheduled show that was paused and still is when its next time comes starts again by
+                               itself, instead of staying dark. If its last song still plays then, it starts again
+                               after that song (issue #238)
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every

@@ -902,6 +902,13 @@ wxDateTime Schedule::FindNextStart(const wxDateTime& from, int maxDays, int& day
     return never;
 }
 
+bool Schedule::HasBegunAgain(const wxDateTime& from, const wxDateTime& now) const
+{
+    const wxDateTime start = GetLastStartTime(now);
+    // one that is on all day passes its start time without having been off
+    return start > from && IsActiveAt(now) && !IsActiveAt(start - wxTimeSpan::Minute());
+}
+
 bool Schedule::GetWindowStartingOn(const wxDateTime& night, wxDateTime& start, wxDateTime& end, bool& skipped) const
 {
     if (_dow.empty()) return false;
@@ -1023,6 +1030,13 @@ void Schedule::AddMinsToEndTime(int mins)
     {
         _endTime += wxTimeSpan(0, mins);
     }
+}
+
+bool Schedule::AddMinsToRunning(int mins, const wxDateTime& now)
+{
+    const bool wasActive = IsActiveAt(now);
+    AddMinsToEndTime(mins);
+    return !wasActive && IsActiveAt(now);
 }
 
 std::string Schedule::GetNextEndTime(const wxDateTime& now) const
