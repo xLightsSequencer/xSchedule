@@ -243,6 +243,8 @@ XSCHEDULE RELEASE NOTES
                                lights off for a moment (issue #239)
     -bug (ryanbuzzanca)        Play one random step and Jump to random step also pick at random when the playlist has
                                fewer than 4 steps, and no longer crash xSchedule when it has none (issue #242)
+    -bug (ryanbuzzanca)        Run command at end of current step: when it is used several times during a step, all the
+                               commands run in that order, instead of only the last one (issue #243)
     -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
                                also excluded from random (issue #89)
     -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept

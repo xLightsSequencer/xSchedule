@@ -1025,6 +1025,9 @@
     <ClInclude Include="PlayList\PlayListPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\PlayListRequests.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="PlayList\PlayListSimpleDialog.h">
       <Filter>PlayList</Filter>
     </ClInclude>

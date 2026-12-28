@@ -2745,7 +2745,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         const auto [stepCommand, stepParameters] = CommandParameters::SplitCommand(parameters);
 
                         if (!stepCommand.empty()) {
-                            p->SetCommandAtEndOfCurrentStep(stepCommand.ToStdString(), stepParameters.ToStdString());
+                            p->AddCommandAtEndOfCurrentStep(stepCommand.ToStdString(), stepParameters.ToStdString());
 
                             // A song queued at the end of a scheduled playlist's step (Remote Falcon's graceful
                             // interrupt) plays straight after that step: the command only runs once the playlist

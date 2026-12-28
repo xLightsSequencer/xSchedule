@@ -503,6 +503,7 @@
 		<Unit filename="PlayList/PlayListItemVideoPanel.h" />
 		<Unit filename="PlayList/PlayListPanel.cpp" />
 		<Unit filename="PlayList/PlayListPanel.h" />
+		<Unit filename="PlayList/PlayListRequests.h" />
 		<Unit filename="PlayList/PlayListSimpleDialog.cpp" />
 		<Unit filename="PlayList/PlayListSimpleDialog.h" />
 		<Unit filename="PlayList/PlayListStep.cpp" />

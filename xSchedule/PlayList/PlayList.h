@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "BranchCondition.h"
+#include "PlayListRequests.h"
 #include "../UnknownXmlNodes.h"
 
 class OutputManager;
@@ -59,8 +60,7 @@ protected:
     int _changeCount;
     std::string _name;
     bool _stopAtEndOfCurrentStep;
-    std::string _commandAtEndOfCurrentStep;
-    std::string _commandParametersAtEndOfCurrentStep;
+    StepEndCommands _commandsAtEndOfCurrentStep;
     bool _firstOnlyOnce;
     bool _lastOnlyOnce;
     bool _alwaysShuffle;
@@ -122,9 +122,8 @@ public:
 
 #pragma region Getters and Setters
     void RemoveEmptySteps();
-    void SetCommandAtEndOfCurrentStep(const std::string& command, const std::string& parameters) {
-        _commandAtEndOfCurrentStep = command;
-        _commandParametersAtEndOfCurrentStep = parameters;
+    void AddCommandAtEndOfCurrentStep(const std::string& command, const std::string& parameters) {
+        _commandsAtEndOfCurrentStep.Add(command, parameters);
     }
     wxUint32 GetId() const {
         return _id;
