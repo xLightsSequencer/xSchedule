@@ -615,6 +615,14 @@ void PlayListStep::PreloadAudio()
     }
 }
 
+void PlayListStep::DiscardPreload()
+{
+    ReentrancyCounter rec(_reentrancyCounter);
+    for (auto it : _items) {
+        it->DiscardPreload();
+    }
+}
+
 size_t PlayListStep::GetFrameMS()
 {
     size_t ms = 0;

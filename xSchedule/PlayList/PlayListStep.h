@@ -162,6 +162,8 @@ public:
         return positionMS >= lengthMS ? 0 : lengthMS - positionMS;
     }
     size_t GetFrameMS();
+    // let go of audio loaded by PreloadAudio() that isn't needed after all
+    void DiscardPreload();
     // start decoding the audio of this step's items in the background ahead of the step starting
     void PreloadAudio();
     void AdjustTime(wxTimeSpan by);

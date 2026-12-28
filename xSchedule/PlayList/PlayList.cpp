@@ -608,9 +608,17 @@ void PlayList::PreloadNextStep() {
         next = FollowBranches(next, didloop, true);
     }
 
+    // what was loaded for an earlier guess isn't needed now. If it is still being decoded this doesn't wait for it.
+    DiscardPreloadsExcept(_steps, next);
     if (next != nullptr && next != _currentStep) {
         next->PreloadAudio();
     }
+}
+
+void PlayList::DiscardPreloads() {
+    ReentrancyCounter rec(_reentrancyCounter);
+    DiscardPreloadsExcept(_steps, nullptr);
+    _preloadedFor = nullptr;
 }
 
 bool PlayList::IsRunning() const {
@@ -692,7 +700,12 @@ void PlayList::Start(bool loop, bool random, int loops, const std::string& step)
     }
 }
 
-void PlayList::Stop() {
+void PlayList::Stop(bool startsAgain) {
+    // also when it isn't running: a remote between two steps has the next one loaded
+    if (!startsAgain) {
+        DiscardPreloads();
+    }
+
     if (!IsRunning())
         return;
 
@@ -1007,8 +1020,10 @@ bool PlayList::JumpToPriorStep() {
     StopEveryStep();
     _currentStep = GetPriorStep();
 
-    if (_currentStep == nullptr)
+    if (_currentStep == nullptr) {
+        DiscardPreloads();
         return false;
+    }
 
     _currentStep->Start(-1);
     StartEveryStep(-1);
@@ -1036,8 +1051,10 @@ bool PlayList::JumpToNextStep() {
     if (didloop)
         DoLoop();
 
-    if (_currentStep == nullptr)
+    if (_currentStep == nullptr) {
+        DiscardPreloads();
         return false;
+    }
 
     // a step repeating for "play n times" keeps the count of plays it has left
     _currentStep->Start(_currentStep == previous ? _currentStep->GetLoopsLeft() : -1);
@@ -1079,6 +1096,7 @@ bool PlayList::MoveToNextStep(bool suppressNext) {
 
         if (_currentStep == nullptr) {
             spdlog::debug("Move to next step found no step to move to.");
+            DiscardPreloads();
             return false;
         }
 
@@ -1181,6 +1199,7 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
 
     _currentStep = pls;
     if (_currentStep == nullptr) {
+        DiscardPreloads();
         return false;
     }
 

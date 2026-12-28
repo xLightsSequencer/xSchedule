@@ -2118,7 +2118,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
 
                     if (p != nullptr) {
                         if (_queuedSongs != nullptr && p->GetId() == _queuedSongs->GetId()) {
-                            _queuedSongs->Stop();
+                            _queuedSongs->Stop(true); // the next song is loaded and starts below
                             if (!_queuedSongs->GetSteps().empty()) {
                                 PlayListStep* skipped = _queuedSongs->GetSteps().front();
                                 _queuedSongs->RemoveStep(skipped);

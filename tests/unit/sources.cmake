@@ -46,6 +46,9 @@ set(XS_TEST_SOURCES
     # log diagnostics: thread names, command sources, watchdog
     ${XS_SRC}/Diagnostics.cpp
 
+    # loading audio ahead of time (AudioManager is provided by test_audio_preload.cpp)
+    ${XS_SRC}/PlayList/AudioPreload.cpp
+
     # blending / misc
     ${XS_SRC}/Blend.cpp
     ${XS_SRC}/md5.cpp

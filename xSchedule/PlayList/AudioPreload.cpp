@@ -184,5 +184,7 @@ void AudioPreload::Discard() {
         _job->state = Job::State::Finished;
     }
     _job.reset();
+    // Not handed to the worker: ~AudioManager stops the audio device when nothing plays on it, and the main thread
+    // could be starting a song just then.
     delete toDelete;
 }
