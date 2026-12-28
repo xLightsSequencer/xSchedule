@@ -93,13 +93,17 @@ body{
 }
 .nav-light .navbar-nav > li > a:hover,
 .nav-light .navbar-nav > li > a:focus,
-.nav-light .navbar-nav > .active > a,
-.nav-light .navbar-nav > .active > a:hover,
-.nav-light .navbar-nav > .active > a:focus,
 .nav-light .navbar-nav > .open > a,
 .nav-light .navbar-nav > .open > a:hover,
 .nav-light .navbar-nav > .open > a:focus {
-  background-color: rgba(0, 0, 0, .15);
+  background-color: rgba(0, 0, 0, .1);
+}
+/* the page you are on stands out more than the item under the mouse */
+.nav-light .navbar-nav > .active > a,
+.nav-light .navbar-nav > .active > a:hover,
+.nav-light .navbar-nav > .active > a:focus {
+  color: #000;
+  background-color: rgba(0, 0, 0, .25);
 }
 .nav-light .navbar-toggle .icon-bar {
   background-color: #222;

@@ -61,6 +61,8 @@ function pageUrl(type, pageName, args) {
 // For the onclick of a link to a page: the page is loaded here, unless the user asks for a new tab or window
 function followPageLink(event, type, pageName, args) {
   if (event.ctrlKey || event.metaKey || event.shiftKey) {
+    // Playlists also opens a menu, and Bootstrap's handler for that would cancel the new tab
+    event.stopPropagation();
     return true;
   }
   updatePage(type, pageName, args);

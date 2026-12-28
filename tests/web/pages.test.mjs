@@ -58,7 +58,12 @@ test('a link loads its page here, but leaves new tabs to the browser', () => {
     c.updatePage = (...page) => shown.push(page.join());
     assert.equal(c.followPageLink({}, 'page', 'calendar'), false);
     assert.deepEqual(shown, ['page,calendar,']);
-    for (const key of ['ctrlKey', 'metaKey', 'shiftKey']) assert.equal(c.followPageLink({ [key]: true }, 'page', 'home'), true);
+    for (const key of ['ctrlKey', 'metaKey', 'shiftKey']) {
+        let stopped = false; // or Bootstrap's menu handler on the Playlists link cancels the new tab
+        const event = { [key]: true, stopPropagation: () => { stopped = true; } };
+        assert.equal(c.followPageLink(event, 'page', 'playlists'), true);
+        assert.equal(stopped, true);
+    }
     assert.equal(shown.length, 1);
 });
 
