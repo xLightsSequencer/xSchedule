@@ -51,6 +51,7 @@
 #include "../xlights/src-core/outputs/Output.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 #include "xScheduleVersion.h"
+#include "PlayList/BackgroundAndEvents.h"
 #include "PlayList/PlayList.h"
 #include "PlayList/PlayListItemAudio.h"
 #include "PlayList/PlayListItemBranch.h"
@@ -526,6 +527,12 @@ PlaybackState ScheduleManager::GetPlaybackSnapshot() const {
 
 ScheduleManager::~ScheduleManager() {
     spdlog::debug("ScheduleManager destructor starting.");
+    // or their lights stay on
+    while (_eventPlayLists.size() > 0) {
+        _eventPlayLists.front()->Stop();
+        delete _eventPlayLists.front();
+        _eventPlayLists.pop_front();
+    }
     AllOff();
     spdlog::debug("ScheduleManager destructor: stopping output.");
     _outputManager->StopOutput();
@@ -576,12 +583,6 @@ ScheduleManager::~ScheduleManager() {
         _backgroundPlayList->Stop();
         delete _backgroundPlayList;
         _backgroundPlayList = nullptr;
-    }
-
-    while (_eventPlayLists.size() > 0) {
-        _eventPlayLists.front()->Stop();
-        delete _eventPlayLists.front();
-        _eventPlayLists.pop_front();
     }
 
     while (_outputProcessing.size() > 0) {
@@ -838,34 +839,8 @@ void ScheduleManager::AllOff() {
     memset(_buffer, 0x00, _outputManager->GetTotalChannels()); // clear out any prior frame data
     _outputManager->StartFrame(0);
 
-    if ((_backgroundPlayList != nullptr || _eventPlayLists.size() > 0) && _scheduleOptions->IsSendBackgroundWhenNotRunning()) {
-        if (_backgroundPlayList != nullptr) {
-            spdlog::debug("   ... except the background lights.");
-
-            if (!_backgroundPlayList->IsRunning()) {
-                _backgroundPlayList->Start(true);
-                spdlog::debug("Background playlist started. {}.", _backgroundPlayList->GetNameNoTime());
-            }
-            _backgroundPlayList->Frame(_buffer, _outputManager->GetTotalChannels(), true);
-        }
-
-        if (_eventPlayLists.size() > 0) {
-            spdlog::debug("   ... except the event lights.");
-
-            auto it = _eventPlayLists.begin();
-            while (it != _eventPlayLists.end()) {
-                if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), true)) {
-                    auto temp = it;
-                    ++it;
-                    (*temp)->Stop();
-                    delete *temp;
-                    _eventPlayLists.remove(*temp);
-                } else {
-                    ++it;
-                }
-            }
-        }
-
+    // except the background and event lights
+    if (BackgroundAndEvents::FrameWithoutShow(_backgroundPlayList, _scheduleOptions->IsSendBackgroundWhenNotRunning(), _eventPlayLists, _buffer, _outputManager->GetTotalChannels(), true)) {
         // apply any overlay data
         for (auto it = _overlayData.begin(); it != _overlayData.end(); ++it) {
             (*it)->Set(_buffer, _outputManager->GetTotalChannels());
@@ -1055,28 +1030,11 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                 }
             }
 
-            if (_backgroundPlayList != nullptr) {
-                if (!_backgroundPlayList->IsRunning()) {
-                    _backgroundPlayList->Start(true);
-                    spdlog::debug("Background playlist restarted. {}.", _backgroundPlayList->GetNameNoTime());
-                }
-                _backgroundPlayList->Frame(_buffer, totalChannels, outputframe);
-            }
+            BackgroundAndEvents::FrameBackground(_backgroundPlayList, _buffer, totalChannels, outputframe);
 
             if (_eventPlayLists.size() > 0) {
                 Diagnostics::Activity activity("playing event playlists");
-                auto it = _eventPlayLists.begin();
-                while (it != _eventPlayLists.end()) {
-                    if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), outputframe)) {
-                        auto temp = it;
-                        ++it;
-                        (*temp)->Stop();
-                        delete *temp;
-                        _eventPlayLists.remove(*temp);
-                    } else {
-                        ++it;
-                    }
-                }
+                BackgroundAndEvents::FrameEvents(_eventPlayLists, _buffer, totalChannels, outputframe);
             }
 
             if (_xyzzy != nullptr) {
@@ -1150,30 +1108,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                     _outputManager->AllOff(false);
                 }
 
-                if ((_backgroundPlayList != nullptr || _eventPlayLists.size() > 0) && _scheduleOptions->IsSendBackgroundWhenNotRunning()) {
-                    if (_backgroundPlayList != nullptr) {
-                        if (!_backgroundPlayList->IsRunning()) {
-                            _backgroundPlayList->Start(true);
-                            spdlog::debug("Background playlist restarted. {}.", _backgroundPlayList->GetNameNoTime());
-                        }
-                        _backgroundPlayList->Frame(_buffer, totalChannels, outputframe);
-                    }
-
-                    if (_eventPlayLists.size() > 0) {
-                        auto it = _eventPlayLists.begin();
-                        while (it != _eventPlayLists.end()) {
-                            if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), outputframe)) {
-                                auto temp = it;
-                                ++it;
-                                (*temp)->Stop();
-                                delete *temp;
-                                _eventPlayLists.remove(*temp);
-                            } else {
-                                ++it;
-                            }
-                        }
-                    }
-
+                if (BackgroundAndEvents::FrameWithoutShow(_backgroundPlayList, _scheduleOptions->IsSendBackgroundWhenNotRunning(), _eventPlayLists, _buffer, totalChannels, outputframe)) {
                     if (outputframe) {
                         // apply any overlay data
                         for (auto it = _overlayData.begin(); it != _overlayData.end(); ++it) {
@@ -1212,18 +1147,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                         _outputManager->AllOff(false);
                     }
 
-                    auto it = _eventPlayLists.begin();
-                    while (it != _eventPlayLists.end()) {
-                        if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), outputframe)) {
-                            auto temp = it;
-                            ++it;
-                            (*temp)->Stop();
-                            delete *temp;
-                            _eventPlayLists.remove(*temp);
-                        } else {
-                            ++it;
-                        }
-                    }
+                    BackgroundAndEvents::FrameEvents(_eventPlayLists, _buffer, totalChannels, outputframe);
 
                     if (outputframe) {
                         frame->ManipulateBuffer(_buffer, totalChannels);

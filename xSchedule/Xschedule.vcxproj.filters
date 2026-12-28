@@ -890,6 +890,9 @@
     <ClInclude Include="PlayList\PlayListItemAudioPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\BackgroundAndEvents.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="PlayList\BranchCondition.h">
       <Filter>PlayList</Filter>
     </ClInclude>

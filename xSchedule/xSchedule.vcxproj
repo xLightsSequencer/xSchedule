@@ -725,6 +725,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="PlayList\PlayListItemAllOffPanel.h" />
     <ClInclude Include="PlayList\PlayListItemAudio.h" />
     <ClInclude Include="PlayList\PlayListItemAudioPanel.h" />
+    <ClInclude Include="PlayList\BackgroundAndEvents.h" />
     <ClInclude Include="PlayList\BranchCondition.h" />
     <ClInclude Include="PlayList\PlayListItemBranch.h" />
     <ClInclude Include="PlayList\PlayListItemBranchPanel.h" />
