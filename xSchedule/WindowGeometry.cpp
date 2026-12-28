@@ -4,9 +4,14 @@
 
 #include "WindowGeometry.h"
 
+#include <algorithm>
+
 #include <wx/config.h>
+#include <wx/dialog.h>
 #include <wx/display.h>
 #include <wx/sizer.h>
+#include <wx/scrolwin.h>
+#include <wx/settings.h>
 #include <wx/splitter.h>
 #include <wx/toplevel.h>
 
@@ -108,6 +113,28 @@ void DeleteWindowGeometry(const std::string& key, const std::string& legacyKey)
     }
 }
 
+wxRect FitOnScreen(wxRect r, const wxRect& area)
+{
+    r.width = std::min(r.width, area.width);
+    r.height = std::min(r.height, area.height);
+    r.x = std::max(area.x, std::min(r.x, area.x + area.width - r.width));
+    r.y = std::max(area.y, std::min(r.y, area.y + area.height - r.height));
+    return r;
+}
+
+void OpenOnScreen(wxTopLevelWindow* win, const wxSize& size)
+{
+    int display = wxDisplay::GetFromWindow(win->GetParent() != nullptr ? win->GetParent() : win);
+    if (display == wxNOT_FOUND) display = 0;
+    const wxRect area = wxDisplay(display).GetClientArea();
+
+    wxSize want = size;
+    want.IncTo(win->GetMinSize());
+    win->SetSize(FitOnScreen(wxRect(area.GetPosition(), want), area).GetSize());
+    win->CentreOnParent();
+    win->Move(FitOnScreen(win->GetRect(), area).GetPosition());
+}
+
 bool LoadSashPosition(wxSplitterWindow* splitter, const std::string& key, const std::string& legacyKey, bool fromEnd)
 {
     wxConfigBase* config = wxConfigBase::Get();
@@ -140,4 +167,24 @@ void SaveSashPosition(wxSplitterWindow* splitter, const std::string& key, bool f
     if (pos > 0) {
         config->Write(key, (long)splitter->ToDIP(pos));
     }
+}
+
+void SizeToFields(wxDialog* dialog, wxScrolledWindow* fields, const wxSize& minFields)
+{
+    fields->SetScrollRate(dialog->FromDIP(10), dialog->FromDIP(10));
+
+    // with room for the scroll bar, so that a dialog which is only too short doesn't scroll sideways as well
+    wxSize all = fields->GetSizer()->GetMinSize();
+    all.x += std::max(0, wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, dialog));
+    wxSize smallest = dialog->FromDIP(minFields);
+    smallest.DecTo(all);
+
+    fields->SetMinSize(smallest);
+    dialog->SetMinClientSize(dialog->GetSizer()->ComputeFittingClientSize(dialog));
+    OpenOnScreen(dialog, dialog->ClientToWindowSize(dialog->GetSizer()->GetMinSize()) + all - smallest);
+}
+
+std::string EditTitle(const std::string& task, const std::string& name)
+{
+    return name.empty() ? task : task + " - " + name;
 }

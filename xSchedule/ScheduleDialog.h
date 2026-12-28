@@ -46,7 +46,8 @@ class ScheduleDialog: public wxDialog
 
 	public:
 
-		ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID id=wxID_ANY,const wxPoint& pos=wxDefaultPosition,const wxSize& size=wxDefaultSize);
+		// playListName is the playlist being scheduled, for the title
+		ScheduleDialog(wxWindow* parent, Schedule* schedule, const std::string& playListName = "", wxWindowID id=wxID_ANY,const wxPoint& pos=wxDefaultPosition,const wxSize& size=wxDefaultSize);
 		virtual ~ScheduleDialog();
 
 		//(*Declarations(ScheduleDialog)
