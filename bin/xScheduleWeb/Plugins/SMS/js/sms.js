@@ -93,7 +93,7 @@ function populateSMS(response){
 		var disp = "";
 		if (response.messages[i].displayed == "true")
 		{
-			disp = "background-color: #FFFF80;";
+			disp = "background-color: #FFFF80; color: #222;";
 		}
 		var tr = "<tr class='smsrow' style='border-bottom: 1px solid black;"+disp+"'>'" +
 				 "<td style='width: 18%; padding-top: 1em; padding-bottom: 1em;'>" + escapeHtml(response.messages[i].timestamp) + "</td>" +
