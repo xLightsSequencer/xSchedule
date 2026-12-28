@@ -10,7 +10,6 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
-class BrightnessControl;
 class CalendarMonthCtrl;
 
 //(*Headers(xScheduleFrame)
@@ -20,6 +19,7 @@ class CalendarMonthCtrl;
 #include <wx/dirdlg.h>
 #include <wx/filedlg.h>
 #include <wx/frame.h>
+#include <wx/gauge.h>
 #include <wx/listctrl.h>
 #include <wx/menu.h>
 #include <wx/notebook.h>
@@ -49,7 +49,6 @@ class PlayListStep;
 class WebServer;
 class Schedule;
 class RunningSchedule;
-class VolumeDisplay;
 class Pinger;
 
 wxDECLARE_EVENT(EVT_FRAMEMS, wxCommandEvent);
@@ -121,6 +120,7 @@ class xScheduleFrame : public xlFrame {
     void ValidateWindow();
     void CreateButtons();
     void UpdateStatus(bool force = false);
+    void UpdateNowPlaying();
     void UpdateSchedule();
     std::string GetScheduleName(Schedule* schedule, const std::list<RunningSchedule*>& active) const;
     void LoadSchedule();
@@ -229,7 +229,8 @@ private:
     void OnKeyDown(wxKeyEvent& event);
     void OnBitmapButton_VolumeDownClick(wxCommandEvent& event);
     void OnBitmapButton_VolumeUpClick(wxCommandEvent& event);
-    void OnCustom_VolumeLeftDown(wxMouseEvent& event);
+    void OnButton_BrightnessClick(wxCommandEvent& event);
+    void OnButton_VolumeClick(wxCommandEvent& event);
     void OnMenuItem_StandaloneSelected(wxCommandEvent& event);
     void OnMenuItem_FPPMasterSelected(wxCommandEvent& event);
     void OnMenuItem_FPPRemoteSelected(wxCommandEvent& event);
@@ -288,7 +289,6 @@ private:
 
     void SlowFrameProcessing(wxCommandEvent& event);
     bool CheckForUpdate(bool showMessageBoxes);
-    void OnCustom_BrightnessLeftDown(wxMouseEvent& event);
     void OnListView_PingMouseMove(wxMouseEvent& event);
     void OnListView_RunningItemSelected(wxListEvent& event);
     bool IsPlayList(wxTreeItemId id) const;
@@ -322,12 +322,17 @@ private:
     static const wxWindowID ID_BITMAPBUTTON5;
     static const wxWindowID ID_BITMAPBUTTON7;
     static const wxWindowID ID_BITMAPBUTTON10;
-    static const wxWindowID ID_CUSTOM1;
+    static const wxWindowID ID_BUTTON10;
     static const wxWindowID ID_BITMAPBUTTON11;
     static const wxWindowID ID_BITMAPBUTTON8;
-    static const wxWindowID ID_CUSTOM2;
+    static const wxWindowID ID_BUTTON11;
     static const wxWindowID ID_BITMAPBUTTON9;
     static const wxWindowID ID_PANEL2;
+    static const wxWindowID ID_STATICTEXT11;
+    static const wxWindowID ID_STATICTEXT12;
+    static const wxWindowID ID_GAUGE1;
+    static const wxWindowID ID_STATICTEXT13;
+    static const wxWindowID ID_PANEL9;
     static const wxWindowID ID_SEARCHCTRL1;
     static const wxWindowID ID_TREECTRL1;
     static const wxWindowID ID_BUTTON1;
@@ -426,9 +431,7 @@ private:
     static const long ID_BUTTON_USER;
 
     //(*Declarations(xScheduleFrame)
-    BrightnessControl* Brightness;
     CalendarMonthCtrl* Calendar_Month;
-    VolumeDisplay* Custom_Volume;
     wxBitmapButton* BitmapButton_BrightnessDown;
     wxBitmapButton* BitmapButton_BrightnessUp;
     wxBitmapButton* BitmapButton_IsScheduled;
@@ -445,6 +448,7 @@ private:
     wxBitmapButton* BitmapButton_VolumeDown;
     wxBitmapButton* BitmapButton_VolumeUp;
     wxButton* Button_Add;
+    wxButton* Button_Brightness;
     wxButton* Button_CalendarNext;
     wxButton* Button_CalendarPrevious;
     wxButton* Button_CalendarCheck;
@@ -453,12 +457,14 @@ private:
     wxButton* Button_Delete;
     wxButton* Button_Edit;
     wxButton* Button_Schedule;
+    wxButton* Button_Volume;
     wxCheckBox* CheckBox_CalendarInactive;
     wxDirDialog* DirDialog1;
     wxFileDialog* FileDialog1;
     wxFlexGridSizer* FlexGridSizer1;
     wxFlexGridSizer* FlexGridSizer4;
     wxFlexGridSizer* FlexGridSizer6;
+    wxGauge* Gauge_NowPlaying;
     wxListView* ListView_Ping;
     wxListView* ListView_Running;
     wxListView* ListView_Upcoming;
@@ -517,6 +523,7 @@ private:
     wxPanel* Panel6;
     wxPanel* Panel7;
     wxPanel* Panel_Calendar;
+    wxPanel* Panel_NowPlaying;
     wxSearchCtrl* SearchCtrl_TreeFilter;
     wxSplitterWindow* SplitterWindow1;
     wxSplitterWindow* SplitterWindow2;
@@ -526,6 +533,9 @@ private:
     wxStaticText* StaticText_CalendarMonth;
     wxStaticText* StaticText_CalendarNight;
     wxStaticText* StaticText_IP;
+    wxStaticText* StaticText_NowPlayingDetail;
+    wxStaticText* StaticText_NowPlayingStep;
+    wxStaticText* StaticText_NowPlayingTime;
     wxStaticText* StaticText_PacketsPerSec;
     wxStaticText* StaticText_RemoteWarning;
     wxStaticText* StaticText_SequenceTime;

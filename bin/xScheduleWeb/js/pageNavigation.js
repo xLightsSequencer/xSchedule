@@ -55,8 +55,12 @@ function updatePage(type, pageName, args, fromHistory) {
   $('#home').attr('class', "");
   $('#playlists').attr('class', "dropdown");
   $('#calendar').attr('class', "");
+  $('#buttons').attr('class', "");
   $('#plugins').attr('class', "dropdown");
   $('#settings').attr('class', "");
+  $('#tabBar a').each(function() {
+    $(this).toggleClass('active', type == 'page' && $(this).attr('data-tab') == pageName);
+  });
   currentPage = pageName;
   clearPageScope();
 
