@@ -85,6 +85,18 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Clear playlist queue no longer stops sync remotes when the queue isn't playing (issue #111)
     -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
                                Messages no longer stops the show while the window is open (issue #98)
+    -bug (ryanbuzzanca)        Set current text: moving text starts at the right place again when the step plays again,
+                               and no longer slows down the show (issue #160)
+    -bug (ryanbuzzanca)        Text item: %HOUR12% and %AMPM% show 12 PM at noon and 12 AM at midnight instead of 00 AM
+                               (issue #167)
+    -bug (ryanbuzzanca)        Text and Screen Map items work on a matrix made from a custom model, which stayed dark
+                               (issue #161)
+    -bug (ryanbuzzanca)        Virtual matrices no longer flicker while nothing is playing or in test mode, when output
+                               processing is used (issue #163)
+    -bug (ryanbuzzanca)        Playlist editor: Add FSEQ, Add FSEQ + Video and Add Audio Only put the songs after the
+                               current step also when an item in it is selected (issue #168)
+    -bug (ryanbuzzanca)        Check Schedule no longer reports a matrix that ends exactly at the last channel as too
+                               long (issue #161)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
                                on every frame, which could hold up the lights on a slow or network drive (issue #113)
     -bug (ryanbuzzanca)        SMS plugin: the password no longer gets into the log when something else answers in

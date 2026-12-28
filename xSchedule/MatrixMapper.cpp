@@ -271,6 +271,24 @@ bool MatrixMapper::LoadModel() {
         if (_customModelData.size() == 0) {
             return false;
         }
+        // the compressed data doesn't tell which columns on the right and rows at the bottom are empty, the model's size does
+        auto& rows = _customModelData[0];
+        const long width = std::max<long>(RGBEffects::GetCustomWidth(node), GetWidth());
+        const long height = std::max<long>(RGBEffects::GetCustomHeight(node), GetHeight());
+        if (width <= MAX_CUSTOM_DIMENSION && height <= MAX_CUSTOM_DIMENSION && (uint64_t)width * height <= MAX_CUSTOM_CELLS) {
+            rows.resize(height);
+            for (auto& row : rows) {
+                row.resize(width, -1);
+            }
+        } else {
+            spdlog::warn("Custom model size {} x {} is too large. Using the size of its nodes, {} x {}.", width, height, GetWidth(), GetHeight());
+        }
+        _customModelNodes = 0;
+        for (const auto& row : _customModelData[0]) {
+            for (const int n : row) {
+                _customModelNodes = std::max(_customModelNodes, n);
+            }
+        }
         _startChannel = node->GetAttribute("StartChannel", "1");
     } else {
         _strings = (int)RGBEffects::GetStrings(node);
@@ -294,29 +312,28 @@ bool MatrixMapper::LoadModel() {
     return true;
 }
 
-// this maps to first channel if the position contains no node or the coordinates are out of range
 size_t MatrixMapper::MapCustom(int x, int y) const {
-    size_t res = GetStartChannelAsNumber();
+    if (x < 0 || x >= GetWidth() || y < 0 || y >= GetHeight())
+        return NO_PIXEL;
 
-    if (_customModelData.empty() || y < 0 || x < 0)
-        return res;
-    if ((int)_customModelData[0].size() <= y)
-        return res;
-    if ((int)_customModelData[0][y].size() <= x)
-        return res;
+    // the first row of the model data is the top row, and its nodes are numbered from 1
+    const int node = _customModelData[0][GetHeight() - y - 1][x];
+    if (node < 1)
+        return NO_PIXEL;
 
-    if (_customModelData[0][y][x] < 0)
-        return res;
+    const long startChannel = GetStartChannelAsNumber();
+    if (startChannel < 1)
+        return NO_PIXEL;
 
     // this only works for 3 channel pixels
-    return res + _customModelData[0][y][x] * 3;
+    return startChannel + (size_t)(node - 1) * 3;
 }
 
 size_t MatrixMapper::Map(int x, int y) const {
     wxASSERT(x >= 0 && x < GetWidth());
     wxASSERT(y >= 0 && y < GetHeight());
 
-    if (_fromModel != "" && _displayAs == "Custom") {
+    if (IsCustomModel()) {
         return MapCustom(x, y);
     }
 
@@ -472,10 +489,16 @@ size_t MatrixMapper::Map(int x, int y) const {
 }
 
 size_t MatrixMapper::GetChannels() const {
+    if (IsCustomModel()) {
+        return (size_t)_customModelNodes * 3;
+    }
     return _stringLength * _strings * 3;
 }
 
 int MatrixMapper::GetWidth() const {
+    if (IsCustomModel()) {
+        return _customModelData.empty() || _customModelData[0].empty() ? 0 : (int)_customModelData[0][0].size();
+    }
     if (_orientation == MMORIENTATION::VERTICAL) {
         return _strings * _strandsPerString;
     } else {
@@ -486,6 +509,9 @@ int MatrixMapper::GetWidth() const {
 }
 
 int MatrixMapper::GetHeight() const {
+    if (IsCustomModel()) {
+        return _customModelData.empty() ? 0 : (int)_customModelData[0].size();
+    }
     if (_orientation == MMORIENTATION::VERTICAL) {
         if (_strandsPerString == 0)
             return _stringLength;
