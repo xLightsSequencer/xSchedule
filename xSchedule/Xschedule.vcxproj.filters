@@ -653,6 +653,7 @@
     <ClInclude Include="OptionsDialog.h" />
     <ClInclude Include="PlayList\VideoWindowPositionDialog.h" />
     <ClInclude Include="RunningSchedule.h" />
+    <ClInclude Include="SavedChoice.h" />
     <ClInclude Include="Schedule.h" />
     <ClInclude Include="ScheduleDialog.h" />
     <ClInclude Include="ScheduleManager.h" />

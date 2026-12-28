@@ -236,6 +236,9 @@ XSCHEDULE RELEASE NOTES
                                also excluded from random (issue #89)
     -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept
                                ready, except for items with Fast start audio (issue #162)
+    -bug (ryanbuzzanca)        A saved sound, MIDI or serial device, Local IP or matrix that isn't there now stays
+                               chosen when you open an item, event or the Options, and is shown as "(not connected)" or
+                               "(missing)" (issue #240)
     -bug (derwin)              Editing a playlist with two or more "every step" steps no longer loses one of them
 
 2026.09  Dec 15, 2026

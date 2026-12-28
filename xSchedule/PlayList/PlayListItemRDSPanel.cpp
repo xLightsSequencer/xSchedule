@@ -10,6 +10,7 @@
 
 #include "PlayListItemRDSPanel.h"
 #include "PlayListItemRDS.h"
+#include "../SavedChoice.h"
 #include "../xlights/src-core/outputs/SerialOutput.h"
 
 //(*InternalHeaders(PlayListItemRDSPanel)
@@ -72,7 +73,7 @@ PlayListItemRDSPanel::PlayListItemRDSPanel(wxWindow* parent, PlayListItemRDS* rd
     TextCtrl_StationName->SetValue(_rds->GetStationName());
     TextCtrl_Text->SetValue(_rds->GetText());
     TextCtrl_Text->SetToolTip(PlayListItemRDS::GetTooltip());
-    Choice_CommPort->SetStringSelection(_rds->GetCommPort());
+    SavedChoice::Select(*Choice_CommPort, _rds->GetCommPort());
 
     wxToolTip::SetAutoPop(10000);
 
@@ -84,7 +85,7 @@ PlayListItemRDSPanel::~PlayListItemRDSPanel() {
     //*)
     _rds->SetStationName(TextCtrl_StationName->GetValue().ToStdString());
     _rds->SetText(TextCtrl_Text->GetValue().ToStdString());
-    _rds->SetCommPort(Choice_CommPort->GetStringSelection().ToStdString());
+    _rds->SetCommPort(SavedChoice::Get(*Choice_CommPort));
 
     wxToolTip::SetAutoPop(-1);
 }
