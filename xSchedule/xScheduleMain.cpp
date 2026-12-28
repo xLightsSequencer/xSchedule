@@ -1597,8 +1597,11 @@ void xScheduleFrame::DeleteSelectedItem()
     wxTreeItemId treeitem = TreeCtrl_PlayListsSchedules->GetSelection();
     if (treeitem.IsOk() && (IsPlayList(treeitem) || IsSchedule(treeitem)))
     {
-        if (wxMessageBox(wxString::Format("Are you sure you want to delete '%s'?", TreeCtrl_PlayListsSchedules->GetItemText(treeitem)),
-            "Are you sure?", wxYES_NO) == wxYES)
+        void* data = ((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
+        const bool isPlayList = IsPlayList(treeitem);
+        const std::string question = isPlayList ? DeleteQuestion(true, ((PlayList*)data)->GetNameNoTime(), ((PlayList*)data)->GetSchedules().size())
+                                                : DeleteQuestion(false, ((Schedule*)data)->GetName(), 0);
+        if (wxMessageBox(question, isPlayList ? "Delete Playlist" : "Delete Schedule", wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION, this) == wxYES)
         {
             wxTreeItemId parent = TreeCtrl_PlayListsSchedules->GetItemParent(treeitem);
             if (IsPlayList(treeitem))
@@ -3218,8 +3221,6 @@ void xScheduleFrame::UpdateStatus(bool force)
                 BitmapButton_OutputToLights->SetBitmap(_otlon);
             otl = 1;
         }
-        if (BitmapButton_OutputToLights->GetToolTipText() != "Lights output ON.")
-            BitmapButton_OutputToLights->SetToolTip("Lights output ON.");
     }
     else {
         if (__schedule->GetManualOutputToLights() == -1) {
@@ -3232,9 +3233,10 @@ void xScheduleFrame::UpdateStatus(bool force)
                 BitmapButton_OutputToLights->SetBitmap(_otloff);
             otl = 0;
         }
-        if (BitmapButton_OutputToLights->GetToolTipText() != "Lights output OFF.")
-            BitmapButton_OutputToLights->SetToolTip("Lights output OFF.");
     }
+    const std::string lights = LightsTooltip(__schedule->IsOutputToLights(), __schedule->GetManualOutputToLights());
+    if (BitmapButton_OutputToLights->GetToolTipText() != lights)
+        BitmapButton_OutputToLights->SetToolTip(lights);
 
     if (__schedule->IsDirty()) {
         if (saved != 1)
@@ -3249,16 +3251,23 @@ void xScheduleFrame::UpdateStatus(bool force)
         saved = 0;
     }
 
-    // playback buttons: play/pause shows what a click does; prior, stop and next need a running playlist
+    // playback buttons: play/pause shows what a click does
     const int transport = (p == nullptr || !p->IsRunning()) ? 0 : (p->IsPaused() ? 2 : 1);
     if (transport != _transportState) {
         BitmapButton_PlayPause->SetBitmap(transport == 1 ? _transportPause : _transportPlay);
         BitmapButton_PlayPause->SetToolTip(transport == 0 ? "Play selected playlist" : (transport == 1 ? "Pause" : "Resume"));
-        BitmapButton_Prior->Enable(transport != 0);
-        BitmapButton_Stop->Enable(transport != 0);
-        BitmapButton_Next->Enable(transport != 0);
         _transportState = transport;
     }
+    // some commands don't work on a queued song or when following a remote, just like the user buttons
+    auto usable = [&](const char* name) {
+        Command* c = __schedule->GetCommand(name);
+        wxString msg;
+        return transport != 0 && c != nullptr && c->IsValid("", nullptr, nullptr, nullptr, __schedule, msg, __schedule->IsQueuedPlaylistRunning());
+    };
+    BitmapButton_Prior->Enable(usable("Prior step in current playlist"));
+    BitmapButton_PlayPause->Enable(transport == 0 || usable("Pause"));
+    BitmapButton_Stop->Enable(usable("Stop"));
+    BitmapButton_Next->Enable(usable("Next step in current playlist"));
 
     if (p == nullptr || !p->IsRunning()) {
         if (scheduled != 0)
@@ -3654,6 +3663,9 @@ void xScheduleFrame::OnKeyDown(wxKeyEvent& event)
 bool xScheduleFrame::HandleSpecialKeys(wxKeyEvent& event)
 {
     if (event.GetSkipped()) return false;
+
+    // these work on what is selected in the tree, so not while something else is being used
+    if (!TreeCtrl_PlayListsSchedules->HasFocus()) return false;
 
     wxChar uc = event.GetUnicodeKey();
 
@@ -4764,8 +4776,20 @@ void xScheduleFrame::OnPingPopup(wxCommandEvent &event)
 {
     if (event.GetId() == ID_MNU_EDIT_ADDITIONAL_IPS)
     {
+        auto monitored = [] {
+            std::vector<MonitoredIP> res;
+            for (const auto& it : *__schedule->GetOptions()->GetExtraIPs()) res.emplace_back(it->GetIP(), it->GetDescription());
+            return res;
+        };
+        const auto before = monitored();
         ExtraIPsDialog dlg(this, __schedule->GetOptions()->GetExtraIPs());
         dlg.ShowModal();
+        const auto after = monitored();
+        // a deleted one no longer says that it changed
+        if (after != before) __schedule->GetOptions()->SetDirty();
+        if (_pinger != nullptr) {
+            for (const auto& it : IPsGone(before, after)) _pinger->RemoveIP(it);
+        }
         AddIPs();
         UpdateUI();
     }
@@ -4878,5 +4902,10 @@ void xScheduleFrame::OnMenuItem_ResetWindowLocationsSelected(wxCommandEvent& eve
     config->DeleteEntry("xsControllerPaneHeightDIP");
     config->DeleteEntry("xsSashPositionV");
     config->DeleteEntry("xsSashPositionVDIP");
+
+    // closing saves the main window as it is then, so it has to go back now
+    if (IsIconized() || IsMaximized()) Restore();
+    LoadWindowLayout();
+    SetTempMessage("Window locations reset.");
 }
 

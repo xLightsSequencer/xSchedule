@@ -282,6 +282,7 @@ Pinger::~Pinger() {
         it->AskToStop();
     }
 
+    _pingers.splice(_pingers.end(), _removed);
     for (const auto& it : _pingers) {
         it->Stop();
         delete it;
@@ -313,6 +314,17 @@ void Pinger::RemoveNonOutputIPs() {
         }
     }
     _pingers = newPingers;
+}
+
+void Pinger::RemoveIP(const std::string& ip) {
+    auto it = std::find_if(_pingers.begin(), _pingers.end(), [&](APinger* p) { return !p->IsOutput() && p->GetIP() == ip; });
+    if (it == _pingers.end())
+        return;
+
+    // waiting for a ping to end would hold up the lights
+    (*it)->AskToStop();
+    _removed.push_back(*it);
+    _pingers.erase(it);
 }
 
 APinger* Pinger::GetPinger(const std::string& ip) const {
