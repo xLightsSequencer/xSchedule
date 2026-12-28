@@ -47,8 +47,15 @@ class Twilio : public SMSService
             std::string res = CurlManager::HTTPSPost(url, vars, user, token);
             //logger_base.debug("%s", (const char*)url.c_str());
             spdlog::debug("{}", HideSecret(res, { BasicLogin(user, token), token }));
-            return true;
+            return IsAccepted(res);
 		}
+
+        // The answer to a message it took says for example "status":"queued". An error has a number there, such as 401.
+        static bool IsAccepted(const std::string& answer)
+        {
+            const auto root = nlohmann::json::parse(answer, nullptr, false);
+            return root.is_object() && root.contains("status") && root["status"].is_string();
+        }
 
         virtual std::string GetServiceName() const override { return "Twilio"; }
         virtual bool RetrieveMessages() override

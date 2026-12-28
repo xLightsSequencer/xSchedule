@@ -26,6 +26,7 @@
 #include "xSMSDaemon/SMSReplyQueue.h"
 #include "xSMSDaemon/SMSService.h"
 #include "xSMSDaemon/SMSText.h"
+#include "xSMSDaemon/Twilio.h"
 #include "xSMSDaemon/xSMSDaemonApp.h"
 
 // the commands started by magic words
@@ -86,6 +87,9 @@ public:
     std::vector<std::string> sent;
     std::thread::id sentOn;
     std::atomic_bool answers{ true }; // false: whatever is being sent waits
+    enum Refuses { ACCEPTS, REFUSES, THROWS };
+    std::atomic<Refuses> refuses{ ACCEPTS };
+    std::atomic<int> refused{ 0 };
 
     explicit CountingService(SMSDaemonOptions* options) : SMSService(options) {}
     ~CountingService() override { StopThread(); }
@@ -96,6 +100,12 @@ public:
     }
     bool SendSMS(const std::string& number, const std::string& message) override {
         WaitFor([this] { return answers.load(); });
+        if (refuses != ACCEPTS) {
+            const bool throws = refuses == THROWS;
+            ++refused;
+            if (throws) throw std::runtime_error("refused");
+            return false;
+        }
         std::lock_guard<std::mutex> l(lock);
         sent.push_back(number + " " + message);
         sentOn = std::this_thread::get_id();
@@ -599,6 +609,248 @@ TEST_CASE("Allowing an SMS queues the reply", "[sms]") {
     std::lock_guard<std::mutex> l(service.lock);
     CHECK(service.sentOn != std::this_thread::get_id());
     CHECK(service.sent[0] == "+1001 Thanks");
+}
+
+TEST_CASE("Ok in the SMS options keeps what happened to a message", "[sms]") {
+    SMSDaemonOptions options;
+    options.SetMaxMessageAge(120);
+    options.SetMaxMsgAgeMinsForResponse(0);
+    options.SetSuccessMessage("Thanks");
+    CountingService service(&options);
+    const auto msg = Text("+1001", "hello there", 5);
+    // the message is retrieved again after each Ok
+    auto ok = [&] {
+        service.Reset(&options);
+        Receive(service, msg);
+    };
+    auto allow = [&](bool allowed) {
+        const auto messages = service.GetMessages();
+        REQUIRE(messages.size() == 1);
+        return service.Moderate(messages[0].GetId(), allowed);
+    };
+    auto replies = [&](size_t expected) {
+        WaitFor([&] { return service.Sent() >= expected; });
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        return service.Sent();
+    };
+
+    SECTION("one reply, however often Ok is pressed") {
+        Receive(service, msg);
+        for (int i = 0; i < 3; ++i) {
+            ok();
+            CHECK(service.GetMessages().size() == 1);
+        }
+        CHECK(replies(1) == 1);
+        // a new message with the same text gets its own
+        Receive(service, Text("+1001", "hello there"));
+        CHECK(replies(2) == 2);
+    }
+    SECTION("also when Ok is pressed twice before it is retrieved") {
+        Receive(service, msg);
+        service.Reset(&options);
+        ok();
+        CHECK(replies(1) == 1);
+    }
+    SECTION("also with another Timezone Adjust") {
+        Receive(service, msg);
+        options.SetTimezoneAdjust(60);
+        service.Reset(&options);
+        Receive(service, Adjusted(msg, 60));
+        CHECK(service.GetMessages().size() == 1);
+        CHECK(replies(1) == 1);
+    }
+    SECTION("also when it was too old for a while") {
+        Receive(service, msg);
+        service.PrepareMessages(4);
+        REQUIRE(service.GetMessages().empty());
+        ok();
+        CHECK(service.GetMessages().size() == 1);
+        CHECK(replies(1) == 1);
+    }
+    SECTION("also when it was over a lower limit for a while") {
+        options.SetMaximumMessagesPerPhone(2);
+        Receive(service, Text("+1001", "first"));
+        Receive(service, msg);
+        for (int limit : { 1, 2 }) {
+            options.SetMaximumMessagesPerPhone(limit);
+            ok();
+            CHECK(service.GetMessages().size() == (size_t)limit - 1);
+        }
+        CHECK(replies(2) == 2);
+    }
+    SECTION("no Reject Response after the Success Response") {
+        options.SetRejectMessage("Sorry");
+        Receive(service, msg);
+        options.SetAcceptOneWordOnly(true);
+        ok();
+        CHECK(service.GetMessages().empty());
+        CHECK(replies(1) == 1);
+    }
+    SECTION("no reply is lost: it is sent when there wasn't one to send before") {
+        options.SetSuccessMessage("");
+        Receive(service, msg);
+        options.SetSuccessMessage("Thanks");
+        ok();
+        ok();
+        CHECK(replies(1) == 1);
+    }
+    SECTION("moderation") {
+        options.SetManualModeration(true);
+        Receive(service, msg);
+        SECTION("an allowed message stays allowed") {
+            REQUIRE(allow(true));
+            ok();
+            CHECK(service.GetModeratedMessages().size() == 1);
+            CHECK(replies(1) == 1);
+        }
+        SECTION("one that was hidden again stays hidden") {
+            REQUIRE(allow(true));
+            REQUIRE(allow(false));
+            ok();
+            CHECK(service.GetModeratedMessages().empty());
+            REQUIRE(allow(true));
+            CHECK(replies(1) == 1);
+        }
+        SECTION("one that wasn't allowed still has to be") {
+            ok();
+            CHECK(service.GetModeratedMessages().empty());
+            REQUIRE(allow(true));
+            CHECK(replies(1) == 1);
+        }
+    }
+    SECTION("moderation is turned on after the reply") {
+        Receive(service, msg);
+        options.SetManualModeration(true);
+        ok();
+        CHECK(service.GetModeratedMessages().empty());
+        REQUIRE(allow(true));
+        CHECK(replies(1) == 1);
+    }
+    SECTION("the number of times it was shown") {
+        Receive(service, msg);
+        service.Display(service.GetMessages()[0]);
+        ok();
+        REQUIRE(service.GetMessages().size() == 1);
+        CHECK(service.GetMessages()[0]._displayCount == 1);
+        CHECK_FALSE(service.IsDisplayed(service.GetMessages()[0].GetId())); // Options has cleared the sign
+    }
+    SECTION("a message of days ago is forgotten, one of 20 hours ago isn't") {
+        for (int age : { 5000, 1200 }) {
+            CAPTURE(age);
+            const size_t before = service.Sent();
+            const auto old = Text("+1002", "age " + std::to_string(age), age);
+            options.SetMaxMessageAge(0);
+            Receive(service, old);
+            service.Reset(&options);
+            options.SetMaxMessageAge(120);
+            Receive(service, Text("+1001", "hello " + std::to_string(age))); // one more reply
+            options.SetMaxMessageAge(0);
+            Receive(service, old);
+            const size_t expected = before + (age == 5000 ? 3 : 2);
+            CHECK(replies(expected) == expected);
+        }
+    }
+    SECTION("nothing is forgotten without a maximum age") {
+        options.SetMaxMessageAge(0);
+        const auto old = Text("+1002", "days ago", 5000);
+        Receive(service, old);
+        ok();
+        Receive(service, old);
+        CHECK(replies(2) == 2);
+    }
+    SECTION("somebody else's message with the same text and time gets its own reply") {
+        Receive(service, msg);
+        service.Reset(&options);
+        auto other = msg;
+        other._from = "+1002";
+        Receive(service, other);
+        CHECK(replies(2) == 2);
+    }
+}
+
+TEST_CASE("An SMS reply that the service refused is sent again after Ok in the options", "[sms]") {
+    SMSDaemonOptions options;
+    options.SetMaxMsgAgeMinsForResponse(0);
+    options.SetSuccessMessage("Thanks");
+    CountingService service(&options);
+    const bool throws = GENERATE(false, true);
+    CAPTURE(throws);
+    service.refuses = throws ? CountingService::THROWS : CountingService::REFUSES; // such as with a wrong phone number
+    const auto msg = Text("+1001", "hello", 1);
+    auto ok = [&] {
+        service.Reset(&options);
+        Receive(service, msg);
+    };
+    // the replies that were tried, once they are all handled
+    auto tried = [&](int expected) {
+        WaitFor([&] { return service.refused >= expected; });
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        return service.refused.load();
+    };
+
+    SECTION("once") {
+        Receive(service, msg);
+        CHECK(tried(1) == 1);
+        // not at every retrieval
+        for (int i = 0; i < 3; ++i) Receive(service, msg);
+        CHECK(tried(1) == 1);
+        ok();
+        CHECK(tried(2) == 2);
+        service.refuses = CountingService::ACCEPTS;
+        for (int i = 0; i < 3; ++i) {
+            ok();
+            CHECK(WaitFor([&] { return service.Sent() == 1; }));
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        CHECK(service.Sent() == 1);
+    }
+    SECTION("also when Ok is pressed while it is being sent") {
+        service.answers = false;
+        Receive(service, msg);
+        ok(); // still waiting: not a second time
+        service.Reset(&options);
+        service.answers = true;
+        CHECK(tried(1) == 1);
+        service.refuses = CountingService::ACCEPTS;
+        Receive(service, msg);
+        CHECK(WaitFor([&] { return service.Sent() == 1; }));
+        CHECK(tried(1) == 1);
+    }
+    SECTION("with moderation, for a message that was allowed") {
+        options.SetManualModeration(true);
+        Receive(service, msg);
+        CHECK(tried(0) == 0);
+        REQUIRE(service.Moderate(service.GetMessages()[0].GetId(), true));
+        REQUIRE(tried(1) == 1);
+        service.refuses = CountingService::ACCEPTS;
+        ok();
+        CHECK(service.GetModeratedMessages().size() == 1);
+        CHECK(WaitFor([&] { return service.Sent() == 1; }));
+        ok();
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        CHECK(service.Sent() == 1);
+    }
+    SECTION("a reply that waited until the message was too old for one") {
+        options.SetMaxMsgAgeMinsForResponse(10);
+        service.refuses = CountingService::ACCEPTS;
+        service.answers = false;
+        Receive(service, Text("+1002", "first"));
+        Receive(service, msg);
+        options.SetMaxMsgAgeMinsForResponse(1);
+        service.answers = true;
+        CHECK(WaitFor([&] { return service.Sent() == 1; }));
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        options.SetMaxMsgAgeMinsForResponse(10);
+        ok();
+        CHECK(WaitFor([&] { return service.Sent() == 2; }));
+    }
+}
+
+TEST_CASE("Twilio's answer tells whether it took an SMS reply", "[sms]") {
+    CHECK(Twilio::IsAccepted(R"({"sid":"SM1","status":"queued","error_code":null})"));
+    CHECK_FALSE(Twilio::IsAccepted(R"({"code":21606,"message":"The From phone number is not valid","status":400})"));
+    CHECK_FALSE(Twilio::IsAccepted(""));
+    CHECK_FALSE(Twilio::IsAccepted("<html>Bad gateway</html>"));
 }
 
 TEST_CASE("An SMS reply that waited too long isn't sent", "[sms]") {

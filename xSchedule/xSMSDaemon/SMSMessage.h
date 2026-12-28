@@ -61,6 +61,7 @@ class SMSMessage
     bool _filtered = false;
     bool _moderatedOk = false;
     int _moderatedOkCount = 0;
+    bool _answered = false; // with the Success Response, which can still be on its way
 
     SMSMessage()
     {
@@ -80,6 +81,14 @@ class SMSMessage
         {
             _moderatedOkCount++;
         }
+    }
+    // this is the same message, retrieved again: what happened to it before goes on
+    void ContinueFrom(const SMSMessage& earlier)
+    {
+        _displayCount = earlier._displayCount;
+        _moderatedOk = earlier._moderatedOk;
+        _moderatedOkCount = earlier._moderatedOkCount;
+        _answered = earlier._answered;
     }
     int IsFirstModeratedOk() const { return _moderatedOkCount == 1 && _moderatedOk; }
     void Censor(bool reject)
