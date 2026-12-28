@@ -1338,7 +1338,7 @@ bool ScheduleManager::StartPlayNextIfReady() {
     return PlayPlayListThenResume(p, rate, false);
 }
 
-bool ScheduleManager::StartManualPlayList(PlayList* playlist, size_t& rate, bool loop, const std::string& step, bool forcelast, int plloops, bool random, int steploops) {
+bool ScheduleManager::StartManualPlayList(PlayList* playlist, size_t& rate, bool loop, const std::string& step, bool forcelast, int plloops, bool random, int steploops, const PlayListRequests* requests) {
     bool result = true;
 
     if (playlist == nullptr) {
@@ -1378,6 +1378,9 @@ bool ScheduleManager::StartManualPlayList(PlayList* playlist, size_t& rate, bool
         _immediatePlay->Start(loop, random, plloops);
     }
 
+    if (requests != nullptr) {
+        _immediatePlay->TakeOverRequests(*requests, step);
+    }
     if (forcelast) {
         _immediatePlay->StopAtEndOfCurrentStep();
     }
@@ -2913,8 +2916,10 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         bool loop = rs->GetPlayList()->IsLooping();
                         std::string step = "";
                         if (rs->GetPlayList()->GetRunningStep() != nullptr) {
-                            step = rs->GetPlayList()->GetRunningStep()->GetNameNoTime();
+                            // by id, as it may have a new name
+                            step = PlayListStep::GetStepNameWithId(rs->GetPlayList()->GetRunningStep()->GetId());
                         }
+                        const PlayListRequests requests = rs->GetPlayList()->GetRequests();
                         int loopsLeft = rs->GetPlayList()->GetLoopsLeft();
                         bool random = rs->GetPlayList()->IsRandom();
 
@@ -2946,6 +2951,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                                 rs = new RunningSchedule(pl, sc); // plays its own copies
                                 _activeSchedules.push_back(rs);
                                 rs->GetPlayList()->StartSuspended(loop, random, loopsLeft, step);
+                                rs->GetPlayList()->TakeOverRequests(requests, step);
 
                                 _activeSchedules.sort(compare_runningschedules);
                             }
@@ -2956,11 +2962,12 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         PlayList* p = GetRunningPlayList();
                         if (p != nullptr) {
                             bool loop = p->IsLooping();
-                            bool forcelast = p->IsFinishingUp();
+                            const PlayListRequests requests = p->GetRequests();
                             int loopsLeft = p->GetLoopsLeft();
                             bool random = p->IsRandom();
 
-                            std::string step = p->GetRunningStep()->GetNameNoTime();
+                            // by id, as it may have a new name
+                            const std::string step = PlayListStep::GetStepNameWithId(p->GetRunningStep()->GetId());
                             int steploopsleft = p->GetRunningStep()->GetLoopsLeft();
 
                             p->Stop();
@@ -2970,7 +2977,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
 
                             for (const auto& it : _playLists) {
                                 if (it->GetId() == plid) {
-                                    PlayPlayList(it, rate, loop, step, forcelast, loopsLeft, random, steploopsleft);
+                                    // not PlayPlayList: what waits for this playlist to end keeps waiting
+                                    StartManualPlayList(it, rate, loop, step, false, loopsLeft, random, steploopsleft, &requests);
                                     break;
                                 }
                             }

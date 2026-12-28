@@ -38,3 +38,36 @@ TEST_CASE("A song requested for the end of a step is noticed among other command
     requests.TakeCommands();
     CHECK_FALSE(requests.IsQueuingSong());
 }
+
+TEST_CASE("A playlist that is loaded again carries on with what was asked of it", "[playlist][requests]") {
+    // issue #248: "Refresh current playlist" turned one step into the whole playlist
+    PlayListRequests before;
+    before._stopAtEndOfCurrentStep = true;
+    before._jumpToEndStepsAtEndOfCurrentStep = true;
+    before._lastLoop = true;
+    before._loopStep = true;
+    before._suspendAtEndOfStep = true;
+    before._forceNextStep = "Finale";
+    before.AddCommand("Enqueue playlist step", "Songs,One");
+
+    for (bool sameStep : { true, false }) {
+        INFO("the step still exists " << sameStep);
+        PlayListRequests after;
+        after.CarryOn(before, sameStep);
+        CHECK(after._stopAtEndOfCurrentStep);
+        CHECK(after._jumpToEndStepsAtEndOfCurrentStep);
+        CHECK(after._lastLoop);
+        CHECK(after._loopStep == sameStep); // another step isn't repeated in its place
+        CHECK(after._suspendAtEndOfStep);
+        CHECK(after._forceNextStep == "Finale");
+        CHECK(after.IsQueuingSong());
+    }
+
+    // and nothing that wasn't asked for
+    PlayListRequests nothing;
+    before.CarryOn(nothing, true);
+    CHECK_FALSE(before._stopAtEndOfCurrentStep);
+    CHECK_FALSE(before._lastLoop);
+    CHECK_FALSE(before._loopStep);
+    CHECK_FALSE(before.IsQueuingSong());
+}

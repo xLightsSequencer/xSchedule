@@ -59,7 +59,6 @@ protected:
     int _lastSavedChangeCount;
     int _changeCount;
     std::string _name;
-    bool _stopAtEndOfCurrentStep;
     bool _firstOnlyOnce;
     bool _lastOnlyOnce;
     bool _alwaysShuffle;
@@ -67,16 +66,11 @@ protected:
     wxDateTime _pauseTime;
     wxDateTime _suspendTime;
     bool _looping;
-    bool _lastLoop;
-    bool _loopStep;
     int _loops;
     bool _random;
-    bool _suspendAtEndOfStep;
     bool _restartStepOnResume = false;
     int _loopNumber = 1; // the pass through the playlist, counting from 1
     std::optional<BranchTarget> _pendingBranchPlayList; // a playlist a branch asked to play before this one carries on
-    bool _jumpToEndStepsAtEndOfCurrentStep;
-    std::string _forceNextStep;
     std::list<wxUint32> _played;
     PlayListStep* _preloadedFor = nullptr; // the step that was playing when the next step's audio was last preloaded (compared only)
     UpNext _upNext;
@@ -121,6 +115,13 @@ public:
 
 #pragma region Getters and Setters
     void RemoveEmptySteps();
+    // What was asked of the playlist while it plays, and the same for the playlist started in its place at step
+    const PlayListRequests& GetRequests() const {
+        return *this;
+    }
+    void TakeOverRequests(const PlayListRequests& requests, const std::string& step) {
+        CarryOn(requests, GetStep(step) != nullptr);
+    }
     void AddCommandAtEndOfCurrentStep(const std::string& command, const std::string& parameters) {
         AddCommand(command, parameters);
     }
