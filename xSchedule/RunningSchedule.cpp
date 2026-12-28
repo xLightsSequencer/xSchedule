@@ -51,10 +51,6 @@ void RunningSchedule::Reset()
         _playlist->Stop();
         _playlist->StartSuspended(_schedule->GetLoop(), _schedule->GetRandom(), _schedule->GetLoops());
     }
-    if (_playlist->IsPaused())
-    {
-        _playlist->TogglePause();
-    }
 }
 
 void RunningSchedule::Update(const Schedule& edited)
@@ -75,4 +71,9 @@ void RunningSchedule::Stop()
 bool RunningSchedule::ShouldBeRunning() const
 {
     return !_stop && _schedule->CheckActive();
+}
+
+bool RunningSchedule::IsPlayingOrDue(const wxDateTime& now) const
+{
+    return !_stop && (_playlist->IsRunning() || _schedule->ShouldFireAgain(now));
 }

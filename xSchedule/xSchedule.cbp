@@ -327,11 +327,14 @@
 		<Unit filename="Holidays.cpp" />
 		<Unit filename="Holidays.h" />
 		<Unit filename="MQTTClientId.h" />
+		<Unit filename="LocalIPOverride.cpp" />
+		<Unit filename="LocalIPOverride.h" />
 		<Unit filename="MQTTPacket.h" />
 		<Unit filename="MatricesDialog.cpp" />
 		<Unit filename="MatricesDialog.h" />
 		<Unit filename="MatrixDialog.cpp" />
 		<Unit filename="MatrixDialog.h" />
+		<Unit filename="MIDIDeviceName.h" />
 		<Unit filename="MIDIQuarterFrames.h" />
 		<Unit filename="MatrixMapper.cpp" />
 		<Unit filename="MatrixMapper.h" />
@@ -361,6 +364,7 @@
 		<Unit filename="Pinger.h" />
 		<Unit filename="PlayList/AudioPreload.cpp" />
 		<Unit filename="PlayList/AudioPreload.h" />
+		<Unit filename="PlayList/DelayedAudio.h" />
 		<Unit filename="PlayList/FrameClock.h" />
 		<Unit filename="PlayList/BranchCondition.cpp" />
 		<Unit filename="PlayList/BranchCondition.h" />
@@ -508,6 +512,7 @@
 		<Unit filename="PlayList/PlayerFrame.h" />
 		<Unit filename="PlayList/PlayerWindow.cpp" />
 		<Unit filename="PlayList/PlayerWindow.h" />
+		<Unit filename="PlayList/StepClock.h" />
 		<Unit filename="PlayList/VideoWindowPositionDialog.cpp" />
 		<Unit filename="PlayList/VideoWindowPositionDialog.h" />
 		<Unit filename="PluginManager.cpp" />
@@ -539,10 +544,12 @@
 		<Unit filename="ScheduleManager.h" />
 		<Unit filename="ScheduleOptions.cpp" />
 		<Unit filename="ScheduleOptions.h" />
+		<Unit filename="SerialPing.h" />
 		<Unit filename="SetDialog.cpp" />
 		<Unit filename="SetDialog.h" />
 		<Unit filename="ShowBackups.cpp" />
 		<Unit filename="ShowBackups.h" />
+		<Unit filename="ShowFileStamp.h" />
 		<Unit filename="StashKey.h" />
 		<Unit filename="StepTimecode.h" />
 		<Unit filename="CommandLimits.h" />

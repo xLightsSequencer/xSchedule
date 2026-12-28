@@ -49,8 +49,8 @@ void PlayListItemAudio::Load(wxXmlNode* node) {
 
 void PlayListItemAudio::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) {
     if (outputframe) {
-        if (ms == _delay && _delay != 0 && ControlsTiming() && _audioManager != nullptr) {
-            _audioManager->Play(0, _audioManager->LengthMS());
+        if (ControlsTiming() && _audioManager != nullptr) {
+            _sound.Frame(*_audioManager, ms, _delay);
         }
         _currentFrame++;
     }
@@ -60,9 +60,10 @@ bool PlayListItemAudio::SetPosition(size_t frame, size_t ms) {
     // wxASSERT(abs((long)frame * _msPerFrame - (long)ms) < _msPerFrame);
     bool res = false;
 
-    _currentFrame = frame;
+    // frame counts frames of the step, which need not be as long as _msPerFrame
+    _currentFrame = ms / _msPerFrame;
     if (_audioManager != nullptr) {
-        _audioManager->Seek(frame * _msPerFrame);
+        _sound.SetPosition(*_audioManager, ms, _delay);
         res = true;
     }
 
@@ -223,20 +224,13 @@ void PlayListItemAudio::FastSetDuration() {
 }
 
 bool PlayListItemAudio::Advance(int seconds) {
-    int adjustFrames = seconds * 1000 / (int)GetFrameMS();
-    _currentFrame += adjustFrames;
-    if (_currentFrame < 0)
-        _currentFrame = 0;
-    if ((size_t)_currentFrame > _stepLengthMS / GetFrameMS())
-        _currentFrame = _stepLengthMS / GetFrameMS();
+    const bool hasSound = ControlsTiming() && _audioManager != nullptr;
+    long newPos = hasSound ? (long)GetPositionMS() : (long)(_currentFrame * GetFrameMS());
+    newPos = std::max(0L, std::min(newPos + seconds * 1000L, (long)GetDurationMS()));
+    _currentFrame = newPos / GetFrameMS();
 
-    if (ControlsTiming() && _audioManager != nullptr) {
-        long newPos = _audioManager->Tell() + seconds * 1000;
-        if (newPos < 0)
-            newPos = 0;
-        if (newPos > _audioManager->LengthMS())
-            newPos = _audioManager->LengthMS() - 5;
-        _audioManager->Seek(newPos);
+    if (hasSound) {
+        _sound.SetPosition(*_audioManager, newPos, _delay);
     }
 
     return true;
@@ -244,12 +238,7 @@ bool PlayListItemAudio::Advance(int seconds) {
 
 size_t PlayListItemAudio::GetPositionMS() const {
     if (ControlsTiming() && _audioManager != nullptr) {
-        if (_delay != 0) {
-            if (_currentFrame * GetFrameMS() < _delay) {
-                return _currentFrame * GetFrameMS();
-            }
-        }
-        return _delay + _audioManager->Tell();
+        return _sound.PositionMS(*_audioManager, _delay, _currentFrame * GetFrameMS());
     }
 
     return 0;
@@ -258,12 +247,9 @@ size_t PlayListItemAudio::GetPositionMS() const {
 void PlayListItemAudio::Restart() {
     if (ControlsTiming() && _audioManager != nullptr) {
         _audioManager->Stop();
-        if (_delay == 0) {
-            _audioManager->Play(0, _audioManager->LengthMS());
-        } else {
-            _audioManager->Seek(0);
-        }
+        _sound.Start(*_audioManager, _delay);
     }
+    _currentFrame = 0;
 }
 
 void PlayListItemAudio::Start(long stepLengthMS) {
@@ -273,11 +259,7 @@ void PlayListItemAudio::Start(long stepLengthMS) {
     LoadFiles();
 
     if (ControlsTiming() && _audioManager != nullptr) {
-        if (_delay == 0) {
-            _audioManager->Play(0, _audioManager->LengthMS());
-        } else {
-            _audioManager->Seek(0);
-        }
+        _sound.Start(*_audioManager, _delay);
     }
 
     if (_audioManager != nullptr) {
@@ -290,16 +272,14 @@ void PlayListItemAudio::Start(long stepLengthMS) {
 }
 
 void PlayListItemAudio::Suspend(bool suspend) {
-    Pause(suspend);
+    if (_audioManager != nullptr) {
+        _sound.Suspend(*_audioManager, suspend);
+    }
 }
 
 void PlayListItemAudio::Pause(bool pause) {
     if (_audioManager != nullptr) {
-        if (pause) {
-            _audioManager->Pause();
-        } else {
-            _audioManager->Play();
-        }
+        _sound.Pause(*_audioManager, pause);
     }
 }
 

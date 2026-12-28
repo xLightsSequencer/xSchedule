@@ -176,7 +176,7 @@ bool ListenerMQTT::Connect()
     MQTTPacket packet;
     auto res = MQTTParseResult::INCOMPLETE;
     while (res == MQTTParseResult::INCOMPLETE && !_stop && std::chrono::steady_clock::now() < giveUp) {
-        const bool open = Receive(100);
+        const bool open = Receive(STOP_CHECK_MS);
         res = ParseMQTTPacket(_rx.data(), _rx.size(), packet);
         if (!open) break;
     }
@@ -276,7 +276,7 @@ void ListenerMQTT::Poll()
         if (_stop) return;
         if (!_timer.MayConnect(std::chrono::steady_clock::now())) {
             // returning straight away would spin the listener thread
-            wxMilliSleep(100);
+            wxMilliSleep(STOP_CHECK_MS);
             return;
         }
         spdlog::info("MQTT listener connecting to {}:{}.", _ip, _port);
@@ -290,7 +290,8 @@ void ListenerMQTT::Poll()
     }
 
     //spdlog::debug("Polling for MQTT packet.");
-    const bool open = Receive(500);
+    // a short wait, so that a stop is noticed soon while the broker has nothing to say
+    const bool open = Receive(STOP_CHECK_MS);
     if (_stop)
         return;
 

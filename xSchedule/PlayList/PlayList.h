@@ -84,6 +84,7 @@ protected:
 #pragma endregion Member Variables
 
     void PreloadNextStep();
+    void StaySuspended();
 
     int GetPos(PlayListStep* step);
     PlayListStep* GetPriorStep();
@@ -136,6 +137,9 @@ public:
     }
     void ClearSuspendAtEndOfCurrentStep() {
         _suspendAtEndOfStep = false;
+    }
+    bool IsSuspendingAtEndOfCurrentStep() const {
+        return _suspendAtEndOfStep;
     }
     // when next unsuspended, start the current step again from the beginning rather than carrying on
     void SetRestartStepOnResume(bool restart) {
@@ -439,6 +443,8 @@ public:
     PlayListItemText* GetRunningText(const std::string& name);
     bool IsFirstStepPlaying();
     bool IsLastStepPlaying();
+    // whether an "every step" step plays alongside the current step
+    bool PlaysWithCurrentStep(const PlayListStep* everyStep);
     void StartEveryStep(int loops);
     void StopEveryStep();
     void RestartEveryStep();

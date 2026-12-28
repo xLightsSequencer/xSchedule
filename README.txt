@@ -35,6 +35,28 @@ XSCHEDULE RELEASE NOTES
                                allowed stay allowed (issue #217)
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (ryanbuzzanca)        The song queue no longer stays paused after Stop all now, Clear playlist queue or Next
+                               step, so the next requested song plays (issue #134)
+    -bug (ryanbuzzanca)        A requested song plays when a schedule with a priority above 10 has finished but is
+                               still in its time window, instead of black lights (issue #143)
+    -bug (ryanbuzzanca)        A gracefully interrupting schedule with a priority above 10 plays at once over a
+                               requested song, instead of black lights (issue #143)
+    -bug (ryanbuzzanca)        A gracefully interrupting schedule no longer waits forever for a playlist that is paused
+                               (issue #143)
+    -bug (ryanbuzzanca)        Play specified playlist next: starts also with a paused schedule behind the song, and in
+                               the middle of a step if something else takes the place of the playlist it waits for
+    -bug (ryanbuzzanca)        A playlist started by hand carries on after Play specified playlist now then resume, also
+                               when Play specified playlist next was waiting for it
+    -bug (ryanbuzzanca)        Jump to specified step and Restart step in current playlist also end a pause for the
+                               lights (issue #134)
+    -bug (ryanbuzzanca)        Setting Force Local IP back to blank in Options no longer crashes xSchedule or turns off
+                               output to lights (issue #144)
+    -bug (ryanbuzzanca)        The lights no longer blink black when a schedule ends, or a playlist stops at the end of
+                               its step, while something is playing (issue #154)
+    -bug (ryanbuzzanca)        A playlist started by hand carries on when a schedule of the same playlist reaches its
+                               hard stop (issue #154)
+    -bug (ryanbuzzanca)        Stopping a playlist started by hand always stops the schedule playing the same playlist
+                               too (issue #170)
     -bug (ryanbuzzanca)        SMS plugin: with moderation on, the Success Response is sent when you allow the
                                message, not already when it arrives (issue #207)
     -bug (ryanbuzzanca)        SMS plugin: the word lists find a word next to "!", a comma or an emoji. Blacklist.txt
@@ -61,6 +83,8 @@ XSCHEDULE RELEASE NOTES
                                (issue #182)
     -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
                                set the physical port now work, and universe 0 can be chosen (issue #100)
+    -bug (ryanbuzzanca)        Serial events using the OpenDMX protocol no longer fire on the wrong channel. The sender
+                               must send 512 channels and pause between frames, or the events don't fire (issue #181)
     -bug (ryanbuzzanca)        MQTT events work again by themselves after the broker was restarted (issue #177)
     -bug (ryanbuzzanca)        MQTT events notice within a minute that the broker or the network has gone, and
                                reconnect when it is back (issue #178)
@@ -161,10 +185,33 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
     -bug (ryanbuzzanca)        Check Season no longer stops the lights while it works, and it and a night's window no
                                longer crash when the show folder is changed while they are open (issue #165)
+    -bug (ryanbuzzanca)        Change show folder command: unsaved changes are saved, with a backup, instead of a
+                               question that stops the show (issue #127)
+    -bug (ryanbuzzanca)        MIDI timecode and playlist items find their device by name. If the timecode device is
+                               missing the show starts without a message box and tries it again (issue #140)
+    -bug (ryanbuzzanca)        Changing the mode or closing the Events dialog no longer stops the lights for up to a
+                               second when there are FPP or FPP CSV events (issue #180)
+    -bug (ryanbuzzanca)        A serial controller on an FPP that stops answering no longer freezes the lights. It is
+                               now pinged once a minute like network controllers, also for Ping events (issue #183)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)
     -bug (derwin)              Song#:MM:SS timecode: a remote plays the same song as the master when the MIDI timecode
                                offset is an hour or more (issue #109)
+    -bug (ryanbuzzanca)        Set step position, and remotes that join in the middle of a song, move an FSEQ step
+                               forward to the right place at once, instead of one frame at a time. A separate Audio
+                               item moves along (issue #141)
+    -bug (ryanbuzzanca)        Audio delay: the sound starts when the delay is over also when a schedule starts the
+                               playlist, after pausing or moving the position, and when the delay doesn't fall on a
+                               frame. A video in a media player waits for its delay too (issue #142)
+    -bug (ryanbuzzanca)        Late starting scheduled sequence uses time: a playlist that waits behind another one
+                               stays silent (issue #150)
+    -bug (ryanbuzzanca)        Jumping to a step of a paused playlist plays its lights as well as its sound, and a
+                               paused playlist stays paused and silent after Play specified playlist now then resume.
+                               A step without an FSEQ or sound that was left while paused plays normally the next time
+                               (issue #151)
+    -bug (ryanbuzzanca)        Every step items pause and wait together with their playlist (issue #152)
+    -bug (ryanbuzzanca)        A step with a rest of step Fade gets shorter when its longest item does, and no longer
+                               loads with a random length (issue #156)
     -bug (derwin)              Set step position and the frame interval commands keep negative or too large values within
                                their limits, and buttons that press each other no longer crash xSchedule (issue #112)
     -bug (derwin)              Every nth day keeps its pattern through New Year, by counting from the year the season

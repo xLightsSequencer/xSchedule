@@ -19,6 +19,8 @@
 
 #include "wxMidi.h"
 
+#include <mutex>
+
 /*
 	To do, when a new version of portmidi:
 	1. Review error messages (method GetErrorText(), copied and adapted from pormidi.c)
@@ -119,9 +121,15 @@ wxMidiSysExMessage::~wxMidiSysExMessage()
 //================================================================================
 
 
+// Held while the device list is read or replaced; see wxMidiSystem::Rescan()
+static std::mutex s_deviceListLock;
+static int s_devicesInUse = 0;
+
 wxMidiDevice::wxMidiDevice(wxMidiDeviceID nDevice)
     : m_nDevice(nDevice)
 {
+	std::lock_guard<std::mutex> lock(s_deviceListLock);
+	s_devicesInUse++;
 	int devices = Pm_CountDevices();
 	if (m_nDevice > devices-1) m_nDevice = 0;
 	m_pInfo = Pm_GetDeviceInfo(m_nDevice);
@@ -135,6 +143,9 @@ wxMidiDevice::~wxMidiDevice()
     //the PortMidi implementation and must not be manipulated or freed.
 
 	//delete m_pInfo;
+
+	std::lock_guard<std::mutex> lock(s_deviceListLock);
+	s_devicesInUse--;
 }
 
 const wxString wxMidiDevice::DeviceName()
@@ -794,6 +805,21 @@ wxString wxMidiSystem::GetHostErrorText()
 	char msg[1000];
 	Pm_GetHostErrorText(&msg[0], 1000);
 	return wxString( (const wxChar *)&msg[0] );
+}
+
+int wxMidiSystem::CountDevices()
+{
+	std::lock_guard<std::mutex> lock(s_deviceListLock);
+	return Pm_CountDevices();
+}
+
+bool wxMidiSystem::Rescan()
+{
+	std::lock_guard<std::mutex> lock(s_deviceListLock);
+	if (s_devicesInUse > 0) return false;
+	Pm_Terminate();
+	Pm_Initialize();
+	return true;
 }
 
 wxMidiSystem* wxMidiSystem::GetInstance()

@@ -65,6 +65,7 @@
 #include "RestoreBackupDialog.h"
 #include "ShowBackups.h"
 #include "MatricesDialog.h"
+#include "SerialPing.h"
 #include "VirtualMatricesDialog.h"
 #include "FPPRemotesDialog.h"
 #include "ConfigureOSC.h"
@@ -1790,6 +1791,36 @@ bool xScheduleFrame::PromptToSaveSchedule(bool canCancel)
     return true;
 }
 
+void xScheduleFrame::SaveScheduleUnattended()
+{
+    if (__schedule == nullptr || !__schedule->IsDirty()) {
+        return;
+    }
+    std::string why;
+    if (__schedule->IsShowFileUnreadable()) {
+        why = "the show file could not be read, so it is left as it is";
+    }
+    else if (__schedule->IsShowFileChangedOutside()) {
+        why = "the show file was changed outside xSchedule, so it is left as it is";
+    }
+    else if (!__schedule->Save()) {
+        why = "the show file could not be written";
+    }
+
+    std::string error;
+    if (why.empty()) {
+        spdlog::info("Unsaved changes to the schedule were saved without asking, because a command changes the show folder.");
+    }
+    else if (__schedule->SaveToBackups(error)) {
+        spdlog::warn("Unsaved changes to the schedule are not in the show: {}. The show with them is the newest backup of {}: open that show folder first, then File > Restore from Backup.", why, __schedule->GetShowDir());
+    }
+    else {
+        spdlog::error("Unsaved changes to the schedule are lost: {}, and no backup could be made of them. {}", why, error);
+    }
+    // dealt with: don't ask about them when the schedule is unloaded
+    __schedule->ClearDirty();
+}
+
 void xScheduleFrame::OnMenuItem_SaveSelected(wxCommandEvent& event)
 {
     SaveSchedule();
@@ -2466,6 +2497,7 @@ void xScheduleFrame::RunAction(wxCommandEvent& event)
     }
 }
 
+// for the command; the menu item is OnMenuItem_ShowFolderSelected
 void xScheduleFrame::ChangeShowFolder(wxCommandEvent& event)
 {
     auto newShowFolder = event.GetString();
@@ -2474,6 +2506,7 @@ void xScheduleFrame::ChangeShowFolder(wxCommandEvent& event)
         newShowFolder = __schedule->GetShowDir();
     }
     spdlog::debug("Changing show folder to {}.", newShowFolder.ToStdString());
+    SaveScheduleUnattended();
     _showDir = newShowFolder.ToStdString();
     SaveShowDir();
     _timerSchedule.Stop();
@@ -4421,7 +4454,8 @@ void xScheduleFrame::UpdateUI(bool force)
 
         for (const auto& it : __schedule->GetOutputManager()->GetControllers()) {
             auto serial = dynamic_cast<ControllerSerial*>(it);
-            if (serial != nullptr) {
+            // a port on an FPP is pinged by the pinger (once if two controllers use the same port), so it is above
+            if (serial != nullptr && !SerialPing::HasPinger(serial)) {
                 // find it in the list
                 int item = -1;
                 for (int i = 0; i < ListView_Ping->GetItemCount(); ++i) {
@@ -4440,30 +4474,30 @@ void xScheduleFrame::UpdateUI(bool force)
 
                 // update the colour
                 if (item >= 0) {
-                    if (serial->GetPort() == "NotConnected") {
+                    if (serial->GetPort() == "NotConnected" || (SerialPing::IsOverNetwork(serial) && !serial->IsActive())) {
                         ListView_Ping->SetItemTextColour(item, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOXTEXT));
                         ListView_Ping->SetItemBackgroundColour(item, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX));
                     }
+                    else if (SerialPing::IsOverNetwork(serial)) {
+                        // active, but its port doesn't say which FPP it is on: it can't work, and there is nothing to ping
+                        ListView_Ping->SetItemBackgroundColour(item, *wxRED);
+                        ListView_Ping->SetItemTextColour(item, *wxWHITE);
+                    }
                     else {
-                        // While output is on Ping() only asks whether the port is open; with it off it opens the
-                        // port, so check every second with output on and every 30s with it off (and straight away
-                        // when output is toggled). It stays on the main thread: serial ports aren't opened from
-                        // worker threads.
+                        // While output is on only ask whether the port is open. With it off Ping() opens the port, so
+                        // check every second with output on and every 30s with it off (and straight away when output
+                        // is toggled). It stays on the main thread: serial ports aren't opened from worker threads.
                         bool outputOn = __schedule->IsOutputToLights();
                         auto& check = _serialPings[serial->GetName()];
                         auto now = std::chrono::steady_clock::now();
                         if (!check.everChecked || check.checkedOutputOn != outputOn || now - check.checked >= (outputOn ? std::chrono::seconds(1) : std::chrono::seconds(30))) {
-                            check.state = serial->Ping();
+                            check.state = outputOn ? SerialPing::WhileOutputOn(serial) : serial->Ping();
                             check.checked = now;
                             check.checkedOutputOn = outputOn;
                             check.everChecked = true;
                         }
                         auto pr = check.state;
-                        // an FPP serial controller is pinged over the network and answers OK rather than open/opened
-                        if (pr == Output::PINGSTATE::PING_OK || pr == Output::PINGSTATE::PING_WEBOK) {
-                            ListView_Ping->SetItemBackgroundColour(item, *wxGREEN);
-                            ListView_Ping->SetItemTextColour(item, *wxBLACK);
-                        } else if (outputOn) {
+                        if (outputOn) {
                             if (pr == Output::PINGSTATE::PING_OPEN) {
                                 ListView_Ping->SetItemBackgroundColour(item, *wxGREEN);
                                 ListView_Ping->SetItemTextColour(item, *wxBLACK);

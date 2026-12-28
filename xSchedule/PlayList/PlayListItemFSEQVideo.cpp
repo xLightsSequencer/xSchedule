@@ -14,6 +14,7 @@
 
 #include "PlayListItemFSEQVideo.h"
 #include "PlayListItemFSEQVideoPanel.h"
+#include "PlayListStep.h"
 #include "PlayerFrame.h"
 #include "PlayerWindow.h"
 #include "../xlights/src-core/media/AudioManager.h"
@@ -483,21 +484,14 @@ void PlayListItemFSEQVideo::FastSetDuration() {
 }
 
 bool PlayListItemFSEQVideo::Advance(int seconds) {
-    int adjustFrames = seconds * 1000 / (int)GetFrameMS();
-    _currentFrame += adjustFrames;
+    const bool hasSound = ControlsTiming() && _audioManager != nullptr;
+    long newPos = hasSound ? (long)GetPositionMS() : (long)(_currentFrame * GetFrameMS());
+    newPos = std::max(0L, std::min(newPos + seconds * 1000L, (long)PlayListStep::LastFrameMS(GetDurationMS(), GetFrameMS())));
+    _currentFrame = newPos / GetFrameMS();
     _frameClock.Reset();
-    if (_currentFrame < 0)
-        _currentFrame = 0;
-    if ((size_t)_currentFrame > _stepLengthMS / GetFrameMS())
-        _currentFrame = _stepLengthMS / GetFrameMS();
 
-    if (ControlsTiming() && _audioManager != nullptr) {
-        long newPos = _audioManager->Tell() + seconds * 1000;
-        if (newPos < 0)
-            newPos = 0;
-        if (newPos > _audioManager->LengthMS())
-            newPos = _audioManager->LengthMS() - 5;
-        _audioManager->Seek(newPos);
+    if (hasSound) {
+        _sound.SetPosition(*_audioManager, newPos, _delay);
     }
 
     return true;
@@ -505,12 +499,7 @@ bool PlayListItemFSEQVideo::Advance(int seconds) {
 
 size_t PlayListItemFSEQVideo::GetPositionMS() const {
     if (ControlsTiming() && _audioManager != nullptr) {
-        if (_delay != 0) {
-            if (_currentFrame * GetFrameMS() < _delay) {
-                return _currentFrame * GetFrameMS();
-            }
-        }
-        return _delay + _audioManager->Tell();
+        return _sound.PositionMS(*_audioManager, _delay, _currentFrame * GetFrameMS());
     } else {
         return _currentFrame * GetFrameMS();
     }
@@ -524,13 +513,13 @@ void PlayListItemFSEQVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_
 
     wxStopWatch sw;
     if (outputframe) {
+        if (ControlsTiming() && _audioManager != nullptr) {
+            _sound.Frame(*_audioManager, ms, _delay);
+        }
+
         if (ms < _delay) {
             // do nothing
         } else {
-            if (ms == _delay && _delay != 0 && ControlsTiming() && _audioManager != nullptr) {
-                _audioManager->Play(0, _audioManager->LengthMS());
-            }
-
             if (_fseqFile != nullptr) {
                 int frame = adjustedMS / framems;
                 FSEQFile::FrameData* data = _fseqFile->getFrame(frame);
@@ -573,7 +562,11 @@ void PlayListItemFSEQVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_
     }
 
     if (ms < _delay) {
-        // do nothing
+        // moved back into the delay
+        if (_frame != nullptr && _frame->GetState() == wxMEDIASTATE_PLAYING) {
+            _frame->Pause();
+            _frame->Seek(0);
+        }
     } else {
         long adjustedMS = ms - _delay;
 
@@ -645,11 +638,7 @@ void PlayListItemFSEQVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_
 void PlayListItemFSEQVideo::Restart() {
     if (ControlsTiming() && _audioManager != nullptr) {
         _audioManager->Stop();
-        if (_delay == 0) {
-            _audioManager->Play(0, _audioManager->LengthMS());
-        } else {
-            _audioManager->Seek(0);
-        }
+        _sound.Start(*_audioManager, _delay);
     }
     _currentFrame = 0;
     _frameClock.Reset();
@@ -673,11 +662,7 @@ void PlayListItemFSEQVideo::Start(long stepLengthMS) {
     _currentFrame = 0;
     _frameClock.Reset();
     if (ControlsTiming() && _audioManager != nullptr) {
-        if (_delay == 0) {
-            _audioManager->Play(0, _audioManager->LengthMS());
-        } else {
-            _audioManager->Seek(0);
-        }
+        _sound.Start(*_audioManager, _delay);
     }
 
     if (_audioManager != nullptr) {
@@ -709,7 +694,10 @@ void PlayListItemFSEQVideo::Start(long stepLengthMS) {
 }
 
 void PlayListItemFSEQVideo::Suspend(bool suspend) {
-    Pause(suspend);
+    _frameClock.Reset();
+    if (ControlsTiming() && _audioManager != nullptr) {
+        _sound.Suspend(*_audioManager, suspend);
+    }
 
     if (suspend) {
         if (_window != nullptr)
@@ -721,29 +709,21 @@ void PlayListItemFSEQVideo::Suspend(bool suspend) {
     } else {
         if (_window != nullptr)
             _window->Show();
-        if (_frame != nullptr) {
-            _frame->Play();
+        // the next frame plays it, unless the playlist is paused as well
+        if (_frame != nullptr)
             _frame->Show();
-        }
     }
 }
 
 void PlayListItemFSEQVideo::Pause(bool pause) {
     _frameClock.Reset();
     if (ControlsTiming() && _audioManager != nullptr) {
-        if (pause) {
-            _audioManager->Pause();
-        } else {
-            _audioManager->Play();
-        }
+        _sound.Pause(*_audioManager, pause);
     }
 
-    if (_frame != nullptr) {
-        if (pause) {
-            _frame->Pause();
-        } else {
-            _frame->Play();
-        }
+    // when it goes on the next frame plays it, but not while the playlist is suspended or the delay isn't over
+    if (_frame != nullptr && pause) {
+        _frame->Pause();
     }
 }
 
@@ -838,15 +818,17 @@ bool PlayListItemFSEQVideo::SetPosition(size_t frame, size_t ms) {
     // wxASSERT(abs((long)frame * _msPerFrame - (long)ms) < _msPerFrame);
     bool res = false;
 
-    _currentFrame = frame;
+    // the sound gets the position itself: when the step goes on after this item, a sound that is over has to stay over
+    _currentFrame = std::min(frame, PlayListStep::LastFrameMS(GetDurationMS(), _msPerFrame) / _msPerFrame);
     _frameClock.Reset();
     if (_audioManager != nullptr) {
-        _audioManager->Seek(frame * _msPerFrame);
+        _sound.SetPosition(*_audioManager, frame * _msPerFrame, _delay);
         res = true;
     }
 
     if (_frame != nullptr) {
-        _frame->Seek(frame * _msPerFrame);
+        const size_t pos = frame * _msPerFrame;
+        _frame->Seek(pos > _delay ? pos - _delay : 0);
     }
 
     return res;

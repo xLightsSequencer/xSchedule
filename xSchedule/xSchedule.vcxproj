@@ -351,6 +351,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClCompile Include="CalendarNightDialog.cpp" />
     <ClCompile Include="SeasonCheckDialog.cpp" />
     <ClCompile Include="ScheduleCalendar.cpp" />
+    <ClCompile Include="LocalIPOverride.cpp" />
     <ClCompile Include="MatricesDialog.cpp" />
     <ClCompile Include="MatrixMapper.cpp" />
     <ClCompile Include="md5.cpp" />
@@ -652,8 +653,10 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="CalendarNightDialog.h" />
     <ClInclude Include="SeasonCheckDialog.h" />
     <ClInclude Include="ScheduleCalendar.h" />
+    <ClInclude Include="LocalIPOverride.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />
+    <ClInclude Include="MIDIDeviceName.h" />
     <ClInclude Include="MIDIQuarterFrames.h" />
     <ClInclude Include="md5.h" />
     <ClInclude Include="MQTTClientId.h" />
@@ -676,6 +679,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="OutputProcessThreeToFour.h" />
     <ClInclude Include="Pinger.h" />
     <ClInclude Include="PlayList\AudioPreload.h" />
+    <ClInclude Include="PlayList\DelayedAudio.h" />
     <ClInclude Include="PlayList\FrameClock.h" />
     <ClInclude Include="PlayList\PlayerFrame.h" />
     <ClInclude Include="PlayList\PlayerWindow.h" />
@@ -768,9 +772,12 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="ScheduleDialog.h" />
     <ClInclude Include="ScheduleManager.h" />
     <ClInclude Include="ScheduleOptions.h" />
+    <ClInclude Include="SerialPing.h" />
     <ClInclude Include="SetDialog.h" />
     <ClInclude Include="ShowBackups.h" />
+    <ClInclude Include="ShowFileStamp.h" />
     <ClInclude Include="StashKey.h" />
+    <ClInclude Include="PlayList\StepClock.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />
     <ClInclude Include="CommandParameters.h" />

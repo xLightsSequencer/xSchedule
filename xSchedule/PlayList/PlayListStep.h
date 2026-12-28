@@ -10,12 +10,15 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include <algorithm>
+#include <cstdlib>
 #include <list>
 #include <string>
 #include <wx/wx.h>
 #include <mutex>
 
 #include "../UnknownXmlNodes.h"
+#include "StepClock.h"
 
 class OutputManager;
 class PlayListItemText;
@@ -40,11 +43,8 @@ protected:
     bool _excludeFromRandom;
     size_t _framecount;
     size_t _currentFrame = 0;
-    // steady clock milliseconds (see NowMS() in PlayListStep.cpp); 0 in _pause/_suspend means not paused/suspended
-    int64_t _startTime;
-    int64_t _pause;
+    StepClock _clock; // on steady clock milliseconds (see NowMS() in PlayListStep.cpp)
     wxUint32 _id;
-    int64_t _suspend;
     int _baseTimeCodeTime = -1; // This is stored in seconds
     int _loops = 0;
     bool _everyStep = false;
@@ -55,6 +55,7 @@ protected:
 
     std::string FormatTime(size_t timems, bool ms = false) const;
     AudioManager* GetAudioManager(PlayListItem* pli) const;
+    void MoveOtherSounds(const PlayListItem* timesource, size_t toleranceMS);
 
 public:
 
@@ -134,7 +135,7 @@ public:
     }
     bool IsPaused() const
     {
-        return _pause != 0;
+        return _clock.IsPaused();
     }
     void Stop();
     void Suspend(bool suspend);
@@ -152,10 +153,31 @@ public:
     PlayListItem* GetItem(const std::string item);
     PlayListItem* GetItem(const wxUint32 id);
     size_t GetLengthMS();
+    // The length of a step that no item times: that of its longest item, or one frame. An item that fills the rest of
+    // the step doesn't count: its duration is the step's length as last worked out, so the step could never get shorter.
+    template <typename Items>
+    static size_t LongestItem(const Items& items, size_t msPerFrame) {
+        size_t len = 0;
+        for (const auto& it : items) {
+            // duration has to look valid
+            if (!it->GetRestOfStep() && it->GetDurationMS() < 999999999) len = std::max(len, it->GetDurationMS());
+        }
+        if (len == 0) {
+            for (const auto& it : items) {
+                if (!it->GetRestOfStep()) len = std::max(len, it->GetDurationMS(msPerFrame));
+            }
+        }
+        return len == 0 ? msPerFrame : len;
+    }
     // true once frameMS reaches the last frame of a step lengthMS long; a step shorter than one frame is done at
     // once (lengthMS - frameLenMS would wrap around and the step would never end)
     static bool IsLastFrame(size_t frameMS, size_t lengthMS, size_t frameLenMS) {
         return lengthMS <= frameLenMS || frameMS >= lengthMS - frameLenMS;
+    }
+    // where the last frame of a step or item lengthMS long starts. Moving to lengthMS itself would put out an empty frame.
+    static size_t LastFrameMS(size_t lengthMS, size_t frameLenMS) {
+        if (lengthMS == 0 || frameLenMS == 0) return lengthMS;
+        return (lengthMS - 1) / frameLenMS * frameLenMS;
     }
     // what is left at positionMS; none once a step held open (by a process it waits for, say) runs past its length
     static size_t GetTimeLeft(size_t lengthMS, size_t positionMS) {
@@ -166,9 +188,24 @@ public:
     void DiscardPreload();
     // start decoding the audio of this step's items in the background ahead of the step starting
     void PreloadAudio();
-    void AdjustTime(wxTimeSpan by);
     bool IsRunningFSEQ(const std::string& fseqFile);
     void SetSyncPosition(size_t ms, size_t acceptableJitter, bool force = false);
+    // true when a step posDiff ms ahead (or, negative, behind) has to jump rather than be corrected frame by frame
+    static bool IsFarOut(long posDiff, size_t acceptableJitter) {
+        return std::abs(posDiff) > (long)(acceptableJitter * 2);
+    }
+    // where a small correction goes: the next start of a frame in the direction of the master, which can be less than
+    // a frame past it. Counted from the position, not from the item's frame count: with sound, the position is where
+    // the step is and need not be a whole number of frames.
+    static size_t CorrectedFrame(size_t positionMS, long posDiff, size_t frameLenMS) {
+        if (posDiff < 0) return positionMS / frameLenMS + 1;
+        return positionMS == 0 ? 0 : (positionMS - 1) / frameLenMS;
+    }
+    // how far the step's other sounds may be from the item the step is timed by. Moving a sound can be heard, so
+    // unless that item jumped they are left alone until they are clearly off.
+    static size_t SoundTolerance(bool jumped, size_t acceptableJitter, size_t frameLenMS) {
+        return std::max(acceptableJitter, jumped ? frameLenMS : (size_t)200);
+    }
     PlayListItem* FindRunProcessNamed(const std::string& item);
     AudioManager* GetAudioManager();
     bool SetPosition(size_t frame, size_t ms);

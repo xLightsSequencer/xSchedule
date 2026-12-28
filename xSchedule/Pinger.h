@@ -35,6 +35,7 @@ class APinger
     std::atomic<int> _failCount;
     bool _isLocal = false;
     bool _active = true;
+    bool _tellsEvents = true;
 
     void CheckLocal();
 
@@ -42,7 +43,8 @@ class APinger
 
     void SetPingResult(Output::PINGSTATE result);
     bool IsOutput() const { return _controller != nullptr; }
-	APinger(ListenerManager* listenerManager, Controller* controller);
+	// tellsEvents: false when another pinger already tells the Ping events about this address
+	APinger(ListenerManager* listenerManager, Controller* controller, bool tellsEvents = true);
 	APinger(ListenerManager* listenerManager, const std::string ip, const std::string why);
 	virtual ~APinger();
 	Output::PINGSTATE GetPingResult() const;
