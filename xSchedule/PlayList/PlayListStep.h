@@ -146,7 +146,17 @@ public:
     std::string GetActiveSyncItemFSEQ() const;
     std::string GetActiveSyncItemMedia() const;
     int GetPlayStepSize() const { return _items.size(); }
-    void AddItem(PlayListItem* item) { _items.push_back(item); _items.sort(); ++_changeCount; }
+    void AddItem(PlayListItem* item);
+    // Items with a higher priority come first, the others stay in the order they are in
+    template <typename Items>
+    static void SortByPriority(Items& items) {
+        items.sort([](const auto& a, const auto& b) { return a->GetPriority() > b->GetPriority(); });
+    }
+    template <typename Items>
+    static void InsertByPriority(Items& items, typename Items::value_type item) {
+        items.push_back(item);
+        SortByPriority(items);
+    }
     void RemoveItem(PlayListItem* item);
     bool Frame(uint8_t* buffer, size_t size, bool outputframe);
     size_t GetPosition();

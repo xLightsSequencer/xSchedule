@@ -11,6 +11,7 @@
 #include "PlayListItemJukeboxPanel.h"
 #include "PlayListDialog.h"
 #include "PlayListItemJukebox.h"
+#include "../SavedChoice.h"
 
 //(*InternalHeaders(PlayListItemJukeboxPanel)
 #include <wx/intl.h>
@@ -70,7 +71,7 @@ PlayListItemJukeboxPanel::PlayListItemJukeboxPanel(wxWindow* parent, PlayListIte
 	Connect(ID_TEXTCTRL2,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&PlayListItemJukeboxPanel::OnTextCtrl_DelayText);
 	//*)
 
-    SpinCtrl_Button->SetValue(jukebox->GetButton());
+    SavedChoice::SetValue(*SpinCtrl_Button, jukebox->GetButton());
     TextCtrl_JukeboxName->SetValue(jukebox->GetRawName());
     Choice_Port->SetStringSelection(jukebox->GetPortName());
     TextCtrl_Delay->SetValue(wxString::Format(wxT("%.3f"), (float)jukebox->GetDelay() / 1000.0));

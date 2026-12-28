@@ -16,6 +16,8 @@
 //*)
 
 #include "events/EventMIDI.h"
+#include "MIDIDeviceName.h"
+#include "SavedChoice.h"
 
 //(*IdInit(ConfigureMIDITimecodeDialog)
 const long ConfigureMIDITimecodeDialog::ID_STATICTEXT1 = wxNewId();
@@ -78,33 +80,18 @@ ConfigureMIDITimecodeDialog::ConfigureMIDITimecodeDialog(wxWindow* parent, std::
 	Connect(ID_BUTTON2,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&ConfigureMIDITimecodeDialog::OnButtonCancelClick);
 	//*)
 
-    for (auto device : EventMIDI::GetDevices())
+    auto devices = EventMIDI::GetDevices();
+    devices.splice(devices.end(), EventMIDI::GetOutputDevices());
+    for (const auto& device : devices)
     {
         Choice1->Append(device);
     }
 
-    for (auto device : EventMIDI::GetOutputDevices())
+    if (Choice1->GetCount() > 0)
     {
-        Choice1->Append(device);
+        Choice1->SetSelection(0);
     }
-
-    if (midi == "")
-    {
-        if (Choice1->GetCount() > 0)
-        {
-            Choice1->SetSelection(0);
-        }
-    }
-    else
-    {
-        if (!Choice1->SetStringSelection(midi))
-        {
-            if (Choice1->GetCount() > 0)
-            {
-                Choice1->SetSelection(0);
-            }
-        }
-    }
+    SavedChoice::Select(*Choice1, CurrentMIDIDeviceName(midi, devices));
 
     switch(format)
     {
@@ -163,7 +150,7 @@ void ConfigureMIDITimecodeDialog::ValidateWindow()
 
 std::string ConfigureMIDITimecodeDialog::GetMIDI() const
 {
-    return Choice1->GetStringSelection().ToStdString();
+    return SavedChoice::Get(*Choice1);
 }
 
 TIMECODEFORMAT ConfigureMIDITimecodeDialog::GetFormat() const

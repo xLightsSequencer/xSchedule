@@ -253,6 +253,16 @@ XSCHEDULE RELEASE NOTES
                                also excluded from random (issue #89)
     -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept
                                ready, except for items with Fast start audio (issue #162)
+    -bug (ryanbuzzanca)        A saved sound, MIDI or serial device, Local IP or matrix that isn't there now stays
+                               chosen when you open an item, event or the Options, and is shown as "(not connected)" or
+                               "(missing)" (issue #240)
+    -bug (ryanbuzzanca)        An item added to a playlist step goes behind the items with the same priority. The
+                               other items keep their order (issue #244)
+    -bug (ryanbuzzanca)        An ESEQ item keeps its blend mode when you look at it in the playlist editor, and can
+                               use all blend modes that an FSEQ item has (issue #245)
+    -bug (ryanbuzzanca)        A show that still has a PJLink item no longer waits at a message box when it loads. The
+                               status bar and the log say which playlist and step need a projector item instead
+                               (issue #246)
     -bug (derwin)              Editing a playlist with two or more "every step" steps no longer loses one of them
 
 2026.09  Dec 15, 2026

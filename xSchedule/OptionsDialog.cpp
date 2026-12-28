@@ -14,6 +14,7 @@
 #include "City.h"
 #include "Holidays.h"
 #include "CommandManager.h"
+#include "SavedChoice.h"
 #include "ScheduleManager.h"
 #include "ScheduleOptions.h"
 #include "UserButton.h"
@@ -442,24 +443,15 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
     };
     TextCtrl_Latitude->Bind(wxEVT_TEXT, coordinatesChanged);
     TextCtrl_Longitude->Bind(wxEVT_TEXT, coordinatesChanged);
-    Choice_AudioDevice->SetStringSelection(options->GetAudioDevice());
-    if (Choice_AudioDevice->GetSelection() == -1) {
-        Choice_AudioDevice->SetSelection(0);
-    }
-    Choice_InputAudioDevice->SetStringSelection(options->GetInputAudioDevice());
-    if (Choice_InputAudioDevice->GetSelection() == -1) {
-        Choice_InputAudioDevice->SetSelection(0);
-    }
-    Choice_SMPTEDevice->SetStringSelection(options->GetSMPTEDevice());
-    if (Choice_SMPTEDevice->GetSelection() == -1) {
-        Choice_SMPTEDevice->SetSelection(0);
-    }
+    SavedChoice::Select(*Choice_AudioDevice, options->GetAudioDevice());
+    SavedChoice::Select(*Choice_InputAudioDevice, options->GetInputAudioDevice());
+    SavedChoice::Select(*Choice_SMPTEDevice, options->GetSMPTEDevice());
 
     Choice1->AppendString("");
     for (auto it : ip_utils::GetLocalIPs()) {
         Choice1->AppendString(it);
     }
-    Choice1->SetStringSelection(((xScheduleFrame*)parent)->GetScheduleManager()->GetForceLocalIP());
+    SavedChoice::Select(*Choice1, ((xScheduleFrame*)parent)->GetScheduleManager()->GetForceLocalIP());
 
     for (auto it : options->GetSPMTEModes()) {
         Choice_SMPTEFrameRate->AppendString(it);
@@ -563,7 +555,7 @@ void OptionsDialog::OnButton_OkClick(wxCommandEvent& event) {
     _options->SetLateStartingScheduleUsesTime(CheckBox_LastStartingSequenceUsesTime->GetValue());
     _options->SetDisableOutputOnPingFailure(CheckBox_DisableOutputOnPingFailure->GetValue());
     _options->SetSMPTEMode(_options->EncodeSMPTEMode(Choice_SMPTEFrameRate->GetStringSelection()));
-    _options->SetSMPTEDevice(Choice_SMPTEDevice->GetStringSelection());
+    _options->SetSMPTEDevice(SavedChoice::Get(*Choice_SMPTEDevice));
     _options->SetStepMMSSTimecodeFormat(CheckBox_SongMMSSFormat->GetValue());
     _options->SetRemoteTimecodeStepAdvance(CheckBox_TimecodeWaitForNextSong->GetValue());
 
@@ -571,16 +563,16 @@ void OptionsDialog::OnButton_OkClick(wxCommandEvent& event) {
         _options->SetAudioDevice("");
         AudioManager::GetAudioManager()->SetDefaultOutput("");
     } else {
-        _options->SetAudioDevice(Choice_AudioDevice->GetStringSelection().ToStdString());
-        AudioManager::GetAudioManager()->SetDefaultOutput(Choice_AudioDevice->GetStringSelection().ToStdString());
+        _options->SetAudioDevice(SavedChoice::Get(*Choice_AudioDevice));
+        AudioManager::GetAudioManager()->SetDefaultOutput(SavedChoice::Get(*Choice_AudioDevice));
     }
 
     if (Choice_InputAudioDevice->GetStringSelection() == "(Default)") {
         _options->SetInputAudioDevice("");
         AudioManager::GetAudioManager()->SetDefaultInput("");
     } else {
-        _options->SetInputAudioDevice(Choice_InputAudioDevice->GetStringSelection().ToStdString());
-        AudioManager::GetAudioManager()->SetDefaultInput(Choice_InputAudioDevice->GetStringSelection().ToStdString());
+        _options->SetInputAudioDevice(SavedChoice::Get(*Choice_InputAudioDevice));
+        AudioManager::GetAudioManager()->SetDefaultInput(SavedChoice::Get(*Choice_InputAudioDevice));
     }
 
     _options->ClearButtons();
@@ -597,8 +589,9 @@ void OptionsDialog::OnButton_OkClick(wxCommandEvent& event) {
                             _commandManager);
     }
 
-    if (Choice1->GetStringSelection() != ((xScheduleFrame*)GetParent())->GetScheduleManager()->GetForceLocalIP()) {
-        ((xScheduleFrame*)GetParent())->GetScheduleManager()->SetForceLocalIP(Choice1->GetStringSelection());
+    const std::string localIP = SavedChoice::Get(*Choice1);
+    if (localIP != ((xScheduleFrame*)GetParent())->GetScheduleManager()->GetForceLocalIP()) {
+        ((xScheduleFrame*)GetParent())->GetScheduleManager()->SetForceLocalIP(localIP);
         wxMessageBox("Local IP changed. If you are outputting to lights please stop and restart light output");
     }
 

@@ -97,20 +97,6 @@ int ESEQFile::ReadInt32(wxFile* fh)
     return (((int)msb) << 24) + (((int)lsb2) << 16) + (((int)lsb1) << 8) + lsb;
 }
 
-std::list<std::string> ESEQFile::GetBlendModes()
-{
-    std::list<std::string> res;
-
-    res.push_back("Overwrite");
-    res.push_back("Overwrite if black");
-    res.push_back("Mask out if not black");
-    res.push_back("Mask out if black");
-    res.push_back("Average");
-    res.push_back("Maximum");
-
-    return res;
-}
-
 void ESEQFile::Load(const std::string& filename)
 {
     Close();

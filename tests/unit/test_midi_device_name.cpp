@@ -36,3 +36,13 @@ TEST_CASE("A MIDI device whose accented name was saved as nothing is found by it
     CHECK(FindMIDIDevice(saved, { "Output Synth [MMSystem] 0", "Output USB-Audiogerät [MMSystem] 1" }) == 1);
     CHECK(FindMIDIDevice(saved, { "Output Synth [MMSystem] 0" }) == -1);
 }
+
+TEST_CASE("The MIDI device to show in a list", "[midi]") {
+    const std::string saved = "Output USB MIDI [MMSystem] 2";
+    // under its number of now
+    CHECK(CurrentMIDIDeviceName(saved, { "Output Synth [MMSystem] 0", "Output USB MIDI [MMSystem] 1" }) == "Output USB MIDI [MMSystem] 1");
+    CHECK(CurrentMIDIDeviceName("Output  [MMSystem] 1", { "Output USB-Audio [MMSystem] 1" }) == "Output USB-Audio [MMSystem] 1");
+    // not connected: as it was saved, never another one
+    CHECK(CurrentMIDIDeviceName(saved, { "Output Synth [MMSystem] 0" }) == saved);
+    CHECK(CurrentMIDIDeviceName("", { "Output Synth [MMSystem] 0" }).empty());
+}

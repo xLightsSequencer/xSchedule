@@ -3035,8 +3035,10 @@ void xScheduleFrame::UpdateStatus(bool force)
 
     ListView_Running->Freeze();
 
-    if (StatusBar1->GetStatusText() != "" && (wxDateTime::Now() - _statusSetAt).GetMilliseconds() > 5000) {
-        StatusBar1->SetStatusText("");
+    // other messages stay for 5 seconds, a notice about the loaded show comes back after them
+    const wxString notice = __schedule->GetLoadNotice();
+    if (StatusBar1->GetStatusText() != notice && (wxDateTime::Now() - _statusSetAt).GetMilliseconds() > 5000) {
+        StatusBar1->SetStatusText(notice);
     }
 
     logger_frame->debug("            Status Text {}ms", sw.Time());

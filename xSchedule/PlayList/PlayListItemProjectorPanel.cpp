@@ -13,6 +13,7 @@
 #include "PlayListDialog.h"
 
 #include "../ProjectorCodes.h"
+#include "../SavedChoice.h"
 #include "../xlights/src-core/outputs/SerialOutput.h"
 
 //(*InternalHeaders(PlayListItemProjectorPanel)
@@ -124,7 +125,8 @@ PlayListItemProjectorPanel::PlayListItemProjectorPanel(wxWindow* parent, PlayLis
     TextCtrl_IPAddress->SetValue(Projector->GetIPAddress());
     TextCtrl_Password->SetValue(Projector->GetPassword());
     TextCtrl_Delay->SetValue(wxString::Format(wxT("%.3f"), (float)Projector->GetDelay() / 1000.0));
-    Choice_CommPort->SetStringSelection(Projector->GetCommPort());
+    // "COMM1" stood for no port chosen yet
+    SavedChoice::Select(*Choice_CommPort, Projector->GetCommPort() == "COMM1" ? "" : Projector->GetCommPort());
     Choice_Parameter->SetStringSelection(Projector->GetParameter());
     ValidateWindow();
 }
@@ -135,18 +137,19 @@ PlayListItemProjectorPanel::~PlayListItemProjectorPanel()
 	//*)
     _Projector->SetProjectorProtocol(Choice_ProjectorProtocol->GetStringSelection().ToStdString());
     _Projector->SetCommand(Choice_Command->GetStringSelection().ToStdString());
-    _Projector->SetCommPort(Choice_CommPort->GetStringSelection().ToStdString());
+    _Projector->SetCommPort(SavedChoice::Get(*Choice_CommPort));
     _Projector->SetIPAddress(TextCtrl_IPAddress->GetValue().ToStdString());
     _Projector->SetPassword(TextCtrl_Password->GetValue().ToStdString());
     _Projector->SetParameter(Choice_Parameter->GetStringSelection().ToStdString());
     _Projector->SetDelay(wxAtof(TextCtrl_Delay->GetValue()) * 1000);
-    int baudRate;
-    int charBits;
-    int stopBits;
-    std::string parity;
+    // a protocol only gives the settings it uses: the others stay as they were
+    int baudRate = _Projector->GetBaudRate();
+    int charBits = _Projector->GetCharBits();
+    int stopBits = _Projector->GetStopBits();
+    std::string parity = _Projector->GetParity();
     std::string ipProtocol;
     std::string commandData;
-    int port;
+    int port = _Projector->GetPort();
     GetConfig(Choice_ProjectorProtocol->GetStringSelection(), Choice_Command->GetStringSelection(), baudRate, charBits, parity, stopBits, port, ipProtocol, commandData);
     _Projector->SetBaudRate(baudRate);
     _Projector->SetCharBits(charBits);
