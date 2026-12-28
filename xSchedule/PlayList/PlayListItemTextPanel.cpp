@@ -11,10 +11,13 @@
 #include "PlayListItemTextPanel.h"
 #include "PlayListItemText.h"
 
+#include <cmath>
+
 //(*InternalHeaders(PlayListItemTextPanel)
 #include <wx/intl.h>
 #include <wx/string.h>
 //*)
+#include <wx/settings.h>
 #include <wx/tooltip.h>
 
 #include <wx/colordlg.h>
@@ -186,6 +189,8 @@ PlayListItemTextPanel::PlayListItemTextPanel(wxWindow* parent, PlayListItemText*
     SavedChoice::SetValue(*SpinCtrl_Speed, text->GetSpeed());
     FontPickerCtrl1->SetSelectedFont(*text->GetFont());
     FontPickerCtrl1->SetSelectedColour(text->GetColour());
+    ShowFontName();
+    FontPickerCtrl1->Bind(wxEVT_FONTPICKER_CHANGED, [this](wxFontPickerEvent&) { ShowFontName(); });
     Choice_Orientation->SetStringSelection(text->GetOrientation());
     Choice_Movement->SetStringSelection(text->GetMovement());
     Choice_Type->SetStringSelection(text->GetTextType());
@@ -228,6 +233,18 @@ PlayListItemTextPanel::~PlayListItemTextPanel()
     _text->SetDelay(wxAtof(TextCtrl_Delay->GetValue()) * 1000);
 
 	wxToolTip::SetAutoPop(-1);
+}
+
+// The font button shows the font's name in the colour of the text, which can't be read when that is close to the
+// colour of the button: white, the default, in light mode.
+void PlayListItemTextPanel::ShowFontName()
+{
+    const double text = FontPickerCtrl1->GetSelectedColour().GetLuminance();
+    const double button = wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE).GetLuminance();
+    if (std::abs(text - button) < 0.3) {
+        FontPickerCtrl1->GetPickerCtrl()->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNTEXT));
+        FontPickerCtrl1->GetPickerCtrl()->Refresh();
+    }
 }
 
 void PlayListItemTextPanel::OnChoice_TypeSelect(wxCommandEvent& event)

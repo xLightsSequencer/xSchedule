@@ -15,6 +15,7 @@
 #include "PlayListItem.h"
 #include "../MyTreeItemData.h"
 #include "../WindowGeometry.h"
+#include "SelectionAfterDelete.h"
 #include "PlayListPanel.h"
 #include "PlayListItemVideo.h"
 #include "PlayListItemFSEQ.h"
@@ -46,12 +47,12 @@ const long PlayListSimpleDialog::ID_BUTTON4 = wxNewId();
 const long PlayListSimpleDialog::ID_BUTTON5 = wxNewId();
 const long PlayListSimpleDialog::ID_BUTTON7 = wxNewId();
 const long PlayListSimpleDialog::ID_BUTTON6 = wxNewId();
-const long PlayListSimpleDialog::ID_BUTTON1 = wxNewId();
-const long PlayListSimpleDialog::ID_BUTTON2 = wxNewId();
 const long PlayListSimpleDialog::ID_PANEL1 = wxNewId();
 const long PlayListSimpleDialog::ID_NOTEBOOK1 = wxNewId();
-const long PlayListSimpleDialog::ID_PANEL2 = wxNewId();
+const long PlayListSimpleDialog::ID_SCROLLEDWINDOW_PAGE = wxNewId();
 const long PlayListSimpleDialog::ID_SPLITTERWINDOW1 = wxNewId();
+const long PlayListSimpleDialog::ID_BUTTON1 = wxNewId();
+const long PlayListSimpleDialog::ID_BUTTON2 = wxNewId();
 //*)
 
 BEGIN_EVENT_TABLE(PlayListSimpleDialog,wxDialog)
@@ -74,10 +75,10 @@ PlayListSimpleDialog::PlayListSimpleDialog(wxWindow* parent, OutputManager* outp
 	wxFlexGridSizer* FlexGridSizer5;
 	wxGridSizer* GridSizer1;
 
-	Create(parent, id, _("Play List - Simple"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
+	Create(parent, id, _("Playlist"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxCLOSE_BOX|wxMAXIMIZE_BOX, _T("id"));
 	SetClientSize(wxDefaultSize);
 	Move(wxDefaultPosition);
-	FlexGridSizer1 = new wxFlexGridSizer(1, 1, 0, 0);
+	FlexGridSizer1 = new wxFlexGridSizer(0, 1, 0, 0);
 	FlexGridSizer1->AddGrowableCol(0);
 	FlexGridSizer1->AddGrowableRow(0);
 	SplitterWindow1 = new wxSplitterWindow(this, ID_SPLITTERWINDOW1, wxDefaultPosition, wxDefaultSize, wxSP_3D, _T("ID_SPLITTERWINDOW1"));
@@ -87,7 +88,7 @@ PlayListSimpleDialog::PlayListSimpleDialog(wxWindow* parent, OutputManager* outp
 	FlexGridSizer3->AddGrowableCol(0);
 	FlexGridSizer3->AddGrowableRow(0);
 	TreeCtrl_PlayList = new wxTreeCtrl(Panel1, ID_TREECTRL1, wxDefaultPosition, wxDefaultSize, wxTR_DEFAULT_STYLE, wxDefaultValidator, _T("ID_TREECTRL1"));
-	TreeCtrl_PlayList->SetMinSize(wxDLG_UNIT(Panel1,wxSize(170,150)));
+	TreeCtrl_PlayList->SetMinSize(wxDLG_UNIT(Panel1,wxSize(170,80)));
 	FlexGridSizer3->Add(TreeCtrl_PlayList, 1, wxALL|wxEXPAND, 5);
 	GridSizer1 = new wxGridSizer(0, 3, 0, 0);
 	Button_AddFSEQ = new wxButton(Panel1, ID_BUTTON3, _("Add FSEQ"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON3"));
@@ -101,27 +102,27 @@ PlayListSimpleDialog::PlayListSimpleDialog(wxWindow* parent, OutputManager* outp
 	Button_Delete = new wxButton(Panel1, ID_BUTTON6, _("Delete"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON6"));
 	GridSizer1->Add(Button_Delete, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer3->Add(GridSizer1, 1, wxALL|wxEXPAND, 5);
-	FlexGridSizer5 = new wxFlexGridSizer(0, 2, 0, 0);
-	Button_Ok = new wxButton(Panel1, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
-	Button_Ok->SetDefault();
-	FlexGridSizer5->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	Button_Cancel = new wxButton(Panel1, ID_BUTTON2, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
-	FlexGridSizer5->Add(Button_Cancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer3->Add(FlexGridSizer5, 1, wxALL|wxALIGN_RIGHT, 5);
 	Panel1->SetSizer(FlexGridSizer3);
 	FlexGridSizer3->Fit(Panel1);
 	FlexGridSizer3->SetSizeHints(Panel1);
-	Panel2 = new wxPanel(SplitterWindow1, ID_PANEL2, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("ID_PANEL2"));
+	ScrolledWindow_Page = new wxScrolledWindow(SplitterWindow1, ID_SCROLLEDWINDOW_PAGE, wxDefaultPosition, wxDefaultSize, wxHSCROLL|wxVSCROLL|wxTAB_TRAVERSAL, _T("ID_SCROLLEDWINDOW_PAGE"));
 	FlexGridSizer4 = new wxFlexGridSizer(1, 1, 0, 0);
 	FlexGridSizer4->AddGrowableCol(0);
 	FlexGridSizer4->AddGrowableRow(0);
-	Notebook1 = new wxNotebook(Panel2, ID_NOTEBOOK1, wxDefaultPosition, wxDefaultSize, 0, _T("ID_NOTEBOOK1"));
+	Notebook1 = new wxNotebook(ScrolledWindow_Page, ID_NOTEBOOK1, wxDefaultPosition, wxDefaultSize, 0, _T("ID_NOTEBOOK1"));
 	FlexGridSizer4->Add(Notebook1, 1, wxALL|wxEXPAND, 5);
-	Panel2->SetSizer(FlexGridSizer4);
-	FlexGridSizer4->Fit(Panel2);
-	FlexGridSizer4->SetSizeHints(Panel2);
-	SplitterWindow1->SplitVertically(Panel1, Panel2);
+	ScrolledWindow_Page->SetSizer(FlexGridSizer4);
+	FlexGridSizer4->Fit(ScrolledWindow_Page);
+	FlexGridSizer4->SetSizeHints(ScrolledWindow_Page);
+	SplitterWindow1->SplitVertically(Panel1, ScrolledWindow_Page);
 	FlexGridSizer1->Add(SplitterWindow1, 1, wxALL|wxEXPAND, 2);
+	FlexGridSizer5 = new wxFlexGridSizer(0, 2, 0, 0);
+	Button_Ok = new wxButton(this, ID_BUTTON1, _("OK"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
+	Button_Ok->SetDefault();
+	FlexGridSizer5->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	Button_Cancel = new wxButton(this, ID_BUTTON2, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
+	FlexGridSizer5->Add(Button_Cancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer1->Add(FlexGridSizer5, 1, wxALL|wxALIGN_RIGHT, 5);
 	SetSizer(FlexGridSizer1);
 	FileDialog1 = new wxFileDialog(this, _("Select files"), wxEmptyString, wxEmptyString, wxFileSelectorDefaultWildcardStr, wxFD_DEFAULT_STYLE|wxFD_OPEN|wxFD_FILE_MUST_EXIST|wxFD_MULTIPLE, wxDefaultPosition, wxDefaultSize, _T("wxFileDialog"));
 	FlexGridSizer1->Fit(this);
@@ -142,7 +143,13 @@ PlayListSimpleDialog::PlayListSimpleDialog(wxWindow* parent, OutputManager* outp
 	Connect(ID_NOTEBOOK1,wxEVT_COMMAND_NOTEBOOK_PAGE_CHANGED,(wxObjectEventFunction)&PlayListSimpleDialog::OnNotebook1PageChanged);
 	//*)
 
-    LoadWindowGeometry(this, "xsPlayListWindow", "xsPLWindowPos", wxSize(800, 600));
+    // the page scrolls when it doesn't fit, so only a readable part of it is needed
+    ScrolledWindow_Page->SetScrollRate(FromDIP(10), FromDIP(10));
+    ScrolledWindow_Page->SetMinSize(FromDIP(wxSize(200, 100)));
+    SplitterWindow1->SetMinimumPaneSize(FromDIP(200));
+    SetMinClientSize(GetSizer()->ComputeFittingClientSize(this));
+    LoadWindowGeometry(this, "xsPlayListWindow", "xsPLWindowPos", wxSize(1040, 840));
+    UpdateTitle();
 
     // save the current state in case the user cancels
     _savedState = new PlayList(*playlist);
@@ -193,6 +200,18 @@ void PlayListSimpleDialog::SwapPage(wxNotebookPage* newpage, const std::string& 
     {
         Notebook1->AddPage(newpage, text, true);
     }
+}
+
+void PlayListSimpleDialog::FitPage()
+{
+    ScrolledWindow_Page->FitInside();
+    ScrolledWindow_Page->Layout();
+    ScrolledWindow_Page->Scroll(0, 0);
+}
+
+void PlayListSimpleDialog::UpdateTitle()
+{
+    SetTitle(EditTitle("Playlist", _playlist->GetRawName()));
 }
 
 void PlayListSimpleDialog::PopulateTree(PlayList* selplaylist, PlayListStep* selstep)
@@ -269,6 +288,7 @@ void PlayListSimpleDialog::OnTreeCtrl_PlayListSelectionChanged(wxTreeEvent& even
                 pli->Configure(Notebook1);
             }
         }
+        FitPage();
     }
 
     ValidateWindow();
@@ -448,8 +468,9 @@ void PlayListSimpleDialog::DeleteSelectedItem()
             {
                 PlayListStep* playliststep = (PlayListStep*)((MyTreeItemData*)TreeCtrl_PlayList->GetItemData(treeitem))->GetData();
                 PlayList* playlist = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayList->GetItemData(TreeCtrl_PlayList->GetItemParent(treeitem)))->GetData();
+                PlayListStep* select = SelectionAfterDelete(playlist->GetSteps(), playliststep);
                 playlist->RemoveStep(playliststep);
-                PopulateTree(_playlist, nullptr);
+                PopulateTree(_playlist, select);
             }
         }
     }
@@ -525,6 +546,7 @@ void PlayListSimpleDialog::UpdateTree()
     wxTreeItemId root = TreeCtrl_PlayList->GetRootItem();
     PlayList* pl = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayList->GetItemData(root))->GetData();
     TreeCtrl_PlayList->SetItemText(root, pl->GetName());
+    UpdateTitle();
 
     wxTreeItemIdValue tid;
     for (wxTreeItemId it = TreeCtrl_PlayList->GetFirstChild(root, tid); it != nullptr; it = TreeCtrl_PlayList->GetNextChild(root, tid))
@@ -746,7 +768,6 @@ void PlayListSimpleDialog::OnButton_AddAudioClick(wxCommandEvent& event)
 void PlayListSimpleDialog::OnButton_DeleteClick(wxCommandEvent& event)
 {
     DeleteSelectedItem();
-    PopulateTree(_playlist, nullptr);
 }
 
 void PlayListSimpleDialog::OnButton_CloneClick(wxCommandEvent& event)

@@ -354,9 +354,9 @@ Schedule::Schedule(const Schedule& schedule, bool newid)
     _keptLocation = schedule._keptLocation;
 }
 
-Schedule* Schedule::Configure(wxWindow* parent)
+Schedule* Schedule::Configure(wxWindow* parent, const std::string& playListName)
 {
-    ScheduleDialog dlg(parent, this);
+    ScheduleDialog dlg(parent, this, playListName);
 
     if (dlg.ShowModal() == wxID_CANCEL)
     {

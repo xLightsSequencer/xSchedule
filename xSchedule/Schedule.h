@@ -195,7 +195,7 @@ class Schedule
         virtual ~Schedule() {}
 		void Load(wxXmlNode* node);
 		wxXmlNode* Save();
-		Schedule* Configure(wxWindow* parent);
+		Schedule* Configure(wxWindow* parent, const std::string& playListName);
         bool IsActive() const { return _active; }
         bool CheckActive();
         // whether the schedule would be active at now; changes nothing

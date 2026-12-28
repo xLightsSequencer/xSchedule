@@ -18,6 +18,9 @@ XSCHEDULE RELEASE NOTES
                                whole width and scroll when there are many. Text on coloured rows can be read in dark
                                mode, and the lights button says automatic, on or off (issue #257)
     -enh (derwin)              Main window: the controller list and warnings use colours that suit dark mode (issue #106)
+    -enh (ryanbuzzanca)        Options, Schedule Playlist, Event and the playlist editor fit small and scaled screens:
+                               they scroll, OK and Cancel stay in view, Esc and the close box cancel, and the title
+                               says which playlist you edit (issue #257)
     -enh (derwin)              Web interface: a Buttons page with your buttons, next to the controller status (issue #40)
     -enh (derwin)              Web interface: Home shows the elapsed and remaining time, and has labelled Shuffle, Loop
                                playlist and Loop step buttons. On a phone the player comes first (issue #40)
@@ -306,6 +309,7 @@ XSCHEDULE RELEASE NOTES
                                time, instead of quietly keeping the old time
     -bug (derwin)              Schedule dialog: typing a new On or Off time no longer shrinks the dialog and
                                scrolls the field out of reach (issue #69)
+    -bug (ryanbuzzanca)        Playlist editor: Delete keeps your place in the list, also when you answer No (issue #257)
 
 2026.08  Dec 8, 2026
     -change (jbd/derwin)       Settings are kept in settings.json in %APPDATA%\xSchedule (~/.config/xSchedule

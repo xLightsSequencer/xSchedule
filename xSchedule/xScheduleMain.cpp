@@ -2722,7 +2722,13 @@ void xScheduleFrame::EditScheduleById(wxUint32 id)
     if (__schedule == nullptr) return;
     Schedule* schedule = __schedule->GetScheduleById(id);
     if (schedule == nullptr) return;
-    if (schedule->Configure(this) != nullptr) {
+    std::string playListName;
+    for (const auto& pl : __schedule->GetPlayLists()) {
+        for (const auto& s : pl->GetSchedules()) {
+            if (s == schedule) playListName = pl->GetRawName();
+        }
+    }
+    if (schedule->Configure(this, playListName) != nullptr) {
         auto rs = __schedule->GetRunningSchedule(schedule);
         if (rs != nullptr) rs->Update(*schedule);
     }
@@ -4206,7 +4212,8 @@ void xScheduleFrame::EditSelectedItem(bool forceadvanced)
     else if (IsSchedule(treeitem))
     {
         Schedule* schedule = (Schedule*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
-        if (schedule->Configure(this) != nullptr)
+        PlayList* playlist = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(TreeCtrl_PlayListsSchedules->GetItemParent(treeitem)))->GetData();
+        if (schedule->Configure(this, playlist->GetRawName()) != nullptr)
         {
             auto rs = __schedule->GetRunningSchedule(schedule);
             if (rs != nullptr) rs->Update(*schedule);
@@ -4656,7 +4663,7 @@ void xScheduleFrame::AddScheduleTo(PlayList* playlist, const wxDateTime& night)
         schedule->SetStartDate(night.GetDateOnly());
         schedule->SetEndDate(night.GetDateOnly());
     }
-    if (schedule->Configure(this) == nullptr) {
+    if (schedule->Configure(this, playlist->GetRawName()) == nullptr) {
         delete schedule;
     } else {
         if (treeitem.IsOk()) {
