@@ -46,7 +46,7 @@ class Twilio : public SMSService
                           message);
             std::string res = CurlManager::HTTPSPost(url, vars, user, token);
             //logger_base.debug("%s", (const char*)url.c_str());
-            spdlog::debug("{}", HideSecret(res, token));
+            spdlog::debug("{}", HideSecret(res, { BasicLogin(user, token), token }));
             return true;
 		}
 
@@ -66,7 +66,7 @@ class Twilio : public SMSService
             spdlog::debug("Retrieving messages using basic auth {Account SID:Auth Token}.");
             std::string res = CurlManager::HTTPSGet(url, user, token);
             //logger_base.debug("%s", (const char*)url.c_str());
-            const std::string logRes = HideSecret(res, token);
+            const std::string logRes = HideSecret(res, { BasicLogin(user, token), token });
             spdlog::debug("{}", logRes);
 
             // now read the JSON text and store it in the 'root' structure
@@ -108,10 +108,10 @@ class Twilio : public SMSService
             }
             catch (nlohmann::json::parse_error& e) {
                 spdlog::error("The JSON document is not well-formed: {}", logRes);
-                spdlog::error("Parse error at byte {}: {}", e.byte, HideSecret(e.what(), token));
+                spdlog::error("Parse error {} at byte {}.", e.id, e.byte); // what() quotes the answer
                 return false;
             } catch (std::exception& e) {
-                spdlog::error("Parse error: {}", HideSecret(e.what(), token));
+                spdlog::error("Parse error: {}", e.what());
                 return false;
             }
             return added;

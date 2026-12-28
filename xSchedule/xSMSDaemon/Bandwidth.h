@@ -47,7 +47,7 @@ class Bandwidth : public SMSService
             std::string res = CurlManager::HTTPSPost(url, b, sid, token, "JSON");
 
             //logger_base.debug("%s", (const char*)url.c_str());
-            spdlog::debug("{}", HideSecret(res, token));
+            spdlog::debug("{}", HideSecret(res, { BasicLogin(sid, token), token }));
             return true;
 		}
 
@@ -65,7 +65,7 @@ class Bandwidth : public SMSService
             url += "/messages?page=0&size=100";
             spdlog::debug("Retrieving messages.");
             std::string res = CurlManager::HTTPSGet(url, sid, token);
-            const std::string logRes = HideSecret(res, token);
+            const std::string logRes = HideSecret(res, { BasicLogin(sid, token), token });
             spdlog::debug("{}", logRes);
 
             // keep \uXXXX escapes as text (see ProtectUnicodeEscapes)
@@ -105,12 +105,12 @@ class Bandwidth : public SMSService
             }
             catch (const nlohmann::json::parse_error& e)
             {
-                spdlog::error("The JSON document is not well-formed: {}. Error: {}", logRes, HideSecret(e.what(), token));
+                spdlog::error("The JSON document is not well-formed: {}. Parse error {} at byte {}.", logRes, e.id, e.byte); // what() quotes the answer
                 return false;
             }
             catch (const std::exception& e)
             {
-                spdlog::error("Parse error: {}", HideSecret(e.what(), token));
+                spdlog::error("Parse error: {}", e.what());
                 return false;
             }
             return added;

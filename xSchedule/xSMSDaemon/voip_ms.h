@@ -27,12 +27,12 @@ public:
 
 private:
     // voip.ms takes the API password in the URL: build it here and log only a copy without it
-    std::string BuildURL(const std::string& method, const std::vector<std::pair<std::string, std::string>>& vars, std::string& logURL)
+    std::string BuildURL(const std::string& password, const std::string& method, const std::vector<std::pair<std::string, std::string>>& vars, std::string& logURL)
     {
         std::string url = VOIP_MS_API_URL;
         Replace(url, "{user}", SMSUrlEncode(GetUser()));
         logURL = url;
-        Replace(url, "{sid}", SMSUrlEncode(GetSID()));
+        Replace(url, "{sid}", SMSUrlEncode(password));
         Replace(logURL, "{sid}", "********");
         std::string params = method;
         for (const auto& it : vars) {
@@ -58,12 +58,12 @@ public:
 
         const std::string password = GetSID();
         std::string logURL;
-        std::string url = BuildURL("sendSMS", vars, logURL);
+        std::string url = BuildURL(password, "sendSMS", vars, logURL);
         spdlog::debug("HTTPS Get {}", logURL);
         spdlog::debug("Sending SMS response did:'{}' dst:'{}' message:'{}'", GetPhone(), number, message);
         // quiet: CurlManager would otherwise log the URL, password included, at info level
         std::string res = CurlManager::HTTPSGet(url, "", "", 10, {}, nullptr, true);
-        spdlog::debug("{}", HideSecret(res, password));
+        spdlog::debug("{}", HideSecret(res, { SMSUrlEncode(password), password }));
         return Contains(res, "status\":\"success");
     }
 
@@ -82,10 +82,10 @@ public:
 
         const std::string password = GetSID();
         std::string logURL;
-        std::string url = BuildURL("getSMS", vars, logURL);
+        std::string url = BuildURL(password, "getSMS", vars, logURL);
         spdlog::debug("Retrieving messages: {}", logURL);
         std::string res = CurlManager::HTTPSGet(url, "", "", 10, {}, nullptr, true);
-        const std::string logRes = HideSecret(res, password);
+        const std::string logRes = HideSecret(res, { SMSUrlEncode(password), password });
         spdlog::debug("Result '{}'", logRes);
 
         // keep \uXXXX escapes as text (see ProtectUnicodeEscapes)
@@ -130,10 +130,10 @@ public:
             
         } catch (nlohmann::json::parse_error& e) {
             spdlog::error("The JSON document is not well-formed: {}", logRes);
-            spdlog::error("Parse error at byte {}: {}", e.byte, HideSecret(e.what(), password));
+            spdlog::error("Parse error {} at byte {}.", e.id, e.byte); // what() quotes the answer
             return false;
         } catch (std::exception& e) {
-            spdlog::error("Parse error: {}", HideSecret(e.what(), password));
+            spdlog::error("Parse error: {}", e.what());
             return false;
         }
         return added;
