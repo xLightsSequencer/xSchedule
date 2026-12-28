@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Blend.h"
+#include "support/TestList.h"
 
 #include <vector>
 
@@ -24,6 +25,16 @@ TEST_CASE("Blend mode names round trip", "[blend]") {
     }
     CHECK(EncodeBlendMode("MAXIMUM") == METHOD_MAX);         // case insensitive
     CHECK(EncodeBlendMode("no such mode") == METHOD_OVERWRITE);
+}
+
+TEST_CASE("Every blend mode is in the list of an item, at its own number", "[blend]") {
+    TestList list;
+    PopulateBlendModes(&list);
+    CHECK(list.GetCount() == METHOD_BRIGHTNESS + 1);
+    for (unsigned int i = 0; i < list.GetCount(); ++i) {
+        CAPTURE(i, list.GetString(i).ToStdString());
+        CHECK(EncodeBlendMode(list.GetString(i).ToStdString()) == (APPLYMETHOD)i);
+    }
 }
 
 TEST_CASE("Per channel blend modes", "[blend]") {

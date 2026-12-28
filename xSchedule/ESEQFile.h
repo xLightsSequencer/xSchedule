@@ -36,7 +36,6 @@ class ESEQFile
 
         static int ReadInt16(wxFile* fh);
         static int ReadInt32(wxFile* fh);
-        static std::list<std::string> GetBlendModes();
 
         ESEQFile();
         ESEQFile(const std::string& filename);

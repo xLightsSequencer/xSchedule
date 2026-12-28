@@ -27,7 +27,7 @@ int GetMisalignedBytes(uint8_t* b1, uint8_t* b2)
 }
 #endif
 
-void PopulateBlendModes(wxChoice* choice)
+void PopulateBlendModes(wxItemContainer* choice)
 {
     choice->AppendString("Overwrite");
     choice->AppendString("Overwrite if zero");
