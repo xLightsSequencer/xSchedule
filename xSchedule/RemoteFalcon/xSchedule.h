@@ -12,6 +12,7 @@
  **************************************************************/
 
 #include "utils/CurlManager.h"
+#include "../CommandParameters.h"
 #include "RemoteFalconApp.h"
 #include <nlohmann/json.hpp>
 #include "RemoteFalconOptions.h"
@@ -90,14 +91,14 @@ public:
 	}
 	static std::string PlayPlayListStep(const std::string& playlist, const std::string& step)
 	{
-		return Action("Play playlist step", playlist + "," + step);
+		return Action("Play playlist step", CommandParameters::Join({ playlist, step }));
 	}
 	static std::string EnqueuePlaylistStep(const std::string& playlist, const std::string& step)
 	{
-		return Action("Enqueue playlist step", playlist + "," + step);
+		return Action("Enqueue playlist step", CommandParameters::Join({ playlist, step }));
 	}
     static std::string EnqueuePlaylistStepAtEndOfStep(const std::string& playlist, const std::string& step) {
-        return Action("Run command at end of current step", "Enqueue playlist step," + playlist + "," + step);
+        return Action("Run command at end of current step", CommandParameters::Join({ "Enqueue playlist step", playlist, step }));
     }
     static std::string NextStepinPlayList() {
         return Action("Next step in current playlist");
@@ -105,11 +106,11 @@ public:
     static std::string PlayEffect(const std::string& playlist, const std::string& step, EFFECT_MODE mode) {
 		switch (mode) {
         case EFFECT_MODE::EM_PLAY_IMMEDIATELY:
-            return Action("Run event playlist step unique", playlist + "," + step);
+            return Action("Run event playlist step unique", CommandParameters::Join({ playlist, step }));
         case EFFECT_MODE::EM_PLAY_IMMEDIATELY_LOOPED:
-            return Action("Run event playlist step unique looped", playlist + "," + step);
+            return Action("Run event playlist step unique looped", CommandParameters::Join({ playlist, step }));
         case EFFECT_MODE::EM_PLAY_ONLY_IF_IDLE:
-            return Action("Run event playlist step if idle", playlist + "," + step);
+            return Action("Run event playlist step if idle", CommandParameters::Join({ playlist, step }));
         }
         return "";
     }

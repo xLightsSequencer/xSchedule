@@ -101,6 +101,15 @@ TEST_CASE("Calendar windows agree with IsActiveAt", "[calendar]") {
         CheckAgreesWithIsActiveAt(*s, D(1, 12, 2026), D(4, 12, 2026));
         Schedule::SetLocation(ShowLocation());
     }
+    SECTION("all day from midnight") {
+        auto s = MakeSchedule({ { "StartTime", "00:00" }, { "EndTime", "00:00" }, { "StartDate", "2026-12-24" }, { "EndDate", "2026-12-25" } });
+        CHECK(s->IsActiveAt(D(25, 12, 2026, 10, 0)));
+        CheckAgreesWithIsActiveAt(*s, D(23, 12, 2026), D(28, 12, 2026));
+    }
+    SECTION("New Year's Eve of a whole year, past midnight") {
+        auto s = MakeSchedule({ { "StartTime", "17:00" }, { "EndTime", "01:00" }, { "EveryYear", "TRUE" }, { "StartDate", "2026-01-01" }, { "EndDate", "2026-12-31" } });
+        CheckAgreesWithIsActiveAt(*s, D(30, 12, 2026), D(3, 1, 2027));
+    }
     SECTION("the season's last night runs past midnight") {
         auto s = MakeSchedule({ { "StartTime", "20:00" }, { "EndTime", "01:00" }, { "EndDate", "2026-12-31" } });
         CheckAgreesWithIsActiveAt(*s, D(30, 12, 2026), D(2, 1, 2027));
@@ -148,6 +157,18 @@ TEST_CASE("Calendar nights", "[calendar]") {
         CHECK(NightOf(t.show, D(2, 12, 2026), false).holidays.empty());
         CHECK(NightsFrom(t.show, D(30, 11, 2026), 42, false).size() == 42);
     }
+}
+
+TEST_CASE("Counting nights over a clock change", "[calendar]") {
+    // issue #166: counted by elapsed time a range with the day the clocks go forward in it was a night short. Every
+    // six weeks of a year, so that it is in some of them whatever this computer's time zone.
+    for (wxDateTime d = D(1, 1, 2027); d < D(1, 1, 2028); d += wxDateSpan::Day()) {
+        INFO(d.FormatISODate().ToStdString());
+        REQUIRE(DaysBetween(d, d + wxDateSpan::Days(41)) == 41);
+        REQUIRE(DaysBetween(d, d + wxDateSpan::Day()) == 1);
+    }
+    CHECK(DaysBetween(D(5, 3, 2027), D(5, 3, 2027)) == 0);
+    CHECK(DaysBetween(D(5, 3, 2027), D(1, 3, 2027)) == -4);
 }
 
 TEST_CASE("Calendar follows a schedule that starts on a holiday", "[calendar]") {

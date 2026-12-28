@@ -91,6 +91,8 @@ struct Night {
 // the windows starting on a night; inactive schedules only when includeInactive
 std::vector<Window> WindowsOn(const Show& show, const wxDateTime& night, bool includeInactive);
 Night NightOf(const Show& show, const wxDateTime& date, bool includeInactive);
+// the dates from one night to another, whatever the clocks do in between
+int DaysBetween(const wxDateTime& from, const wxDateTime& to);
 std::vector<Night> NightsFrom(const Show& show, const wxDateTime& first, int count, bool includeInactive);
 // the names of the holidays (those Holidays::IsShown offers) on a date, comma separated
 std::string HolidaysOn(const wxDateTime& date);

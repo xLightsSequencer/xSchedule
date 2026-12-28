@@ -14,6 +14,7 @@
 #include "../xlights/src-core/outputs/IPOutput.h"
 #include "PlayList/PlayList.h"
 #include "PlayList/PlayListStep.h"
+#include "events/ListenerARTNet.h"
 #include "events/ListenerManager.h"
 
 #include "../xlights/src-core/utils/UtilFunctions.h"
@@ -251,6 +252,10 @@ void SyncArtNet::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t step
         break;
     default:
         break;
+    }
+
+    if (!stop) {
+        KeepArtNetTimecodePlaying(&buffer[0]);
     }
 
     spdlog::debug("ArtnetSync: {:02d}:{:02d}:{:02d}.{:02d}", buffer[17], buffer[16], buffer[15], buffer[14]);

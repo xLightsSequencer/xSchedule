@@ -10,11 +10,17 @@
 #include <wx/fileconf.h>
 #include <wx/utils.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <set>
 #include <string>
+#include <thread>
+
+#ifdef __WXMSW__
+#include <windows.h>
+#endif
 
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -52,6 +58,23 @@ struct TempDir {
         fs::remove_all(dir, ec);
     }
     fs::path File() const { return dir / "settings.json"; }
+};
+
+// Makes writing to a file fail as on a full disk, although it can be opened. What is written stays in the stream's
+// buffer at first, so with a small file it is closing the file that fails.
+struct FailingWrites {
+#ifdef __WXMSW__
+    HANDLE handle;
+    explicit FailingWrites(const fs::path& file) {
+        // the contents are locked by another handle
+        handle = ::CreateFileW(file.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, 0, nullptr);
+        REQUIRE(handle != INVALID_HANDLE_VALUE);
+        REQUIRE(::LockFile(handle, 0, 0, 1024 * 1024, 0));
+    }
+    ~FailingWrites() { ::CloseHandle(handle); }
+#else
+    explicit FailingWrites(const fs::path& file) { fs::create_symlink("/dev/full", file); }
+#endif
 };
 
 std::set<std::string> Entries(wxConfigBase& c) {
@@ -233,6 +256,145 @@ TEST_CASE("A settings file that can't be read is kept aside", "[config]") {
     CHECK_FALSE(c.Load());
     CHECK_FALSE(fs::exists(tmp.File()));
     CHECK(ReadAll(tmp.dir / "settings.json.bad") == "{ not json");
+}
+
+TEST_CASE("A settings file is kept when the new one can't be written", "[config]") {
+#if !defined(__WXMSW__) && !defined(__linux__)
+    SKIP("no way to make a write fail here");
+#endif
+    TempDir tmp;
+    {
+        JsonConfig c(tmp.File(), "xSchedule");
+        c.Write("SchedulerLastDir", wxString("D:\\Show"));
+    }
+    const std::string before = ReadAll(tmp.File());
+    const fs::path newFile = tmp.dir / "settings.json.tmp";
+    JsonConfig c(tmp.File(), "xSchedule");
+    REQUIRE(c.Load());
+    {
+        FailingWrites full(newFile);
+        REQUIRE_FALSE(c.Save()); // the file could be a link to /dev/full now, which has no end
+    }
+    CHECK(ReadAll(tmp.File()) == before);
+    CHECK_FALSE(fs::exists(newFile));
+    {
+        FailingWrites full(newFile);
+        c.Write("SyncMode", 1L);
+    }
+    CHECK(ReadAll(tmp.File()) == before);
+
+    // once there is room again, the change is saved too
+    CHECK(c.Save());
+    CHECK(FileJson(tmp.File()) == json{ { "SchedulerLastDir", "D:\\Show" }, { "SyncMode", 1 } });
+}
+
+TEST_CASE("A settings file that isn't there yet is created", "[config]") {
+    TempDir tmp;
+    JsonConfig c(tmp.dir / "new" / "settings.json", "xSchedule");
+    CHECK_FALSE(c.Load());
+    CHECK_FALSE(c.IsUnreadable());
+    CHECK(c.Save());
+    CHECK(fs::exists(tmp.dir / "new" / "settings.json"));
+}
+
+TEST_CASE("A settings file that can't be opened is never written over", "[config]") {
+    TempDir tmp;
+    {
+        JsonConfig c(tmp.File(), "xSchedule");
+        c.Write("SchedulerLastDir", wxString("D:\\Show"));
+    }
+    const std::string before = ReadAll(tmp.File());
+    const fs::path bad = tmp.dir / "settings.json.bad";
+    const fs::path aside = tmp.dir / "aside.json";
+
+    // works on every platform and for every user: a folder in place of the file exists but can't be read
+    fs::rename(tmp.File(), aside);
+    fs::create_directory(tmp.File());
+    auto release = [&] {
+        fs::remove(tmp.File());
+        fs::rename(aside, tmp.File());
+    };
+    JsonConfig c(tmp.File(), "xSchedule");
+
+    SECTION("free again while it is still trying") {
+        std::thread other([&] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            release();
+        });
+        const bool loaded = c.Load();
+        other.join();
+        CHECK(loaded);
+        CHECK(c.Read("SchedulerLastDir", "") == "D:\\Show");
+        c.Write("xsVolume", 50L);
+        CHECK(FileJson(tmp.File()) == json{ { "SchedulerLastDir", "D:\\Show" }, { "xsVolume", 50 } });
+    }
+    SECTION("only free later") {
+        CHECK_FALSE(c.Load());
+        CHECK(c.IsUnreadable());
+        release();
+        c.Write("xsVolume", 50L);
+        CHECK_FALSE(c.Save());
+        CHECK(c.ReadLong("xsVolume", 0) == 50); // still used until the program ends
+        CHECK(ReadAll(tmp.File()) == before);
+
+        SECTION("reading it again works") {
+            CHECK(c.Load());
+            CHECK(c.Read("SchedulerLastDir", "") == "D:\\Show");
+            c.Write("xsVolume", 60L);
+            CHECK(FileJson(tmp.File())["xsVolume"] == 60);
+        }
+        SECTION("wiping the settings is meant to replace it") {
+            CHECK(c.DeleteAll());
+            CHECK(FileJson(tmp.File()) == json::object());
+        }
+    }
+    CHECK_FALSE(fs::exists(bad));
+}
+
+TEST_CASE("A large settings file is read to its end", "[config]") {
+    TempDir tmp;
+    const std::string text(100000, 'x');
+    {
+        JsonConfig c(tmp.File(), "xSchedule");
+        c.Write("A", wxString(text));
+        c.Write("Z", 7L);
+    }
+    JsonConfig c(tmp.File(), "xSchedule");
+    CHECK(c.Load());
+    CHECK(c.Read("A", "") == wxString(text));
+    CHECK(c.ReadLong("Z", 0) == 7);
+}
+
+TEST_CASE("A plugin gets the default when xSchedule's settings file can't be read", "[config]") {
+    TempDir tmp;
+#if defined(_WIN32)
+    const wxString variable = "APPDATA";
+#elif defined(__APPLE__)
+    const wxString variable = "HOME";
+#else
+    const wxString variable = "XDG_CONFIG_HOME";
+#endif
+    wxString before;
+    const bool wasSet = wxGetEnv(variable, &before);
+    wxSetEnv(variable, tmp.dir.string());
+    const fs::path file = GetXScheduleSettingsFolder() / "settings.json";
+
+    WriteAll(file, R"({"SuppressDarkMode":true,"SchedulerLastDir":"D:\\Show"})");
+    CHECK(ReadXScheduleSettingBool("SuppressDarkMode", false));
+    CHECK(ReadXScheduleSetting("SchedulerLastDir", "none") == "D:\\Show");
+
+    // a folder in place of the file exists but can't be read
+    fs::remove(file);
+    fs::create_directory(file);
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(ReadXScheduleSetting("SchedulerLastDir", "none") == "none");
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(700)); // not the second a start may take
+
+    if (wasSet) {
+        wxSetEnv(variable, before);
+    } else {
+        wxUnsetEnv(variable);
+    }
 }
 
 TEST_CASE("A settings.json from a pixelpropshop fork build is converted", "[config]") {

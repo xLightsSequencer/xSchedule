@@ -95,6 +95,8 @@ EventPingPanel::EventPingPanel(wxWindow* parent, OutputManager* outputManager, w
             {
                 created.push_back(GetPingID(it));
                 Choice_IPs->Append(it->GetPingDescription());
+                _addresses.push_back(GetPingID(it));
+                _names.push_back(it->GetName());
             }
         }
     }
@@ -111,7 +113,14 @@ void EventPingPanel::Save(EventBase* event)
 {
     EventPing* e = (EventPing*)event;
     e->SetFailures(SpinCtrl_PingFailures->GetValue());
-    e->SetIP(Choice_IPs->GetStringSelection().ToStdString());
+    // the list shows names; the pinger reports addresses. A controller that has no address yet goes by its name.
+    const int selection = Choice_IPs->GetSelection();
+    if (selection > 0) {
+        const size_t i = selection - 1;
+        e->SetIP(_addresses[i].empty() ? _names[i] : _addresses[i]);
+    } else {
+        e->SetIP("All");
+    }
     e->SetOnceOnly(CheckBox_FireOnce->GetValue());
 }
 
@@ -119,10 +128,21 @@ void EventPingPanel::Load(EventBase* event)
 {
     EventPing* e = (EventPing*)event;
     SpinCtrl_PingFailures->SetValue(e->GetFailures());
-    Choice_IPs->SetStringSelection(e->GetIP());
-    if (Choice_IPs->GetSelection() < 0)
+    Choice_IPs->SetSelection(0);
+    for (size_t i = 0; i < _addresses.size(); i++)
     {
-        Choice_IPs->SetSelection(0);
+        if (IsPingEventFor(e->GetIP(), _addresses[i], _names[i]))
+        {
+            Choice_IPs->SetSelection((int)i + 1);
+            break;
+        }
+    }
+    if (Choice_IPs->GetSelection() == 0 && e->GetIP() != "" && e->GetIP() != "All")
+    {
+        // A controller that has gone, or has another address now: keep it, as All would fire for every controller
+        Choice_IPs->SetSelection(Choice_IPs->Append(e->GetIP()));
+        _addresses.push_back(e->GetIP());
+        _names.push_back("");
     }
     CheckBox_FireOnce->SetValue(e->GetOnceOnly());
 }

@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <climits>
+#include <cmath>
 
 namespace ScheduleCalendar {
 
@@ -101,6 +102,12 @@ Night NightOf(const Show& show, const wxDateTime& date, bool includeInactive)
     return n;
 }
 
+int DaysBetween(const wxDateTime& from, const wxDateTime& to)
+{
+    // not the time between them: with the day the clocks go forward in it, that is an hour short of whole days
+    return (int)std::lround(to.GetDateOnly().GetJDN() - from.GetDateOnly().GetJDN());
+}
+
 std::vector<Night> NightsFrom(const Show& show, const wxDateTime& first, int count, bool includeInactive)
 {
     std::vector<Night> res;
@@ -164,8 +171,7 @@ struct Run {
         }
     }
 
-    // the schedule fires at when: its playlist starts (suspended until it gets the lights) and the next firing is
-    // timed from then, as CheckSchedule does
+    // the schedule fires at when: its playlist starts (suspended until it gets the lights)
     void Start(long long when) {
         running = true;
         lastFired = when;
