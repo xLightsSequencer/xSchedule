@@ -587,11 +587,8 @@ void PlayList::PreloadNextStep() {
     }
 
     ReentrancyCounter rec(_reentrancyCounter);
-    PlayListStep* next = nullptr;
+    PlayListStep* next = GetForcedStep();
     bool didloop = false;
-    if (_forceNextStep != "") {
-        next = GetStep(_forceNextStep);
-    }
     if (next == nullptr) {
         next = StepAfter(_currentStep, didloop, true);
     }
@@ -729,17 +726,11 @@ PlayListStep* PlayList::NextStepIgnoringBranches(bool& didloop, bool peek) {
 
     {
         ReentrancyCounter rec(_reentrancyCounter);
-        if (_lastOnlyOnce && _steps.back() == _currentStep) {
-            spdlog::debug("Get next step returning nothing because we are playing last step only once and the last step was playing.");
-            return nullptr;
-        }
-
-        // this will contain a step name if this is to be our forced next step
-        // (a name, or the step's id from "id:<id>" in a command)
-        if (_forceNextStep != "") {
-            if (PlayListStep* forced = GetStep(_forceNextStep); forced != nullptr) {
-                return forced;
+        if (const auto next = JumpOrEnd(_steps, _currentStep, GetForcedStep(), _lastOnlyOnce); next.has_value()) {
+            if (*next == nullptr) {
+                spdlog::debug("Get next step returning nothing because we are playing last step only once and the last step was playing.");
             }
+            return *next;
         }
 
         // If we have a limit on step loops
@@ -762,6 +753,12 @@ PlayListStep* PlayList::NextStepIgnoringBranches(bool& didloop, bool peek) {
 
         return StepAfter(_currentStep, didloop, peek);
     }
+}
+
+// The step to jump to at the end of the current one, null if none was asked for or it doesn't exist. It was given as a
+// name, or as the step's id from "id:<id>" in a command.
+PlayListStep* PlayList::GetForcedStep() {
+    return _forceNextStep != "" ? GetStep(_forceNextStep) : nullptr;
 }
 
 // The step that follows `from` in the playlist's order (or a random one when shuffling), ignoring step loops, a forced

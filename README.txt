@@ -224,6 +224,8 @@ XSCHEDULE RELEASE NOTES
                                started. Check the offset of a schedule whose dates started in an earlier year (issue #92)
     -bug (ryanbuzzanca)        A schedule with a priority above 10 finishes its step or loop at its off time before a
                                requested song plays, instead of being cut off (issue #222)
+    -bug (ryanbuzzanca)        Play last step only once: a step you ask to jump to during the last step plays, instead
+                               of the playlist ending (issue #249)
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every

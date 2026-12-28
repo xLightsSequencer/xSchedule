@@ -99,6 +99,7 @@ protected:
     PlayListStep* StepAfter(PlayListStep* from, bool& didloop, bool peek);
     PlayListStep* FollowBranches(PlayListStep* step, bool& didloop, bool peek);
     PlayListStep* FindBranchStep(const BranchTarget& target);
+    PlayListStep* GetForcedStep();
     // Let go of all audio that was loaded ahead: the playlist ends, or what plays next has to be worked out again
     // (on the next frame, if a step still plays)
     void DiscardPreloads();
@@ -344,6 +345,14 @@ public:
             ++index;
         }
         return -1;
+    }
+    // What plays after from before the order of the playlist is looked at: the step asked for with "jump at the end of the
+    // current step", if any, or null to end after a last step that plays only once. No value: go on in order.
+    template <typename Steps>
+    static std::optional<typename Steps::value_type> JumpOrEnd(const Steps& steps, const typename Steps::value_type from, const typename Steps::value_type jump, bool lastStepEnds) {
+        if (jump != nullptr) return jump;
+        if (lastStepEnds && steps.back() == from) return nullptr;
+        return std::nullopt;
     }
     // what decides the order when it isn't shuffled
     struct Order {

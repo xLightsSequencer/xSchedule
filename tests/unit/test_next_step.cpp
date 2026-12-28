@@ -72,6 +72,24 @@ TEST_CASE("Jumping to the end steps leaves only a last step that plays once", "[
     CHECK(Next({ &a }, &a, { .lastOnlyOnce = true, .jumpToEndSteps = true }) == nullptr);
 }
 
+TEST_CASE("A jump asked for during a last step that plays once is made", "[playlist][next]") {
+    // issue #249: the playlist ended instead
+    Step a{ 1 }, b{ 2 }, outro{ 3 };
+    const std::list<Step*> steps{ &a, &b, &outro };
+    Step inOrder{ 0 }; // stands for: go on with the next step in the playlist's order
+    auto next = [&](Step* from, Step* jump, bool lastStepEnds) { return PlayList::JumpOrEnd(steps, from, jump, lastStepEnds).value_or(&inOrder); };
+
+    CHECK(next(&outro, &a, true) == &a);
+    CHECK(next(&outro, &outro, true) == &outro); // once more
+    CHECK(next(&b, &a, true) == &a);
+    CHECK(next(&outro, &a, false) == &a);
+
+    // without a jump only the last step ends the playlist
+    CHECK(next(&outro, nullptr, true) == nullptr);
+    CHECK(next(&b, nullptr, true) == &inOrder);
+    CHECK(next(&outro, nullptr, false) == &inOrder);
+}
+
 struct PlayListTestAccess {
     using UpNext = PlayList::UpNext;
 };
