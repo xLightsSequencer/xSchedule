@@ -588,13 +588,14 @@ void PlayList::PreloadNextStep() {
 
     ReentrancyCounter rec(_reentrancyCounter);
     PlayListStep* next = GetForcedStep();
+    PlayListStep* playing = next == nullptr ? _currentStep : nullptr;
     bool didloop = false;
     if (next == nullptr) {
         next = StepAfter(_currentStep, didloop, true);
     }
 
     if (next != nullptr && next->GetBranch() != nullptr) {
-        next = FollowBranches(next, didloop, true);
+        next = FollowBranches(next, didloop, true, playing);
     }
 
     // what was loaded for an earlier guess isn't needed now. If it is still being decoded this doesn't wait for it.
@@ -677,7 +678,7 @@ void PlayList::Start(bool loop, bool random, int loops, const std::string& step)
 
         if (_currentStep != nullptr && _currentStep->GetBranch() != nullptr) {
             bool didloop = false;
-            _currentStep = FollowBranches(_currentStep, didloop, false);
+            _currentStep = FollowBranches(_currentStep, didloop, false, nullptr);
             if (didloop) {
                 DoLoop();
             }
@@ -798,7 +799,9 @@ PlayListStep* PlayList::StepAfter(PlayListStep* from, bool& didloop, bool peek) 
 
 PlayListStep* PlayList::NextStep(bool& didloop, bool peek) {
     PlayListStep* next = NextStepIgnoringBranches(didloop, peek);
-    return FollowBranches(next, didloop, peek);
+    // a branch that was asked for with a jump is always followed
+    const bool jump = next != nullptr && next == GetForcedStep();
+    return FollowBranches(next, didloop, peek, jump ? nullptr : _currentStep);
 }
 
 PlayListStep* PlayList::FindBranchStep(const BranchTarget& target) {
@@ -812,21 +815,12 @@ PlayListStep* PlayList::FindBranchStep(const BranchTarget& target) {
     return step;
 }
 
-// Branch steps never play: each one is replaced by the step it picks. Following a branch can lead to another branch,
-// so a chain is cut short to stop branches that point at each other hanging the show. With peek set nothing is
-// changed (no random history, no playlist to play), so it is safe for showing the next step.
-PlayListStep* PlayList::FollowBranches(PlayListStep* step, bool& didloop, bool peek) {
-    static const int MAX_BRANCH_HOPS = 16;
-
-    int minuteOfDay = wxDateTime::Now().GetHour() * 60 + wxDateTime::Now().GetMinute();
-    for (int hops = 0; step != nullptr && step->GetBranch() != nullptr; ++hops) {
-        if (hops >= MAX_BRANCH_HOPS) {
-            if (!peek) {
-                spdlog::warn("Playlist {} stopped after following {} branch steps in a row.", GetNameNoTime(), hops);
-            }
-            return nullptr;
-        }
-
+// Replaces a branch step by the step it picks (see ResolveBranches). playing is the step that has just played, null if a
+// branch may go back to it even when the playlist has to end. With peek set nothing is changed (no random history, no
+// playlist to play), so it is safe for showing the next step.
+PlayListStep* PlayList::FollowBranches(PlayListStep* step, bool& didloop, bool peek, PlayListStep* playing) {
+    const int minuteOfDay = wxDateTime::Now().GetHour() * 60 + wxDateTime::Now().GetMinute();
+    const auto pick = [&](PlayListStep* step) -> PlayListStep* {
         PlayListItemBranch* branch = step->GetBranch();
         // a branch reached by wrapping round to the start of the playlist belongs to the loop about to start
         bool result = branch->IsTrue(minuteOfDay, _loopNumber + (didloop ? 1 : 0));
@@ -858,7 +852,14 @@ PlayListStep* PlayList::FollowBranches(PlayListStep* step, bool& didloop, bool p
             target = StepAfter(step, looped, peek);
             didloop = didloop || looped;
         }
-        step = target;
+        return target;
+    };
+
+    const bool finishing = _lastLoop || _jumpToEndStepsAtEndOfCurrentStep;
+    bool tooLong = false;
+    step = ResolveBranches(_steps, step, finishing ? playing : nullptr, _lastOnlyOnce, pick, tooLong);
+    if (tooLong && !peek) {
+        spdlog::warn("Playlist {} stopped after following too many branch steps in a row.", GetNameNoTime());
     }
     return step;
 }
@@ -1151,7 +1152,7 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
 
     if (pls != nullptr && pls->GetBranch() != nullptr) {
         bool didloop = false;
-        pls = FollowBranches(pls, didloop, false);
+        pls = FollowBranches(pls, didloop, false, nullptr);
         if (didloop) {
             DoLoop();
         }

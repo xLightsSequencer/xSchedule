@@ -219,16 +219,29 @@ struct Run {
             if (finishAfterCalled) Finish();
             return;
         }
+        const int played = sequence[index];
         Advance();
-        FollowBranches(when);
+        FollowBranches(when, played);
     }
 
-    // As PlayList::FollowBranches: replaces a branch step by the step it picks
-    void FollowBranches(long long when) {
+    // As PlayList::FollowBranches: replaces a branch step by the step it picks. After the end time, one that goes back to
+    // the step that played or an earlier one ends the playlist.
+    void FollowBranches(long long when, int played = -1) {
         static constexpr int MAX_BRANCH_HOPS = 16;
         const wxDateTime now = At(when);
         const int minuteOfDay = now.GetHour() * 60 + now.GetMinute();
-        for (int hops = 0; running && !sequence.empty() && playlist->steps[sequence[index]].branch.has_value(); ++hops) {
+        bool ended = false;
+        for (int hops = 0; running && !sequence.empty(); ++hops) {
+            if (!playlist->steps[sequence[index]].branch.has_value()) {
+                if (hops == 0 || state != State::Ending || sequence[index] > played) return;
+                if (ended) {
+                    Finish();
+                    return;
+                }
+                ended = true;
+                ToEnd();
+                continue;
+            }
             if (hops >= MAX_BRANCH_HOPS) {
                 Finish();
                 return;
