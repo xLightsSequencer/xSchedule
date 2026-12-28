@@ -61,7 +61,7 @@
 			</object>
 			<object class="sizeritem">
 				<object class="wxListView" name="ID_LISTVIEW1" subclass="SeasonResultsList" variable="ListView_Results" member="yes">
-					<size>450,200d</size>
+					<size>450,80d</size>
 					<style>wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_VIRTUAL</style>
 					<handler function="OnListView_ResultsItemSelect" entry="EVT_LIST_ITEM_SELECTED" />
 					<handler function="OnListView_ResultsItemDeselect" entry="EVT_LIST_ITEM_DESELECTED" />
@@ -95,7 +95,6 @@
 					</object>
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
-				<border>5</border>
 			</object>
 		</object>
 	</object>

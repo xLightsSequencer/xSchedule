@@ -18,12 +18,12 @@
 #include "Schedule.h"
 #include "ScheduleCalendar.h"
 #include "ScheduleManager.h"
+#include "WindowGeometry.h"
 #include "xScheduleMain.h"
 
 #include <wx/settings.h>
 #include <wx/uilocale.h>
 
-#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -42,6 +42,7 @@ END_EVENT_TABLE()
 
 namespace {
 constexpr size_t MaxRows = 2000;
+constexpr long NoSchedule = -1; // for a row that has none: the first schedule of a show has id 0
 }
 
 CalendarNightDialog::CalendarNightDialog(wxWindow* parent, const wxDateTime& night, std::function<void(wxUint32)> edit, wxWindowID id, const wxPoint& pos, const wxSize& size) :
@@ -63,7 +64,7 @@ CalendarNightDialog::CalendarNightDialog(wxWindow* parent, const wxDateTime& nig
 	FlexGridSizer1->Add(StaticText_Note, 1, wxALL|wxEXPAND, 5);
 	StaticText_Findings = new wxStaticText(this, ID_STATICTEXT3, _("Findings"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
 	FlexGridSizer1->Add(StaticText_Findings, 1, wxLEFT|wxRIGHT|wxEXPAND, 5);
-	ListView_Plays = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDLG_UNIT(this,wxSize(450,200)), wxLC_REPORT|wxLC_SINGLE_SEL, wxDefaultValidator, _T("ID_LISTVIEW1"));
+	ListView_Plays = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDLG_UNIT(this,wxSize(450,80)), wxLC_REPORT|wxLC_SINGLE_SEL, wxDefaultValidator, _T("ID_LISTVIEW1"));
 	FlexGridSizer1->Add(ListView_Plays, 1, wxALL|wxEXPAND, 5);
 	BoxSizer1 = new wxBoxSizer(wxHORIZONTAL);
 	Button_EditSchedule = new wxButton(this, ID_BUTTON1, _("Edit Schedule..."), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
@@ -71,7 +72,7 @@ CalendarNightDialog::CalendarNightDialog(wxWindow* parent, const wxDateTime& nig
 	BoxSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Close = new wxButton(this, wxID_CANCEL, _("Close"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("wxID_CANCEL"));
 	BoxSizer1->Add(Button_Close, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer1->Add(BoxSizer1, 0, wxALL|wxEXPAND, 5);
+	FlexGridSizer1->Add(BoxSizer1, 0, wxALL|wxEXPAND, 0);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);
 	FlexGridSizer1->SetSizeHints(this);
@@ -94,8 +95,9 @@ CalendarNightDialog::CalendarNightDialog(wxWindow* parent, const wxDateTime& nig
 
     Fill();
     StaticText_Note->Wrap(ListView_Plays->GetSize().GetWidth());
-    Layout();
-    Fit();
+    GetSizer()->SetSizeHints(this);
+    OpenOnScreen(this, FromDIP(wxSize(815, 545)));
+    FitListColumns(ListView_Plays);
     ListView_Plays->SetFocus();
     ValidateWindow();
 }
@@ -149,7 +151,7 @@ void CalendarNightDialog::Fill()
         if (p.kind == ScheduleCalendar::Play::Kind::Dark) {
             ListView_Plays->SetItem(i, 4, "(nothing playing)");
             ListView_Plays->SetItemTextColour(i, wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
-            ListView_Plays->SetItemData(i, 0);
+            ListView_Plays->SetItemData(i, NoSchedule);
         } else {
             const auto& e = show.schedules[p.entry];
             ListView_Plays->SetItem(i, 2, e.schedule->GetName());
@@ -162,7 +164,7 @@ void CalendarNightDialog::Fill()
     if (plays.size() >= MaxRows) {
         const long i = ListView_Plays->InsertItem(ListView_Plays->GetItemCount(), "...");
         ListView_Plays->SetItem(i, 5, wxString::Format("Only the first %d steps are shown", (int)MaxRows));
-        ListView_Plays->SetItemData(i, 0);
+        ListView_Plays->SetItemData(i, NoSchedule);
     }
     // a night with nothing playing still says why: skipped, or nothing scheduled
     if (plays.empty()) {
@@ -175,28 +177,23 @@ void CalendarNightDialog::Fill()
             const long i = ListView_Plays->InsertItem(ListView_Plays->GetItemCount(), "");
             ListView_Plays->SetItem(i, 2, name);
             ListView_Plays->SetItem(i, 5, why);
-            ListView_Plays->SetItemData(i, 0);
+            ListView_Plays->SetItemData(i, NoSchedule);
         }
     }
-    for (int c = 0; c < ListView_Plays->GetColumnCount(); ++c) {
-        ListView_Plays->SetColumnWidth(c, wxLIST_AUTOSIZE_USEHEADER);
-        const int header = ListView_Plays->GetColumnWidth(c);
-        ListView_Plays->SetColumnWidth(c, wxLIST_AUTOSIZE);
-        ListView_Plays->SetColumnWidth(c, std::max(header, ListView_Plays->GetColumnWidth(c) + FromDIP(8)));
-    }
+    FitListColumns(ListView_Plays);
     ListView_Plays->Thaw();
 }
 
 void CalendarNightDialog::ValidateWindow()
 {
     const long sel = ListView_Plays->GetFirstSelected();
-    Button_EditSchedule->Enable(sel >= 0 && ListView_Plays->GetItemData(sel) != 0);
+    Button_EditSchedule->Enable(sel >= 0 && (long)ListView_Plays->GetItemData(sel) != NoSchedule);
 }
 
 void CalendarNightDialog::EditSelected()
 {
     const long sel = ListView_Plays->GetFirstSelected();
-    if (sel < 0 || ListView_Plays->GetItemData(sel) == 0 || !_edit) return;
+    if (sel < 0 || (long)ListView_Plays->GetItemData(sel) == NoSchedule || !_edit) return;
     _edit((wxUint32)ListView_Plays->GetItemData(sel));
     Fill();
     Layout();
