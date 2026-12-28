@@ -322,6 +322,19 @@ public:
         played.push_back(res->GetId());
         return res;
     }
+    // One step for a command that asks for a random one. Shuffling needs at least four steps, but this takes any number.
+    // Null if there are none.
+    template <typename Steps>
+    static typename Steps::value_type PickStepForCommand(const Steps& steps, bool firstOnlyOnce, bool lastOnlyOnce, std::list<wxUint32>& played, const typename Steps::value_type current, unsigned int random) {
+        auto choices = RandomSteps(steps, firstOnlyOnce, lastOnlyOnce);
+        if (choices.empty()) {
+            choices.assign(steps.begin(), steps.end()); // only steps that shuffling leaves out, but one has to play
+        }
+        if (choices.size() < 2) {
+            return choices.empty() ? nullptr : choices.front();
+        }
+        return PickRandomStep(choices, played, current, random);
+    }
     // Lets go of the audio that was loaded ahead for any of steps but keep. A song takes about 0.5 MB a second.
     template <typename Steps>
     static void DiscardPreloadsExcept(const Steps& steps, const typename Steps::value_type keep) {
@@ -438,7 +451,8 @@ public:
     PlayListItem* GetItem(wxUint32 id);
     PlayListStep* GetStepWithFSEQ(const std::string fseqFile);
     PlayListStep* GetStepWithTimingName(const std::string timingName);
-    PlayListStep* GetRandomStep();
+    PlayListStep* GetRandomStep(); // the next step of a shuffled playlist
+    PlayListStep* GetRandomStepForCommand();
     bool LoopStep(const std::string step);
     PlayListItemText* GetRunningText(const std::string& name);
     bool IsFirstStepPlaying();

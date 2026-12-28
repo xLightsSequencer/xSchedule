@@ -291,13 +291,13 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This jumps back to the step that played prior to the current step in the currently playing playlist.
 
 		Jump to random step in current playlist
-			This stops the current step and jumps to a randomly chosen alternative step in the playlist (excluding any steps flagged as being only played at the beginning or end of the playlist). Randomness requires at least 4 non play-once steps or it will not act randomly.
+			This stops the current step and jumps to a randomly chosen alternative step in the playlist (excluding any steps flagged as being only played at the beginning or end of the playlist or as excluded from random, unless there are no others).
 
 		Jump to random step in specified playlist <playlist name>
-			This starts the named playlist at a random step (excluding any steps flagged as being only played at the beginning or end of the playlist). Randomness requires at least 4 non play-once steps or it will not act randomly. At the end of the step the playlist will continue to play.
+			This starts the named playlist at a random step (excluding any steps flagged as being only played at the beginning or end of the playlist or as excluded from random, unless there are no others). At the end of the step the playlist will continue to play. If the playlist has no steps an error is returned.
 
 		Play one random step in specified playlist <playlist name>
-			This plays the named playlist at a random step (excluding any steps flagged as being only played at the beginning or end of the playlist). Randomness requires at least 4 non play-once steps or it will not act randomly. At the end of the step the playlist will stop.
+			This plays the named playlist at a random step (excluding any steps flagged as being only played at the beginning or end of the playlist or as excluded from random, unless there are no others). At the end of the step the playlist will stop. If the playlist has no steps an error is returned.
 
 		Jump to specified step in current playlist <step name>
 			This jumps to the named step in the currently playing playlist. At the end of the step the playlist will continue to play.
