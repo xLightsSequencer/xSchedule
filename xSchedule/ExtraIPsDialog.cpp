@@ -16,6 +16,7 @@
 //*)
 
 #include "ExtraIPDialog.h"
+#include "WindowGeometry.h"
 
 //(*IdInit(ExtraIPsDialog)
 const long ExtraIPsDialog::ID_LISTVIEW1 = wxNewId();
@@ -36,13 +37,13 @@ ExtraIPsDialog::ExtraIPsDialog(wxWindow* parent, std::list<ExtraIP*>* extraIPs, 
 	wxFlexGridSizer* FlexGridSizer1;
 	wxFlexGridSizer* FlexGridSizer2;
 
-	Create(parent, id, _("IPs to Monitor"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER, _T("id"));
+	Create(parent, id, _("IPs to Monitor"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER, _T("id"));
 	SetClientSize(wxDefaultSize);
 	Move(wxDefaultPosition);
 	FlexGridSizer1 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer1->AddGrowableCol(0);
 	FlexGridSizer1->AddGrowableRow(0);
-	ListView1 = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDefaultSize, wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_SORT_ASCENDING, wxDefaultValidator, _T("ID_LISTVIEW1"));
+	ListView1 = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDLG_UNIT(this,wxSize(200,90)), wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_SORT_ASCENDING, wxDefaultValidator, _T("ID_LISTVIEW1"));
 	FlexGridSizer1->Add(ListView1, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer2 = new wxFlexGridSizer(0, 1, 0, 0);
 	Button_Add = new wxButton(this, ID_BUTTON2, _("Add"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
@@ -51,9 +52,10 @@ ExtraIPsDialog::ExtraIPsDialog(wxWindow* parent, std::list<ExtraIP*>* extraIPs, 
 	FlexGridSizer2->Add(Button_Edit, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Delete = new wxButton(this, ID_BUTTON4, _("Delete"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON4"));
 	FlexGridSizer2->Add(Button_Delete, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL|wxEXPAND, 5);
+	FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL|wxEXPAND, 0);
 	FlexGridSizer1->Add(0,0,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Close = new wxButton(this, ID_BUTTON1, _("Close"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
+	Button_Close->SetDefault();
 	FlexGridSizer1->Add(Button_Close, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);
@@ -67,6 +69,9 @@ ExtraIPsDialog::ExtraIPsDialog(wxWindow* parent, std::list<ExtraIP*>* extraIPs, 
 	Connect(ID_BUTTON1,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&ExtraIPsDialog::OnButton_CloseClick);
 	//*)
 
+    SetEscapeId(Button_Close->GetId());
+    SetAffirmativeId(Button_Close->GetId());
+
     ListView1->AppendColumn("IP");
     ListView1->AppendColumn("Description");
 
@@ -75,6 +80,7 @@ ExtraIPsDialog::ExtraIPsDialog(wxWindow* parent, std::list<ExtraIP*>* extraIPs, 
         ListView1->InsertItem(ListView1->GetItemCount(), it->GetIP());
         ListView1->SetItem(ListView1->GetItemCount() - 1, 1, it->GetDescription());
     }
+    FitListColumns(ListView1);
     ValidateWindow();
 }
 
@@ -93,6 +99,7 @@ void ExtraIPsDialog::OnButton_AddClick(wxCommandEvent& event)
         _extraIPs->push_back(new ExtraIP(dlg.TextCtrl_Ip->GetValue().ToStdString(), dlg.TextCtrl_Description->GetValue().ToStdString()));
         ListView1->InsertItem(ListView1->GetItemCount(), dlg.TextCtrl_Ip->GetValue());
         ListView1->SetItem(ListView1->GetItemCount() - 1, 1, dlg.TextCtrl_Description->GetValue());
+        FitListColumns(ListView1);
         ValidateWindow();
     }
 }
@@ -120,6 +127,7 @@ void ExtraIPsDialog::EditSelected()
         sel->SetDescription(dlg.TextCtrl_Description->GetValue().ToStdString());
         ListView1->SetItem(ListView1->GetFirstSelected(), 0, sel->GetIP());
         ListView1->SetItem(ListView1->GetFirstSelected(), 1, sel->GetDescription());
+        FitListColumns(ListView1);
     }
     ValidateWindow();
 }

@@ -45,7 +45,7 @@ FPPRemotesDialog::FPPRemotesDialog(wxWindow* parent, std::list<std::string> remo
 	FlexGridSizer1 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer1->AddGrowableCol(0);
 	FlexGridSizer1->AddGrowableRow(0);
-	ListBox_Remotes = new wxListBox(this, ID_LISTBOX1, wxDefaultPosition, wxDefaultSize, 0, 0, wxLB_SINGLE|wxLB_SORT, wxDefaultValidator, _T("ID_LISTBOX1"));
+	ListBox_Remotes = new wxListBox(this, ID_LISTBOX1, wxDefaultPosition, wxDLG_UNIT(this,wxSize(130,90)), 0, 0, wxLB_SINGLE|wxLB_SORT, wxDefaultValidator, _T("ID_LISTBOX1"));
 	FlexGridSizer1->Add(ListBox_Remotes, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer2 = new wxFlexGridSizer(0, 1, 0, 0);
 	Button_Add = new wxButton(this, ID_BUTTON1, _("Add"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
@@ -54,9 +54,10 @@ FPPRemotesDialog::FPPRemotesDialog(wxWindow* parent, std::list<std::string> remo
 	FlexGridSizer2->Add(Button_Edit, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Delete = new wxButton(this, ID_BUTTON3, _("Delete"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON3"));
 	FlexGridSizer2->Add(Button_Delete, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL|wxEXPAND, 0);
 	FlexGridSizer1->Add(0,0,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Close = new wxButton(this, ID_BUTTON4, _("Close"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON4"));
+	Button_Close->SetDefault();
 	FlexGridSizer1->Add(Button_Close, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);
@@ -69,6 +70,9 @@ FPPRemotesDialog::FPPRemotesDialog(wxWindow* parent, std::list<std::string> remo
 	Connect(ID_BUTTON3,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&FPPRemotesDialog::OnButton_DeleteClick);
 	Connect(ID_BUTTON4,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&FPPRemotesDialog::OnButton_CloseClick);
 	//*)
+
+    SetEscapeId(Button_Close->GetId());
+    SetAffirmativeId(Button_Close->GetId());
 
     for (auto it = remotes.begin(); it != remotes.end(); ++it)
     {
@@ -192,10 +196,13 @@ void FPPRemotesDialog::ValidateWindow()
     {
         Button_Delete->Enable(true);
         Button_Edit->Enable(true);
+        // Enter on a remote opens it. A list box leaves the key to the default button.
+        Button_Edit->SetDefault();
     }
     else
     {
         Button_Delete->Enable(false);
         Button_Edit->Enable(false);
+        Button_Close->SetDefault();
     }
 }
