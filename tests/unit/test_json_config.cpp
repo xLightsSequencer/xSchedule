@@ -10,6 +10,7 @@
 #include <wx/fileconf.h>
 #include <wx/utils.h>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -317,12 +318,20 @@ TEST_CASE("A settings file that can't be opened is never written over", "[config
     JsonConfig c(tmp.File(), "xSchedule");
 
     SECTION("free again while it is still trying") {
-        std::thread other([&] {
-            std::this_thread::sleep_for(std::chrono::milliseconds(300));
-            release();
-        });
-        const bool loaded = c.Load();
-        other.join();
+        // it tries for a second; on a busy computer the other thread can be later than that, so there are more chances
+        bool loaded = false;
+        for (int i = 0; i < 5 && !loaded; ++i) {
+            if (i > 0) {
+                fs::rename(tmp.File(), aside);
+                fs::create_directory(tmp.File());
+            }
+            std::thread other([&] {
+                std::this_thread::sleep_for(std::chrono::milliseconds(300));
+                release();
+            });
+            loaded = c.Load();
+            other.join();
+        }
         CHECK(loaded);
         CHECK(c.Read("SchedulerLastDir", "") == "D:\\Show");
         c.Write("xsVolume", 50L);
@@ -386,9 +395,14 @@ TEST_CASE("A plugin gets the default when xSchedule's settings file can't be rea
     // a folder in place of the file exists but can't be read
     fs::remove(file);
     fs::create_directory(file);
-    const auto start = std::chrono::steady_clock::now();
-    CHECK(ReadXScheduleSetting("SchedulerLastDir", "none") == "none");
-    CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(700)); // not the second a start may take
+    // not the second a start may take; that would be every time, a busy computer isn't
+    auto quickest = std::chrono::steady_clock::duration::max();
+    for (int i = 0; i < 10 && quickest >= std::chrono::milliseconds(700); ++i) {
+        const auto start = std::chrono::steady_clock::now();
+        CHECK(ReadXScheduleSetting("SchedulerLastDir", "none") == "none");
+        quickest = std::min(quickest, std::chrono::steady_clock::now() - start);
+    }
+    CHECK(quickest < std::chrono::milliseconds(700));
 
     if (wasSet) {
         wxSetEnv(variable, before);

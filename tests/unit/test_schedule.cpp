@@ -718,40 +718,34 @@ TEST_CASE("Looking ahead doesn't make the schedule active", "[schedule]") {
 }
 
 TEST_CASE("Fire every N minutes fires at the start time", "[schedule]") {
-    wxDateTime now = wxDateTime::Now();
-    if (now.GetSecond() > 55) {
-        SKIP("too close to the end of a minute");
-    }
+    const wxDateTime now = wxDateTime::Now(); // read once, as a new minute can begin during the test
     Schedule s;
     s.SetStartTime(now.Format("%H:%M").ToStdString());
     s.SetFireFrequency("Fire every 30 minutes");
-    CHECK(s.ShouldFire());
+    CHECK(s.ShouldFire(now));
 
-    s.DidFire();
-    CHECK_FALSE(s.ShouldFire()); // not again straight away
+    s.DidFire(now);
+    CHECK_FALSE(s.ShouldFire(now)); // not again straight away
 
     Schedule copy(s); // a running schedule is a copy and must remember when it last fired
-    CHECK_FALSE(copy.ShouldFire());
+    CHECK_FALSE(copy.ShouldFire(now));
 }
 
 TEST_CASE("Only a repeating schedule fires again in its time window", "[schedule]") {
-    wxDateTime now = wxDateTime::Now();
-    if (now.GetSecond() > 55) {
-        SKIP("too close to the end of a minute");
-    }
+    const wxDateTime now = wxDateTime::Now(); // read once, as a new minute can begin during the test
     Schedule s;
     s.SetStartTime(now.Format("%H:%M").ToStdString());
 
     // "Fire once" always says it should fire: that only counts for a schedule that isn't active yet. One that has
     // finished must not hold back the song queue for the rest of its window.
     s.SetFireFrequency("Fire once");
-    CHECK(s.ShouldFire());
-    CHECK_FALSE(s.ShouldFireAgain());
+    CHECK(s.ShouldFire(now));
+    CHECK_FALSE(s.ShouldFireAgain(now));
 
     s.SetFireFrequency("Fire every 30 minutes");
-    CHECK(s.ShouldFireAgain());
-    s.DidFire();
-    CHECK_FALSE(s.ShouldFireAgain()); // it waits for the next half hour
+    CHECK(s.ShouldFireAgain(now));
+    s.DidFire(now);
+    CHECK_FALSE(s.ShouldFireAgain(now)); // it waits for the next half hour
 }
 
 TEST_CASE("Repeating schedules keep to their times after a firing", "[schedule]") {
