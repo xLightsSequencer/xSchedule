@@ -1,0 +1,108 @@
+/* Dark theme: loaded after style.css, and only when the browser or system is set to dark.
+   Recolours Bootstrap's parts, so plugin pages that use them follow along. The Nav Color setting still
+   colours the top bar, and the coloured buttons keep their colours. */
+:root {
+  color-scheme: dark;
+  --page: #1a1c1e;
+  --box: #25282b;
+  --raised: #303438;
+  --hover: #3a3f44;
+  --line: #43494f;
+  --text: #dde1e4;
+  --muted: #a0a7ae;
+  --link: #7fbaf2;
+}
+
+body {
+  background: var(--page);
+  color: var(--text);
+}
+a { color: var(--link); }
+a:hover, a:focus { color: #a9d1f7; }
+hr, legend { border-color: var(--line); }
+legend { color: var(--text); }
+.text-muted { color: var(--muted); }
+.text-danger { color: #f1908c; }
+.text-info { color: #7cc7e8; }
+
+/* boxes */
+.panel, .modal-content, .well, .thumbnail {
+  background-color: var(--box);
+  border-color: var(--line);
+}
+.modal-header, .modal-footer { border-color: var(--line); }
+.close {
+  color: var(--text);
+  text-shadow: none;
+}
+.close:hover, .close:focus { color: #fff; }
+.list-group-item {
+  background-color: var(--box);
+  border-color: var(--line);
+}
+a.list-group-item { color: var(--text); }
+a.list-group-item:hover, a.list-group-item:focus {
+  background-color: var(--hover);
+  color: #fff;
+}
+.dropdown-menu {
+  background-color: var(--raised);
+  border-color: var(--line);
+}
+.dropdown-menu > li > a { color: var(--text); }
+.dropdown-menu > li > a:hover, .dropdown-menu > li > a:focus {
+  background-color: var(--hover);
+  color: #fff;
+}
+
+/* tables */
+.table > thead > tr > th, .table > tbody > tr > th, .table > tbody > tr > td,
+.table-bordered, .table-bordered > thead > tr > th, .table-bordered > tbody > tr > th, .table-bordered > tbody > tr > td {
+  border-color: var(--line);
+}
+.table-striped > tbody > tr:nth-of-type(odd) { background-color: #2b2f32; }
+.table-hover > tbody > tr:hover { background-color: var(--hover); }
+.table > tbody > tr.success > td, .table-hover > tbody > tr.success:hover > td { background-color: #26482b; }
+.table > tbody > tr.warning > td, .table-hover > tbody > tr.warning:hover > td { background-color: #4a3f22; }
+.table > tbody > tr > td.info { background-color: #1f4354; }
+
+/* forms and buttons */
+.form-control {
+  background-color: var(--page);
+  border-color: var(--line);
+  color: var(--text);
+}
+.form-control::placeholder { color: var(--muted); }
+/* some buttons have both btn-default and a colour, which wins */
+.btn-default:not(.btn-success, .btn-warning, .btn-danger), .btn-default:not(.btn-success, .btn-warning, .btn-danger)[disabled], .btn-default:not(.btn-success, .btn-warning, .btn-danger)[disabled]:hover {
+  background-color: var(--raised);
+  border-color: #5a6168;
+  color: var(--text);
+}
+.btn-default:not(.btn-success, .btn-warning, .btn-danger):hover, .btn-default:not(.btn-success, .btn-warning, .btn-danger):focus, .btn-default:not(.btn-success, .btn-warning, .btn-danger):active, .btn-default:not(.btn-success, .btn-warning, .btn-danger):active:hover, .btn-default:not(.btn-success, .btn-warning, .btn-danger):active:focus,
+.open > .dropdown-toggle.btn-default:not(.btn-success, .btn-warning, .btn-danger), .open > .dropdown-toggle.btn-default:not(.btn-success, .btn-warning, .btn-danger):hover, .open > .dropdown-toggle.btn-default:not(.btn-success, .btn-warning, .btn-danger):focus {
+  background-color: var(--hover);
+  border-color: #737b83;
+  color: #fff;
+}
+.pagination > li > a, .pagination > li > a:hover, .pagination > li > a:focus,
+.pagination > .disabled > a, .pagination > .disabled > a:hover, .pagination > .disabled > a:focus {
+  background-color: var(--raised);
+  border-color: var(--line);
+}
+.pagination > .disabled > a, .pagination > .disabled > a:hover, .pagination > .disabled > a:focus { color: var(--muted); }
+.pagination > .active > a, .pagination > .active > a:hover, .pagination > .active > a:focus {
+  background-color: #337ab7;
+  border-color: #337ab7;
+}
+.progress { background-color: var(--hover); }
+.progress-bar { background: #b9c0c6; }
+
+/* messages */
+.alert-success { background-color: #1f3d25; border-color: #35633e; color: #a9dcb2; }
+.alert-info { background-color: #1b3a49; border-color: #2f5f76; color: #a5d8ef; }
+.alert-warning { background-color: #43391d; border-color: #6d5c2c; color: #ecd595; }
+.alert-danger { background-color: #4a2524; border-color: #7a3c3a; color: #f3b3b0; }
+
+/* SMS plugin: its buttons and its marked rows are light */
+.btn-filled-red, .btn-filled-green, .btn-filled-amber { color: #222; }
