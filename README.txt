@@ -187,6 +187,21 @@ XSCHEDULE RELEASE NOTES
                                hangs (issue #97)
     -bug (derwin)              Song#:MM:SS timecode: a remote plays the same song as the master when the MIDI timecode
                                offset is an hour or more (issue #109)
+    -bug (ryanbuzzanca)        Set step position, and remotes that join in the middle of a song, move an FSEQ step
+                               forward to the right place at once, instead of one frame at a time. A separate Audio
+                               item moves along (issue #141)
+    -bug (ryanbuzzanca)        Audio delay: the sound starts when the delay is over also when a schedule starts the
+                               playlist, after pausing or moving the position, and when the delay doesn't fall on a
+                               frame. A video in a media player waits for its delay too (issue #142)
+    -bug (ryanbuzzanca)        Late starting scheduled sequence uses time: a playlist that waits behind another one
+                               stays silent (issue #150)
+    -bug (ryanbuzzanca)        Jumping to a step of a paused playlist plays its lights as well as its sound, and a
+                               paused playlist stays paused and silent after Play specified playlist now then resume.
+                               A step without an FSEQ or sound that was left while paused plays normally the next time
+                               (issue #151)
+    -bug (ryanbuzzanca)        Every step items pause and wait together with their playlist (issue #152)
+    -bug (ryanbuzzanca)        A step with a rest of step Fade gets shorter when its longest item does, and no longer
+                               loads with a random length (issue #156)
     -bug (derwin)              Set step position and the frame interval commands keep negative or too large values within
                                their limits, and buttons that press each other no longer crash xSchedule (issue #112)
     -bug (derwin)              Every nth day keeps its pattern through New Year, by counting from the year the season

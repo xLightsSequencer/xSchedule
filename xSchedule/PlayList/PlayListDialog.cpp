@@ -1054,6 +1054,10 @@ void PlayListDialog::UpdateTree()
         if (pls != nullptr)
         {
             TreeCtrl_PlayList->SetItemText(it, GetStepLabel(pl, pls));
+            for (const auto& item : pls->GetItems())
+            {
+                item->SetStepLength(pls->GetLengthMS());
+            }
         }
 
         wxTreeItemIdValue tid2;
