@@ -8,7 +8,7 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 
 XSCHEDULE RELEASE NOTES
 ---------------------------------
-2026.10  ??? ??, 2026
+2027.01  ??? ??, 2027
     -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command
                                items, and buttons and commands that take one name (issue #125)
     -bug (ryanbuzzanca)        Run command at end of current step keeps a comma written as \, and no longer drops
