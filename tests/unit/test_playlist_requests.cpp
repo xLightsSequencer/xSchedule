@@ -38,3 +38,62 @@ TEST_CASE("A song requested for the end of a step is noticed among other command
     commands.Take();
     CHECK_FALSE(commands.IsQueuingSong());
 }
+
+namespace {
+// keeps what it is told, with the same side effect as PlayList
+struct FakePlayList {
+    bool stop = false, ending = false, lastLoop = false, loopStep = false, suspend = false;
+    std::string next;
+    StepEndCommands commands;
+
+    bool IsStoppingAtEndOfCurrentStep() const { return stop; }
+    bool IsFinishingUp() const { return ending; }
+    bool IsStoppingAtEndOfThisLoop() const { return lastLoop; }
+    bool IsStepLooping() const { return loopStep; }
+    bool IsSuspendingAtEndOfCurrentStep() const { return suspend; }
+    const std::string& GetStepAtEndOfCurrentStep() const { return next; }
+    const StepEndCommands& GetCommandsAtEndOfCurrentStep() const { return commands; }
+
+    void StopAtEndOfCurrentStep() { stop = true; }
+    void JumpToEndStepsAtEndOfCurrentStep() {
+        next.clear();
+        ending = lastLoop = true;
+        loopStep = false;
+    }
+    void StopAtEndOfThisLoop() { lastLoop = true; }
+    void SetStepLooping(bool loop) { loopStep = loop; }
+    void SetSuspendAtEndOfCurrentStep() { suspend = true; }
+    void JumpToStepAtEndOfCurrentStep(const std::string& step) { next = step; }
+    void SetCommandsAtEndOfCurrentStep(const StepEndCommands& c) { commands = c; }
+};
+} // namespace
+
+TEST_CASE("A playlist that is loaded again carries on with what was asked of it", "[playlist][requests]") {
+    // issue #248: "Refresh current playlist" turned one step into the whole playlist
+    auto refresh = [](const FakePlayList& before, bool sameStep = true) {
+        FakePlayList after;
+        PlayListRequests::Of(before).ApplyTo(after, sameStep);
+        return after;
+    };
+    auto is = [](const FakePlayList& p, bool stop, bool ending, bool lastLoop, bool loopStep, bool suspend, const std::string& next) {
+        return p.stop == stop && p.ending == ending && p.lastLoop == lastLoop && p.loopStep == loopStep && p.suspend == suspend && p.next == next;
+    };
+
+    CHECK(is(refresh({}), false, false, false, false, false, ""));
+    CHECK(is(refresh({ .stop = true }), true, false, false, false, false, ""));
+    CHECK(is(refresh({ .ending = true, .lastLoop = true }), false, true, true, false, false, ""));
+    CHECK(is(refresh({ .lastLoop = true }), false, false, true, false, false, ""));
+    CHECK(is(refresh({ .loopStep = true }), false, false, false, true, false, ""));
+    // the step that repeats was deleted: another step isn't repeated in its place
+    CHECK(is(refresh({ .loopStep = true }, false), false, false, false, false, false, ""));
+    CHECK(is(refresh({ .suspend = true, .next = "Finale" }), false, false, false, false, true, "Finale"));
+    // a jump and a looping step asked for after the playlist was told to finish
+    CHECK(is(refresh({ .ending = true, .lastLoop = true, .loopStep = true, .next = "Finale" }), false, true, true, true, false, "Finale"));
+
+    FakePlayList before;
+    before.commands.Add("Set volume to", "33");
+    before.commands.Add("Enqueue playlist step", "Songs,One");
+    auto after = refresh(before);
+    CHECK(after.commands.IsQueuingSong());
+    CHECK(after.commands.Take() == Commands{ { "Set volume to", "33" }, { "Enqueue playlist step", "Songs,One" } });
+}

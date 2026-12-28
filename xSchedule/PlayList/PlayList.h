@@ -125,6 +125,12 @@ public:
     void AddCommandAtEndOfCurrentStep(const std::string& command, const std::string& parameters) {
         _commandsAtEndOfCurrentStep.Add(command, parameters);
     }
+    const StepEndCommands& GetCommandsAtEndOfCurrentStep() const {
+        return _commandsAtEndOfCurrentStep;
+    }
+    void SetCommandsAtEndOfCurrentStep(const StepEndCommands& commands) {
+        _commandsAtEndOfCurrentStep = commands;
+    }
     wxUint32 GetId() const {
         return _id;
     }
@@ -146,6 +152,9 @@ public:
     }
     void JumpToStepAtEndOfCurrentStep(const std::string& step) {
         _forceNextStep = step;
+    }
+    const std::string& GetStepAtEndOfCurrentStep() const {
+        return _forceNextStep;
     }
     PlayListStep* GetNextStep(bool& didloop) {
         return NextStep(didloop, false);
@@ -431,6 +440,9 @@ public:
     void Stop(bool startsAgain = false);
     void StopAtEndOfCurrentStep() {
         _stopAtEndOfCurrentStep = true;
+    }
+    bool IsStoppingAtEndOfCurrentStep() const {
+        return _stopAtEndOfCurrentStep;
     }
     void ClearStopAtEndOfCurrentStep() {
         _stopAtEndOfCurrentStep = false;

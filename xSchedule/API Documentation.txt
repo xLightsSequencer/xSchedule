@@ -393,7 +393,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This API clears out the list of queued songs.
 
 		Refresh current playlist
-			This API stops and reloads the currently playing playlist. Play is resumed from the start of the currently playing step (assuming this step still exists in the playlist - if it doesnt the playlist plays from the start). This is useful to quickly restart a playlist after you have changed it and would generally only be called from a button on the GUI.
+			This API stops and reloads the currently playing playlist. Play is resumed from the start of the currently playing step (assuming this step still exists in the playlist - if it doesnt the playlist plays from the start). It still stops where it would have, for example at the end of the step after Play playlist step, and what was asked for the end of the step still happens. This is useful to quickly restart a playlist after you have changed it and would generally only be called from a button on the GUI.
 
 		Run command at end of current step <command>,<parameters>
 			This API is a catchall to run any other command gracefully at the end of the currently playing step. Everything after the first comma is passed to the command as its parameters. When this is used several times during a step, all the commands run in the order they were given.
