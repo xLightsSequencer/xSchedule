@@ -4157,6 +4157,7 @@ void xScheduleFrame::EditSelectedItem(bool forceadvanced)
         PlayList* playlist = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
         if (playlist->Configure(this, __schedule->GetOutputManager(), __schedule->GetOptions(), forceadvanced || __schedule->GetOptions()->IsAdvancedMode()) != nullptr)
         {
+            __schedule->PlayListEdited(playlist);
             TreeCtrl_PlayListsSchedules->SetItemText(treeitem, PlayListLabel(playlist));
         }
     }

@@ -183,6 +183,8 @@ ScheduleManager::ScheduleManager(xScheduleFrame* frame, const std::string& showD
     if (backgroundPlayList != "" && GetPlayList(backgroundPlayList) != nullptr) {
         _backgroundPlayList = new PlayList(*GetPlayList(backgroundPlayList));
         spdlog::debug("Background playlist loaded. {}.", _backgroundPlayList->GetNameNoTime());
+    } else if (backgroundPlayList != "") {
+        spdlog::warn("The show's background playlist {} doesn't exist, so there is no background.", backgroundPlayList);
     }
 
     if (_scheduleOptions == nullptr) {
@@ -695,9 +697,9 @@ void ScheduleManager::MakeShowXml(wxXmlDocument& doc) {
         root->AddChild(op);
     }
 
-    if (_backgroundPlayList != nullptr) {
+    if (PlayList* original = BackgroundAndEvents::Original(_backgroundPlayList, _playLists); original != nullptr) {
         wxXmlNode* background = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, "Background");
-        background->AddAttribute("PlayList", _backgroundPlayList->GetNameNoTime());
+        background->AddAttribute("PlayList", original->GetNameNoTime()); // the background may still have an old name
         root->AddChild(background);
     }
 
@@ -767,8 +769,22 @@ void ScheduleManager::RemovePlayList(PlayList* playlist) {
     if (_playNext == playlist->GetId()) {
         CancelPlayNext();
     }
+    if (_backgroundPlayList != nullptr && _backgroundPlayList->GetId() == playlist->GetId()) {
+        SetBackgroundPlayList(nullptr);
+    }
     _playLists.remove(playlist);
     _changeCount++;
+}
+
+// The background is a copy of its playlist. No command loads it again, as "Refresh current playlist" does for a show, so
+// it follows the change by itself.
+void ScheduleManager::PlayListEdited(PlayList* playlist) {
+    if (_backgroundPlayList != nullptr && _backgroundPlayList->GetId() == playlist->GetId()) {
+        _backgroundPlayList->Stop();
+        delete _backgroundPlayList;
+        _backgroundPlayList = new PlayList(*playlist); // Frame() starts it
+        spdlog::debug("Background playlist loaded again as it was edited. {}.", _backgroundPlayList->GetNameNoTime());
+    }
 }
 
 PlayList* ScheduleManager::GetRunningPlayList(int id) const {

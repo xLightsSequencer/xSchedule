@@ -81,3 +81,23 @@ TEST_CASE("The background starts again when it has ended", "[events][background]
 
     BackgroundAndEvents::FrameBackground(static_cast<FakePlayList*>(nullptr), buffer, sizeof(buffer), true);
 }
+
+TEST_CASE("The background is saved under the name its playlist has now", "[background]") {
+    // issue #247: the background is a copy, and kept the name from before the playlist was renamed
+    struct Named {
+        int id;
+        std::string name;
+        int GetId() const { return id; }
+        std::string GetNameNoTime() const { return name; }
+    };
+    Named show{ 1, "Glow" }, renamed{ 2, "Night glow" }, copy{ 2, "Glow" };
+    std::list<Named*> playlists{ &show, &renamed };
+
+    // not the other playlist, which has the old name since
+    REQUIRE(BackgroundAndEvents::Original(&copy, playlists) == &renamed);
+    CHECK(BackgroundAndEvents::Original(&copy, playlists)->GetNameNoTime() == "Night glow");
+
+    playlists.remove(&renamed);
+    CHECK(BackgroundAndEvents::Original(&copy, playlists) == nullptr); // deleted
+    CHECK(BackgroundAndEvents::Original(static_cast<Named*>(nullptr), playlists) == nullptr);
+}
