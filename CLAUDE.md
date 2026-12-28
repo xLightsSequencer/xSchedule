@@ -34,20 +34,32 @@ cd build_scripts\msw
 call build_xSchedule_x64.cmd
 ```
 
+### Warnings
+xSchedule's own code gives no warnings in the Release builds on Windows and Linux; keep it that way and fix the code rather than silence it. (The Linux Release build leaves out a few kinds, see `IGNORE_WARNINGS` in the `Makefile`.) The warnings that are left come from the `xlights` submodule and the bundled libraries: `libltc/`, `portmidi/`, `wxMIDI/` and `wxHTTPServer/`. wxWidgets' headers turn off C4244 and C4267 in every file that includes them, so check conversions to a smaller type yourself.
+
 ### Unit Tests
 Catch2 tests live in `tests/unit/` (modelled on `xlights/tests/unit`). Standalone CMake project:
 ```bash
 cmake -S tests/unit -B build-tests -G Ninja
 cmake --build build-tests && ctest --test-dir build-tests --output-on-failure
 ```
-On Windows, run `xlights\ci_scripts\fetch_dependencies.ps1 -Only Dependencies` first (the tests build against the same bundle), then use the `Visual Studio 18 2026` generator. CI: `.github/workflows/Unit_Tests.yml` (also started by the weekly xLights update PR, see Maintenance Notes) (Linux in the xlights-build-docker container + Windows) on relevant pushes/PRs and nightly. Every run gets a summary from `xlights/ci_scripts/nightly_report.py`; nightly and manual runs of `main` also publish the dashboard (https://xlightssequencer.github.io/xSchedule/) built by `ci_scripts/build_dashboard.py`, an xSchedule copy of xLights' script (same history.json format). The history lives only in the published site; `--drop-run <run id>` removes a bad entry.
+On Windows, run `xlights\ci_scripts\fetch_dependencies.ps1 -Only Dependencies` first (the tests build against the same bundle), then use the `Visual Studio 18 2026` generator, or Ninja from a Visual Studio x64 command prompt as CI does. CI: `.github/workflows/Unit_Tests.yml` (also started by the weekly xLights update PR, see Maintenance Notes) (Linux in the xlights-build-docker container + Windows) on relevant pushes/PRs and nightly. Every run gets a summary from `xlights/ci_scripts/nightly_report.py`; nightly and manual runs of `main` also publish the dashboard (https://xlightssequencer.github.io/xSchedule/) built by `ci_scripts/build_dashboard.py`, an xSchedule copy of xLights' script (same history.json format). The history lives only in the published site; `--drop-run <run id>` removes a bad entry.
 
 - Functions of the web pages (`bin/xScheduleWeb/js`) are tested in `tests/web/` with Node's own test runner, without packages: `node --test "tests/web/*.test.mjs"`.
 - xSchedule has no wx-free core, so the tests link wxWidgets but never create windows (headless). `support/main.cpp` initialises wx and silences spdlog (`XS_TEST_LOG=debug` to see logs).
 - Production sources compiled into the tests are listed in `tests/unit/sources.cmake`: add a file when a test needs it. Each `tests/unit/test_*.cpp` is picked up automatically.
 - To reach private logic, add a `friend struct XxxTestAccess;` to the class (see `Schedule.h`) rather than making members public.
 - Known, not-yet-fixed bugs are pinned by tests tagged `[bug][!shouldfail]` (or `[!mayfail]` when platform dependent). When fixing one, remove the tag: a `[!shouldfail]` test that starts passing fails the run. List them with `xschedule_unit_tests "[bug]"`.
+- A test must also pass on a busy computer: wait for a condition with a generous limit instead of sleeping, and measure a time limit as the quickest of a few tries. Tests that need a fixed port get the `[port]` tag, so that `ctest -j` runs them one at a time.
 - Don't mix fixed dates with the real clock. A new `Schedule`'s last firing is two hours before now, and every-year holiday seasons are worked out from `Today()`. Pass the time in instead (`ShouldFireAt`, `CheckActiveAt`, `GetNextStartAfter`, `DidFire(when)`): a fixed-date test that reads the clock starts failing once its date has passed (PR #34).
+
+### Caches on GitHub Actions
+Pushes and pull requests reuse earlier work; the nightly unit tests, the nightly installer, releases, the weekly Ubuntu CI and every run started by hand compile everything. When you change one of these, keep the key complete, so nothing outdated is used:
+- Compiler output (`ccache-*`): ccache itself compares the source, the headers it included, the options and the compiler. A new header that hides another one of the same name is not noticed; the builds from scratch find that. On Windows `ci_scripts/install_ccache.ps1` installs it and gives it a name for the whole compiler, because it only looks at `cl.exe`; `build_scripts/msw/ccache.props` puts it in front of the compiler for `win_CI.yml`.
+- The wxWidgets that Ubuntu CI builds (`wx-*`): the commit of its tag, the Makefile, the compiler and the installed libraries.
+- The Windows dependency bundle (`xl-deps-*`): its version and SHA-256, and the script that unpacks it (`ci_scripts/deps_cache_key.ps1`).
+
+GitHub keeps 10 GB for the repository and drops what wasn't used for longest. A cache saved on a pull request can't be read by any other, so only `main` saves the large ones.
 
 ### wxSmith Generated Code
 Some dialogs use wxSmith (wxWidgets RAD tool). Generated code is delimited by `//(* ... //*)` guards in `.cpp`/`.h` files. **Any changes within these guards MUST also be reflected in the corresponding `.wxs` file** in `xSchedule/wxsmith/`. Otherwise the changes will be overwritten the next time the `.wxs` file is opened in wxSmith.
