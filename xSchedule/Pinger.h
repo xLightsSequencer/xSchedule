@@ -29,6 +29,7 @@ class APinger
 	Controller* _controller = nullptr;
 	std::atomic<Output::PINGSTATE> _lastResult;
     std::string _ip;
+    std::string _controllerName;
     std::string _why;
     ListenerManager* _listenerManager = nullptr;
     std::atomic<int> _failCount;

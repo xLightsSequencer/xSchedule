@@ -196,6 +196,9 @@ public:
     // starts decoding the audio this item will play on a background thread, so starting it later doesn't stall output
     virtual void PreloadAudio() {
     }
+    // lets go of audio loaded by PreloadAudio() that isn't needed after all; an item with fast start audio keeps it
+    virtual void DiscardPreload() {
+    }
     virtual void Suspend(bool suspend) {
     }
     virtual bool Advance(int seconds) {

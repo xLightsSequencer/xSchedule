@@ -104,21 +104,23 @@ void ListenerOSC::Poll() {
         if (_socket->GetLastIOReadSize() == 0) {
             _socket->WaitForRead(0, 50);
         } else {
-            OSCPacket packet(buffer, (int)std::min((size_t)read, sizeof(buffer)), _listenerManager->GetScheduleManager()->GetOptions()->GetOSCOptions(), _frameMS);
+            OSCPacket packet(buffer, (int)std::min((size_t)read, sizeof(buffer)), _listenerManager->GetScheduleManager()->GetOptions()->GetOSCOptions());
 
             if (packet.IsSync()) {
                 std::string stepname = packet.GetStepName();
                 std::string timingname = packet.GetTimingName();
-                long ms = packet.GetMS(_frameMS);
 
-                if (stepname != "") {
-                    _frameMS = _listenerManager->Sync(stepname, ms, GetType());
-                } else if (timingname != "") {
-                    _frameMS = _listenerManager->Sync(timingname, ms, GetType());
+                if (stepname != "" || timingname != "") {
+                    _listenerManager->SyncOSCStep(stepname, timingname, packet.GetMS(), packet.GetFrame(), packet.GetProgress(), GetType());
                 }
             } else if (packet.IsOk()) {
                 spdlog::debug("OSC Path: {}.", (const char*)packet.GetPath().c_str());
                 _listenerManager->ProcessPacket(GetType(), packet.GetPath(), packet.GetP1(), packet.GetP2(), packet.GetP3());
+            } else if (packet.IsWrongKindOfNumber()) {
+                if (!_warnedKindOfNumber) {
+                    _warnedKindOfNumber = true;
+                    spdlog::warn("OSC timecode {} is ignored: it has a whole number where the format chosen in the OSC settings needs a decimal one, or the other way round.", packet.GetPath());
+                }
             } else {
                 spdlog::debug("Invalid OSC Packet.");
                 DumpBinary(buffer, read);

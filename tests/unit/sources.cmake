@@ -13,6 +13,9 @@ set(XS_TEST_SOURCES
     # playlist branch step conditions
     ${XS_SRC}/PlayList/BranchCondition.cpp
 
+    # what each command takes (built without the checks that need a running show)
+    ${XS_SRC}/CommandManager.cpp
+
     # output processing (frame data manipulation)
     ${XS_SRC}/OutputProcess.cpp
     ${XS_SRC}/OutputProcessColourOrder.cpp
@@ -37,6 +40,9 @@ set(XS_TEST_SOURCES
     # show backups
     ${XS_SRC}/ShowBackups.cpp
 
+    # crash reports without passwords
+    ${XS_SRC}/ReportSecrets.cpp
+
     # network packet parsing
     ${XS_SRC}/OSCPacket.cpp
 
@@ -47,6 +53,9 @@ set(XS_TEST_SOURCES
 
     # log diagnostics: thread names, command sources, watchdog
     ${XS_SRC}/Diagnostics.cpp
+
+    # loading audio ahead of time (AudioManager is provided by test_audio_preload.cpp)
+    ${XS_SRC}/PlayList/AudioPreload.cpp
 
     # blending / misc
     ${XS_SRC}/Blend.cpp

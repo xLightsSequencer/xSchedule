@@ -14,7 +14,7 @@
 #include <vector>
 
 // The answer to GetSMSQueue. xSchedule gives a plugin a limited number of characters for an answer (4096 before
-// 2026.10), and cut off it would not be valid JSON (issue #191).
+// 2027.01), and cut off it would not be valid JSON (issue #191).
 namespace SMSQueueAnswer {
 
 struct Message {

@@ -42,6 +42,7 @@ class PlayListDialog: public wxDialog
     void ValidateWindow();
     void PopulateTree(PlayList* playlist, PlayListStep* step, PlayListItem* item);
     int GetPos(const wxTreeItemId& item);
+    wxTreeItemId GetSelectedStep(); // the selected step, or the step the selected item is in; the playlist when that is selected
     void HighlightDropItem(wxTreeItemId* id);
     void DeleteSelectedItem();
     void SwapPage(wxNotebookPage* newpage, const std::string& text = "");

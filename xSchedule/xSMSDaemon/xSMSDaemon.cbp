@@ -141,6 +141,7 @@
 		<Unit filename="../../xlights/src-core/xLightsVersion.h" />
 		<Unit filename="../CommandManager.cpp" />
 		<Unit filename="../CommandManager.h" />
+		<Unit filename="../CommandParameters.h" />
 		<Unit filename="../xScheduleConfig.cpp" />
 		<Unit filename="../JsonConfig.cpp" />
 		<Unit filename="../xScheduleConfig.h" />
@@ -151,6 +152,7 @@
 		<Unit filename="../OpenTextFile.h" />
 		<Unit filename="../WindowGeometry.h" />
 		<Unit filename="Bandwidth.h" />
+		<Unit filename="HideSecret.h" />
 		<Unit filename="SMSDaemonOptions.cpp" />
 		<Unit filename="SMSDaemonoptions.h" />
 		<Unit filename="SMSMessage.cpp" />
