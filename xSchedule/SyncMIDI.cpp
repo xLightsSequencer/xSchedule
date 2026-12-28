@@ -9,16 +9,19 @@
  **************************************************************/
 
 #include "SyncMIDI.h"
+#include "MIDIDeviceName.h"
 #include "ScheduleManager.h"
 #include "ScheduleOptions.h"
 #include "PlayList/PlayList.h"
 #include "PlayList/PlayListStep.h"
+#include "events/EventMIDI.h"
 #include "events/ListenerManager.h"
 #include "wxMIDI/src/wxMidi.h"
 
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "Diagnostics.h"
+#include "xScheduleMain.h"
 #include <log.h>
 
 #include <chrono>
@@ -71,8 +74,27 @@ public:
         }
         // when the next send is due: the thread sleeps until then rather than spinning
         auto next = std::chrono::steady_clock::now();
+        // a device that isn't there (yet) is tried again every 30 s, as the listeners do
+        auto nextOpen = next + std::chrono::seconds(30);
+        int refused = 0;
         while (!_stop && !TestDestroy()) {
             auto now = std::chrono::steady_clock::now();
+            if (now >= nextOpen) {
+                std::lock_guard<std::mutex> lock(_lock);
+                if (!_syncMidi->IsOpen()) {
+                    // the MIDI devices are listed once, so look again for one that was plugged in since
+                    // refused twice in a row is more than a MIDI playlist item that was just sending
+                    if (wxMidiSystem::GetInstance()->Rescan()) {
+                        refused = 0;
+                    } else if (++refused == 2) {
+                        spdlog::warn("MIDI timecode: a device plugged in now can't be found while another MIDI device is in use, for example for MIDI events.");
+                    }
+                    if (_syncMidi->Open()) {
+                        spdlog::info("MIDI timecode device found. Timecode is being sent.");
+                    }
+                }
+                nextOpen = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+            }
             if (now >= next) {
                 PlaybackState playing = _scheduleManager->GetPlaybackSnapshot();
                 {
@@ -178,26 +200,24 @@ SyncMIDI::SyncMIDI(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions& options, S
 
     if (sm == SYNCMODE::MIDIMASTER) {
         if (_timeCodeDevice != "") {
-            _midi = new wxMidiOutDevice(wxAtoi(wxString(_timeCodeDevice).AfterLast(' ')));
-            if (_midi->IsOutputPort()) {
-                wxMidiError err = _midi->Open(0);
-                if (err != wxMIDI_NO_ERROR) {
-                    delete _midi;
-                    _midi = nullptr;
-                    spdlog::error("MIDI failed to open as a timecode master: {}", err);
-                } else {
-                    spdlog::debug("MIDI opened as a timecode master");
-                    // Start the sending thread
-                    _threadTimecode = new MIDITimecodeThread(this, listenerManager->GetScheduleManager());
-#ifdef USE_CLOCK_THREAD
-                    _threadClock = new MIDIClockThread(this, listenerManager->GetScheduleManager());
-#endif
+            // the dialog lists inputs too, for a remote
+            const bool isInput = _timeCodeDevice.starts_with("Input ");
+            if (isInput || !Open()) {
+                // no message box: this runs while the show loads, and nobody may be there to click it away
+                const std::string msg = "MIDI timecode is not sent: '" + _timeCodeDevice + (isInput ? "' is an input. Choose an output device." : "' is not available.");
+                spdlog::error("{}{}", msg, isInput ? "" : " Trying again every 30 s.");
+                if (wxTheApp->GetTopWindow() != nullptr) {
+                    wxCommandEvent event(EVT_STATUSMSG);
+                    event.SetString(msg);
+                    wxPostEvent(wxTheApp->GetTopWindow(), event);
                 }
-            } else {
-                delete _midi;
-                _midi = nullptr;
-                spdlog::debug("Attempt to use input MIDI device as a timecode master. Device must be an output device.");
-                wxMessageBox("Invalid MIDI device type for master mode.");
+            }
+            if (!isInput) {
+                // Start the sending thread, which also tries again to open a device that is not there
+                _threadTimecode = new MIDITimecodeThread(this, listenerManager->GetScheduleManager());
+#ifdef USE_CLOCK_THREAD
+                _threadClock = new MIDIClockThread(this, listenerManager->GetScheduleManager());
+#endif
             }
         }
     }
@@ -205,6 +225,31 @@ SyncMIDI::SyncMIDI(SYNCMODE sm, REMOTEMODE rm, const ScheduleOptions& options, S
     if (rm == REMOTEMODE::MIDISLAVE) {
         listenerManager->SetRemoteMIDI();
     }
+}
+
+// Opens the chosen device if it is there. Never one with another name in its place: that would get timecode it didn't
+// ask for.
+bool SyncMIDI::Open() {
+    int id = FindMIDIDevice(_timeCodeDevice, EventMIDI::GetOutputDevices());
+    if (id < 0) return false;
+
+    auto midi = new wxMidiOutDevice(id);
+    wxMidiError err = midi->Open(0);
+    if (err != wxMIDI_NO_ERROR) {
+        delete midi;
+        spdlog::debug("MIDI failed to open as a timecode master: {}", (int)err);
+        return false;
+    }
+    spdlog::debug("MIDI opened as a timecode master");
+
+    // both threads and the main thread send
+#ifdef USE_CLOCK_THREAD
+    std::scoped_lock lock(_sendMutex, _mutex);
+#else
+    std::scoped_lock lock(_sendMutex);
+#endif
+    _midi = midi;
+    return true;
 }
 
 SyncMIDI::SyncMIDI(SyncMIDI&& from) :
@@ -276,18 +321,16 @@ double SyncMIDI::GetInterval() {
 }
 
 void SyncMIDI::SendClock() const {
+#ifdef USE_CLOCK_THREAD
+    std::unique_lock<std::mutex> lock(_mutex);
+#endif
     if (_midi == nullptr)
         return;
 
     wxMidiShortMessage msg(0xF8, 0, 0);
     msg.SetTimestamp(wxMidiSystem::GetInstance()->GetTime());
     spdlog::debug("MIDI Short Message {:02x} Data {:02x} {:02x} Timestamp {:04x}", msg.GetStatus(), msg.GetData1(), msg.GetData2(), (int)msg.GetTimestamp());
-    {
-#ifdef USE_CLOCK_THREAD
-        std::unique_lock<std::mutex> lock(_mutex);
-#endif
-        _midi->Write(&msg);
-    }
+    _midi->Write(&msg);
 }
 
 void SyncMIDI::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS, uint32_t playlistMS, const std::string& fseq, const std::string& media, const std::string& step, const std::string& timeItem, uint32_t stepno, int overridetimeSecs) const {

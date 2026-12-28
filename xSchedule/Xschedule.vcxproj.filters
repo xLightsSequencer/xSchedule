@@ -22,6 +22,7 @@
     <ClCompile Include="ButtonDetailsDialog.cpp" />
     <ClCompile Include="CommandManager.cpp" />
     <ClCompile Include="ESEQFile.cpp" />
+    <ClCompile Include="LocalIPOverride.cpp" />
     <ClCompile Include="MatricesDialog.cpp" />
     <ClCompile Include="MatrixMapper.cpp" />
     <ClCompile Include="md5.cpp" />
@@ -641,8 +642,10 @@
     <ClInclude Include="ButtonDetailsDialog.h" />
     <ClInclude Include="CommandManager.h" />
     <ClInclude Include="ESEQFile.h" />
+    <ClInclude Include="LocalIPOverride.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />
+    <ClInclude Include="MIDIDeviceName.h" />
     <ClInclude Include="MIDIQuarterFrames.h" />
     <ClInclude Include="md5.h" />
     <ClInclude Include="MQTTClientId.h" />
@@ -654,6 +657,7 @@
     <ClInclude Include="ScheduleDialog.h" />
     <ClInclude Include="ScheduleManager.h" />
     <ClInclude Include="ScheduleOptions.h" />
+    <ClInclude Include="SerialPing.h" />
     <ClInclude Include="UnknownXmlNodes.h" />
     <ClInclude Include="UserButton.h" />
     <ClInclude Include="WebServer.h" />
@@ -925,6 +929,9 @@
     <ClInclude Include="PlayList\PlayListItemFPPEventPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\DelayedAudio.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="PlayList\FrameClock.h">
       <Filter>PlayList</Filter>
     </ClInclude>
@@ -1024,6 +1031,9 @@
     <ClInclude Include="PlayList\PlayListStepPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\StepClock.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="SetDialog.h">
       <Filter>OutputProcessing</Filter>
     </ClInclude>
@@ -1119,6 +1129,7 @@
     <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="ReportSecrets.h" />
     <ClInclude Include="ShowBackups.h" />
+    <ClInclude Include="ShowFileStamp.h" />
     <ClInclude Include="StashKey.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />

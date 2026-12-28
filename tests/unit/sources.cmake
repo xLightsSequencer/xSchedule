@@ -30,6 +30,9 @@ set(XS_TEST_SOURCES
     ${XS_SRC}/OutputProcessSustain.cpp
     ${XS_SRC}/OutputProcessThreeToFour.cpp
 
+    # the Local IP option
+    ${XS_SRC}/LocalIPOverride.cpp
+
     # matrices built from xLights models (RGBEffects is provided by test_matrix_mapper.cpp)
     ${XS_SRC}/MatrixMapper.cpp
 
@@ -45,6 +48,10 @@ set(XS_TEST_SOURCES
 
     # network packet parsing
     ${XS_SRC}/OSCPacket.cpp
+
+    # stopping a network listener (ListenerManager is stood in for by test_listener_stop.cpp)
+    ${XS_SRC}/events/ListenerBase.cpp
+    ${XS_SRC}/events/ListenerCSVFPP.cpp
 
     # SMS plugin (xSMSDaemonApp::GetAction is provided by test_sms_plugin.cpp)
     ${XS_SRC}/xSMSDaemon/MagicWord.cpp

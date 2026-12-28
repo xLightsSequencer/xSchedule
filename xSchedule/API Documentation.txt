@@ -252,7 +252,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This plays the specified playlist and loops it.
 
 		Play specified playlist next <playlist name>
-			This plays the specified playlist once when the currently playing step ends. The playlist that was playing pauses at the end of its step and carries on from its next step once the specified playlist has finished. If nothing is playing the playlist starts straight away.
+			This plays the specified playlist once when the currently playing step ends. The playlist that was playing pauses at the end of its step and carries on from its next step once the specified playlist has finished. If nothing is playing the playlist starts straight away. If a requested song or another schedule takes the place of that playlist first, the specified playlist starts right away, so it can start in the middle of a step. It does wait for a schedule with a priority above 10, or for Play specified playlist now then resume, to end first; if you pause and resume that schedule, only for its current step to end. When the playing playlist is paused, it waits until you resume it and its step ends.
 
 		Play specified playlist now then resume <playlist name>
 			This plays the specified playlist once immediately. Whatever it interrupted is paused and, once the specified playlist has finished, resumes from where it was paused.
@@ -496,6 +496,10 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 		Change show folder <show folder>
 			Change the show folder to the named show folder (if it exists).
 			If blank is passed the current show folder is reloaded
+			Unsaved changes are saved first, without asking. If the show file could not be read or written, or was changed
+			outside xSchedule since it was loaded, it is left as it is and the show with the changes is kept as a backup in
+			the old show folder: open that show folder first, then use File > Restore from Backup. The log says so; the
+			command still answers ok
 
 		Set mode <mode|mode|mode>
 			Sets the test/master/remote modes of xSchedule. You can have one remote mode and many master modes. If more than one remote

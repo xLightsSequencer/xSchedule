@@ -10,6 +10,7 @@
 
 #include "PlayListItemFSEQ.h"
 #include "PlayListItemFSEQPanel.h"
+#include "PlayListStep.h"
 #include "../xlights/src-core/media/AudioManager.h"
 #include "../xlights/src-core/render/FSEQFile.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
@@ -383,21 +384,14 @@ void PlayListItemFSEQ::FastSetDuration() {
 }
 
 bool PlayListItemFSEQ::Advance(int seconds) {
-    int adjustFrames = seconds * 1000 / (int)GetFrameMS();
-    _currentFrame += adjustFrames;
+    const bool hasSound = ControlsTiming() && _audioManager != nullptr;
+    long newPos = hasSound ? (long)GetPositionMS() : (long)(_currentFrame * GetFrameMS());
+    newPos = std::max(0L, std::min(newPos + seconds * 1000L, (long)PlayListStep::LastFrameMS(GetDurationMS(), GetFrameMS())));
+    _currentFrame = newPos / GetFrameMS();
     _frameClock.Reset();
-    if (_currentFrame < 0)
-        _currentFrame = 0;
-    if ((size_t)_currentFrame > _stepLengthMS / GetFrameMS())
-        _currentFrame = _stepLengthMS / GetFrameMS();
 
-    if (ControlsTiming() && _audioManager != nullptr) {
-        long newPos = _audioManager->Tell() + seconds * 1000;
-        if (newPos < 0)
-            newPos = 0;
-        if (newPos > _audioManager->LengthMS())
-            newPos = _audioManager->LengthMS() - 5;
-        _audioManager->Seek(newPos);
+    if (hasSound) {
+        _sound.SetPosition(*_audioManager, newPos, _delay);
         return true;
     }
     return false;
@@ -405,12 +399,7 @@ bool PlayListItemFSEQ::Advance(int seconds) {
 
 size_t PlayListItemFSEQ::GetPositionMS() const {
     if (ControlsTiming() && _audioManager != nullptr) {
-        if (_delay != 0) {
-            if ((size_t)(_currentFrame * _msPerFrame) < _delay) {
-                return _currentFrame * _msPerFrame;
-            }
-        }
-        return _delay + _audioManager->Tell();
+        return _sound.PositionMS(*_audioManager, _delay, _currentFrame * _msPerFrame);
     } else {
         return _currentFrame * _msPerFrame;
     }
@@ -422,14 +411,14 @@ bool PlayListItemFSEQ::Done() const {
 
 void PlayListItemFSEQ::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) {
     if (outputframe) {
+        if (ControlsTiming() && _audioManager != nullptr) {
+            _sound.Frame(*_audioManager, ms, _delay);
+        }
+
         if (_fseqFile != nullptr) {
             if (ms < _delay) {
                 // do nothing
             } else {
-                if (ms == _delay && _delay != 0 && ControlsTiming() && _audioManager != nullptr) {
-                    _audioManager->Play(0, _audioManager->LengthMS());
-                }
-
                 ms -= _delay;
 
                 int frame = ms / framems;
@@ -476,11 +465,7 @@ void PlayListItemFSEQ::Frame(uint8_t* buffer, size_t size, size_t ms, size_t fra
 void PlayListItemFSEQ::Restart() {
     if (ControlsTiming() && _audioManager != nullptr) {
         _audioManager->Stop();
-        if (_delay == 0) {
-            _audioManager->Play(0, _audioManager->LengthMS());
-        } else {
-            _audioManager->Seek(0);
-        }
+        _sound.Start(*_audioManager, _delay);
     }
     _currentFrame = 0;
     _frameClock.Reset();
@@ -498,11 +483,7 @@ void PlayListItemFSEQ::Start(long stepLengthMS) {
     }
 
     if (ControlsTiming() && _audioManager != nullptr) {
-        if (_delay == 0) {
-            _audioManager->Play(0, _audioManager->LengthMS());
-        } else {
-            _audioManager->Seek(0);
-        }
+        _sound.Start(*_audioManager, _delay);
     }
 
     if (_audioManager != nullptr) {
@@ -516,17 +497,16 @@ void PlayListItemFSEQ::Start(long stepLengthMS) {
 }
 
 void PlayListItemFSEQ::Suspend(bool suspend) {
-    Pause(suspend);
+    _frameClock.Reset();
+    if (ControlsTiming() && _audioManager != nullptr) {
+        _sound.Suspend(*_audioManager, suspend);
+    }
 }
 
 void PlayListItemFSEQ::Pause(bool pause) {
     _frameClock.Reset();
     if (ControlsTiming() && _audioManager != nullptr) {
-        if (pause) {
-            _audioManager->Pause();
-        } else {
-            _audioManager->Play();
-        }
+        _sound.Pause(*_audioManager, pause);
     }
 }
 
@@ -580,10 +560,11 @@ std::list<std::string> PlayListItemFSEQ::GetMissingFiles() {
 bool PlayListItemFSEQ::SetPosition(size_t frame, size_t ms) {
     // wxASSERT(abs((long)frame * _msPerFrame - (long)ms) < _msPerFrame);
 
-    _currentFrame = frame;
+    // the sound gets the position itself: when the step goes on after this item, a sound that is over has to stay over
+    _currentFrame = std::min(frame, PlayListStep::LastFrameMS(GetDurationMS(), _msPerFrame) / _msPerFrame);
     _frameClock.Reset();
     if (_audioManager != nullptr) {
-        _audioManager->Seek(frame * _msPerFrame);
+        _sound.SetPosition(*_audioManager, frame * _msPerFrame, _delay);
         return true;
     }
 

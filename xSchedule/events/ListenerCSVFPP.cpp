@@ -41,7 +41,7 @@ void ListenerCSVFPP::Stop() {
 
     if (!_stop) {
         spdlog::debug("FPP CSV listener stopping.");
-        // the socket belongs to the listener thread: its 1 second read timeout ends the wait
+        // the socket belongs to the listener thread, which checks for a stop every STOP_CHECK_MS
         if (_thread != nullptr) {
             _stop = true;
             _thread->Stop();
@@ -98,15 +98,16 @@ void ListenerCSVFPP::Poll() {
 
         // wxStopWatch sw;
         // logger_base.debug("Trying to read FPP unicast packet.");
+        // Read() waits up to a second for a packet, so wait here instead, where a stop is noticed soon
+        if (!_socket->WaitForRead(0, STOP_CHECK_MS) || _stop)
+            return;
         // leave room for a terminator: the packet is treated as a string
         _socket->Read(&buffer[0], sizeof(buffer) - 1);
         if (_stop)
             return;
         // logger_base.debug(" Read done. %ldms", sw.Time());
 
-        if (_socket->GetLastIOReadSize() == 0) {
-            _socket->WaitForRead(0, 50);
-        } else {
+        if (_socket->GetLastIOReadSize() != 0) {
             if (IsValidHeader(buffer)) {
                 char* cr = strchr((char*)buffer, '\n');
                 if (cr != nullptr) {

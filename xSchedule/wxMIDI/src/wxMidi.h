@@ -1234,7 +1234,12 @@ public:
 	/// if (nInput > 0) m_pInCombo->SetSelection(0);
 	///
 	/// \endcode
-	inline int CountDevices() { return Pm_CountDevices(); }
+	int CountDevices();
+
+	/// portmidi lists the devices once, when it is initialized. This makes it look again,
+	/// so a device plugged in later is found. Does nothing and returns false while any
+	/// wxMidiDevice object exists, as the old list and the open devices go away.
+	bool Rescan();
 
 protected:
 	wxMidiSystem() {}

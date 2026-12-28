@@ -86,6 +86,7 @@ void ListenerSerial::StartProcess(const std::string& localIP)
     else
     {
         spdlog::debug("    Serial port {} open.", (const char*)_commPort.c_str());
+        _openDMX = OpenDMXFrames();
         _isOk = true;
     }
 }
@@ -167,24 +168,14 @@ void ListenerSerial::Poll()
     }
     else if (_protocol == "OpenDMX")
     {
-        if (_valid < 1) return;
+        _openDMX.Add(_buffer, (size_t)_valid, std::chrono::steady_clock::now(), [this](uint8_t* channels, size_t count) {
+            _listenerManager->ProcessPacket(GetType(), _commPort, channels, (long)count, 0);
+        });
+        _valid = 0;
 
-        int i = 0;
-        while (i < _valid && *(_buffer + i) != 0x00)
-        {
-            i++;
+        if (!_toldNoFrames && _openDMX.LeftOut() > 100 * OpenDMXFrames::FRAME) {
+            spdlog::warn("OpenDMX on {}: can't tell where the DMX frames start, so its events don't fire. The sender must send 512 channels and pause between frames; if it does, turn channels 1 and 512 on for a second. Adapters that use the DMX protocol don't have this problem.", _commPort);
+            _toldNoFrames = true;
         }
-        memmove(_buffer, (_buffer + i), sizeof(_buffer) - i);
-        _valid -= i;
-
-        // At this point the start byte is at the start of the buffer
-        if (_valid < 1) return;
-
-        wxASSERT(_buffer[0] == 0x00);
-
-        int len = std::min(512, _valid - 1);
-        _listenerManager->ProcessPacket(GetType(), _commPort, &_buffer[1], len, 0);
-        memmove(_buffer, _buffer + len + 1, sizeof(_buffer) - len - 1);
-        _valid -= (len + 1);
     }
 }

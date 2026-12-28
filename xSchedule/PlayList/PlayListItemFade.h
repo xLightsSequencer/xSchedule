@@ -45,7 +45,7 @@ public:
 #pragma endregion Constructors and Destructors
 
 #pragma region Getters and Setters
-    virtual size_t GetDurationMS() const override { if (_restOfStep) return _stepLengthMS - _delay; else return _delay + _duration; }
+    virtual size_t GetDurationMS() const override { if (_restOfStep) return PlayListItem::GetDurationMS(); else return _delay + _duration; }
     long GetDuration() const { return _duration; }
     void SetDuration(long duration) { if (_duration != duration) { _duration = duration; _changeCount++; } }
     std::string GetStartChannel() const { return _startChannel; }
