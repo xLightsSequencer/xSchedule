@@ -35,56 +35,76 @@
 #include "../../xlights/src-ui-wx/shared/utils/xLightsTimer.h"
 #include "RemoteFalconOptions.h"
 #include "RemoteFalconApp.h"
+#include "RemoteFalconState.h"
+#include "RemoteFalconWorker.h"
 
+#include <atomic>
+#include <functional>
 #include <memory>
-#include <future>
 
 class wxDebugReportCompress;
 class RemoteFalcon;
 
 wxDECLARE_EVENT(EVT_ADDMESSAGE, wxCommandEvent);
 
+// Everything in this class runs on the main thread. The calls to Remote Falcon run on a worker thread, which works with
+// copies and leaves its answers in the mailbox, so stopping the plugin or closing its window never waits for a call.
 class RemoteFalconFrame : public wxFrame
 {
     protected:
+    // what Remote Falcon answered; code is the HTTP code, 0 if there was none
+    struct Answer {
+        std::string text;
+        int code = 0;
+        bool failed = false; // the call could not be made; text says why
+    };
+
     RemoteFalcon* _remoteFalcon = nullptr;
     RemoteFalconOptions _options;
     std::string _showDir;
-    std::atomic<bool> _running;
+    bool _running;
     std::string _oldSteps;
     std::string _playlist;
-    std::string _playingPlaylist;
     std::string _mode;
     std::string _subdomain;
-    std::future<void> _sendPlaylistFuture;
-    std::future<void> _sendPlayingFuture;
-    std::future<void> _handleStatusFuture;
+    std::shared_ptr<RemoteFalconMailbox> _mailbox = std::make_shared<RemoteFalconMailbox>();
+    std::shared_ptr<std::atomic<bool>> _takeRequests; // cleared when the plugin stops, also for a request being fetched
+    RemoteFalconQuestion _modeQuestion;
+    RemoteFalconViewerControl _viewerControl;
+    RemoteFalconErrors _errors;
+    bool _sendingPlaylist = false;
+    bool _sendingPlaying = false;
+    bool _gettingRequest = false;
     std::atomic<int> _toProcess;
-    bool _viewerControlEnabled = false;
 
     void ValidateWindow();
     void AddMessage(MESSAGE_LEVEL lvl, const std::string& msg);
     void DoAddMessage(const std::string& msg);
-    void LogViewerControlResponse(const std::string& res);
+    void Ask(std::function<std::string(RemoteFalcon&, int*)> call, std::function<void(const Answer&)> onAnswer, CALL_KIND kind = CALL_KIND::CK_NORMAL);
+    void LogError(const std::string& what, const std::string& error, const std::string& details = "");
+    void WentWell(const std::string& what);
+    bool CheckAnswer(const std::string& what, const Answer& answer);
+    bool LogSuccess(const std::string& what, const Answer& answer);
+    void AskViewerControl(bool enable);
+    void PurgeQueue();
     void DoNotifyStatus(const std::string& status);
-    void DoSendPlayingSong(const std::string& playing);
     void SendPlayingSong(const std::string& playing);
 
     void GetMode();
+    bool SetMode(const Answer& answer);
     void LoadOptions();
     void SaveOptions();
-    void Start();
+    void Start(bool keepViewerControlStopped = false);
     void Stop(bool suppressMessage = false);
     bool IsOptionsValid() const;
     void SendPlaylists();
-    void DoSendPlaylists(const std::string& playlist, const std::string& plsteps);
-    void GetAndPlaySong(const std::string& playing);
-    void GetAndPlayEffect();
+    void GetAndPlayRequest(const std::string& playing);
 
 public:
 
         RemoteFalconFrame(wxWindow* parent, const std::string& showdir, const std::string& xScheduleURL, p_xSchedule_Action action, wxWindowID id = -1);
         virtual ~RemoteFalconFrame();
+        static void FinishCalls();
         void NotifyStatus(const std::string& status);
         bool FireEvent(const std::string& eventType, const std::string& eventParameter) { return false; }
         bool SendCommand(const std::string& command, const std::string& parameters, std::string& msg);

@@ -228,6 +228,8 @@
     <ClInclude Include="RemoteFalcon.h" />
     <ClInclude Include="RemoteFalconApp.h" />
     <ClInclude Include="RemoteFalconMain.h" />
+    <ClInclude Include="RemoteFalconState.h" />
+    <ClInclude Include="RemoteFalconWorker.h" />
     <ClInclude Include="xSchedule.h" />
     <ClInclude Include="..\..\xlights\src-core\utils\AppCallbacks.h" />
     <ClInclude Include="..\..\xlights\src-core\utils\FileUtils.h" />
@@ -241,6 +243,7 @@
     <ClInclude Include="..\JsonConfig.h" />
     <ClInclude Include="..\CommandParameters.h" />
     <ClInclude Include="..\PluginDialogs.h" />
+    <ClInclude Include="..\PluginThreadCall.h" />
     <ClInclude Include="..\PluginTurnOffPrompt.h" />
     <ClInclude Include="..\OpenTextFile.h" />
     <ClInclude Include="..\WindowGeometry.h" />
