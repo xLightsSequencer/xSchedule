@@ -4,7 +4,7 @@
 		<title>Output Processing</title>
 		<pos_arg>1</pos_arg>
 		<size_arg>1</size_arg>
-		<style>wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX</style>
+		<style>wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER|wxMAXIMIZE_BOX</style>
 		<object class="wxFlexGridSizer" variable="FlexGridSizer1" member="no">
 			<cols>1</cols>
 			<growablecols>0</growablecols>
@@ -16,6 +16,7 @@
 					<growablerows>0</growablerows>
 					<object class="sizeritem">
 						<object class="wxListView" name="ID_LISTVIEW1" variable="ListView_Processes" member="yes">
+							<size>250,110d</size>
 							<style>wxLC_REPORT|wxLC_SINGLE_SEL|wxVSCROLL</style>
 							<handler function="OnListView_ProcessesBeginDrag" entry="EVT_LIST_BEGIN_DRAG" />
 							<handler function="OnListView_ProcessesItemSelect" entry="EVT_LIST_ITEM_SELECTED" />
@@ -49,13 +50,11 @@
 								<option>1</option>
 							</object>
 						</object>
-						<flag>wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL</flag>
-						<border>5</border>
+						<flag>wxALL|wxEXPAND</flag>
 						<option>1</option>
 					</object>
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
-				<border>5</border>
 				<option>1</option>
 			</object>
 			<object class="sizeritem">
@@ -161,15 +160,14 @@
 						<option>1</option>
 					</object>
 				</object>
-				<flag>wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL</flag>
-				<border>5</border>
+				<flag>wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL</flag>
 				<option>1</option>
 			</object>
 			<object class="sizeritem">
 				<object class="wxBoxSizer" variable="BoxSizer1" member="no">
 					<object class="sizeritem">
 						<object class="wxButton" name="ID_BUTTON5" variable="Button_Ok" member="yes">
-							<label>Ok</label>
+							<label>OK</label>
 							<default>1</default>
 							<handler function="OnButton_OkClick" entry="EVT_BUTTON" />
 						</object>
@@ -188,7 +186,6 @@
 					</object>
 				</object>
 				<flag>wxALL|wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL</flag>
-				<border>5</border>
 				<option>1</option>
 			</object>
 		</object>
