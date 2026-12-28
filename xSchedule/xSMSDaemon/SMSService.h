@@ -270,7 +270,7 @@ class SMSService
             bool added = false;
 
             msg._receivedMessage = msg._rawMessage;
-            Replace(msg._rawMessage, ",", ""); // remove commas from messages as these cause issues
+            msg._rawMessage = SMSMessage::WithoutCommas(msg._rawMessage);
 
             int maxAgeMins = _options->GetMaxMessageAge();
 
@@ -337,7 +337,14 @@ class SMSService
                                         // messages have to be under the max
                                         if (maxMessageLen == 0 || msg._message.size() <= (size_t)maxMessageLen)
                                         {
-                                            if (!_options->GetAcceptOneWordOnly() || msg._message.find(" ") == std::string::npos)
+                                            if (_options->GetUseLocalBlacklist() && !msg.ShownPassesBlacklist())
+                                            {
+                                                // a longer word was cut into one that is in the list
+                                                spdlog::warn("Rejected Msg: Blacklist, as shown : {}", msg.GetLog().ToStdString());
+                                                _rejectedMessages.push_back(msg);
+                                                SendRejectMessage(msg, _options->GetRejectMessage());
+                                            }
+                                            else if (!_options->GetAcceptOneWordOnly() || msg._message.find(" ") == std::string::npos)
                                             {
                                                 if (_options->GetUpperCase())
                                                 {
