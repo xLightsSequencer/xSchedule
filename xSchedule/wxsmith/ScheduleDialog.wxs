@@ -53,6 +53,10 @@
 							<object class="wxDatePickerCtrl" name="ID_DATEPICKERCTRL1" variable="DatePickerCtrl_Start" member="yes">
 								<handler function="OnDatePickerCtrl_StartChanged" entry="EVT_DATE_CHANGED" />
 							</object>
+							<flag>wxALL|wxEXPAND</flag>
+							<border>5</border>
+							<option>1</option>
+						</object>
 						<object class="sizeritem">
 							<object class="wxStaticText" name="ID_STATICTEXT_STARTHOLIDAY" variable="StaticText_StartHoliday" member="yes">
 								<label>Or holiday:</label>
@@ -99,10 +103,6 @@
 							<border>0</border>
 							<option>1</option>
 						</object>
-							<flag>wxALL|wxEXPAND</flag>
-							<border>5</border>
-							<option>1</option>
-						</object>
 						<object class="sizeritem">
 							<object class="wxStaticText" name="ID_STATICTEXT2" variable="StaticText2" member="yes">
 								<label>End Date:</label>
@@ -115,6 +115,10 @@
 							<object class="wxDatePickerCtrl" name="ID_DATEPICKERCTRL2" variable="DatePickerCtrl_End" member="yes">
 								<handler function="OnDatePickerCtrl_EndChanged" entry="EVT_DATE_CHANGED" />
 							</object>
+							<flag>wxALL|wxEXPAND</flag>
+							<border>5</border>
+							<option>1</option>
+						</object>
 						<object class="sizeritem">
 							<object class="wxStaticText" name="ID_STATICTEXT_ENDHOLIDAY" variable="StaticText_EndHoliday" member="yes">
 								<label>Or holiday:</label>
@@ -159,10 +163,6 @@
 							</object>
 							<flag>wxALL|wxEXPAND</flag>
 							<border>0</border>
-							<option>1</option>
-						</object>
-							<flag>wxALL|wxEXPAND</flag>
-							<border>5</border>
 							<option>1</option>
 						</object>
 						<object class="spacer">
