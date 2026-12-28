@@ -2759,11 +2759,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             if (start == -1) {
                                 spdlog::error("Unable to find model '{}' in models JSON", pp[1].ToStdString());
                             }
-                        } catch (nlohmann::json::exception& ex) {
-                            spdlog::error("Unable to load models JSON");
-                        
-                        } catch(std::exception &ex) {
-                            spdlog::error("Unable to load models JSON");
+                        } catch (const std::exception& ex) {
+                            spdlog::error("Unable to load models JSON: {}", ex.what());
                         }
                         GetOptions()->GetTestOptions()->SetBounds(start, end);
                     }

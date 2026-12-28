@@ -5,6 +5,9 @@ export PATH := $(PATH):$(PREFIX)/bin
 
 IGNORE_WARNINGS = -Wno-reorder -Wno-sign-compare -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function -Wno-unknown-pragmas
 
+# cbp2make gives C files the flags of the C++ ones, and gcc warns about these there
+CXX_ONLY_FLAGS  = -std=gnu++20 -Wno-reorder
+
 MKDIR           = mkdir -p
 CHK_DIR_EXISTS  = test -d
 INSTALL_PROGRAM = install -m 755 -p
@@ -90,6 +93,7 @@ wxwidgets33: FORCE
 	elif test -n "`wx-config --version 2>/dev/null`"; then \
 		echo "wxWidgets already installed: `wx-config --version` (xLights expects $(WXWIDGETS_TAG))"; \
 	elif test ! -d wxWidgets-$(WXWIDGETS_TAG); then \
+		set -e; \
 		echo Downloading wxwidgets; \
 		git clone --depth=1 --shallow-submodules --recurse-submodules -b $(WXWIDGETS_TAG) https://github.com/xLightsSequencer/wxWidgets wxWidgets-$(WXWIDGETS_TAG); \
 		cd wxWidgets-$(WXWIDGETS_TAG); \
@@ -118,6 +122,7 @@ xSchedule/xSchedule.cbp.mak: xSchedule/xSchedule.cbp
 		| sed \
 			-e "s/CFLAGS_LINUX_RELEASE = \(.*\)/CFLAGS_LINUX_RELEASE = \1 $(IGNORE_WARNINGS)/" \
 			-e "s/OBJDIR_LINUX_DEBUG = \(.*\)/OBJDIR_LINUX_DEBUG = .objs_debug/" \
+			-e "s/\$$(CC) \$$(\(CFLAGS_LINUX_[A-Z]*\))/\$$(CC) \$$(filter-out $(CXX_ONLY_FLAGS),\$$(\1))/" \
 		> xSchedule/xSchedule.cbp.mak
 
 xSchedule/xSMSDaemon/xSMSDaemon.cbp.mak: xSchedule/xSMSDaemon/xSMSDaemon.cbp

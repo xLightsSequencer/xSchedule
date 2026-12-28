@@ -66,7 +66,7 @@ public:
         Connect(wxEVT_LEFT_DOWN, (wxObjectEventFunction)&OutlineWindow::OnLeftDown);
         Connect(wxEVT_LEFT_UP, (wxObjectEventFunction)&OutlineWindow::OnLeftUp);
         Connect(wxEVT_MOTION, (wxObjectEventFunction)&OutlineWindow::OnMove);
-        DoSetSize(x, y, w, h, false);
+        PlaceAt(x, y, w, h, false);
     }
 
 #define SIZINGEDGE std::min(4, w / 10)
@@ -159,37 +159,37 @@ public:
             switch (_sizing)
             {
             case Sizing::NW:
-                DoSetSize(x + dx + 1, y + dy + 1, w + -dx - 2, h + -dy - 2, true);
+                PlaceAt(x + dx + 1, y + dy + 1, w + -dx - 2, h + -dy - 2, true);
                 mx -= dx;
                 my -= dy;
                 break;
             case Sizing::NE:
-                DoSetSize(x + 1, y + dy + 1, w + dx - 2, h + -dy - 2, true);
+                PlaceAt(x + 1, y + dy + 1, w + dx - 2, h + -dy - 2, true);
                 my -= dy;
                 break;
             case Sizing::SW:
-                DoSetSize(x + dx + 1, y + 1, w + -dx - 2, h + dy - 2, true);
+                PlaceAt(x + dx + 1, y + 1, w + -dx - 2, h + dy - 2, true);
                 mx -= dx;
                 break;
             case Sizing::SE:
-                DoSetSize(x + 1, y + 1, w + dx - 2, h + dy - 2, true);
+                PlaceAt(x + 1, y + 1, w + dx - 2, h + dy - 2, true);
                 break;
             case Sizing::N:
-                DoSetSize(x + 1, y + dy + 1, w - 2, h + -dy - 2, true);
+                PlaceAt(x + 1, y + dy + 1, w - 2, h + -dy - 2, true);
                 my -= dy;
                 break;
             case Sizing::S:
-                DoSetSize(x + 1, y + 1, w - 2, h + dy - 2, true);
+                PlaceAt(x + 1, y + 1, w - 2, h + dy - 2, true);
                 break;
             case Sizing::E:
-                DoSetSize(x + 1, y + 1, w + dx - 2, h - 2, true);
+                PlaceAt(x + 1, y + 1, w + dx - 2, h - 2, true);
                 break;
             case Sizing::W:
-                DoSetSize(x + dx + 1, y + 1, w + -dx - 2, h - 2, true);
+                PlaceAt(x + dx + 1, y + 1, w + -dx - 2, h - 2, true);
                 mx -= dx;
                 break;
             case Sizing::ALL:
-                DoSetSize(x + dx + 1, y + dy + 1, w - 2, h - 2, true);
+                PlaceAt(x + dx + 1, y + dy + 1, w - 2, h - 2, true);
                 mx -= dx;
                 my -= dy;
                 break;
@@ -231,7 +231,7 @@ public:
         }
     }
 
-    void DoSetSize(int x, int y, int w, int h, bool notify)
+    void PlaceAt(int x, int y, int w, int h, bool notify)
     {
         spdlog::debug("Setting pos/size {},{} {}x{} -> {},{} {}x{}", x, y, w, h, x - 1, y - 1, w + 2, h + 2);
         SetSize(x - 1, y - 1, w + 2, h + 2);
@@ -451,5 +451,5 @@ void PlayListItemScreenMapPanel::OnCheckBox_RescaleClick(wxCommandEvent& event)
 
 void PlayListItemScreenMapPanel::OnSpinCtrl_PosChange(wxSpinEvent& event)
 {
-    _outlineWindow->DoSetSize(SpinCtrl_X->GetValue(), SpinCtrl_Y->GetValue(), SpinCtrl_Width->GetValue(), SpinCtrl_Height->GetValue(), false);
+    _outlineWindow->PlaceAt(SpinCtrl_X->GetValue(), SpinCtrl_Y->GetValue(), SpinCtrl_Width->GetValue(), SpinCtrl_Height->GetValue(), false);
 }
