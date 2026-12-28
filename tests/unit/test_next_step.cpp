@@ -6,6 +6,7 @@
 
 #include <list>
 #include <string>
+#include <vector>
 
 namespace {
 struct Step {
@@ -88,6 +89,141 @@ TEST_CASE("A jump asked for during a last step that plays once is made", "[playl
     CHECK(next(&outro, nullptr, true) == nullptr);
     CHECK(next(&b, nullptr, true) == &inOrder);
     CHECK(next(&outro, nullptr, false) == &inOrder);
+}
+
+namespace {
+// a playlist of the steps of names; "B>x" is a branch that goes to step x and "B?x" one that does so while condition is
+// true, and otherwise carries on
+struct Branching {
+    struct Item {
+        std::string name;
+        int id = 0;
+        int GetId() const { return id; }
+        const Item* GetBranch() const { return name.size() > 1 ? this : nullptr; }
+    };
+    std::vector<Item> items;
+    std::list<Item*> steps;
+    PlayList::Order order;
+    bool condition = true;
+    bool finishing = false;
+    bool tooLong = false;
+    int loops = 0;
+
+    explicit Branching(const std::vector<std::string>& names, const PlayList::Order& order = {}) : order(order) {
+        for (const auto& n : names) items.push_back({ n, (int)items.size() + 1 });
+        for (auto& i : items) steps.push_back(&i);
+    }
+    Item* Find(const std::string& name) {
+        for (auto& i : items) {
+            if (i.name == name) return &i;
+        }
+        return name == "B>B" ? &items[1] : nullptr; // a branch that leads to itself
+    }
+    Item* InOrder(Item* from) {
+        if (order.lastOnlyOnce && from == steps.back()) return nullptr;
+        bool didloop = false;
+        Item* res = PlayList::NextInOrder(steps, from, order, didloop);
+        if (didloop) ++loops;
+        return res;
+    }
+    // told to end at the end of its loop, or with the last step after the one that plays
+    void Finish(bool atEndOfLoop) {
+        finishing = true;
+        order.loops = false;
+        order.jumpToEndSteps = !atEndOfLoop;
+    }
+    // the names of what plays after from, up to count steps
+    std::string After(const std::string& from, int count = 6) {
+        std::string res;
+        Item* step = Find(from);
+        while (count-- > 0) {
+            step = PlayList::ResolveBranches(steps, InOrder(step), finishing ? step : nullptr, order.lastOnlyOnce, [&](Item* branch) {
+                const bool goes = branch->name[1] == '>' || condition;
+                return goes ? Find(branch->name.substr(2)) : InOrder(branch); }, tooLong);
+            if (step == nullptr) break;
+            res += step->name;
+        }
+        return res;
+    }
+};
+} // namespace
+
+TEST_CASE("A playlist that loops with a branch ends when it is told to", "[playlist][next][branch]") {
+    // issue #237: the branch took it back to the start, all night
+    const PlayList::Order lastOnce{ .loops = true, .lastOnlyOnce = true };
+    for (const bool atEndOfLoop : { false, true }) {
+        INFO((atEndOfLoop ? "at the end of the loop" : "after the step"));
+        Branching once({ "1", "2", "B>1" }, lastOnce);
+        CHECK(once.After("1") == "212121"); // as long as it isn't told to end
+        once.Finish(atEndOfLoop);
+        CHECK(once.After("1") == (atEndOfLoop ? "2" : ""));
+        CHECK(once.After("2") == "");
+
+        Branching plain({ "1", "2", "B>1" });
+        CHECK(plain.After("1") == "212121");
+        plain.Finish(atEndOfLoop);
+        CHECK(plain.After("1") == (atEndOfLoop ? "2" : ""));
+        CHECK(plain.After("2") == "");
+
+        // the end steps still play
+        Branching outro({ "1", "2", "B>1", "E" }, lastOnce);
+        CHECK(outro.After("1") == "212121");
+        outro.Finish(atEndOfLoop);
+        CHECK(outro.After("1") == (atEndOfLoop ? "2E" : "E"));
+        CHECK(outro.After("E") == "");
+    }
+}
+
+TEST_CASE("A branch back is the end of the loop", "[playlist][next][branch]") {
+    // to a step in the middle, or through another branch; what comes after it isn't part of the loop
+    Branching middle({ "1", "2", "3", "B>2", "4" });
+    middle.Finish(true);
+    CHECK(middle.After("1") == "23");
+    Branching chain({ "1", "B>B>2", "2", "B>2", "B>1", "3" });
+    chain.Finish(true);
+    CHECK(chain.After("2") == "");
+
+    // two branches that go back, the second one in the last place
+    Branching both({ "1", "B>1", "2", "B>2" }, { .lastOnlyOnce = true });
+    both.Finish(true);
+    CHECK(both.After("1") == "2");
+}
+
+TEST_CASE("Other branches are followed while a playlist ends", "[playlist][next][branch]") {
+    // forward, also over the end steps, or through another branch
+    Branching forward({ "1", "B>3", "2", "3", "4" });
+    CHECK(forward.After("1") == "34");
+    forward.Finish(true);
+    CHECK(forward.After("1") == "34");
+    Branching chain({ "1", "B>B?3", "2", "B?3", "3" });
+    chain.Finish(true);
+    CHECK(chain.After("1") == "3");
+
+    // the last step picks how the show ends
+    Branching finale({ "1", "2", "3", "B>3" }, { .loops = true, .lastOnlyOnce = true });
+    finale.Finish(false);
+    CHECK(finale.After("1") == "3");
+
+    // a condition that doesn't hold (any more) carries on
+    Branching conditional({ "1", "2", "B?1", "3" });
+    conditional.Finish(true);
+    CHECK(conditional.After("1") == "2");
+    conditional.condition = false;
+    CHECK(conditional.After("1") == "23");
+}
+
+TEST_CASE("Branches don't change the loops of a playlist", "[playlist][next][branch]") {
+    Branching branch({ "1", "B?1", "2" }, { .loops = true });
+    CHECK(branch.After("1", 6) == "111111");
+    CHECK(branch.loops == 0); // going back isn't starting the playlist again
+    branch.condition = false;
+    CHECK(branch.After("1", 6) == "212121");
+    CHECK(branch.loops == 3);
+
+    // branches that only lead to each other end the playlist
+    Branching endless({ "1", "B>B>B", "2" });
+    CHECK(endless.After("1") == "");
+    CHECK(endless.tooLong);
 }
 
 struct PlayListTestAccess {

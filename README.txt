@@ -226,6 +226,9 @@ XSCHEDULE RELEASE NOTES
                                requested song plays, instead of being cut off (issue #222)
     -bug (ryanbuzzanca)        Play last step only once: a step you ask to jump to during the last step plays, instead
                                of the playlist ending (issue #249)
+    -bug (ryanbuzzanca)        A playlist that loops with a Branch step ends at the schedule's off time, also with Play
+                               last step only once or Stop at the end of the playlist loop. A Branch that goes back
+                               counts as the end of the loop then (issue #237)
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every

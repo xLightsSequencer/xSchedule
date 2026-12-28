@@ -97,7 +97,7 @@ protected:
     PlayListStep* NextStep(bool& didloop, bool peek);
     PlayListStep* NextStepIgnoringBranches(bool& didloop, bool peek);
     PlayListStep* StepAfter(PlayListStep* from, bool& didloop, bool peek);
-    PlayListStep* FollowBranches(PlayListStep* step, bool& didloop, bool peek);
+    PlayListStep* FollowBranches(PlayListStep* step, bool& didloop, bool peek, PlayListStep* playing);
     PlayListStep* FindBranchStep(const BranchTarget& target);
     PlayListStep* GetForcedStep();
     // Let go of all audio that was loaded ahead: the playlist ends, or what plays next has to be worked out again
@@ -376,6 +376,40 @@ public:
             return steps.size() > 1 ? *std::next(steps.begin()) : nullptr;
         }
         return it != steps.end() ? *it : nullptr;
+    }
+    // Branch steps never play: step is replaced by the one pick gives for it (null: none), until that is one that plays.
+    // A chain is cut short to stop branches that point at each other hanging the show; tooLong is set then.
+    // With playing, the playlist finishes after that step: a branch that goes back to it or to an earlier step would start
+    // another pass, so it ends the playlist, after a last step that plays only once.
+    template <typename Steps, typename Pick>
+    static typename Steps::value_type ResolveBranches(const Steps& steps, typename Steps::value_type step, const typename Steps::value_type playing, bool lastOnlyOnce, Pick pick, bool& tooLong) {
+        static constexpr int MAX_BRANCH_HOPS = 16;
+        tooLong = false;
+        const auto goesBack = [&]() {
+            for (const auto& it : steps) {
+                if (it == step) return true; // also when it is playing itself
+                if (it == playing) return false;
+            }
+            return true;
+        };
+        bool ended = false;
+        for (int hops = 0; step != nullptr;) {
+            if (step->GetBranch() != nullptr) {
+                if (hops++ >= MAX_BRANCH_HOPS) {
+                    tooLong = true;
+                    return nullptr;
+                }
+                step = pick(step);
+            } else if (hops == 0 || playing == nullptr || !goesBack()) {
+                return step;
+            } else if (lastOnlyOnce && !ended && steps.back() != playing) {
+                ended = true;
+                step = steps.back();
+            } else {
+                return nullptr;
+            }
+        }
+        return nullptr;
     }
     // the start of the index-th step of steps, counting only the steps that are not "every step" steps: the total
     // length of the steps before it. Past the last step it is the length of them all.
