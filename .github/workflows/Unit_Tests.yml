@@ -117,24 +117,40 @@ jobs:
 
     env:
       CCACHE_DIR: ${{ github.workspace }}\.ccache
-      CCACHE_COMPILERCHECK: content
-      CCACHE_MAXSIZE: WINSIZE
+      CCACHE_MAXSIZE: 150M   # one build is about 40 MB
 
     steps:
     - uses: actions/checkout@v5
       with:
           submodules: 'true'
 
-    - name: Cache the dependency bundle
-      uses: actions/cache@v5
+    - name: Dependency bundle cache key
+      id: deps-key
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: ci_scripts\deps_cache_key.ps1
+
+    - name: Restore the dependency bundle
+      id: deps
+      uses: actions/cache/restore@v5
       with:
         path: |
           xlights/dependencies-bundle
           xlights/bin64
-        key: xl-deps-${{ hashFiles('xlights/ci_scripts/deps_version.txt') }}
+        key: ${{ steps.deps-key.outputs.key }}
 
     - name: Fetch dependencies
       run: powershell -NoProfile -ExecutionPolicy Bypass -File xlights\ci_scripts\fetch_dependencies.ps1 -Only Dependencies
+
+    # Only from main, where every branch and pull request can read it: it is 490 MB.
+    - name: Save the dependency bundle
+      if: github.ref == 'refs/heads/main' && steps.deps.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          xlights/dependencies-bundle
+          xlights/bin64
+        key: ${{ steps.deps-key.outputs.key }}
 
     - name: Install ccache
       run: ci_scripts\install_ccache.ps1
@@ -154,7 +170,7 @@ jobs:
       shell: cmd
       run: |
         for /f "usebackq delims=" %%i in (`vswhere -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-        set "PATH=%PATH%;%GITHUB_WORKSPACE%\.ccache-bin"
+        ccache --zero-stats
         cmake -S tests/unit -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache || exit /b 1
         cmake --build build-tests || exit /b 1
         ccache --show-stats

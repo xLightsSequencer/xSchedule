@@ -48,6 +48,14 @@ On Windows, run `xlights\ci_scripts\fetch_dependencies.ps1 -Only Dependencies` f
 - Known, not-yet-fixed bugs are pinned by tests tagged `[bug][!shouldfail]` (or `[!mayfail]` when platform dependent). When fixing one, remove the tag: a `[!shouldfail]` test that starts passing fails the run. List them with `xschedule_unit_tests "[bug]"`.
 - Don't mix fixed dates with the real clock. A new `Schedule`'s last firing is two hours before now, and every-year holiday seasons are worked out from `Today()`. Pass the time in instead (`ShouldFireAt`, `CheckActiveAt`, `GetNextStartAfter`, `DidFire(when)`): a fixed-date test that reads the clock starts failing once its date has passed (PR #34).
 
+### Caches on GitHub Actions
+Pushes and pull requests reuse earlier work; the nightly unit tests, the nightly installer, releases, the weekly Ubuntu CI and every run started by hand compile everything. When you change one of these, keep the key complete, so nothing outdated is ever used:
+- Compiler output (`ccache-*`): ccache itself compares the source, the headers, the options and the compiler. On Windows `ci_scripts/install_ccache.ps1` installs it and gives it a name for the whole compiler, because it only looks at `cl.exe`; `build_scripts/msw/ccache.props` puts it in front of the compiler for `win_CI.yml`.
+- The wxWidgets that Ubuntu CI builds (`wx-*`): the commit of its tag, the Makefile, the compiler and the installed libraries.
+- The Windows dependency bundle (`xl-deps-*`): its version and SHA-256 (`ci_scripts/deps_cache_key.ps1`).
+
+GitHub keeps 10 GB for the repository and drops what wasn't used for longest. A cache saved on a pull request can't be read by any other, so only `main` saves the large ones.
+
 ### wxSmith Generated Code
 Some dialogs use wxSmith (wxWidgets RAD tool). Generated code is delimited by `//(* ... //*)` guards in `.cpp`/`.h` files. **Any changes within these guards MUST also be reflected in the corresponding `.wxs` file** in `xSchedule/wxsmith/`. Otherwise the changes will be overwritten the next time the `.wxs` file is opened in wxSmith.
 
