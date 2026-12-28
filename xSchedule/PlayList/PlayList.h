@@ -48,6 +48,30 @@ protected:
         }
     };
 
+    // Whether the playlist was told to end, and when
+    struct Ending {
+        bool jumpToEndSteps = false; // after the current step, and then a last step that plays only once
+        bool lastLoop = false;       // at the end of this loop
+        // the step that plays only once at the end has started, but the playlist goes on after it all the same
+        bool goOnAfterLastStep = false;
+
+        void AfterThisStep() {
+            jumpToEndSteps = true;
+            lastLoop = true;
+            goOnAfterLastStep = false;
+        }
+        void AfterThisLoop() {
+            lastLoop = true;
+            goOnAfterLastStep = false;
+        }
+        void TakeBack() {
+            jumpToEndSteps = false;
+            lastLoop = false;
+            goOnAfterLastStep = true;
+        }
+        bool IsEnding() const { return jumpToEndSteps || lastLoop; }
+    };
+
 #pragma region Member Variables
     int _reentrancyCounter;
     wxUint32 _id;
@@ -68,7 +92,6 @@ protected:
     wxDateTime _pauseTime;
     wxDateTime _suspendTime;
     bool _looping;
-    bool _lastLoop;
     bool _loopStep;
     int _loops;
     bool _random;
@@ -76,7 +99,7 @@ protected:
     bool _restartStepOnResume = false;
     int _loopNumber = 1; // the pass through the playlist, counting from 1
     std::optional<BranchTarget> _pendingBranchPlayList; // a playlist a branch asked to play before this one carries on
-    bool _jumpToEndStepsAtEndOfCurrentStep;
+    Ending _ending;
     std::string _forceNextStep;
     std::list<wxUint32> _played;
     PlayListStep* _preloadedFor = nullptr; // the step that was playing when the next step's audio was last preloaded (compared only)
@@ -100,6 +123,10 @@ protected:
     PlayListStep* FollowBranches(PlayListStep* step, bool& didloop, bool peek, PlayListStep* playing);
     PlayListStep* FindBranchStep(const BranchTarget& target);
     PlayListStep* GetForcedStep();
+    // whether the playlist ends after its last step because that plays only once
+    bool LastStepEnds() const {
+        return _lastOnlyOnce && !_ending.goOnAfterLastStep;
+    }
     // Let go of all audio that was loaded ahead: the playlist ends, or what plays next has to be worked out again
     // (on the next frame, if a step still plays)
     void DiscardPreloads();
@@ -131,7 +158,7 @@ public:
         return _id;
     }
     bool IsFinishingUp() const {
-        return _jumpToEndStepsAtEndOfCurrentStep;
+        return _ending.jumpToEndSteps;
     }
     void SetSuspendAtEndOfCurrentStep() {
         _suspendAtEndOfStep = true;
@@ -284,13 +311,17 @@ public:
         return _looping;
     }
     void StopAtEndOfThisLoop() {
-        _lastLoop = true;
+        _ending.AfterThisLoop();
     }
     bool IsStoppingAtEndOfThisLoop() const {
-        return _lastLoop;
+        return _ending.lastLoop;
     }
     void ClearStopAtEndOfThisLoop() {
-        _lastLoop = false;
+        _ending.lastLoop = false;
+    }
+    // the off time that made it end has been moved: carry on as before
+    void TakeBackEnding() {
+        _ending.TakeBack();
     }
     // the steps shuffling can choose: not the excluded or branch steps, nor a first or last step that plays only once
     template <typename Steps>

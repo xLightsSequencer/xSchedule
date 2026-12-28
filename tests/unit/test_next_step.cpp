@@ -228,6 +228,7 @@ TEST_CASE("Branches don't change the loops of a playlist", "[playlist][next][bra
 
 struct PlayListTestAccess {
     using UpNext = PlayList::UpNext;
+    using Ending = PlayList::Ending;
 };
 
 TEST_CASE("A song chosen while a step plays is looked at once", "[playlist][next]") {
@@ -264,4 +265,47 @@ TEST_CASE("A song chosen while a step plays is looked at once", "[playlist][next
     CHECK(frames() == 7);
     order.loops = true;
     CHECK(frames() == 8);
+}
+
+TEST_CASE("A playlist goes on when its end is taken back", "[playlist][next]") {
+    // issue #241: minutes added during the last song moved the off time, but the playlist still ended after that song
+    Step a{ 1 }, b{ 2 }, outro{ 3 };
+    const std::list<Step*> steps{ &a, &b, &outro };
+    PlayListTestAccess::Ending ending;
+    bool didloop = false;
+    // what plays next in a playlist that loops, with a last step that plays only once
+    auto next = [&](Step* from) -> Step* {
+        if (const auto s = PlayList::JumpOrEnd<std::list<Step*>>(steps, from, nullptr, !ending.goOnAfterLastStep)) return *s;
+        return PlayList::NextInOrder(steps, from, { .loops = !ending.lastLoop, .lastOnlyOnce = true, .jumpToEndSteps = ending.jumpToEndSteps }, didloop);
+    };
+    CHECK(next(&a) == &b);
+    CHECK(next(&b) == &a);
+    CHECK_FALSE(ending.IsEnding());
+
+    ending.AfterThisStep();
+    CHECK(ending.IsEnding());
+    CHECK(next(&a) == &outro);
+    ending.TakeBack();
+    CHECK_FALSE(ending.IsEnding());
+    CHECK(next(&a) == &b);
+
+    ending.AfterThisLoop();
+    CHECK(ending.IsEnding());
+    CHECK(next(&b) == &outro);
+    ending.TakeBack();
+    CHECK(next(&b) == &a);
+
+    // the last step had started already: the playlist loops after it, and counts that
+    ending.AfterThisStep();
+    CHECK(next(&outro) == nullptr);
+    ending.TakeBack();
+    CHECK(next(&outro) == &a);
+    CHECK(didloop);
+
+    // and it can be told to end again
+    ending.AfterThisLoop();
+    CHECK(next(&outro) == nullptr);
+    ending.TakeBack();
+    ending.AfterThisStep();
+    CHECK(next(&outro) == nullptr);
 }

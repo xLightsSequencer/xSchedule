@@ -2786,7 +2786,10 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                 } else if (command == "Add to the current schedule n minutes") {
                     RunningSchedule* rs = GetRunningSchedule();
                     if (rs != nullptr && rs->GetSchedule() != nullptr) {
-                        rs->GetSchedule()->AddMinsToEndTime(wxAtoi(parameters));
+                        // past the off time the playlist was told to end; before it, only the user can have done that
+                        if (rs->GetSchedule()->AddMinsToRunning(wxAtoi(parameters))) {
+                            rs->GetPlayList()->TakeBackEnding();
+                        }
                         wxCommandEvent event(EVT_DOCHECKSCHEDULE);
                         wxPostEvent(wxGetApp().GetTopWindow(), event);
                     }

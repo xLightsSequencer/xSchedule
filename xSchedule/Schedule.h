@@ -209,6 +209,8 @@ class Schedule
         std::string GetNextTriggerTime();
         std::string GetNextEndTime(const wxDateTime& now = wxDateTime::Now()) const;
         void AddMinsToEndTime(int mins);
+        // the same for a show that runs at now; true if its off time had passed and it is on again
+        bool AddMinsToRunning(int mins, const wxDateTime& now = wxDateTime::Now());
         // for the copy a running show keeps: take over the settings of the schedule it was made from, edited since
         void UpdateFrom(const Schedule& edited);
         wxDateTime GetNextTriggerDateTime();
