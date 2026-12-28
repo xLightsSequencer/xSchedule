@@ -46,11 +46,14 @@ set(XS_TEST_SOURCES
     # network packet parsing
     ${XS_SRC}/OSCPacket.cpp
 
+<<<<<<< HEAD
     # stopping a network listener (ListenerManager is stood in for by test_listener_stop.cpp)
     ${XS_SRC}/events/ListenerBase.cpp
     ${XS_SRC}/events/ListenerCSVFPP.cpp
 
-    # SMS plugin (xSMSDaemonApp::GetAction is provided by the tests)
+=======
+    # SMS plugin (xSMSDaemonApp::GetAction is provided by test_sms_plugin.cpp)
+>>>>>>> origin/main
     ${XS_SRC}/xSMSDaemon/MagicWord.cpp
     ${XS_SRC}/xSMSDaemon/SMSDaemonOptions.cpp
     ${XS_SRC}/xSMSDaemon/SMSMessage.cpp

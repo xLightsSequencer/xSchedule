@@ -44,11 +44,12 @@ class Bandwidth : public SMSService
                           number,
                           GetPhone(),
                           message);
-            std::string res = CurlManager::HTTPSPost(url, b, sid, token, "JSON");
+            int code = 0;
+            std::string res = CurlManager::HTTPSPost(url, b, sid, token, "JSON", 10, {}, &code);
 
             //logger_base.debug("%s", (const char*)url.c_str());
             spdlog::debug("{}", HideSecret(res, { BasicLogin(sid, token), token }));
-            return true;
+            return code >= 200 && code < 300;
 		}
 
         virtual std::string GetServiceName() const override { return "Bandwidth"; }
@@ -85,7 +86,7 @@ class Bandwidth : public SMSService
                             if (m.contains("time")) {
                                 auto timestamp = wxString(m["time"].get<std::string>());
                                 msg._timestamp.ParseISOCombined(timestamp);
-                                msg._timestamp += wxTimeSpan(0, _options->GetTimezoneAdjust());
+                                msg.AdjustTime(_options->GetTimezoneAdjust());
                             }
                             
                             if (m.contains("from")) {

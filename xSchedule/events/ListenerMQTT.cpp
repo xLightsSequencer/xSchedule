@@ -15,6 +15,7 @@
 #include "../ScheduleOptions.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
+#include "../MQTTClientId.h"
 #include "../MQTTPacket.h"
 
 #include <wx/socket.h>
@@ -85,7 +86,8 @@ ListenerMQTT::ListenerMQTT(ListenerManager* listenerManager, const std::string& 
     _port = port;
     _username = username;
     _password = password;
-    _clientId = clientId;
+    _clientId = MQTTConnectionClientId(clientId); // kept when connecting again, so that the broker ends a dead connection
+    _cleanSession = _clientId != clientId;
 }
 
 void ListenerMQTT::Start()
@@ -164,7 +166,7 @@ bool ListenerMQTT::Connect()
 #endif
 
     spdlog::debug("ListenerMQTT connected to {}:{}", _ip, _port);
-    if (!Send(MQTTPacketBuilder::MakeConnect(_clientId, _username, _password, (uint16_t)MQTTConnectionTimer::KEEP_ALIVE.count()))) {
+    if (!Send(MQTTPacketBuilder::MakeConnect(_clientId, _username, _password, (uint16_t)MQTTConnectionTimer::KEEP_ALIVE.count(), _cleanSession))) {
         spdlog::warn("MQTT connect packet not sent.");
         return false;
     }

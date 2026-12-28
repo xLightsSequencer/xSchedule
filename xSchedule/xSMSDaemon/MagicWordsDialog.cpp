@@ -14,6 +14,8 @@
 #include "MagicWord.h"
 #include "../PluginDialogs.h"
 
+#include <memory>
+
 //(*InternalHeaders(MagicWordsDialog)
 #include <wx/intl.h>
 #include <wx/string.h>
@@ -104,19 +106,8 @@ void MagicWordsDialog::OnButton_DeleteClick(wxCommandEvent& event)
 {
     int id = ListView_Words->GetItemData(ListView_Words->GetFirstSelected());
 
-    for (auto it = _options->GetMagicWords().begin(); it != _options->GetMagicWords().end(); ++it)
-    {
-        if ((*it)->GetId() == id)
-        {
-            auto todelete = *it;
-            _options->GetMagicWords().remove(*it);
-            delete todelete;
-            _options->SetDirty();
-            LoadList();
-            break;
-        }
-    }
-
+    _options->DeleteMagicWord(id);
+    LoadList();
     ValidateWindow();
 }
 
@@ -140,8 +131,13 @@ void MagicWordsDialog::EditSelected()
 
     if (e != nullptr)
     {
-        // the dialog updates the magic word itself
-        ShowPluginDialog(new MagicWordDialog(this, e), wxID_NONE, [this](bool) {
+        // the dialog updates a copy, as the thread that fetches the messages uses the magic word
+        auto edited = std::make_shared<MagicWord>(*e);
+        auto* dlg = new MagicWordDialog(this, edited.get());
+        ShowPluginDialog(dlg, dlg->Button_Ok->GetId(), [this, edited](bool ok) {
+            if (ok) {
+                _options->ChangeMagicWord(*edited);
+            }
             LoadList();
             ValidateWindow();
         });
@@ -153,7 +149,7 @@ void MagicWordsDialog::OnButton_AddClick(wxCommandEvent& event)
     auto* dlg = new MagicWordDialog(this, nullptr);
     ShowPluginDialog(dlg, dlg->Button_Ok->GetId(), [this, dlg](bool ok) {
         if (ok) {
-            _options->GetMagicWords().push_back(dlg->GetMagicWord());
+            _options->AddMagicWord(dlg->GetMagicWord());
         }
         LoadList();
         ValidateWindow();

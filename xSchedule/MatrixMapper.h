@@ -53,7 +53,7 @@ class MatrixMapper {
     bool IsCustomModel() const {
         return _fromModel != "" && _displayAs == "Custom";
     }
-    size_t MapCustom(int x, int y) const;
+    size_t MapCustom(int x, int y, long startChannel) const;
 
 public:
     static std::vector<std::vector<std::vector<int>>> ParseCustomModelDataFromXml(const wxXmlNode* node);
@@ -80,6 +80,9 @@ public:
         return _startChannel;
     }
     long GetStartChannelAsNumber() const;
+    // Map with the start channel already worked out, for drawing a whole frame. Get it with GetStartChannelAsNumber()
+    // for each frame and don't keep it, as the controllers can change.
+    size_t Map(int x, int y, long startChannel) const;
     std::string GetName() const {
         return _name;
     }

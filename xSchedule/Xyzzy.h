@@ -201,6 +201,7 @@ class XyzzyBase {
 protected:
     bool _isOk;
     MatrixMapper* _matrixMapper = nullptr;
+    long _startChannel = 0; // of the matrix, for the frame being drawn; CheckMatrix() sets it
     int _colsPerSquare = 1;
     int _rowsPerSquare = 1;
     int _sideBorder;
@@ -219,7 +220,8 @@ protected:
 #endif
 
     void BaseReset();
-    // Clears _matrixMapper if the matrices were rebuilt since the game started. Returns true if it is still valid.
+    // Call before drawing a frame. Clears _matrixMapper if the matrices were rebuilt since the game started. Returns
+    // true if it is still valid, with its start channel looked up for this frame.
     bool CheckMatrix();
     void DrawPixel(int x, int y, wxColour c, uint8_t* buffer, size_t size);
     void DrawNode(int x, int y, wxColour c, uint8_t* buffer, size_t size);

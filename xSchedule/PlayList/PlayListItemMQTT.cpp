@@ -16,6 +16,7 @@
 #include "PlayListItemMQTTPanel.h"
 #include "../xScheduleMain.h"
 #include "../ScheduleManager.h"
+#include "../MQTTClientId.h"
 #include "../MQTTPacket.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
@@ -30,12 +31,13 @@ class MQTTThread : public wxThread
     std::string _username;
     std::string _password;
     std::string _clientId;
+    bool _cleanSession; // the broker forgets the client when it disconnects
     std::string _topic;
     std::string _data;
 
 public:
     MQTTThread(const std::string& brokerIP, int port, const std::string& clientId, const std::string& username, const std::string& password, const std::string& topic, const std::string& data) :
-        _brokerIP(brokerIP), _port(port), _username(username), _password(password), _clientId(clientId), _topic(topic), _data(data) { }
+        _brokerIP(brokerIP), _port(port), _username(username), _password(password), _clientId(MQTTConnectionClientId(clientId)), _cleanSession(_clientId != clientId), _topic(topic), _data(data) { }
 
     virtual void* Entry() override
     {
@@ -51,7 +53,7 @@ public:
         if (client.Connect(addr, false) || client.WaitOnConnect(0, 500))
         {
             spdlog::debug("    PlayListMQTT Connected to MQTT Broker.");
-            std::vector<uint8_t> packet = MQTTPacketBuilder::MakeConnect(_clientId, _username, _password, 30);
+            std::vector<uint8_t> packet = MQTTPacketBuilder::MakeConnect(_clientId, _username, _password, 30, _cleanSession);
 
             spdlog::debug("    PlayListMQTT Sending connect packet.");
             client.Write(packet.data(), packet.size());

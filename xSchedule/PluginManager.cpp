@@ -10,6 +10,7 @@
 
 #include "PluginManager.h"
 #include "PluginThreadCall.h"
+#include "PluginWebAnswer.h"
 #include "xSchedulePlugin.h"
 #include "xScheduleMain.h"
 #include <wx/stdpaths.h>
@@ -206,15 +207,7 @@ bool PluginManager::HandleWeb(const std::string& plugin, const std::string& acti
 
     p_xSchedule_HandleWeb fn = _plugins.at(plugin)->_handleWebFn;
     if (fn != nullptr) {
-        // responseSize is a count of wchar_t (see xSchedulePlugin.h); older plugins treated it as bytes and divided
-        // by two, which is still within the buffer. The buffer is zeroed and terminated in case the plugin writes
-        // nothing or fills it.
-        constexpr size_t RESPONSE_CHARS = 4096;
-        std::vector<wchar_t> resp(RESPONSE_CHARS, 0);
-        bool res = fn((const char*)action.c_str(), (const wchar_t*)parms.c_str(), (const wchar_t*)data.c_str(), (const wchar_t*)reference.c_str(), resp.data(), RESPONSE_CHARS);
-        resp[RESPONSE_CHARS - 1] = 0;
-        response = std::wstring(resp.data());
-        return res;
+        return PluginWebAnswer::Get(fn, action, parms, data, reference, response);
     }
 
     return false;

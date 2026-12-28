@@ -2,6 +2,7 @@
 #define SMSSERVICE_H
 
 #include <algorithm>
+#include <iterator>
 #include <vector>
 #include <atomic>
 #include <mutex>
@@ -11,6 +12,8 @@
 #include "SMSMessage.h"
 #include "SMSDaemonOptions.h"
 #include "MagicWord.h"
+#include "SMSReplyQueue.h"
+#include "SMSText.h"
 
 class SMSService;
 
@@ -19,7 +22,7 @@ class RetrieveThread : public wxThread
     SMSService* _service;
     std::atomic_bool _stop = {false};
     std::atomic_bool _running = {false};
-    uint32_t _interval = 30000;
+    std::atomic<uint32_t> _interval = {30000};
 
 public:
     RetrieveThread(SMSService* service, uint32_t interval);
@@ -27,51 +30,108 @@ public:
     bool IsOk() const { return _running; }
     virtual void* Entry() override;
     void Stop() { _stop = true; }
+    void SetInterval(uint32_t interval) { _interval = interval; } // also for the wait that is going on
 };
 
 class SMSService
 {
-    // _threadLock guards _messages and _lastRetrieved, which the UI and web handlers read; it is never held across
-    // a network call. _addLock serialises AddMessage (which filters, censors and replies over the network) and
-    // guards _rejectedMessages and _msgsReceivedFromPhone, which only AddMessage uses. Order: _addLock first.
+    // _threadLock guards _messages, _earlierMessages and _lastRetrieved, which the UI and web handlers use; it is never
+    // held across a network call. _addLock serialises AddMessage (which filters and censors over the network) and guards
+    // _rejectedMessages and _countedMessages, which only AddMessage uses. Order: _addLock first.
     std::recursive_mutex _threadLock;
     std::recursive_mutex _addLock;
     RetrieveThread* _thread = nullptr;
     std::vector<SMSMessage> _messages;
+    std::vector<SMSMessage> _earlierMessages; // taken off the list, but they can be retrieved again
     std::vector<SMSMessage> _rejectedMessages;
     wxDateTime _lastRetrieved = wxInvalidDateTime;
-    std::map<std::string, int> _msgsReceivedFromPhone;
+    std::map<std::string, std::vector<SMSMessage>> _countedMessages; // by phone, for the maximum per phone
+    SMSReplyQueue _replies{ [this](const SMSMessage& to, const std::string& reply) {
+        // again, as it can have waited for the ones before it
+        if (!IsRecentEnoughForResponse(to)) {
+            spdlog::info("Reply not sent, the message is too old by now: {}", to.GetLog().ToStdString());
+            SetAnswered(to, false);
+            return;
+        }
+        // a reply that isn't sent, for example because the options are wrong, can be sent after Ok in Options
+        try {
+            if (!SendSMS(to._from, reply)) {
+                spdlog::warn("Reply not sent: {}", to.GetLog().ToStdString());
+                SetAnswered(to, false);
+            }
+        } catch (...) {
+            SetAnswered(to, false);
+            throw;
+        }
+    } };
+
+    bool IsRecentEnoughForResponse(const SMSMessage& msg) const
+    {
+        const int maxAgeMins = _options->GetMaxMsgAgeMinsForResponse();
+        return maxAgeMins == 0 || msg.GetAgeMins() < maxAgeMins;
+    }
+
+    // takes messages off the list and remembers what happened to them; _threadLock must be held
+    template <typename F>
+    void TakeOffTheList(F which)
+    {
+        const auto off = std::stable_partition(_messages.begin(), _messages.end(), [&which](const SMSMessage& m) { return !which(m); });
+        // test messages are never retrieved again
+        std::copy_if(off, _messages.end(), std::back_inserter(_earlierMessages), [](const SMSMessage& m) { return m._from != "TEST"; });
+        _messages.erase(off, _messages.end());
+    }
+
+    static bool IsSame(const SMSMessage& a, const SMSMessage& b)
+    {
+        return a == b && a._from == b._from;
+    }
+
+    // what is remembered of a message that is retrieved again, if anything; _threadLock must be held
+    std::vector<SMSMessage>::iterator FindEarlier(const SMSMessage& msg)
+    {
+        return std::find_if(_earlierMessages.begin(), _earlierMessages.end(), [&msg](const SMSMessage& m) { return IsSame(m, msg); });
+    }
+
+    void SetAnswered(const SMSMessage& msg, bool answered)
+    {
+        std::lock_guard<std::recursive_mutex> lock(_threadLock);
+        for (auto* messages : { &_messages, &_earlierMessages })
+        {
+            for (auto& it : *messages)
+            {
+                if (IsSame(it, msg)) it._answered = answered;
+            }
+        }
+    }
 
     protected:
 
     SMSDaemonOptions* _options;
 
-    int GetMessagesReceivedFromPhone(const std::string& phone)
+    // Whether a message is one of the first max processed from its phone (0 is no limit). It is remembered, also without
+    // a limit, as there can be one later: a message can be retrieved again, for example after a change of options, and
+    // isn't one more then. An empty one doesn't count, nor do test messages, which are never retrieved again.
+    bool IsWithinMaximumPerPhone(int max, const SMSMessage& msg)
     {
-        if (_msgsReceivedFromPhone.find(phone) == _msgsReceivedFromPhone.end())
-        {
-            return 0;
-        }
-        return _msgsReceivedFromPhone[phone];
+        if (msg._from == "TEST") return true;
+        auto& counted = _countedMessages[msg._from];
+        const auto it = std::find(counted.begin(), counted.end(), msg);
+        if (it != counted.end()) return max == 0 || it - counted.begin() < max; // the limit can be lower now
+        if (max != 0 && counted.size() >= (size_t)max) return false;
+        if (msg._rawMessage != "") counted.push_back(msg);
+        return true;
     }
 
-    bool MessagesBelowMaximumMessageCount(int max, const std::string& phone)
+    bool IsCounted(const SMSMessage& msg)
     {
-        if (_msgsReceivedFromPhone.find(phone) == _msgsReceivedFromPhone.end())
-        {
-            _msgsReceivedFromPhone[phone] = 0;
-            return true;
-        }
-
-        _msgsReceivedFromPhone[phone] = _msgsReceivedFromPhone[phone] + 1;
-
-        return (max == 0 || _msgsReceivedFromPhone[phone] <= max);
+        const auto& counted = _countedMessages[msg._from];
+        return std::find(counted.begin(), counted.end(), msg) != counted.end();
     }
 
     public:
 
-        // The retrieve thread calls virtual functions, so it is started by Start() once the derived service is
-        // fully built, and each derived service stops it in its own destructor.
+        // The retrieve thread and the replies call virtual functions, so the thread is started by Start() once the
+        // derived service is fully built, and each derived service stops both in its own destructor.
         SMSService(SMSDaemonOptions* options) : _options(options)
         {
         }
@@ -79,9 +139,10 @@ class SMSService
         {
             StopThread();
         }
+        uint32_t GetRetrieveIntervalMS() const { return _options->GetRetrieveInterval() * 1000; }
         void Start()
         {
-            StartThread(_options->GetRetrieveInterval() * 1000);
+            StartThread(GetRetrieveIntervalMS());
         }
 
         // nlohmann decodes \uXXXX escapes to UTF-8, which the message handling here can't take, so the escapes are
@@ -127,12 +188,18 @@ class SMSService
         }
         void StopThread()
         {
+            _replies.RequestStop();
             if (_thread != nullptr)
             {
                 _thread->Stop();
                 _thread->Wait(wxTHREAD_WAIT_BLOCK);
                 delete _thread;
                 _thread = nullptr;
+            }
+            const size_t dropped = _replies.Stop();
+            if (dropped > 0)
+            {
+                spdlog::warn("Stopped with {} SMS replies still to be sent. They are not sent.", dropped);
             }
         }
         std::string GetUser()
@@ -160,10 +227,7 @@ class SMSService
             std::lock_guard<std::recursive_mutex> lock(_threadLock);
 
             // remove any messages that are too old
-            _messages.erase(std::remove_if(_messages.begin(),
-                _messages.end(),
-                [maxAgeMins](SMSMessage& x) {return maxAgeMins != 0 && x.GetAgeMins() >= maxAgeMins; }),
-                _messages.end());
+            TakeOffTheList([maxAgeMins](const SMSMessage& x) { return maxAgeMins != 0 && x.GetAgeMins() >= maxAgeMins; });
 
             // put the next one to display at the front
             std::sort(_messages.begin(), _messages.end());
@@ -195,7 +259,12 @@ class SMSService
         {
             std::lock_guard<std::recursive_mutex> lock(_threadLock);
             _options = options;
-            _messages.clear();
+            // the messages that aren't too old are retrieved again, except test messages
+            TakeOffTheList([](const SMSMessage&) { return true; });
+            if (_thread != nullptr)
+            {
+                _thread->SetInterval(GetRetrieveIntervalMS());
+            }
         }
         void Display(const SMSMessage& msg)
         {
@@ -213,10 +282,11 @@ class SMSService
         virtual bool RetrieveMessages() = 0;
         void SendSuccessMessage(const SMSMessage& msg, const wxString& successMessage)
         {
-            if (successMessage != "" &&
-                (_options->GetMaxMsgAgeMinsForResponse() == 0 || msg.GetAgeMins() < _options->GetMaxMsgAgeMinsForResponse()))
+            // one reply for each message, also when it is retrieved again
+            if (!msg._answered && successMessage != "" && IsRecentEnoughForResponse(msg))
             {
-                SendSMS(msg._from, successMessage);
+                SetAnswered(msg, true); // first, as sending it can fail at once
+                _replies.Add(msg, successMessage);
             }
         }
         bool Moderate(int id, bool moderate)
@@ -238,7 +308,6 @@ class SMSService
                     }
                 }
             }
-            // the reply goes out without the lock held
             if (reply) {
                 SendSuccessMessage(accepted, _options->GetSuccessMessage());
             }
@@ -258,10 +327,9 @@ class SMSService
         }
         void SendRejectMessage(const SMSMessage& msg, const wxString& rejectMessage)
         {
-            if (rejectMessage != "" &&
-                (_options->GetMaxMsgAgeMinsForResponse() == 0 || msg.GetAgeMins() < _options->GetMaxMsgAgeMinsForResponse()))
+            if (!msg._answered && rejectMessage != "" && IsRecentEnoughForResponse(msg))
             {
-                SendSMS(msg._from, rejectMessage);
+                _replies.Add(msg, rejectMessage);
             }
         }
         bool AddMessage(SMSMessage& msg)
@@ -275,11 +343,26 @@ class SMSService
             int maxAgeMins = _options->GetMaxMessageAge();
 
             // Rejected messages are remembered so they aren't processed again. Past the maximum age they would be
-            // ignored anyway, so drop them rather than letting the list grow for the whole season.
+            // ignored anyway, so drop them rather than letting the list grow for the whole season. Not at once: a
+            // higher Timezone Adjust (-780 to 780 minutes) would make them young enough again.
             if (maxAgeMins != 0)
             {
-                _rejectedMessages.erase(std::remove_if(_rejectedMessages.begin(), _rejectedMessages.end(),
-                    [maxAgeMins](const SMSMessage& m) { return m.GetAgeMins() >= maxAgeMins; }), _rejectedMessages.end());
+                const int adjustMins = _options->GetTimezoneAdjust();
+                const auto isOld = [maxAgeMins, adjustMins](const SMSMessage& m) { return m.GetAgeMins(adjustMins) >= maxAgeMins + 2 * 780; };
+                std::erase_if(_rejectedMessages, isOld);
+                {
+                    std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                    std::erase_if(_earlierMessages, isOld);
+                }
+                // with a maximum per phone the old ones go on counting
+                if (_options->GetMaximumMessagesPerPhone() == 0)
+                {
+                    for (auto it = _countedMessages.begin(); it != _countedMessages.end();)
+                    {
+                        std::erase_if(it->second, isOld);
+                        it = it->second.empty() ? _countedMessages.erase(it) : std::next(it);
+                    }
+                }
             }
 
             // Only add if not too old
@@ -289,10 +372,11 @@ class SMSService
                 bool found = false;
                 {
                     std::lock_guard<std::recursive_mutex> lock(_threadLock);
-                    for (const auto& it : _messages)
+                    for (auto& it : _messages)
                     {
                         if (it == msg)
                         {
+                            it.AdjustTime(msg._timeAdjustMins - it._timeAdjustMins); // the setting can have changed
                             found = true;
                             break;
                         }
@@ -308,9 +392,19 @@ class SMSService
                 }
                 if (!found)
                 {
+                    {
+                        std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                        const auto earlier = FindEarlier(msg);
+                        if (earlier != _earlierMessages.end())
+                        {
+                            msg.ContinueFrom(*earlier);
+                        }
+                    }
+
                     if (!_options->GetUsePhoneBlacklist() || msg.PassesPhoneBlacklist())
                     {
-                        if (_options->GetMaximumMessagesPerPhone() == 0 || MessagesBelowMaximumMessageCount(_options->GetMaximumMessagesPerPhone(), msg._from))
+                        const int maxPerPhone = _options->GetMaximumMessagesPerPhone();
+                        if (IsWithinMaximumPerPhone(maxPerPhone, msg))
                         {
                             if (!_options->GetUseLocalBlacklist() || msg.PassesBlacklist())
                             {
@@ -327,15 +421,15 @@ class SMSService
 
                                     if (msg._message != "")
                                     {
-                                        int maxMessageLen = _options->GetMaxMessageLength();
-                                        if (maxMessageLen != 0 && msg._message.size() > (size_t)maxMessageLen &&
-                                            !_options->GetIgnoreOversizedMessages())
+                                        const int maxMessageLen = _options->GetMaxMessageLength();
+                                        const std::string cut = maxMessageLen == 0 ? msg._message : SMSText::Cut(msg._message, maxMessageLen);
+                                        if (!_options->GetIgnoreOversizedMessages())
                                         {
-                                            msg._message = msg._message.substr(0, maxMessageLen);
+                                            msg._message = cut;
                                         }
 
                                         // messages have to be under the max
-                                        if (maxMessageLen == 0 || msg._message.size() <= (size_t)maxMessageLen)
+                                        if (msg._message == cut)
                                         {
                                             if (_options->GetUseLocalBlacklist() && !msg.ShownPassesBlacklist())
                                             {
@@ -359,7 +453,7 @@ class SMSService
                                                     std::wstring w;
                                                     std::string utf;
                                                     int state = 0;
-                                                    for (auto c : s)
+                                                    for (const wchar_t c : SMSText::ToWide(s))
                                                     {
                                                         if (state == 1)
                                                         {
@@ -375,7 +469,7 @@ class SMSService
                                                         }
                                                         else if (state == 2)
                                                         {
-                                                            utf += c;
+                                                            utf += (char)c;
                                                             if (utf.size() == 4)
                                                             {
                                                                 unsigned int u = 0;
@@ -401,19 +495,21 @@ class SMSService
                                                     msg._wmessage = w;
                                                 }
 
-                                                bool magic = false;
-                                                for (const auto& it : _options->GetMagicWords()) {
-                                                    if (it->CheckMessage(msg)) {
-                                                        spdlog::info("Magic Msg: {}", msg.GetLog().ToStdString());
-                                                        _rejectedMessages.push_back(msg);
-                                                        magic = true;
-                                                        break;
-                                                    }
-                                                }
-
-                                                if (!magic) {
+                                                const auto magicWord = _options->FindMagicWord(msg);
+                                                if (magicWord) {
+                                                    magicWord->Fire();
+                                                    spdlog::info("Magic Msg: {}", msg.GetLog().ToStdString());
+                                                    _rejectedMessages.push_back(msg);
+                                                } else {
                                                     {
                                                         std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                                                        // again, as its reply can have failed in the meantime
+                                                        const auto earlier = FindEarlier(msg);
+                                                        if (earlier != _earlierMessages.end())
+                                                        {
+                                                            msg.ContinueFrom(*earlier);
+                                                            _earlierMessages.erase(earlier);
+                                                        }
                                                         _messages.push_back(msg);
                                                     }
                                                     added = true;
@@ -465,9 +561,14 @@ class SMSService
                                 SendRejectMessage(msg, _options->GetRejectMessage());
                             }
                         }
+                        else if (IsCounted(msg))
+                        {
+                            // not in _rejectedMessages: it comes back when the limit is raised again
+                            spdlog::debug("Rejected Msg: Over the lower limit of {} : {}", maxPerPhone, msg.GetLog().ToStdString());
+                        }
                         else
                         {
-                            spdlog::warn("Rejected Msg: Too many messages from number : {} : {} > {}", msg.GetLog().ToStdString(), GetMessagesReceivedFromPhone(msg._from), _options->GetMaximumMessagesPerPhone());
+                            spdlog::warn("Rejected Msg: Too many messages from number : {} : more than {}", msg.GetLog().ToStdString(), maxPerPhone);
                             _rejectedMessages.push_back(msg);
                             //SendRejectMessage(msg, _options.GetRejectMessage()); //  - we dont want to do this
                         }
@@ -507,7 +608,8 @@ class SMSService
             for (auto m : msgs)
             {
                 SMSMessage msg;
-                msg._timestamp = wxDateTime::Now().MakeGMT() + (suppressTimezoneAdjust ? 0 : wxTimeSpan(0, _options->GetTimezoneAdjust()));
+                msg._timestamp = wxDateTime::Now().MakeGMT();
+                if (!suppressTimezoneAdjust) msg.AdjustTime(_options->GetTimezoneAdjust());
                 msg._from = "TEST";
                 msg._rawMessage = m;
                 AddMessage(msg);
@@ -542,10 +644,11 @@ inline void* RetrieveThread::Entry()
         }
         else
         {
-            wxDateTime next = wxDateTime::Now() + wxTimeSpan(0, 0, 0, _interval);
-            spdlog::debug("Next message retrieval at {}.", next.FormatTime().ToStdString());
+            // the interval can change while this waits
+            const wxDateTime last = wxDateTime::Now();
+            spdlog::debug("Next message retrieval at {}.", (last + wxTimeSpan(0, 0, 0, _interval.load())).FormatTime().ToStdString());
 
-            while (!_stop && wxDateTime::Now() < next)
+            while (!_stop && wxDateTime::Now() < last + wxTimeSpan(0, 0, 0, _interval.load()))
             {
                 wxMilliSleep(100);
             }

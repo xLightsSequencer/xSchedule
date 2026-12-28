@@ -8,8 +8,11 @@
 
 #include <wx/xml/xml.h>
 
+#include <algorithm>
+#include <chrono>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace ScheduleCalendar;
@@ -426,6 +429,221 @@ TEST_CASE("Checking a season", "[calendar]") {
     REQUIRE(late != nullptr);
     CHECK(late->nights == 9);
     CHECK(late->worstMS == 20 * 60000LL);
+}
+
+namespace {
+
+// the whole result as text, in the order it is listed
+std::vector<std::string> Listed(const SeasonCheck& check) {
+    std::vector<std::string> res;
+    auto date = [](const wxDateTime& d) { return d.IsValid() ? d.FormatISODate().ToStdString() : std::string("none"); };
+    for (const auto& n : check.noShow) res.push_back("no show " + date(n));
+    for (const auto& c : check.clashes) res.push_back("clash " + date(c.night) + " " + std::to_string(c.a) + "+" + std::to_string(c.b));
+    for (const auto& s : check.skipped) res.push_back("skipped " + date(s.night) + " " + std::to_string(s.entry));
+    for (const auto& t : check.timing) {
+        res.push_back("timing " + std::to_string(t.entry) + " kind " + std::to_string((int)t.kind) + " nights " + std::to_string(t.nights) + " worst " + Duration(t.worstMS) +
+                      " on " + date(t.worstNight) + " last " + date(t.lastNight));
+    }
+    return res;
+}
+
+// what checking a season should come to, from what the calendar shows for each of its nights by itself
+SeasonCheck NightByNight(const Show& show, const wxDateTime& first, int count) {
+    SeasonCheck res;
+    std::vector<wxDateTime> dark;
+    bool shown = false;
+    for (const auto& n : NightsFrom(show, first, count, false)) {
+        bool any = false;
+        for (const auto& w : n.windows) {
+            if (w.skipped) res.skipped.push_back({ n.date, w.entry });
+            any = any || w.Competes();
+        }
+        for (const auto& [a, b] : n.samePriority) res.clashes.push_back({ n.date, n.windows[a].entry, n.windows[b].entry });
+        if (!any) {
+            if (shown) dark.push_back(n.date);
+            continue;
+        }
+        shown = true;
+        res.noShow.insert(res.noShow.end(), dark.begin(), dark.end());
+        dark.clear();
+        std::vector<Finding> findings;
+        PlayByPlay(show, n.date, 2000, &findings);
+        for (int entry = -1; entry < (int)show.schedules.size(); ++entry) {
+            for (int kind = 0; kind <= (int)Finding::Kind::GoesDark; ++kind) {
+                long long worst = -1;
+                for (const auto& f : findings) {
+                    if (f.entry == entry && (int)f.kind == kind) worst = std::max(worst, f.amountMS);
+                }
+                if (worst < 0) continue;
+                auto it = std::find_if(res.timing.begin(), res.timing.end(), [&](const SeasonCheck::Timing& t) { return t.entry == entry && (int)t.kind == kind; });
+                if (it == res.timing.end()) {
+                    res.timing.push_back({ entry, (Finding::Kind)kind, 0, 0, wxDateTime(), wxDateTime() });
+                    it = res.timing.end() - 1;
+                }
+                ++it->nights;
+                it->lastNight = n.date;
+                if (worst > it->worstMS) {
+                    it->worstMS = worst;
+                    it->worstNight = n.date;
+                }
+            }
+        }
+    }
+    std::sort(res.timing.begin(), res.timing.end(), [](const SeasonCheck::Timing& a, const SeasonCheck::Timing& b) { return std::pair(a.entry, a.kind) < std::pair(b.entry, b.kind); });
+    return res;
+}
+
+// a bit of everything: windows past midnight and all day, sun times, repeating and random ones, graceful
+// interruptions, hard stops, skip dates, gaps in the season, branches and an inactive schedule
+void AddBusyShow(TestShow& t) {
+    t.Add(t.Playlist("Main", { { "Intro", 2 }, { "One", 4 }, { "Two", 11 }, { "Outro", 1 } }, true, true),
+          { { "Name", "Main" }, { "StartTime", "17:30" }, { "EndTime", "22:00" }, { "Loop", "TRUE" }, { "Priority", "3" }, { "StartDate", "2026-11-20" }, { "EndDate", "2027-01-06" }, { "SkipDates", "2026-12-07,2026-12-08" } });
+    t.Add(t.Playlist("Late", { { "Long", 50 } }),
+          { { "Name", "Late" }, { "StartTime", "21:00" }, { "EndTime", "01:15" }, { "Loop", "TRUE" }, { "Priority", "3" }, { "DOW", "FriSat" }, { "HardStop", "TRUE" } });
+    t.Add(t.Playlist("Sun", { { "Dusk", 7 }, { "Night", 9 } }),
+          { { "Name", "Sun" }, { "StartTime", "sunset" }, { "EndTime", "23:00" }, { "Priority", "1" }, { "NthDay", "3" }, { "Loop", "TRUE" }, { "Random", "TRUE" } });
+    t.Add(t.Playlist("Hourly", { { "Bells", 6 } }),
+          { { "Name", "Hourly" }, { "StartTime", "18:00" }, { "EndTime", "22:00" }, { "Priority", "5" }, { "FireFrequency", "Fire every hour" }, { "GracefullyInterrupt", "TRUE" }, { "StartDate", "2026-12-01" }, { "EndDate", "2026-12-24" } });
+    t.Add(t.Playlist("Day", { { "Slow", 45 } }),
+          { { "Name", "Day" }, { "StartTime", "12:00" }, { "EndTime", "12:00" }, { "Priority", "2" }, { "Loop", "TRUE" }, { "StartDate", "2026-12-24" }, { "EndDate", "2026-12-26" } });
+    t.Add(0, { { "Name", "Off" }, { "StartTime", "17:00" }, { "EndTime", "23:00" }, { "Priority", "3" }, { "Enabled", "FALSE" } });
+    int branch = t.Playlist("Branch", { { "A", 3 }, { "Every other loop", 0 }, { "B", 5 }, { "C", 14 } });
+    t.show.playlists[branch].steps[1].branch = Branch{ Branch::Condition::Loop, 0, 0, 2, 1, 3, -1, -1 };
+    t.Add(branch, { { "Name", "Spring" }, { "StartTime", "19:00" }, { "EndTime", "20:00" }, { "Loop", "TRUE" }, { "DOW", "TueThu" }, { "EveryYear", "TRUE" }, { "StartDate", "2027-02-10" }, { "EndDate", "2027-04-20" } });
+}
+
+} // namespace
+
+TEST_CASE("A season comes to the same as its nights one by one", "[calendar][season]") {
+    ShowLocation london;
+    london.city = "London";
+    Schedule::SetLocation(london);
+    TestShow t;
+    AddBusyShow(t);
+
+    // the ranges start and end between, before and in the middle of runs of nights, and one crosses both clock changes
+    struct Range {
+        wxDateTime first;
+        int count;
+    };
+    for (const Range& r : { Range{ D(1, 11, 2026), 100 }, Range{ D(12, 12, 2026), 1 }, Range{ D(13, 12, 2026), 14 }, Range{ D(7, 12, 2026), 3 }, Range{ D(10, 10, 2026), 200 }, Range{ D(20, 4, 2027), 366 } }) {
+        INFO(r.first.FormatISODate().ToStdString() << ", " << r.count << " nights");
+        CHECK(Listed(CheckSeason(t.show, r.first, r.count)) == Listed(NightByNight(t.show, r.first, r.count)));
+    }
+
+    // and it finds something of everything
+    const auto check = CheckSeason(t.show, D(1, 11, 2026), 200);
+    CHECK_FALSE(check.noShow.empty());
+    CHECK_FALSE(check.clashes.empty());
+    CHECK(check.skipped.size() == 2);
+    std::vector<int> kinds;
+    for (const auto& tm : check.timing) kinds.push_back((int)tm.kind);
+    std::sort(kinds.begin(), kinds.end());
+    kinds.erase(std::unique(kinds.begin(), kinds.end()), kinds.end());
+    CHECK(kinds.size() == 4);
+    Schedule::SetLocation(ShowLocation());
+}
+
+TEST_CASE("The findings of a season are listed by night, and song timing by schedule", "[calendar][season]") {
+    TestShow t;
+    int late = t.Add(t.Playlist("Late", { { "Song", 25 } }), { { "Name", "Late" }, { "StartTime", "20:00" }, { "EndTime", "20:30" }, { "Loop", "TRUE" }, { "StartDate", "2026-12-03" }, { "EndDate", "2026-12-04" } });
+    int early = t.Add(t.Playlist("Early", { { "Song", 50 } }), { { "Name", "Early" }, { "StartTime", "19:30" }, { "EndTime", "20:10" }, { "StartDate", "2026-12-01" }, { "EndDate", "2026-12-04" }, { "SkipDates", "2026-12-01,2026-12-02" } });
+    CHECK(late < early);
+    // the skipped nights are before the first one with a show, so they are not nights without one
+    CHECK(Listed(CheckSeason(t.show, D(1, 12, 2026), 10)) == std::vector<std::string>{
+                                                                  "clash 2026-12-03 1+0",
+                                                                  "clash 2026-12-04 1+0",
+                                                                  "skipped 2026-12-01 1",
+                                                                  "skipped 2026-12-02 1",
+                                                                  "timing 0 kind 0 nights 2 worst 15:00 on 2026-12-03 last 2026-12-04",
+                                                                  "timing 1 kind 0 nights 2 worst 10:00 on 2026-12-03 last 2026-12-04",
+                                                              });
+}
+
+TEST_CASE("A season is at most a year long", "[calendar][season]") {
+    TestShow t;
+    t.Add(t.Playlist("Show", { { "Song", 25 } }), { { "Name", "Show" }, { "StartTime", "19:00" }, { "EndTime", "19:30" }, { "Loop", "TRUE" }, { "EndDate", "2029-12-31" } });
+    CHECK(Listed(CheckSeason(t.show, D(4, 12, 2026), 0)).empty());
+    CHECK(Listed(CheckSeason(t.show, D(4, 12, 2026), -3)).empty());
+    const auto year = CheckSeason(t.show, D(4, 12, 2026), 1000);
+    REQUIRE(year.timing.size() == 1);
+    CHECK(year.timing[0].nights == 366);
+    CHECK(Listed(CheckSeason(Show(), D(4, 12, 2026), 30)).empty());
+}
+
+TEST_CASE("A season checked a few nights at a time", "[calendar][season]") {
+    // issue #165: checked in one go it held up the light frames
+    TestShow t;
+    AddBusyShow(t);
+    const wxDateTime first = D(1, 11, 2026);
+    const int count = 200;
+    const auto whole = Listed(CheckSeason(t.show, first, count));
+    REQUIRE(whole.size() > 50);
+
+    SECTION("does one night a turn when there is no time for more, and finds the same") {
+        SeasonChecker checker(t.show, first, count);
+        CHECK(checker.GetCount() == count);
+        for (int i = 0; i < count; ++i) {
+            REQUIRE(checker.GetChecked() == i);
+            REQUIRE_FALSE(checker.IsDone());
+            REQUIRE(checker.CheckFor(std::chrono::microseconds(0)) == (i == count - 1));
+        }
+        CHECK(checker.IsDone());
+        CHECK(Listed(checker.GetResult()) == whole);
+        // nothing is added after that
+        CHECK(checker.CheckFor(std::chrono::hours(1)));
+        CHECK(checker.GetChecked() == count);
+        CHECK(Listed(checker.GetResult()) == whole);
+    }
+    SECTION("does them all in one turn when there is time") {
+        SeasonChecker checker(t.show, first, count);
+        CHECK(checker.CheckFor(std::chrono::hours(1)));
+        CHECK(checker.GetChecked() == count);
+        CHECK(Listed(checker.GetResult()) == whole);
+    }
+    SECTION("keeps to the show it started with when schedules are edited or deleted meanwhile") {
+        SeasonChecker checker(t.show, first, count);
+        for (int i = 0; i < 40; ++i) checker.CheckFor(std::chrono::microseconds(0));
+        t.owned[0]->SetName("Renamed");
+        t.owned[0]->SetPriority(9);
+        t.owned[1]->SetEnabled(false);
+        for (int i = 0; i < 40; ++i) checker.CheckFor(std::chrono::microseconds(0));
+        t.owned.clear();
+        t.show = Show();
+        CHECK(checker.CheckFor(std::chrono::hours(1)));
+        CHECK(Listed(checker.GetResult()) == whole);
+        CHECK(checker.GetShow().schedules[0].schedule->GetName() == "Main");
+    }
+    SECTION("keeps to the location it started with when another show is loaded meanwhile") {
+        // a show brings its own location, and sunset with it
+        struct Restore {
+            ~Restore() { Schedule::SetLocation(ShowLocation()); } // back to Sydney for the other tests
+        } restore;
+        ShowLocation london, tromso;
+        london.city = "London";
+        tromso.custom = true;
+        tromso.latitude = 69.6492; // no sunset at all in December
+        tromso.longitude = 18.9553;
+        t.Add(t.Playlist("Dark", { { "Song", 30 } }), { { "Name", "Dark" }, { "StartTime", "sunset" }, { "EndTime", "sunrise" }, { "Loop", "TRUE" } });
+        Schedule::SetLocation(london);
+        const auto inLondon = Listed(CheckSeason(t.show, first, count));
+        for (const auto& other : { ShowLocation(), tromso }) {
+            Schedule::SetLocation(other);
+            REQUIRE(Listed(CheckSeason(t.show, first, count)) != inLondon);
+            Schedule::SetLocation(london);
+            SeasonChecker checker(t.show, first, count);
+            for (int i = 0; i < 40; ++i) checker.CheckFor(std::chrono::microseconds(0));
+            Schedule::SetLocation(other);
+            CHECK(checker.CheckFor(std::chrono::hours(1)));
+            CHECK(Listed(checker.GetResult()) == inLondon);
+        }
+    }
+    SECTION("nothing to check is done at once") {
+        SeasonChecker checker(t.show, first, 0);
+        CHECK(checker.IsDone());
+        CHECK(checker.CheckFor(std::chrono::microseconds(0)));
+        CHECK(checker.GetChecked() == 0);
+    }
 }
 
 namespace {
