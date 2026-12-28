@@ -678,6 +678,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="OutputProcessThreeToFour.h" />
     <ClInclude Include="Pinger.h" />
     <ClInclude Include="PlayList\AudioPreload.h" />
+    <ClInclude Include="PlayList\DelayedAudio.h" />
     <ClInclude Include="PlayList\FrameClock.h" />
     <ClInclude Include="PlayList\PlayerFrame.h" />
     <ClInclude Include="PlayList\PlayerWindow.h" />
@@ -773,6 +774,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="SetDialog.h" />
     <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="StashKey.h" />
+    <ClInclude Include="PlayList\StepClock.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />
     <ClInclude Include="CommandParameters.h" />

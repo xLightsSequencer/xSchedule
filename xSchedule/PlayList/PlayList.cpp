@@ -559,11 +559,7 @@ bool PlayList::Frame(uint8_t* buffer, size_t size, bool outputframe) {
         }
 
         for (auto it : _everySteps) {
-            if (IsFirstStepPlaying() && it->GetEveryStepExcludeFirst()) {
-                // we dont play this step
-            } else if (IsLastStepPlaying() && it->GetEveryStepExcludeLast()) {
-                // we dont play this step
-            } else {
+            if (PlaysWithCurrentStep(it)) {
                 it->Frame(buffer, size, outputframe);
             }
         }
@@ -923,7 +919,6 @@ void PlayList::TogglePause() {
 
     if (IsPaused()) {
         spdlog::info("        Unpausing playlist {}.", (const char*)GetName().c_str());
-        _currentStep->AdjustTime(wxDateTime::UNow() - _pauseTime);
         _pauseTime = wxDateTime(static_cast<time_t>(0));
     } else {
         spdlog::info("        Pausing playlist {}.", (const char*)GetName().c_str());
@@ -931,14 +926,20 @@ void PlayList::TogglePause() {
     }
 
     _currentStep->Pause(IsPaused());
+    for (auto it : _everySteps) {
+        if (PlaysWithCurrentStep(it)) {
+            it->Pause(IsPaused());
+        }
+    }
 }
 
 int PlayList::Suspend(bool suspend) {
     if (_currentStep == nullptr)
         return 50;
 
-    if (!IsPaused()) {
-        if (!suspend && IsSuspended() && _restartStepOnResume) {
+    // A paused playlist can be suspended too, and is still paused when it is resumed
+    if (suspend != IsSuspended()) {
+        if (!suspend && _restartStepOnResume && !IsPaused()) {
             spdlog::info("         Playlist {} unsuspending and restarting step {}.", (const char*)GetNameNoTime().c_str(), (const char*)_currentStep->GetNameNoTime().c_str());
             _suspendTime = wxDateTime(static_cast<time_t>(0));
             _restartStepOnResume = false;
@@ -948,12 +949,11 @@ int PlayList::Suspend(bool suspend) {
             _currentStep->Start(loops);
             StartEveryStep(-1);
             return _currentStep->GetFrameMS();
-        } else if (!suspend && IsSuspended()) {
+        } else if (!suspend) {
             // unsuspend
             spdlog::info("         Playlist {} unsuspending.", (const char*)GetNameNoTime().c_str());
-            _currentStep->AdjustTime(wxDateTime::UNow() - _suspendTime);
             _suspendTime = wxDateTime(static_cast<time_t>(0));
-        } else if (suspend && !IsSuspended()) {
+        } else {
             // suspend
             spdlog::info("         Playlist {} suspending.", (const char*)GetNameNoTime().c_str());
             _suspendTime = wxDateTime::UNow();
@@ -961,6 +961,11 @@ int PlayList::Suspend(bool suspend) {
     }
 
     _currentStep->Suspend(suspend);
+    for (auto it : _everySteps) {
+        if (PlaysWithCurrentStep(it)) {
+            it->Suspend(suspend);
+        }
+    }
 
     return _currentStep->GetFrameMS();
 }
@@ -984,6 +989,7 @@ bool PlayList::JumpToPriorStep() {
 
     _currentStep->Start(-1);
     StartEveryStep(-1);
+    StaySuspended();
 
     return success;
 }
@@ -1016,6 +1022,7 @@ bool PlayList::JumpToNextStep() {
     // a step repeating for "play n times" keeps the count of plays it has left
     _currentStep->Start(_currentStep == previous ? _currentStep->GetLoopsLeft() : -1);
     StartEveryStep(-1);
+    StaySuspended();
     return success;
 }
 
@@ -1078,13 +1085,14 @@ bool PlayList::MoveToNextStep(bool suppressNext) {
     return success;
 }
 
+bool PlayList::PlaysWithCurrentStep(const PlayListStep* everyStep) {
+    return !(IsFirstStepPlaying() && everyStep->GetEveryStepExcludeFirst()) &&
+           !(IsLastStepPlaying() && everyStep->GetEveryStepExcludeLast());
+}
+
 void PlayList::RestartEveryStep() {
     for (auto it : _everySteps) {
-        if (IsFirstStepPlaying() && it->GetEveryStepExcludeFirst()) {
-            // we dont play this step
-        } else if (IsLastStepPlaying() && it->GetEveryStepExcludeLast()) {
-            // we dont play this step
-        } else {
+        if (PlaysWithCurrentStep(it)) {
             it->Restart();
         }
     }
@@ -1092,11 +1100,7 @@ void PlayList::RestartEveryStep() {
 
 void PlayList::StartEveryStep(int loops) {
     for (auto it : _everySteps) {
-        if (IsFirstStepPlaying() && it->GetEveryStepExcludeFirst()) {
-            // we dont play this step
-        } else if (IsLastStepPlaying() && it->GetEveryStepExcludeLast()) {
-            // we dont play this step
-        } else {
+        if (PlaysWithCurrentStep(it)) {
             it->Start(loops);
         }
     }
@@ -1104,11 +1108,7 @@ void PlayList::StartEveryStep(int loops) {
 
 void PlayList::StopEveryStep() {
     for (auto it : _everySteps) {
-        if (IsFirstStepPlaying() && it->GetEveryStepExcludeFirst()) {
-            // we dont play this step
-        } else if (IsLastStepPlaying() && it->GetEveryStepExcludeLast()) {
-            // we dont play this step
-        } else {
+        if (PlaysWithCurrentStep(it)) {
             it->Stop();
         }
     }
@@ -1121,6 +1121,15 @@ void PlayList::RestartCurrentStep() {
     if (_currentStep != nullptr)
         _currentStep->Restart();
     RestartEveryStep();
+    StaySuspended();
+}
+
+// Starting a step starts its sound, so when the step changes while the playlist waits for its turn it has to be
+// suspended again
+void PlayList::StaySuspended() {
+    if (IsSuspended()) {
+        Suspend(true);
+    }
 }
 
 bool PlayList::JumpToStep(PlayListStep* pls) {
@@ -1131,6 +1140,7 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
     }
     bool success = true;
 
+    _pauseTime = 0;
     _lastLoop = false;
     _loopStep = false;
     _forceNextStep = "";
@@ -1146,6 +1156,7 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
     if (_currentStep != nullptr && _currentStep == pls) {
         _currentStep->Restart();
         RestartEveryStep();
+        StaySuspended();
         return success;
     }
 
@@ -1162,6 +1173,7 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
 
     _currentStep->Start(-1);
     StartEveryStep(-1);
+    StaySuspended();
 
     return success;
 }

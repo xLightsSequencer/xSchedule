@@ -925,6 +925,9 @@
     <ClInclude Include="PlayList\PlayListItemFPPEventPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\DelayedAudio.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="PlayList\FrameClock.h">
       <Filter>PlayList</Filter>
     </ClInclude>
@@ -1022,6 +1025,9 @@
       <Filter>PlayList</Filter>
     </ClInclude>
     <ClInclude Include="PlayList\PlayListStepPanel.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
+    <ClInclude Include="PlayList\StepClock.h">
       <Filter>PlayList</Filter>
     </ClInclude>
     <ClInclude Include="SetDialog.h">
