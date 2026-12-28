@@ -436,7 +436,10 @@ TEST_CASE("The next time of a schedule begins", "[schedule]") {
         CHECK_FALSE(s.HasBegunAgain(started, D(23, 12, 2026, 12, 0)));
         A::DOW(s, "MonTueThu"); // but not on Wednesday
         CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
-        CHECK(s.HasBegunAgain(started, D(24, 12, 2026, 17, 0)));
+        CHECK_FALSE(s.HasBegunAgain(started, D(23, 12, 2026, 17, 0)));
+        const wxDateTime thursday = D(24, 12, 2026); // the days of one that is on all day begin at midnight
+        CHECK(s.HasBegunAgain(started, thursday));
+        CHECK_FALSE(s.HasBegunAgain(thursday, D(24, 12, 2026, 17, 0)));
     }
 }
 
