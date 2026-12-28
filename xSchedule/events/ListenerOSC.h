@@ -17,8 +17,8 @@
 class wxDatagramSocket;
 
 class ListenerOSC : public ListenerBase {
-    int _frameMS;
     wxDatagramSocket* _socket;
+    bool _warnedKindOfNumber = false; // only used on the listener thread
 
 public:
     ListenerOSC(ListenerManager* _listenerManager, const std::string& localIP);

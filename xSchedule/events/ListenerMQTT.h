@@ -11,16 +11,16 @@
  **************************************************************/
 
 #include "ListenerBase.h"
+#include <algorithm>
 #include <chrono>
 #include <list>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
 #include <wx/sckipc.h>
 #include <wx/wx.h>
-
-class wxDatagramSocket;
 
 // Received MQTT packets: kept free of the socket so it can be tested
 enum class MQTTParseResult { OK,
@@ -31,6 +31,7 @@ struct MQTTPacket {
     size_t length = 0; // bytes the whole packet takes in the stream
     std::string topic;   // PUBLISH only
     std::string payload; // PUBLISH only
+    int returnCode = 0;  // CONNACK only: 0 when the broker accepted the connection
 };
 constexpr size_t MQTT_MAX_PACKET = 256 * 1024;
 // Takes the first whole packet out of the received bytes. INCOMPLETE: wait for more bytes; INVALID: the stream
@@ -58,8 +59,13 @@ inline MQTTParseResult ParseMQTTPacket(const uint8_t* data, size_t size, MQTTPac
     packet.length = index + remaining;
     packet.topic.clear();
     packet.payload.clear();
+    packet.returnCode = 0;
 
-    if (packet.type == 3) {
+    if (packet.type == 2) {
+        // CONNACK: flags, then the return code
+        if (remaining < 2) return MQTTParseResult::INVALID;
+        packet.returnCode = data[index + 1];
+    } else if (packet.type == 3) {
         // PUBLISH: topic (2 byte length + bytes), packet id if QoS > 0, then the payload
         const uint8_t* body = data + index;
         if (remaining < 2) return MQTTParseResult::INVALID;
@@ -78,27 +84,98 @@ inline MQTTParseResult ParseMQTTPacket(const uint8_t* data, size_t size, MQTTPac
     return MQTTParseResult::OK;
 }
 
+// Keeping the connection to the broker: when to ask whether it is still there, when it counts as lost and when to
+// connect again. The time is passed in, so it can be tested.
+class MQTTConnectionTimer {
+public:
+    using Time = std::chrono::steady_clock::time_point;
+
+    // sent in the connect packet: the broker gives up on us after one and a half times this
+    static constexpr std::chrono::seconds KEEP_ALIVE{ 60 };
+    // A connection that only receives can't tell a quiet broker from one that has gone, so a ping is sent this long
+    // after the last packet sent, and the broker has PING_TIMEOUT to answer it
+    static constexpr std::chrono::seconds PING_AFTER{ 30 };
+    static constexpr std::chrono::seconds PING_TIMEOUT{ 10 };
+    // The wait before connecting again doubles from MIN_RETRY to MAX_RETRY. It only starts over once a connection has
+    // lasted for STABLE, so a broker that accepts us and then drops us isn't asked every second.
+    static constexpr std::chrono::seconds MIN_RETRY{ 1 };
+    static constexpr std::chrono::seconds MAX_RETRY{ 60 };
+    static constexpr std::chrono::seconds STABLE{ 10 };
+
+    void Connected(Time now) {
+        _connected = true;
+        _connectedAt = now;
+        _lastSent = now;
+        _pingWaiting = false;
+    }
+    void Sent(Time now) {
+        _lastSent = now;
+    }
+    bool IsPingDue(Time now) const {
+        return _connected && !_pingWaiting && now - _lastSent >= PING_AFTER;
+    }
+    void PingSent(Time now) {
+        _lastSent = now;
+        _pingSentAt = now;
+        _pingWaiting = true;
+    }
+    // Anything the broker sends shows that it is there: behind a queue of messages its answer to a ping can take a while.
+    void Heard() {
+        _pingWaiting = false;
+    }
+    bool IsPingOverdue(Time now) const {
+        return _connected && _pingWaiting && now - _pingSentAt >= PING_TIMEOUT;
+    }
+    // the connection was lost or could not be made
+    void Lost(Time now) {
+        if (_connected && now - _connectedAt >= STABLE) {
+            _retryDelay = MIN_RETRY;
+        }
+        _connected = false;
+        _pingWaiting = false;
+        _retryAt = now + _retryDelay;
+        _retryDelay = std::min(_retryDelay * 2, MAX_RETRY);
+    }
+    bool MayConnect(Time now) const {
+        return !_connected && now >= _retryAt;
+    }
+
+private:
+    bool _connected = false;
+    bool _pingWaiting = false;
+    Time _connectedAt;
+    Time _lastSent;
+    Time _pingSentAt;
+    Time _retryAt;
+    std::chrono::seconds _retryDelay = MIN_RETRY;
+};
+
 class ListenerMQTT : public ListenerBase {
     std::string _ip = "127.0.0.1";
     std::string _username = "";
     std::string _password = "";
     std::string _clientId = "xSchedule";
     int _port = 1883;
-    wxSocketClient _client;
+    // A new one for every connection: a wxSocketClient that has seen the other end close keeps reporting that. Made
+    // and used on the listener thread only.
+    std::unique_ptr<wxSocketClient> _client;
     // topics still to send a subscribe for; filled on the main thread, sent by the listener thread, which is the
     // only thread that uses the socket
     std::list<std::string> _toSubscribe;
     // every topic asked for, to subscribe again after reconnecting
     std::list<std::string> _subscribed;
     std::mutex _topicLock;
-    std::chrono::steady_clock::time_point _nextRetry;
-    std::chrono::milliseconds _retryDelay = std::chrono::seconds(1);
+    MQTTConnectionTimer _timer;
     int _msgId = 1;
     std::vector<uint8_t> _rx; // received bytes not yet making a whole packet
 
-    bool SendSubscribe(const std::string& topic);
-    void SendPendingSubscribes();
-    void Reconnect();
+    bool Connect();
+    void Lost(const std::string& why);
+    // false when the connection has gone
+    bool Send(const std::vector<uint8_t>& packet);
+    // adds what has arrived to _rx, waiting for up to waitMS; false when the connection has gone
+    bool Receive(long waitMS);
+    bool SendPendingSubscribes();
 
 public:
     ListenerMQTT(ListenerManager* _listenerManager, const std::string& ip, int port, const std::string& username = "", const std::string& password = "", const std::string& clientId = "", const std::string& localIP = "");

@@ -45,10 +45,14 @@ class MatrixMapper {
     std::string _displayAs = "";
     bool _valid = true;
     std::vector<std::vector<std::vector<int>>> _customModelData;
+    int _customModelNodes = 0; // the highest node number in _customModelData
 
     static std::vector<std::vector<std::vector<int>>> ParseCustomModel(const std::string& customModel);
     static std::vector<std::vector<std::vector<int>>> ParseCompressed(const std::string& compressed);
     bool LoadModel();
+    bool IsCustomModel() const {
+        return _fromModel != "" && _displayAs == "Custom";
+    }
     size_t MapCustom(int x, int y, long startChannel) const;
 
 public:
@@ -65,6 +69,9 @@ public:
     MatrixMapper(OutputManager* outputManager);
     virtual ~MatrixMapper() {
     }
+    // Map's answer for a place in a custom model that has no node
+    static constexpr size_t NO_PIXEL = 0;
+    // the first channel (from 1) of the pixel at x, y, where y = 0 is the bottom row
     size_t Map(int x, int y) const;
     size_t GetChannels() const;
     int GetWidth() const;

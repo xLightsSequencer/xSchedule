@@ -101,6 +101,13 @@ void ListenerSerial::StopProcess()
     _isOk = false;
 }
 
+void ListenerSerial::PortLost()
+{
+    spdlog::warn("Serial port {} stopped responding; trying to reopen it every 30 seconds.", _commPort);
+    StopProcess();
+    _valid = 0;
+}
+
 void ListenerSerial::Poll()
 {
     if (_serial == nullptr) {
@@ -116,11 +123,8 @@ void ListenerSerial::Poll()
     int read = _serial->Read((char*)(_buffer + _valid), sizeof(_buffer) - _valid);
     if (_stop) return;
     if (read < 0) {
-        // the port has gone (a USB adapter unplugged). Adding -1 to _valid used to walk it backwards past the
-        // start of the buffer. Close it; the listener thread reopens it every 30 seconds until it is back.
-        spdlog::warn("Serial port {} stopped responding; trying to reopen it every 30 seconds.", _commPort);
-        StopProcess();
-        _valid = 0;
+        // adding -1 to _valid used to walk it backwards past the start of the buffer
+        PortLost();
         return;
     }
     if (read == 0) {

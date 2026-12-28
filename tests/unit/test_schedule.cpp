@@ -7,12 +7,31 @@
 
 #include <wx/xml/xml.h>
 
+#include <algorithm>
 #include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 // Friend of Schedule (see Schedule.h) so the date/time logic can be driven with a
 // fixed "now" instead of the wall clock.
 struct ScheduleTestAccess {
     static bool ActiveAt(Schedule& s, const wxDateTime& now) { return s.CheckActiveAt(now); }
+    // when a window that starts on this day would start
+    static wxDateTime StartOn(const Schedule& s, const wxDateTime& day) {
+        wxDateTime start = day;
+        s.SetTime(start, s._startTime, s._startTimeString, s._onOffsetMins);
+        start.SetSecond(0);
+        start.SetMillisecond(0);
+        return start;
+    }
+    // how many days GetNextStartAfter tries
+    static int DaysTried(const Schedule& s, const wxDateTime& from) {
+        int tried = -1;
+        s.FindNextStart(from, 400, tried);
+        return tried;
+    }
+    static wxDateTime NextDayToTry(const Schedule& s, const wxDateTime& day) { return s.GetNextDayToTry(day); }
     static bool OkDOW(Schedule& s, const wxDateTime& d) { return s.IsOkDOW(d); }
     static bool OkNthDay(Schedule& s, const wxDateTime& d) { return s.IsOkNthDay(d); }
     static void Dates(Schedule& s, const wxDateTime& start, const wxDateTime& end) {
@@ -28,6 +47,7 @@ struct ScheduleTestAccess {
     static void DOW(Schedule& s, const std::string& dow) { s._dow = dow; }
     static void Season(Schedule& s, const wxDateTime& today, wxDateTime& start, wxDateTime& end) { s.GetCurrentOrNextSeason(today, start, end); }
     static wxDateTime LastFired(const Schedule& s) { return s._lastFired; }
+    static wxDateTime EffectiveDate(const Schedule& s, bool start, int year) { return s.DateFor(start, year); }
 };
 using A = ScheduleTestAccess;
 
@@ -393,6 +413,214 @@ TEST_CASE("Next start looks further than a week ahead", "[schedule]") {
     }
 }
 
+TEST_CASE("Next start of an every year schedule", "[schedule]") {
+    const wxDateTime never((time_t)0);
+    Schedule s;
+    s.SetEveryYear(true);
+
+    SECTION("a season within the year") {
+        A::Dates(s, D(1, 10, 2020), D(31, 10, 2020));
+        A::Times(s, 18, 22);
+        CHECK(s.GetNextStartAfter(D(30, 9, 2026, 12)) == D(1, 10, 2026, 18));
+        CHECK(s.GetNextStartAfter(D(1, 10, 2026, 17, 59)) == D(1, 10, 2026, 18));
+        CHECK(s.GetNextStartAfter(D(1, 10, 2026, 18)) == D(2, 10, 2026, 18)); // after, not at
+        CHECK(s.GetNextStartAfter(D(31, 10, 2026, 12)) == D(31, 10, 2026, 18));
+        CHECK(s.GetNextStartAfter(D(31, 10, 2026, 18)) == D(1, 10, 2027, 18));
+        CHECK(s.GetNextStartAfter(D(5, 11, 2026, 12)) == D(1, 10, 2027, 18));
+        CHECK(s.GetNextStartAfter(D(31, 12, 2026, 23, 59)) == D(1, 10, 2027, 18));
+        CHECK(s.GetNextStartAfter(D(1, 1, 2027)) == D(1, 10, 2027, 18));
+    }
+    SECTION("a season over New Year, past midnight") {
+        A::Dates(s, D(28, 11, 2020), D(6, 1, 2021));
+        A::Times(s, 20, 2);
+        CHECK(s.GetNextStartAfter(D(31, 12, 2026, 23)) == D(1, 1, 2027, 20));
+        CHECK(s.GetNextStartAfter(D(1, 1, 2027, 1)) == D(1, 1, 2027, 20));
+        CHECK(s.GetNextStartAfter(D(6, 1, 2027, 21)) == D(28, 11, 2027, 20));
+        CHECK(s.GetNextStartAfter(D(7, 1, 2027, 1)) == D(28, 11, 2027, 20)); // the last night still runs
+        CHECK(s.GetNextStartAfter(D(1, 6, 2027)) == D(28, 11, 2027, 20));
+    }
+    SECTION("one night, New Year's Eve") {
+        A::Dates(s, D(31, 12, 2020), D(31, 12, 2020));
+        A::Times(s, 18, 1);
+        CHECK(s.GetNextStartAfter(D(1, 1, 2027)) == D(31, 12, 2027, 18));
+        CHECK(s.GetNextStartAfter(D(31, 12, 2026, 18)) == D(31, 12, 2027, 18));
+    }
+    SECTION("days of the week, nth days and skip dates") {
+        A::Dates(s, D(1, 12, 2020), D(24, 12, 2020));
+        A::Times(s, 17, 22);
+        A::DOW(s, "Sun");
+        CHECK(s.GetNextStartAfter(D(2, 2, 2026)) == D(6, 12, 2026, 17));
+        CHECK(s.GetNextStartAfter(D(21, 12, 2026)) == D(5, 12, 2027, 17));
+        A::DOW(s, "MonTueWedThuFriSatSun");
+        s.SetSkipDates({ D(1, 12, 2020), D(2, 12, 2020) }); // on every year
+        CHECK(s.GetNextStartAfter(D(2, 2, 2026)) == D(3, 12, 2026, 17));
+        s.SetSkipDates({});
+        s.SetNthDay(10);
+        s.SetNthDayOffset(0); // 340th day of the year
+        CHECK(s.GetNextStartAfter(D(25, 12, 2026)) == D(6, 12, 2027, 17));
+    }
+    SECTION("no start within the days looked at") {
+        A::Dates(s, D(1, 10, 2020), D(31, 10, 2020));
+        A::Times(s, 18, 22);
+        CHECK(s.GetNextStartAfter(D(5, 11, 2026, 12), 329) == never); // 330 days away
+        CHECK(s.GetNextStartAfter(D(5, 11, 2026, 12), 330) == D(1, 10, 2027, 18));
+        s.SetNthDay(1000);
+        s.SetNthDayOffset(999);
+        CHECK(s.GetNextStartAfter(D(5, 11, 2026, 12)) == never);
+        A::DOW(s, "");
+        s.SetNthDay(1);
+        CHECK(s.GetNextStartAfter(D(5, 11, 2026, 12)) == never);
+    }
+}
+
+namespace {
+// Compares GetNextStartAfter with a plain search that tries every single day. Asked over six years around two leap
+// years: every 13 days, and on the days around New Year, the end of February and the first and last start of each season.
+void CheckNextStarts(const Schedule& s) {
+    const wxDateTime first = D(1, 1, 2023);
+    const wxDateTime last = D(1, 1, 2029);
+    std::vector<wxDateTime> starts;
+    for (wxDateTime day = first; day < last + wxDateSpan::Days(400); day += wxDateSpan::Day()) {
+        const wxDateTime start = A::StartOn(s, day);
+        if (s.IsActiveAt(start)) starts.push_back(start);
+    }
+    std::vector<wxDateTime> edges;
+    auto addEdge = [&](const wxDateTime& start) {
+        for (int d = -2; d <= 2; ++d) edges.push_back(start.GetDateOnly() + wxDateSpan::Days(d));
+    };
+    for (size_t k = 1; k < starts.size(); ++k) {
+        if ((starts[k] - starts[k - 1]).GetDays() > 20) {
+            addEdge(starts[k - 1]);
+            addEdge(starts[k]);
+        }
+    }
+
+    int wrong = 0;
+    auto check = [&](const wxDateTime& from, int maxDays) {
+        const wxDateTime got = s.GetNextStartAfter(from, maxDays);
+        const auto it = std::upper_bound(starts.begin(), starts.end(), from);
+        const bool found = it != starts.end() && it->GetDateOnly() <= from.GetDateOnly() + wxDateSpan::Days(maxDays);
+        const wxDateTime want = found ? *it : wxDateTime((time_t)0);
+        if (got != want && ++wrong <= 3) {
+            FAIL_CHECK("asked " << from.Format("%Y-%m-%d %H:%M").ToStdString() << ", " << maxDays << " days: " << got.Format("%Y-%m-%d %H:%M").ToStdString()
+                                << " instead of " << want.Format("%Y-%m-%d %H:%M").ToStdString());
+        }
+    };
+    int i = 0;
+    for (wxDateTime day = first; day < last; day += wxDateSpan::Day(), ++i) {
+        const int md = (day.GetMonth() + 1) * 100 + day.GetDay();
+        const bool edge = md >= 1230 || md <= 102 || (md >= 227 && md <= 301) || std::find(edges.begin(), edges.end(), day) != edges.end();
+        if (i % 13 != 0 && !edge) continue;
+        check(day + wxTimeSpan::Hours(i % 24), 400);
+        if (edge) {
+            check(A::StartOn(s, day), 400); // the start itself doesn't count
+            check(day + wxTimeSpan::Minutes(23 * 60 + 59), i % 380);
+        }
+    }
+}
+
+struct Season {
+    wxDateTime start;
+    wxDateTime end;
+};
+struct Filter {
+    const char* dow;
+    int nthDay;
+    int nthDayOffset;
+};
+
+void CheckSeasons(const std::vector<Season>& seasons) {
+    const std::vector<std::pair<const char*, const char*>> times = { { "18:00", "22:00" }, { "20:00", "02:00" }, { "19:00", "19:00" }, { "00:00", "00:00" }, { "sunset", "00:30" } };
+    const std::vector<Filter> filters = { { "MonTueWedThuFriSatSun", 1, 0 }, { "FriSat", 1, 0 }, { "MonTueWedThuFriSatSun", 2, 0 }, { "MonTueWedThuFriSatSun", 7, 3 }, { "Sun", 3, 1 }, { "MonTueWedThuFriSatSun", 365, 40 } };
+    size_t n = 0;
+    for (const auto& season : seasons) {
+        for (const auto& [on, off] : times) {
+            const Filter& f = filters[n++ % filters.size()];
+            Schedule s;
+            A::Dates(s, season.start, season.end);
+            s.SetEveryYear(true);
+            s.SetStartTime(on);
+            s.SetEndTime(off);
+            A::DOW(s, f.dow);
+            s.SetNthDay(f.nthDay);
+            s.SetNthDayOffset(f.nthDayOffset);
+            if (n % 4 == 0) s.SetSkipDates({ season.start, D(1, 1, 2020) });
+            INFO(season.start.Format("%d %b").ToStdString() << " to " << season.end.Format("%d %b").ToStdString() << ", " << on << "-" << off << ", " << f.dow
+                                                            << ", day " << f.nthDay << "/" << f.nthDayOffset);
+            CheckNextStarts(s);
+        }
+    }
+    SUCCEED();
+}
+} // namespace
+
+TEST_CASE("Next start of an every year schedule is the one a day by day search finds", "[schedule]") {
+    SECTION("fixed dates") {
+        CheckSeasons({ { D(1, 10, 2020), D(31, 10, 2020) },
+                       { D(28, 11, 2020), D(6, 1, 2021) },
+                       { D(31, 12, 2020), D(31, 12, 2020) },
+                       { D(1, 1, 2020), D(1, 1, 2020) },
+                       { D(31, 12, 2020), D(1, 1, 2021) },
+                       { D(1, 1, 2020), D(31, 12, 2020) },
+                       { D(2, 1, 2020), D(1, 1, 2021) },
+                       { D(15, 6, 2020), D(12, 6, 2021) },
+                       { D(28, 2, 2021), D(1, 3, 2021) } });
+    }
+    SECTION("29 February") {
+        // wxWidgets objects to that date in other years (issue #146); here only the two answers have to agree
+        struct NoAsserts {
+            wxAssertHandler_t old = wxSetAssertHandler(nullptr);
+            ~NoAsserts() { wxSetAssertHandler(old); }
+        } noAsserts;
+        CheckSeasons({ { D(29, 2, 2020), D(29, 2, 2020) }, { D(29, 2, 2020), D(31, 3, 2020) }, { D(25, 11, 2019), D(29, 2, 2020) } });
+    }
+    SECTION("holidays") {
+        struct Range {
+            const char* start;
+            int startOffset;
+            const char* end;
+            int endOffset;
+        };
+        for (const Range& r : std::vector<Range>{ { "thanksgiving_us", 1, "epiphany", 0 }, { "newyearsday", -5, "newyearsday", 3 }, { "easter", -2, "easter", 1 }, { "christmas", 10, "valentines", 0 }, { "newyearsday", -300, "newyearsday", -290 } }) {
+            for (const auto& [on, off] : std::vector<std::pair<int, int>>{ { 18, 22 }, { 20, 2 } }) {
+                Schedule s;
+                A::Times(s, on, off);
+                s.SetEveryYear(true);
+                s.SetStartHoliday(r.start);
+                s.SetStartHolidayOffset(r.startOffset);
+                s.SetEndHoliday(r.end);
+                s.SetEndHolidayOffset(r.endOffset);
+                INFO(r.start << " " << r.startOffset << " to " << r.end << " " << r.endOffset << " at " << on);
+                CheckNextStarts(s);
+            }
+        }
+        SUCCEED();
+    }
+}
+
+TEST_CASE("Between two seasons the days are skipped, not tried one by one", "[schedule]") {
+    // issue #157: with many schedules, trying hundreds of days for each held up the lights
+    Schedule s;
+    A::Dates(s, D(1, 10, 2020), D(31, 10, 2020));
+    A::Times(s, 18, 22);
+    s.SetEveryYear(true);
+
+    CHECK(s.GetNextStartAfter(D(1, 11, 2026)) == D(1, 10, 2027, 18));
+    CHECK(A::DaysTried(s, D(1, 11, 2026)) == 3); // the day asked about, New Year's Day and the day it starts
+    CHECK(A::DaysTried(s, D(5, 10, 2026)) == 1);
+    A::Dates(s, D(28, 11, 2020), D(6, 1, 2021));
+    CHECK(A::DaysTried(s, D(7, 1, 2027)) == 2); // over New Year
+    A::Dates(s, D(1, 10, 2020), D(31, 10, 2020));
+
+    // no day of a season is left out
+    CHECK(A::NextDayToTry(s, D(30, 9, 2027)) == D(1, 10, 2027));
+    CHECK(A::NextDayToTry(s, D(1, 10, 2027)) == D(2, 10, 2027));
+    CHECK(A::NextDayToTry(s, D(31, 10, 2027)) == D(1, 11, 2027));
+
+    s.SetEveryYear(false); // GetNextStartAfter keeps to the dates of these itself
+    CHECK(A::NextDayToTry(s, D(1, 11, 2026)) == D(2, 11, 2026));
+}
+
 TEST_CASE("Looking ahead doesn't make the schedule active", "[schedule]") {
     // a season starting next month: it isn't active now
     wxDateTime start = wxDateTime::Today() + wxDateSpan::Days(30);
@@ -422,10 +650,10 @@ TEST_CASE("Fire every N minutes fires at the start time", "[schedule]") {
     CHECK_FALSE(copy.ShouldFire());
 }
 
-TEST_CASE("Repeating schedules time the next firing from when they fired", "[schedule]") {
-    // CheckSchedule calls DidFire when the schedule fires and starts its playlist, even if the playlist then has to
-    // wait (a graceful interruption letting the playing step finish, or a higher priority schedule playing). It
-    // used to call it when the playlist got the lights, so one that waited skipped its next firing.
+TEST_CASE("Repeating schedules keep to their times after a firing", "[schedule]") {
+    // The times are counted from the on time. CheckSchedule calls DidFire when the schedule fires and starts its
+    // playlist, even if the playlist then has to wait (a graceful interruption letting the playing step finish, or a
+    // higher priority schedule playing).
     Schedule s;
     A::Times(s, 19, 21);
     s.SetFireFrequency("Fire every hour");
@@ -437,8 +665,6 @@ TEST_CASE("Repeating schedules time the next firing from when they fired", "[sch
     CHECK(A::LastFired(s) == D(4, 12, 2026, 19, 0));
     CHECK_FALSE(s.ShouldFireAt(D(4, 12, 2026, 19, 3), A::LastFired(s)));
     CHECK(s.ShouldFireAt(D(4, 12, 2026, 20, 0), A::LastFired(s)));
-    // timed from when it got the lights (19:03) it wouldn't fire at 20:00
-    CHECK_FALSE(s.ShouldFireAt(D(4, 12, 2026, 20, 0), D(4, 12, 2026, 19, 3)));
 
     SECTION("every 15 minutes") {
         s.SetFireFrequency("Fire every 15 minutes");
@@ -896,4 +1122,304 @@ TEST_CASE("Every 90 minutes fires only at its own times when started late", "[sc
     A::Times(s, 23, 3);
     CHECK(s.ShouldFireAt(D(5, 12, 2026, 0, 30), before));
     CHECK_FALSE(s.ShouldFireAt(D(5, 12, 2026, 1, 30), before));
+}
+
+TEST_CASE("A firing recorded some seconds late doesn't cost the next one", "[schedule]") {
+    // issue #135: the first song took a moment to open, or xSchedule was started some seconds into the minute
+    Schedule s;
+    A::Times(s, 19, 23);
+    for (const auto& [frequency, minutes] : std::vector<std::pair<std::string, int>>{
+             { "Fire every 5 minutes", 5 }, { "Fire every 10 minutes", 10 }, { "Fire every 15 minutes", 15 }, { "Fire every 20 minutes", 20 },
+             { "Fire every 30 minutes", 30 }, { "Fire every hour", 60 }, { "Fire every 90 minutes", 90 } }) {
+        s.SetFireFrequency(frequency);
+        const wxDateTime slot = D(4, 12, 2026, 19, 0);
+        const wxDateTime next = slot + wxTimeSpan::Minutes(minutes);
+        for (int late : { 0, 1, 20, 59 }) {
+            INFO(frequency << ", fired " << late << " s into the minute");
+            const wxDateTime fired = slot + wxTimeSpan::Seconds(late);
+            CHECK(s.ShouldFireAt(fired, D(4, 12, 2026, 12, 0)));
+            CHECK_FALSE(s.ShouldFireAt(slot + wxTimeSpan::Seconds(59), fired)); // once a slot
+            CHECK_FALSE(s.ShouldFireAt(slot + wxTimeSpan::Minutes(1), fired));
+            CHECK_FALSE(s.ShouldFireAt(next - wxTimeSpan::Seconds(1), fired));
+            CHECK(s.ShouldFireAt(next, fired));
+            CHECK(s.ShouldFireAt(next + wxTimeSpan::Seconds(30), fired));
+            CHECK_FALSE(s.ShouldFireAt(next + wxTimeSpan::Minutes(1), fired));
+        }
+    }
+}
+
+TEST_CASE("Repeating schedules fire once for each of their times", "[schedule]") {
+    // checked every 20 seconds through every night with a clock change in this computer's time zone, and one without
+    Schedule s;
+    A::Times(s, 19, 5);
+    for (wxDateTime day = D(1, 1, 2027); day < D(1, 1, 2028); day += wxDateSpan::Day()) {
+        const bool changedToday = day + wxTimeSpan::Hours(19) != D(day.GetDay(), day.GetMonth() + 1, 2027, 19, 0);
+        const wxDateTime tomorrow = day + wxDateSpan::Day();
+        const bool changeTonight = tomorrow + wxTimeSpan::Hours(5) != D(tomorrow.GetDay(), tomorrow.GetMonth() + 1, tomorrow.GetYear(), 5, 0);
+        if (changedToday || (!changeTonight && day != D(1, 6, 2027))) continue;
+        for (const auto& [frequency, minutes] : std::vector<std::pair<std::string, int>>{ { "Fire every 5 minutes", 5 }, { "Fire every hour", 60 }, { "Fire every 90 minutes", 90 } }) {
+            s.SetFireFrequency(frequency);
+            INFO(frequency << ", night of " << day.FormatISODate().ToStdString());
+            const wxDateTime start = day + wxTimeSpan::Hours(19);
+            const wxDateTime end = D(tomorrow.GetDay(), tomorrow.GetMonth() + 1, tomorrow.GetYear(), 5, 0);
+            wxDateTime last = day;
+            int fired = 0;
+            for (wxDateTime t = start + wxTimeSpan::Seconds(5); t < end; t += wxTimeSpan::Seconds(20)) {
+                if (!s.ShouldFireAt(t, last)) continue;
+                if (t != start + wxTimeSpan::Minutes(fired * minutes) + wxTimeSpan::Seconds(5)) FAIL_CHECK("at " << t.FormatISOCombined(' ').ToStdString());
+                last = t;
+                ++fired;
+            }
+            CHECK(fired == ((end - start).GetMinutes() + minutes - 1) / minutes);
+        }
+    }
+}
+
+TEST_CASE("A repeating schedule from sunset keeps its times after midnight", "[schedule][location]") {
+    // issue #148: after midnight the times were counted from the coming evening's sunset
+    struct Restore {
+        ~Restore() { Schedule::SetLocation(ShowLocation()); }
+    } restore;
+    // a place where the sun sets in the evening of this computer's time zone
+    ShowLocation place;
+    place.custom = true;
+    place.latitude = 40.7;
+    place.longitude = (D(15, 11, 2026).FromTimezone(wxDateTime::UTC) - D(15, 11, 2026)).GetMinutes() / 4.0;
+    Schedule::SetLocation(place);
+
+    Schedule s;
+    s.SetStartTime("sunset");
+    s.SetEndTime("02:00");
+    int moved = 0;
+    for (const auto& [frequency, minutes] : std::vector<std::pair<std::string, int>>{ { "Fire every 15 minutes", 15 }, { "Fire every 30 minutes", 30 }, { "Fire every hour", 60 } }) {
+        s.SetFireFrequency(frequency);
+        for (wxDateTime day = D(10, 11, 2026); day < D(1, 12, 2026); day += wxDateSpan::Day()) {
+            wxDateTime start;
+            wxDateTime end;
+            bool skipped = false;
+            REQUIRE(s.GetWindowStartingOn(day, start, end, skipped));
+            REQUIRE(start.GetHour() >= 15);
+            wxDateTime tomorrow = day + wxDateSpan::Day();
+            wxDateTime nextStart;
+            wxDateTime nextEnd;
+            REQUIRE(s.GetWindowStartingOn(tomorrow, nextStart, nextEnd, skipped));
+            if (nextStart.GetMinute() != start.GetMinute()) ++moved;
+
+            INFO(frequency << ", night of " << day.FormatISODate().ToStdString());
+            wxDateTime due = start;
+            wxDateTime last = day;
+            for (wxDateTime t = start; t < end; t += wxTimeSpan::Minute()) {
+                const bool fire = s.ShouldFireAt(t, last);
+                if (fire != (t == due)) FAIL_CHECK("at " << t.Format("%H:%M").ToStdString());
+                if (!fire) continue;
+                last = t;
+                due += wxTimeSpan::Minutes(minutes);
+                // and the next time shown is the next one it fires at
+                if (s.GetNextFireTime(t + wxTimeSpan::Seconds(20)) != due) FAIL_CHECK("next after " << t.Format("%H:%M").ToStdString());
+            }
+        }
+    }
+    CHECK(moved > 0);
+}
+
+TEST_CASE("Changing the days of the week is a change to save", "[schedule]") {
+    // issue #136
+    Schedule s;
+    s.ClearDirty();
+    s.SetDOW(true, true, true, true, true, true, true);
+    CHECK_FALSE(s.IsDirty()); // Ok without a change
+    s.SetDOW(false, true, true, true, true, true, true);
+    CHECK(s.IsDirty());
+    CHECK_FALSE(s.IsOnDOW("Mon"));
+    CHECK(s.IsOnDOW("Sun"));
+}
+
+TEST_CASE("A season's last night runs past midnight into the next season", "[schedule]") {
+    // issue #145: at midnight on New Year's Eve the new year's season applied, which starts that evening
+    Schedule s;
+    A::Dates(s, D(1, 1, 2026), D(31, 12, 2026));
+    A::Times(s, 17, 1);
+    s.SetEveryYear(true);
+    CHECK(A::ActiveAt(s, D(31, 12, 2026, 23, 59)));
+    CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 0)));
+    CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 30)));
+    CHECK_FALSE(A::ActiveAt(s, D(1, 1, 2027, 1, 0)));
+    CHECK_FALSE(A::ActiveAt(s, D(1, 1, 2027, 16, 59)));
+    CHECK(A::ActiveAt(s, D(1, 1, 2027, 17, 0)));
+
+    SECTION("a season with a gap after it") {
+        A::Dates(s, D(1, 12, 2026), D(5, 1, 2027));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 12, 2026, 0, 30))); // the night of 30 November
+        CHECK(A::ActiveAt(s, D(2, 12, 2026, 0, 30)));
+        CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 30)));
+        CHECK(A::ActiveAt(s, D(6, 1, 2027, 0, 30)));
+        CHECK_FALSE(A::ActiveAt(s, D(7, 1, 2027, 0, 30)));
+    }
+    SECTION("not every year") {
+        s.SetEveryYear(false);
+        CHECK_FALSE(A::ActiveAt(s, D(1, 1, 2026, 0, 30)));
+        CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 30)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 1, 2027, 17, 0)));
+    }
+}
+
+TEST_CASE("Schedules that start or end on 29 February", "[schedule]") {
+    // issue #146: in a year without that day the date became invalid
+    Schedule s;
+    A::Times(s, 17, 22);
+
+    SECTION("ends on it") {
+        A::Dates(s, D(25, 11, 2027), D(29, 2, 2028));
+        CHECK(A::ActiveAt(s, D(1, 12, 2027, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 12, 2027, 23, 0)));
+        CHECK(A::ActiveAt(s, D(29, 2, 2028, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 3, 2028, 20, 0)));
+    }
+    SECTION("starts on it") {
+        A::Dates(s, D(29, 2, 2028), D(31, 12, 2030));
+        CHECK_FALSE(A::ActiveAt(s, D(28, 2, 2028, 20, 0)));
+        CHECK(A::ActiveAt(s, D(29, 2, 2028, 20, 0)));
+        CHECK(A::ActiveAt(s, D(1, 6, 2029, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 6, 2029, 10, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 6, 2029, 23, 0)));
+    }
+    SECTION("ends on it every year") {
+        A::Dates(s, D(25, 11, 2027), D(29, 2, 2028));
+        s.SetEveryYear(true);
+        CHECK(A::ActiveAt(s, D(29, 2, 2028, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 3, 2028, 20, 0)));
+        CHECK(A::ActiveAt(s, D(28, 2, 2029, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 3, 2029, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 6, 2029, 20, 0)));
+        CHECK(A::ActiveAt(s, D(25, 11, 2029, 20, 0)));
+    }
+    SECTION("starts on it every year") {
+        A::Dates(s, D(29, 2, 2028), D(31, 3, 2028));
+        s.SetEveryYear(true);
+        CHECK(A::EffectiveDate(s, true, 2028) == D(29, 2, 2028));
+        CHECK(A::EffectiveDate(s, true, 2029) == D(28, 2, 2029));
+        CHECK_FALSE(A::ActiveAt(s, D(27, 2, 2029, 20, 0)));
+        CHECK(A::ActiveAt(s, D(28, 2, 2029, 20, 0)));
+        CHECK(A::ActiveAt(s, D(31, 3, 2029, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 4, 2029, 20, 0)));
+    }
+    SECTION("from it to a holiday on 28 February, every year") {
+        // Easter 2027 is 28 March: that season is one day, not the year up to the next one's end
+        A::Dates(s, D(29, 2, 2028), D(28, 2, 2029));
+        s.SetEveryYear(true);
+        s.SetEndHoliday("easter");
+        s.SetEndHolidayOffset(-28);
+        CHECK(A::ActiveAt(s, D(28, 2, 2027, 20, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(1, 3, 2027, 20, 0)));
+    }
+    SECTION("from it to 28 February, every year") {
+        A::Dates(s, D(29, 2, 2028), D(28, 2, 2029));
+        s.SetEveryYear(true);
+        for (wxDateTime d = D(1, 1, 2027); d < D(1, 1, 2030); d += wxDateSpan::Day()) {
+            INFO(d.FormatISODate().ToStdString());
+            REQUIRE(A::ActiveAt(s, d + wxTimeSpan::Hours(20)));
+        }
+    }
+}
+
+TEST_CASE("All day from 00:00 to 00:00 includes the end date", "[schedule]") {
+    // issue #149
+    Schedule s;
+    A::Times(s, 0, 0);
+    A::Dates(s, D(1, 12, 2026), D(25, 12, 2026));
+    CHECK_FALSE(A::ActiveAt(s, D(30, 11, 2026, 23, 59)));
+    CHECK(A::ActiveAt(s, D(1, 12, 2026, 0, 0)));
+    CHECK(A::ActiveAt(s, D(25, 12, 2026, 0, 0)));
+    CHECK(A::ActiveAt(s, D(25, 12, 2026, 23, 59)));
+    CHECK(s.GetNextEndTime(D(25, 12, 2026, 18, 0)) == "2026-12-26 00:00");
+    CHECK_FALSE(A::ActiveAt(s, D(26, 12, 2026, 0, 0)));
+
+    SECTION("one day") {
+        A::Dates(s, D(24, 12, 2026), D(24, 12, 2026));
+        CHECK_FALSE(A::ActiveAt(s, D(23, 12, 2026, 18, 0)));
+        CHECK(A::ActiveAt(s, D(24, 12, 2026, 18, 0)));
+        CHECK_FALSE(A::ActiveAt(s, D(25, 12, 2026, 0, 0)));
+        CHECK(s.GetNextStartAfter(D(20, 12, 2026)) == D(24, 12, 2026));
+        wxDateTime start;
+        wxDateTime end;
+        bool skipped = false;
+        REQUIRE(s.GetWindowStartingOn(D(24, 12, 2026), start, end, skipped)); // the calendar
+        CHECK(start == D(24, 12, 2026));
+        CHECK(end == D(25, 12, 2026));
+        CHECK_FALSE(s.GetWindowStartingOn(D(25, 12, 2026), start, end, skipped));
+    }
+    SECTION("the whole of every year") {
+        A::Dates(s, D(1, 1, 2026), D(31, 12, 2026));
+        s.SetEveryYear(true);
+        CHECK(A::ActiveAt(s, D(31, 12, 2026, 18, 0)));
+        CHECK(A::ActiveAt(s, D(1, 1, 2027, 0, 0)));
+    }
+}
+
+TEST_CASE("A running schedule follows an edit", "[schedule]") {
+    // issue #147: a running show keeps its own copy of the schedule
+    Schedule schedule;
+    A::Dates(schedule, D(1, 12, 2026), D(31, 12, 2026));
+    A::Times(schedule, 17, 23);
+    Schedule running(schedule);
+    running.DidFire(D(4, 12, 2026, 17, 0));
+
+    SECTION("off time, days and enabled") {
+        schedule.SetEndTime("21:00");
+        running.UpdateFrom(schedule);
+        CHECK(running.GetId() == schedule.GetId());
+        CHECK(running.GetEndTimeAsString() == "21:00");
+        CHECK(A::LastFired(running) == D(4, 12, 2026, 17, 0));
+        CHECK_FALSE(running.IsActiveAt(D(4, 12, 2026, 21, 30)));
+        schedule.SetEnabled(false);
+        running.UpdateFrom(schedule);
+        CHECK_FALSE(running.IsActiveAt(D(4, 12, 2026, 20, 0)));
+    }
+    SECTION("the times of a repeating schedule") {
+        // the next firing is the next time by the new settings, however soon after the last one that is
+        schedule.SetStartTime("19:00");
+        schedule.SetFireFrequency("Fire every 15 minutes");
+        running.UpdateFrom(schedule);
+        running.DidFire(D(4, 12, 2026, 19, 45));
+        schedule.SetFireFrequency("Fire every hour");
+        running.UpdateFrom(schedule);
+        CHECK(running.GetNextFireTime(D(4, 12, 2026, 19, 50)) == D(4, 12, 2026, 20, 0));
+        CHECK_FALSE(running.ShouldFireAt(D(4, 12, 2026, 19, 59), A::LastFired(running)));
+        CHECK(running.ShouldFireAt(D(4, 12, 2026, 20, 0), A::LastFired(running)));
+
+        running.DidFire(D(4, 12, 2026, 20, 0));
+        schedule.SetStartTime("18:30"); // at 20:05
+        running.UpdateFrom(schedule);
+        CHECK(running.ShouldFireAt(D(4, 12, 2026, 20, 30), A::LastFired(running)));
+        running.DidFire(D(4, 12, 2026, 20, 30));
+        CHECK_FALSE(running.ShouldFireAt(D(4, 12, 2026, 20, 30) + wxTimeSpan::Seconds(40), A::LastFired(running)));
+        CHECK_FALSE(running.ShouldFireAt(D(4, 12, 2026, 21, 0), A::LastFired(running)));
+        CHECK(running.ShouldFireAt(D(4, 12, 2026, 21, 30), A::LastFired(running)));
+    }
+    SECTION("minutes added to the running show") {
+        running.AddMinsToEndTime(20);
+        running.AddMinsToEndTime(10);
+        schedule.SetPriority(9);
+        running.UpdateFrom(schedule);
+        CHECK(running.GetPriority() == 9);
+        CHECK(running.GetEndTimeAsString() == "23:30"); // kept
+        schedule.SetEndTime("22:00");
+        running.UpdateFrom(schedule);
+        CHECK(running.GetEndTimeAsString() == "22:00"); // a new off time wins
+        schedule.SetPriority(8);
+        running.UpdateFrom(schedule);
+        CHECK(running.GetEndTimeAsString() == "22:00");
+    }
+    SECTION("minutes added to a sun based off time") {
+        schedule.SetEndTime("sunrise");
+        schedule.SetOffOffsetMins(5);
+        running.UpdateFrom(schedule);
+        running.AddMinsToEndTime(30);
+        CHECK(running.GetOffOffsetMins() == 35);
+        running.UpdateFrom(schedule);
+        CHECK(running.GetOffOffsetMins() == 35);
+        schedule.SetOffOffsetMins(-10);
+        running.UpdateFrom(schedule);
+        CHECK(running.GetOffOffsetMins() == -10);
+    }
 }

@@ -1,6 +1,7 @@
 var xyzzy2Status = "0";
 var xyzzy2Name;
 var xyzzy2Matrix;
+var xyzzy2LastKeepAlive = 0;
 var lastScore;
 // not started = "0"
 // Waiting for name = "1"
@@ -57,6 +58,13 @@ function openXyzzy2() {
     $('#matrix2List')[0].value = xyzzy2Matrix;
   }
 }
+
+// Esc and a tap next to the window close it too
+$('#xyzzy2').on('hidden.bs.modal', function() {
+  if (xyzzy2Status == '2' || xyzzy2Status == '3') {
+    xyzzy2Command('close');
+  }
+});
 
 function startXyzzy2() {
   $('body').addClass('disableSelection');
@@ -117,6 +125,10 @@ socket.addEventListener('message', function(event) {
 function xyzzy2StatusAJAX() {
 
   var timer = window.setInterval(function() {
+    if (xyzzy2Status != '2') {
+      window.clearInterval(timer);
+      return;
+    }
     $.ajax({
       url: '/xyzzy2?c=q',
       success: function(response) {
@@ -131,6 +143,11 @@ function xyzzy2StatusAJAX() {
 
 function updateXyzzy2(response) {
   if (response.result == 'running') {
+    // xSchedule closes the game 15 seconds after the last request, so ask now and then while playing over the socket
+    if (xyzzy2Status == '3' && Date.now() - xyzzy2LastKeepAlive > 5000) {
+      xyzzy2LastKeepAlive = Date.now();
+      xyzzy2Command('q');
+    }
     //update Score
     $("#xyzzyCurrentScore").html("Your Score: " + response.score);
 
@@ -161,6 +178,9 @@ function updateXyzzy2(response) {
 }
 
 function xyzzy2Command(c, p) {
+  if (c == 'close') {
+    xyzzy2Status = "0"; // not to keep a game open that somebody else starts
+  }
   if (socket.readyState <= '1') {
     if (p != undefined) {
       socket.send('{"Type":"xyzzy2","c":"' + c + '","p":"' + p + '"}');

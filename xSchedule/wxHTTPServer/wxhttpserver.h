@@ -380,7 +380,9 @@ public:
 	HttpServer();
 	virtual ~HttpServer();
 
+	// when the port can't be opened, returns false and tries it again every few seconds until Stop
 	bool Start(const HttpContext &context);
+	bool IsListening() const { return _server != nullptr && _server->IsOk(); }
 	bool Stop();
 	void DropConnection(wxSocketBase *socket);
 
@@ -408,6 +410,8 @@ protected:
     ConnectionMap   _connections;
 
 private:
+	bool Listen(bool logFailure);
+
 	wxSocketServer *_server;
 	wxTimer         _sweep;
 	HttpContext     _context;
