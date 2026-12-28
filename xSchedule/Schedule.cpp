@@ -1025,6 +1025,13 @@ void Schedule::AddMinsToEndTime(int mins)
     }
 }
 
+bool Schedule::AddMinsToRunning(int mins, const wxDateTime& now)
+{
+    const bool wasActive = IsActiveAt(now);
+    AddMinsToEndTime(mins);
+    return !wasActive && IsActiveAt(now);
+}
+
 std::string Schedule::GetNextEndTime(const wxDateTime& now) const
 {
     if (!_active) return "N/A";

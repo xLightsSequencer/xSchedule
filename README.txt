@@ -229,6 +229,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        A playlist that loops with a Branch step ends at the schedule's off time, also with Play
                                last step only once or Stop at the end of the playlist loop. A Branch that goes back
                                counts as the end of the loop then (issue #237)
+    -bug (ryanbuzzanca)        Add to the current schedule n minutes during the last song: the show goes on, instead
+                               of ending after that song (issue #241)
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every

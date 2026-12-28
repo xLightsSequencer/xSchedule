@@ -356,6 +356,20 @@ TEST_CASE("Adding minutes to the end time", "[schedule]") {
     }
 }
 
+TEST_CASE("Minutes added to a running show after its off time", "[schedule]") {
+    // issue #241: its playlist has been told to end by then, which has to be taken back when the show is on again
+    Schedule s;
+    A::Dates(s, D(1, 12, 2026), D(31, 12, 2026));
+    A::Times(s, 17, 22);
+    CHECK_FALSE(s.AddMinsToRunning(10, D(21, 12, 2026, 21, 0))); // on all the time
+    CHECK_FALSE(s.AddMinsToRunning(5, D(21, 12, 2026, 22, 20))); // not enough, off at 22:15
+    CHECK(s.AddMinsToRunning(30, D(21, 12, 2026, 22, 20)));
+    CHECK(A::ActiveAt(s, D(21, 12, 2026, 22, 40)));
+    CHECK_FALSE(s.AddMinsToRunning(-40, D(21, 12, 2026, 22, 20))); // off again
+    s.SetEnabled(false);
+    CHECK_FALSE(s.AddMinsToRunning(60, D(21, 12, 2026, 22, 20)));
+}
+
 TEST_CASE("Overnight window uses the night it started on", "[schedule]") {
     // Friday and Saturday 17:00 - 00:30. 4 Dec 2026 is a Friday.
     Schedule s;
