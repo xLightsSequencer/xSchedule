@@ -819,9 +819,9 @@ TEST_CASE("An SMS reply that the service refused is sent again after Ok in the o
     SECTION("with moderation, for a message that was allowed") {
         options.SetManualModeration(true);
         Receive(service, msg);
-        tried(1);
+        CHECK(tried(0) == 0);
         REQUIRE(service.Moderate(service.GetMessages()[0].GetId(), true));
-        REQUIRE(tried(1) >= 1);
+        REQUIRE(tried(1) == 1);
         service.refuses = CountingService::ACCEPTS;
         ok();
         CHECK(service.GetModeratedMessages().size() == 1);
