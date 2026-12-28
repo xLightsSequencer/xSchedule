@@ -788,13 +788,10 @@ PlayList* ScheduleManager::GetRunningPlayList() const {
 
     if (_immediatePlay != nullptr && _immediatePlay->IsRunning()) {
         running = _immediatePlay;
-    } else if ((GetRunningSchedule() == nullptr || GetRunningSchedule()->GetSchedule()->GetPriority() <= Schedule::GetMaxSchedulePriorityBelowQueued()) &&
-               _queuedSongs->GetStepCount() > 0 && _queuedSongs->IsRunning()) {
+    } else if (RunningSchedule* rs = GetRunningSchedule(); rs != nullptr) {
+        running = rs->GetPlayList(); // it is only there when it goes before the queue
+    } else if (_queuedSongs->GetStepCount() > 0 && _queuedSongs->IsRunning()) {
         running = _queuedSongs;
-    } else {
-        if (GetRunningSchedule() != nullptr) {
-            running = GetRunningSchedule()->GetPlayList();
-        }
     }
 
     return running;
@@ -1136,7 +1133,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                     // playlist is done
                     if (!running->IsSuspended()) {
                         // it ended by itself: a waiting "play next" or interrupted playlist still plays after it
-                        StopRunningPlayList(running, false);
+                        StopRunningPlayList(running->GetId(), false);
                     }
                 }
 
@@ -1335,6 +1332,7 @@ bool ScheduleManager::PlayPlayListThenResume(PlayList* playlist, size_t& rate, b
         if (!_immediatePlay->IsSuspended()) {
             _immediatePlay->Suspend(true);
         }
+        _immediatePlay->ClearSuspendAtEndOfCurrentStep(); // nothing would resume it there
         _interruptedPlays.push_back(_immediatePlay);
         _immediatePlay = nullptr;
         if (_interruptedPlays.size() > 10) {
@@ -1396,7 +1394,14 @@ bool ScheduleManager::StartPlayNextIfReady() {
     }
     PlayList* running = GetRunningPlayList();
     if (running != nullptr && !running->IsSuspended()) {
-        return false;
+        // The playlist it waits for is still in its step, or something that goes first was put in front of it.
+        // Anything else (a song requested since, or a schedule behind it that the user paused) isn't waited for.
+        RunningSchedule* rs = GetRunningSchedule();
+        const bool goesFirst = running == _immediatePlay ||
+                               (rs != nullptr && !running->IsPaused() && rs->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued());
+        if (goesFirst || running->IsSuspendingAtEndOfCurrentStep()) {
+            return false;
+        }
     }
 
     PlayList* p = GetPlayList((int)*_playNext);
@@ -1509,7 +1514,8 @@ int ScheduleManager::CheckSchedule() {
 
                 for (const auto& it3 : _activeSchedules) {
                     if (it3->GetSchedule()->GetId() == it2->GetId()) {
-                        if (it3->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued()) {
+                        // one that has finished only waits for its time window to end
+                        if (it3->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued() && it3->IsPlayingOrDue()) {
                             higherThanQueuedPlayListScheduleFound = true;
                         }
                         found = true;
@@ -1547,6 +1553,7 @@ int ScheduleManager::CheckSchedule() {
     }
 
     std::list<RunningSchedule*> todelete;
+    bool hardStopped = false;
     for (const auto& it : _activeSchedules) {
         if (!it->GetSchedule()->CheckActive()) {
             if (!it->GetPlayList()->IsRunning()) {
@@ -1557,9 +1564,10 @@ int ScheduleManager::CheckSchedule() {
                 if (!it->GetPlayList()->IsFinishingUp()) {
                     if (it->GetSchedule()->IsHardStop()) {
                         spdlog::info("   Scheduler telling playlist {} due to schedule {} it is time to hard stop.", it->GetPlayList()->GetNameNoTime(), it->GetSchedule()->GetName());
-                        // This looks weird but i need to do it this way
+                        // only the schedule's own copy ends: anything else playing, even the same playlist started by
+                        // hand, carries on without a black frame
                         it->Stop();
-                        StopPlayList(it->GetPlayList(), false);
+                        hardStopped = true;
                         todelete.push_back(it);
                     } else if (it->GetSchedule()->IsStopAtEndOfLoop()) {
                         // finish the current pass through the playlist (and its end steps) then stop
@@ -1589,8 +1597,8 @@ int ScheduleManager::CheckSchedule() {
         wxPostEvent(wxGetApp().GetTopWindow(), event);
     }
 
-    if (todelete.size() > 0 && _activeSchedules.size() == 0) {
-        // Last active schedule removed ... lets blank the show
+    if (todelete.size() > 0 && (hardStopped || _activeSchedules.size() == 0) && GetRunningPlayList() == nullptr) {
+        // A schedule cut short or the last active one removed, and nothing else is playing ... lets blank the show
         AllOff();
     }
 
@@ -1619,7 +1627,7 @@ int ScheduleManager::CheckSchedule() {
             for (const auto& it : _activeSchedules) {
                 if (first) {
                     const wxDateTime now = wxDateTime::Now();
-                    if (!it->IsStopped() && (it->GetPlayList()->IsRunning() || (it->GetSchedule()->GetFireFrequency() != "Fire once" && it->GetSchedule()->ShouldFire(now)))) {
+                    if (it->IsPlayingOrDue(now)) {
                         first = false;
 
                         PlayList* actuallyRunningPlaylist = GetRunningPlayList();
@@ -3246,15 +3254,16 @@ bool ScheduleManager::Action(const wxString& label, PlayList* selplaylist, PlayL
 }
 
 void ScheduleManager::StopPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
+    const wxUint32 id = playlist->GetId(); // playlist can be the manual one, which is deleted below
     if (!atendofcurrentstep && _playNext.has_value()) {
         // stopping the playlist waiting to play next, or the one it waits for, means it shouldn't start later
         PlayList* running = GetRunningPlayList();
-        if (*_playNext == playlist->GetId() || (running != nullptr && running->GetId() == playlist->GetId())) {
+        if (*_playNext == id || (running != nullptr && running->GetId() == id)) {
             CancelPlayNext();
         }
     }
     for (auto it = _interruptedPlays.begin(); it != _interruptedPlays.end();) {
-        if ((*it)->GetId() == playlist->GetId()) {
+        if ((*it)->GetId() == id) {
             if (atendofcurrentstep) {
                 (*it)->StopAtEndOfCurrentStep();
             } else {
@@ -3266,11 +3275,11 @@ void ScheduleManager::StopPlayList(PlayList* playlist, bool atendofcurrentstep, 
         }
         ++it;
     }
-    StopRunningPlayList(playlist, atendofcurrentstep, sustain, stopSchedules);
+    StopRunningPlayList(id, atendofcurrentstep, sustain, stopSchedules);
 }
 
-void ScheduleManager::StopRunningPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
-    if (_immediatePlay != nullptr && _immediatePlay->GetId() == playlist->GetId()) {
+void ScheduleManager::StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
+    if (_immediatePlay != nullptr && _immediatePlay->GetId() == id) {
         if (atendofcurrentstep) {
             _immediatePlay->StopAtEndOfCurrentStep();
         } else {
@@ -3282,7 +3291,7 @@ void ScheduleManager::StopRunningPlayList(PlayList* playlist, bool atendofcurren
     }
 
     for (const auto& it : _playLists) {
-        if (it->GetId() == playlist->GetId() && it->IsRunning()) {
+        if (it->GetId() == id && it->IsRunning()) {
             if (atendofcurrentstep) {
                 it->StopAtEndOfCurrentStep();
             } else {
@@ -3295,7 +3304,7 @@ void ScheduleManager::StopRunningPlayList(PlayList* playlist, bool atendofcurren
     // a schedule plays its own copy of the playlist, which the loop above never matches
     if (stopSchedules) {
         for (const auto& it : _activeSchedules) {
-            if (it->GetPlayList()->GetId() == playlist->GetId() && it->GetPlayList()->IsRunning()) {
+            if (it->GetPlayList()->GetId() == id && it->GetPlayList()->IsRunning()) {
                 if (atendofcurrentstep) {
                     it->GetPlayList()->StopAtEndOfCurrentStep();
                 } else {
@@ -3306,7 +3315,8 @@ void ScheduleManager::StopRunningPlayList(PlayList* playlist, bool atendofcurren
         }
     }
 
-    if (!sustain) {
+    // not while something plays: another playlist, or this one until the end of its step
+    if (!sustain && GetRunningPlayList() == nullptr) {
         if (!IsSlave() || GetOptions()->IsRemoteAllOff()) {
             AllOff();
         }
@@ -3905,6 +3915,10 @@ bool ScheduleManager::ToggleCurrentPlayListPause(wxString& msg) {
     PlayList* p = GetRunningPlayList();
     if (p != nullptr) {
         p->TogglePause();
+        if (p->IsPaused() && p != _immediatePlay && _playNext.has_value()) {
+            // or a waiting "play next" would start now, instead of when this carries on and its step ends
+            p->SetSuspendAtEndOfCurrentStep();
+        }
     } else {
         msg = "No playlist currently playing.";
         return false;
@@ -3966,7 +3980,8 @@ RunningSchedule* ScheduleManager::GetRunningSchedule() const {
         }
     }
 
-    if (!highPrioritySchedule && _queuedSongs->IsRunning())
+    // a suspended queue waits: until then the schedule that is still playing is the one running
+    if (!highPrioritySchedule && _queuedSongs->IsRunning() && !_queuedSongs->IsSuspended())
         return nullptr;
     if (_activeSchedules.size() == 0)
         return nullptr;
@@ -5513,36 +5528,12 @@ void ScheduleManager::TestFrame(uint8_t* buffer, long totalChannels, long msec) 
     }
 }
 
-void ScheduleManager::ForceLocalIP(const std::string& forceLocalIP) {
-    // if blank then we do nothing
-    if (forceLocalIP == "")
-        return;
-
-    _outputManager->SetGlobalForceLocalIP(forceLocalIP);
-    for (auto& it : _outputManager->GetControllers()) {
-        if (dynamic_cast<ControllerEthernet*>(it) != nullptr)
-            dynamic_cast<ControllerEthernet*>(it)->SetForceLocalIP(""); // clear any controller force local ips
-    }
-}
-
 void ScheduleManager::SetForceLocalIP(const std::string& forceLocalIP) {
     wxConfigBase* config = wxConfigBase::Get();
     config->Write("xLightsLocalIP", wxString(forceLocalIP));
 
-    if (forceLocalIP != "") {
-        ForceLocalIP(forceLocalIP);
-    } else {
-        // here we have an issue ... the networks file essentially needs to be reloaded to restore all the forced ips
-        bool outputting = false;
-        if (_outputManager->IsOutputting()) {
-            _outputManager->StopOutput();
-            SetConfigBool("OutputActive", false);
-        }
-        _outputManager->Load(_showDir);
-        if (outputting) {
-            if (StartOutputToLights()) SetConfigBool("OutputActive", true);
-        }
-    }
+    // output that is already open keeps its address until it is restarted, which Options asks for
+    _localIPOverride.Set(*_outputManager, forceLocalIP);
 }
 
 std::string ScheduleManager::GetForceLocalIP() const {

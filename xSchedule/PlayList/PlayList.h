@@ -138,6 +138,9 @@ public:
     void ClearSuspendAtEndOfCurrentStep() {
         _suspendAtEndOfStep = false;
     }
+    bool IsSuspendingAtEndOfCurrentStep() const {
+        return _suspendAtEndOfStep;
+    }
     // when next unsuspended, start the current step again from the beginning rather than carrying on
     void SetRestartStepOnResume(bool restart) {
         _restartStepOnResume = restart;

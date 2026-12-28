@@ -650,6 +650,26 @@ TEST_CASE("Fire every N minutes fires at the start time", "[schedule]") {
     CHECK_FALSE(copy.ShouldFire());
 }
 
+TEST_CASE("Only a repeating schedule fires again in its time window", "[schedule]") {
+    wxDateTime now = wxDateTime::Now();
+    if (now.GetSecond() > 55) {
+        SKIP("too close to the end of a minute");
+    }
+    Schedule s;
+    s.SetStartTime(now.Format("%H:%M").ToStdString());
+
+    // "Fire once" always says it should fire: that only counts for a schedule that isn't active yet. One that has
+    // finished must not hold back the song queue for the rest of its window.
+    s.SetFireFrequency("Fire once");
+    CHECK(s.ShouldFire());
+    CHECK_FALSE(s.ShouldFireAgain());
+
+    s.SetFireFrequency("Fire every 30 minutes");
+    CHECK(s.ShouldFireAgain());
+    s.DidFire();
+    CHECK_FALSE(s.ShouldFireAgain()); // it waits for the next half hour
+}
+
 TEST_CASE("Repeating schedules keep to their times after a firing", "[schedule]") {
     // The times are counted from the on time. CheckSchedule calls DidFire when the schedule fires and starts its
     // playlist, even if the playlist then has to wait (a graceful interruption letting the playing step finish, or a

@@ -13,6 +13,7 @@
 #include "Blend.h"
 #include "PlayList/BranchCondition.h"
 #include "CommandManager.h"
+#include "LocalIPOverride.h"
 #include "Schedule.h"
 #include "ScheduleCalendar.h"
 #include "ShowFileStamp.h"
@@ -101,6 +102,7 @@ class ScheduleManager {
     std::list<PlayList*> _playLists;
     ScheduleOptions* _scheduleOptions;
     OutputManager* _outputManager;
+    LocalIPOverride _localIPOverride;
     uint8_t* _buffer = nullptr;
     int64_t _startTime = 0; // steady clock ms
     PlayList* _immediatePlay = nullptr;
@@ -195,7 +197,6 @@ public:
     std::string GetOurIP() const;
     void SetForceLocalIP(const std::string& forceLocalIP);
     std::string GetForceLocalIP() const;
-    void ForceLocalIP(const std::string& forceLocalIP);
     void SetTimerAdjustment(int timerAdjustment) {
         _timerAdjustment = timerAdjustment;
     }
@@ -330,8 +331,9 @@ private:
     bool StartManualPlayList(PlayList* playlist, size_t& rate, bool loop = false, const std::string& step = "", bool forcelast = false, int loops = -1, bool random = false, int steploops = -1);
     void ClearInterruptedPlays();
     void CancelPlayNext();
-    // StopPlayList without forgetting a "play next" or interrupted playlist waiting on it
-    void StopRunningPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain = false, bool stopSchedules = false);
+    // StopPlayList without forgetting a "play next" or interrupted playlist waiting on it. By id, as it can delete the
+    // playlist it stops.
+    void StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, bool sustain = false, bool stopSchedules = false);
     bool StartPlayNextIfReady();
     void PlayBranchPlayList(PlayList* running, const BranchTarget& target, bool done);
     int StopForSync(PlayList* playlist);

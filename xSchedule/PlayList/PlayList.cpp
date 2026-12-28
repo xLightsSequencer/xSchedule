@@ -655,6 +655,9 @@ void PlayList::Start(bool loop, bool random, int loops, const std::string& step)
         _jumpToEndStepsAtEndOfCurrentStep = false;
         _suspendAtEndOfStep = false;
         _restartStepOnResume = false;
+        // the song queue is started again and again, so a pause it was stopped in must not outlive it
+        _pauseTime = wxDateTime(static_cast<time_t>(0));
+        _suspendTime = wxDateTime(static_cast<time_t>(0));
         _lastLoop = false;
         _stopAtEndOfCurrentStep = false;
 
@@ -934,6 +937,10 @@ void PlayList::TogglePause() {
 }
 
 int PlayList::Suspend(bool suspend) {
+    // it makes way now, so it doesn't have to at the end of its step, unless that is for a song requested there
+    if (suspend && _commandAtEndOfCurrentStep != "Enqueue playlist step")
+        _suspendAtEndOfStep = false;
+
     if (_currentStep == nullptr)
         return 50;
 

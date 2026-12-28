@@ -35,6 +35,28 @@ XSCHEDULE RELEASE NOTES
                                allowed stay allowed (issue #217)
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (ryanbuzzanca)        The song queue no longer stays paused after Stop all now, Clear playlist queue or Next
+                               step, so the next requested song plays (issue #134)
+    -bug (ryanbuzzanca)        A requested song plays when a schedule with a priority above 10 has finished but is
+                               still in its time window, instead of black lights (issue #143)
+    -bug (ryanbuzzanca)        A gracefully interrupting schedule with a priority above 10 plays at once over a
+                               requested song, instead of black lights (issue #143)
+    -bug (ryanbuzzanca)        A gracefully interrupting schedule no longer waits forever for a playlist that is paused
+                               (issue #143)
+    -bug (ryanbuzzanca)        Play specified playlist next: starts also with a paused schedule behind the song, and in
+                               the middle of a step if something else takes the place of the playlist it waits for
+    -bug (ryanbuzzanca)        A playlist started by hand carries on after Play specified playlist now then resume, also
+                               when Play specified playlist next was waiting for it
+    -bug (ryanbuzzanca)        Jump to specified step and Restart step in current playlist also end a pause for the
+                               lights (issue #134)
+    -bug (ryanbuzzanca)        Setting Force Local IP back to blank in Options no longer crashes xSchedule or turns off
+                               output to lights (issue #144)
+    -bug (ryanbuzzanca)        The lights no longer blink black when a schedule ends, or a playlist stops at the end of
+                               its step, while something is playing (issue #154)
+    -bug (ryanbuzzanca)        A playlist started by hand carries on when a schedule of the same playlist reaches its
+                               hard stop (issue #154)
+    -bug (ryanbuzzanca)        Stopping a playlist started by hand always stops the schedule playing the same playlist
+                               too (issue #170)
     -bug (ryanbuzzanca)        SMS plugin: with moderation on, the Success Response is sent when you allow the
                                message, not already when it arrives (issue #207)
     -bug (ryanbuzzanca)        SMS plugin: the word lists find a word next to "!", a comma or an emoji. Blacklist.txt

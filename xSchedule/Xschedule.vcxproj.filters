@@ -22,6 +22,7 @@
     <ClCompile Include="ButtonDetailsDialog.cpp" />
     <ClCompile Include="CommandManager.cpp" />
     <ClCompile Include="ESEQFile.cpp" />
+    <ClCompile Include="LocalIPOverride.cpp" />
     <ClCompile Include="MatricesDialog.cpp" />
     <ClCompile Include="MatrixMapper.cpp" />
     <ClCompile Include="md5.cpp" />
@@ -641,6 +642,7 @@
     <ClInclude Include="ButtonDetailsDialog.h" />
     <ClInclude Include="CommandManager.h" />
     <ClInclude Include="ESEQFile.h" />
+    <ClInclude Include="LocalIPOverride.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />
     <ClInclude Include="MIDIDeviceName.h" />

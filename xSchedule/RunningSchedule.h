@@ -10,6 +10,8 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include <wx/datetime.h>
+
 class Schedule;
 class PlayList;
 
@@ -31,4 +33,6 @@ public:
     void Stop();
     bool IsStopped() const { return _stop; }
     bool ShouldBeRunning() const;
+    // false once the playlist has finished or was stopped, until the schedule fires again
+    bool IsPlayingOrDue(const wxDateTime& now = wxDateTime::Now()) const;
 };
