@@ -58,7 +58,7 @@ http://<host:port>/xScheduleLogin?Credential=<credential hash>
 
 	This API is used to log into the web server where a password has been configured. The <credential hash> value is the MD5 hash of a string which is the concatenation of the ip address of the requesting machine (as seen by xSchedule - to help work this out this is returned in several of the other API calls) and the password the user has set ... for example something like "127.0.0.1Password".
 
-	Once logged in that ip address is considered logged in until either the timeout period expires (Options > Web interface > Timeout, as measured since the last request it made; status messages pushed to its websockets do not count) or an unsuccessful attempt is made to login again ... which will immediately log that IP address out.
+	Once logged in that ip address is considered logged in until either the timeout period expires (Options > Web interface > Timeout, as measured since the last request it made; status messages pushed to its websockets do not count), the password is changed, or an unsuccessful attempt is made to login again ... which will immediately log that IP address out.
 
 	After 5 failed logins in a row from an ip address it is locked out for 30 seconds, and after that each further failure locks it out for another 30 seconds until it logs in successfully. While locked out every login fails with the message "Too many failed logins. Try again later." even if the credential is right.
 
@@ -598,6 +598,8 @@ Websockets:
 	Values in websocket messages are plain JSON strings and are not percent-encoded. The Type is not case sensitive. The reply is sent back on the same websocket and is the same JSON as the URL request would return (a stash retrieve returns the stored data). An unknown type, or a plugin that is not running, returns {"result":"failed","reference":"","message":"Unknown request type or plugin not running."} and a message that is not valid JSON returns {"result":"failed","message":"JSON message not well formed."}.
 
 	xSchedule also pushes the GetPlayingStatus reply (with a blank reference) to every open websocket from a logged in ip address (or every websocket when no password is set) each time it refreshes its status, so pages do not need to poll. Pages using the guest Pass should query GetPlayingStatus themselves. A websocket from an ip address that is not logged in is closed after 2 minutes without a message from it.
+
+	When the web password changes, every open websocket that now has to log in gets {"result":"not logged in"}, without a reference or any other field. A page with a valid Pass (see below) can ignore it.
 
 	Pass should be blank unless the page is designed to be used by Joe Public when you have password protection on and the "Allow guest page bypass of login" option is set. For pages you want Joe Public to be able to access you should have
 	javascript like the following in your html or js file:

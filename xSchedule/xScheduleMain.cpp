@@ -1033,8 +1033,6 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     _timer.Start(_useHalfFrames ? rate / 2 : rate, false, "FrameTimer");
     _timerSchedule.Start(500, false, "ScheduleTimer");
 
-    StaticText_IP->SetLabel("    " + __schedule->GetOurIP() + ":" + wxString::Format("%d", __schedule->GetOptions()->GetWebServerPort()) + "   ");
-
     StaticBitmap_WebIcon->SetBitmap(_nowebicon);
     StaticBitmap_Slow->SetBitmap(_nowebicon);
     _webIconDisplayed = false;
@@ -1157,6 +1155,7 @@ void xScheduleFrame::LoadSchedule()
                                __schedule->GetOptions()->GetAllowUnauth(), __schedule->GetOptions()->GetDefaultPage());
 
     UpdateShowDirLabel();
+    UpdateWebAddressLabel(true);
 
     spdlog::debug("Adding IPs to ping.");
     AddIPs();
@@ -1173,6 +1172,19 @@ void xScheduleFrame::LoadSchedule()
     }
 
     spdlog::debug("Schedule loaded.");
+}
+
+// The address of the web page, or why there is none; the web server keeps trying a port that is not available.
+// Finding our own address can take a while, so it isn't looked up again when only the web server's state changed.
+void xScheduleFrame::UpdateWebAddressLabel(bool findAddress)
+{
+    if (findAddress) {
+        _ourIP = __schedule->GetOurIP();
+    }
+    _webAddressShown = _webServer == nullptr || _webServer->IsListening();
+    const std::string port = std::to_string(__schedule->GetOptions()->GetWebServerPort());
+    StaticText_IP->SetLabel(_webAddressShown ? "    " + _ourIP + ":" + port + "   " : "    Web server: port " + port + " is not available   ");
+    FlexGridSizer6->Layout();
 }
 
 void xScheduleFrame::UpdateShowDirLabel()
@@ -2339,7 +2351,7 @@ void xScheduleFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
         OutputManager::SetRetryOpen(__schedule->GetOptions()->IsRetryOpen());
         __schedule->GetOutputManager()->SetSyncEnabled(__schedule->GetOptions()->IsSync());
 
-        StaticText_IP->SetLabel("    " + __schedule->GetOurIP() + ":" + wxString::Format("%d", __schedule->GetOptions()->GetWebServerPort()) + "   ");
+        UpdateWebAddressLabel(true);
 
         VideoReader::SetHardwareAcceleratedVideo(__schedule->GetOptions()->IsHardwareAcceleratedVideo());
         ApplyLogLevel(__schedule->GetOptions()->GetLogLevel());
@@ -4220,10 +4232,13 @@ void xScheduleFrame::UpdateUI(bool force)
 
     Brightness->SetValue(__schedule->GetBrightness());
 
+    if (_webServer != nullptr && _webServer->IsListening() != _webAddressShown) {
+        UpdateWebAddressLabel(false);
+    }
+
     if (!minimiseUIUpdates) {
 
         SetLabelIfChanged(StaticText_PacketsPerSec, wxString::Format("Packets/Sec: %d", __schedule->GetPPS()));
-
         if (__schedule->GetWebRequestToggle()) {
             if (!_webIconDisplayed) {
                 StaticBitmap_WebIcon->SetBitmap(_webicon);
