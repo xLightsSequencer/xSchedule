@@ -239,6 +239,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        A saved sound, MIDI or serial device, Local IP or matrix that isn't there now stays
                                chosen when you open an item, event or the Options, and is shown as "(not connected)" or
                                "(missing)" (issue #240)
+    -bug (ryanbuzzanca)        An item added to a playlist step goes behind the items with the same priority, also
+                               after adding several, instead of the order of the items changing by chance (issue #244)
     -bug (derwin)              Editing a playlist with two or more "every step" steps no longer loses one of them
 
 2026.09  Dec 15, 2026

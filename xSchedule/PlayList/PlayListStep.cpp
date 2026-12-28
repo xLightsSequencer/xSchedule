@@ -80,11 +80,6 @@ PlayListStep::PlayListStep(OutputManager* outputManager, wxXmlNode* node)
     Load(outputManager, node);
 }
 
-bool compare_priority(const PlayListItem* first, const PlayListItem* second)
-{
-    return first->GetPriority() > second->GetPriority();
-}
-
 PlayListStep::PlayListStep()
 {
     _reentrancyCounter = 0;
@@ -121,7 +116,7 @@ PlayListStep::PlayListStep(const PlayListStep& step)
         {
             _items.push_back((*it)->Copy(false));
         }
-        _items.sort(compare_priority);
+        SortByPriority(_items);
     }
 }
 
@@ -146,10 +141,16 @@ PlayListStep* PlayListStep::Clone() const
         for (auto it = _items.begin(); it != _items.end(); ++it) {
             pls->_items.push_back((*it)->Clone());
         }
-        pls->_items.sort(compare_priority);
+        SortByPriority(pls->_items);
     }
 
     return pls;
+}
+
+void PlayListStep::AddItem(PlayListItem* item)
+{
+    InsertByPriority(_items, item);
+    ++_changeCount;
 }
 
 void PlayListStep::ClearDirty()
@@ -369,7 +370,7 @@ void PlayListStep::Load(OutputManager* outputManager, wxXmlNode* node)
         }
     }
 
-    _items.sort(compare_priority);
+    SortByPriority(_items);
 
     for (const auto& it : _items)
     {
@@ -1059,7 +1060,7 @@ std::list<PlayListItem*> PlayListStep::GetItems()
 {
     {
         ReentrancyCounter rec(_reentrancyCounter);
-        _items.sort(compare_priority);
+        SortByPriority(_items);
         return _items;
     }
 }
