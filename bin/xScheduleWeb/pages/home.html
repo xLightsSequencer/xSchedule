@@ -1,11 +1,8 @@
     <section id="main">
       <div class="container">
         <div class="row">
-          <div id="sidebarContainer" class="col-md-3">
-            <div id='sideBar1'></div>
-            <div id='sideBar2'></div>
-          </div>
-          <div id="mainContainer" class="col-md-9">
+          <!-- first, so that a phone shows the player above the side bar -->
+          <div id="mainContainer" class="col-md-9 col-md-push-3">
             <!-- Website Overview -->
             <div class="panel panel-default">
               <div class="panel-heading main-color-bg">
@@ -24,6 +21,10 @@
 
 
               <div id="playlistsTable"></div>
+          </div>
+          <div id="sidebarContainer" class="col-md-3 col-md-pull-9">
+            <div id='sideBar1'></div>
+            <div id='sideBar2'></div>
           </div>
         </div>
       </div>

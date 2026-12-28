@@ -329,6 +329,24 @@ table-layout: fixed;
   max-width: 120px;
 }
 
+/* Home page: the player */
+#currentStep .progress {
+  margin-bottom: 5px;
+}
+.player-times {
+  display: flex;
+  justify-content: space-between;
+}
+.player-controls {
+  margin-top: 10px;
+}
+.player-controls .btn {
+  margin-bottom: 5px;
+}
+.player-controls [data-player-toggle] .glyphicon {
+  margin-right: 4px;
+}
+
 /* Buttons page */
 .user-buttons {
   display: grid;
