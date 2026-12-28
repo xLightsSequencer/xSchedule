@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "RunningSchedule.h"
 #include "Schedule.h"
 #include "City.h"
 
@@ -440,6 +441,32 @@ TEST_CASE("The next time of a schedule begins", "[schedule]") {
         const wxDateTime thursday = D(24, 12, 2026); // the days of one that is on all day begin at midnight
         CHECK(s.HasBegunAgain(started, thursday));
         CHECK_FALSE(s.HasBegunAgain(thursday, D(24, 12, 2026, 17, 0)));
+    }
+}
+
+TEST_CASE("A show that is still there when its next time begins", "[schedule]") {
+    // issue #238. What it does at each check of the schedules, as { the next time begins, it plays, it is over }.
+    RunningSchedule::NextTime show;
+    CHECK_FALSE(show.Goes(false, true, false));
+    CHECK_FALSE(show.Goes(false, false, true)); // over long before its off time
+    CHECK_FALSE(show.Goes(false, false, false)); // paused
+
+    SECTION("paused or put aside: it goes at once") {
+        CHECK(show.Goes(true, false, false));
+    }
+    SECTION("over") {
+        CHECK(show.Goes(true, false, true));
+    }
+    SECTION("its last song still plays: it goes after that") {
+        CHECK_FALSE(show.Goes(true, true, false));
+        CHECK_FALSE(show.Goes(false, true, false));
+        CHECK_FALSE(show.Goes(false, false, false)); // paused in that song, or stopped by the user
+        CHECK(show.Goes(false, false, true));
+    }
+    SECTION("paused in that song until the evening after") {
+        CHECK_FALSE(show.Goes(true, true, false));
+        CHECK_FALSE(show.Goes(false, false, false));
+        CHECK(show.Goes(true, false, false));
     }
 }
 

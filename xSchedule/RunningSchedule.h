@@ -17,10 +17,29 @@ class PlayList;
 
 class RunningSchedule
 {
+public:
+    // What becomes of a show that is still there from the last time of its schedule when the next time begins. It has to
+    // go for the show to start afresh: at once when it doesn't play, else when its last song has ended.
+    struct NextTime {
+        bool waiting = false; // the next time has begun, but the last song still plays
+
+        // playing: not paused or put aside. over: it came to its end, nobody stopped it. True if it has to go now.
+        bool Goes(bool begins, bool playing, bool over)
+        {
+            if (begins) {
+                waiting = playing;
+                return !playing;
+            }
+            return waiting && over;
+        }
+    };
+
+private:
     PlayList* _playlist = nullptr;
     Schedule* _schedule = nullptr;
     bool _stop = false;
-    wxDateTime _started; // when it was made, or last started again from the beginning
+    NextTime _nextTime;
+    wxDateTime _started; // when it was made or last started again from the beginning, or when its next time began
 
 public:
     RunningSchedule(PlayList* playlist, Schedule* schedule);
@@ -32,7 +51,8 @@ public:
     // the schedule was edited while it runs: follow its new settings
     void Update(const Schedule& edited);
     void Stop();
-    wxDateTime GetStarted() const { return _started; }
+    // true if it is left from the last time of its schedule and has to go now, so that the show starts afresh
+    bool IsLeftOver(const Schedule& schedule, const wxDateTime& now);
     bool IsStopped() const { return _stop; }
     bool ShouldBeRunning() const;
     // false once the playlist has finished or was stopped, until the schedule fires again

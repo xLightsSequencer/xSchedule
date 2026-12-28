@@ -239,7 +239,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Add to the current schedule n minutes during the last song: the show goes on, instead
                                of ending after that song (issue #241)
     -bug (ryanbuzzanca)        A scheduled show that was paused and still is when its next time comes starts again by
-                               itself, instead of staying dark (issue #238)
+                               itself, instead of staying dark. If its last song still plays then, it starts again
+                               after that song (issue #238)
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every

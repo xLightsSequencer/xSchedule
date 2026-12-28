@@ -43,6 +43,7 @@ void RunningSchedule::Reset()
 {
     _stop = false;
     _started = wxDateTime::Now();
+    _nextTime = NextTime();
     _schedule->DidFire(); // so that a repeating schedule due this minute doesn't play a short playlist again
     if (!_playlist->IsRunning())
     {
@@ -68,6 +69,17 @@ void RunningSchedule::Stop()
 {
     _stop = true;
     _playlist->Stop();
+}
+
+bool RunningSchedule::IsLeftOver(const Schedule& schedule, const wxDateTime& now)
+{
+    const bool begins = schedule.HasBegunAgain(_started, now);
+    if (begins) {
+        _started = now;
+    }
+    const bool running = _playlist->IsRunning();
+    const bool stopped = _stop || _playlist->IsStoppingAtEndOfCurrentStep();
+    return _nextTime.Goes(begins, running && !_playlist->IsPaused() && !_playlist->IsSuspended(), !running && !stopped);
 }
 
 bool RunningSchedule::ShouldBeRunning() const

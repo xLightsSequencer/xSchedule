@@ -1513,13 +1513,13 @@ int ScheduleManager::CheckSchedule() {
                 spdlog::debug("   It should be active.");
                 const wxDateTime now = wxDateTime::Now();
 
-                // One that is still there from its last time starts afresh now. It was paused, or put aside for another
-                // playlist, when its off time came, and so never got to its end.
-                if (RunningSchedule* last = GetRunningSchedule(it2); last != nullptr && it2->HasBegunAgain(last->GetStarted(), now)) {
+                // One that is still there from its last time makes room for a fresh start. It was paused, or put aside for
+                // another playlist, when its off time came and never got to its end, or its last song ran on until now.
+                if (RunningSchedule* last = GetRunningSchedule(it2); last != nullptr && last->IsLeftOver(*it2, now)) {
                     spdlog::info("   Scheduler removing playlist {} due to schedule {}: it is left from its last time.", it->GetNameNoTime(), it2->GetName());
+                    if (last->GetPlayList()->IsRunning()) cutShort = true;
                     _activeSchedules.remove(last);
                     delete last;
-                    cutShort = true;
                 }
 
                 bool found = false;
@@ -2796,7 +2796,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                 } else if (command == "Add to the current schedule n minutes") {
                     RunningSchedule* rs = GetRunningSchedule();
                     if (rs != nullptr && rs->GetSchedule() != nullptr) {
-                        // past the off time the playlist was told to end; before it, only the user can have done that
+                        // Past the off time the playlist was told to end, so that is taken back, with a stop that the user
+                        // asked for earlier: the later wish wins. Before the off time only the user can have told it to.
                         if (rs->GetSchedule()->AddMinsToRunning(wxAtoi(parameters))) {
                             rs->GetPlayList()->TakeBackEnding();
                         }
