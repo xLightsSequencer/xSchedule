@@ -9,8 +9,10 @@
  **************************************************************/
 
 #include <wx/wx.h>
+#include <limits>
 
 #include "CommandManager.h"
+#include "CommandParameters.h"
 #ifndef EXCLUDE_COMMAND_VALIDATION
 #include "ScheduleManager.h"
 #include "PlayList/PlayList.h"
@@ -235,6 +237,31 @@ Command* CommandManager::GetCommand(std::string name) const
     }
 
     return nullptr;
+}
+
+std::string CommandManager::JoinParameters(const std::string& command, const std::string& p1, const std::string& p2, const std::string& p3) const
+{
+    // the most parameters the command takes; -1 is any number
+    auto most = [this](const std::string& name) {
+        const Command* cmd = GetCommand(name);
+        return cmd == nullptr || cmd->_parms == -1 ? std::numeric_limits<size_t>::max() : std::get<1>(cmd->GetMandatoryParametersCount());
+    };
+    if (command == "Run command at end of current step") {
+        // the command to run, and then its parameters, which can start in the same box
+        const size_t comma = p1.find(',');
+        const std::string name = p1.substr(0, comma);
+        const std::string first = comma == std::string::npos ? "" : p1.substr(comma + 1);
+        std::string entered;
+        if (!first.empty()) {
+            entered = CommandParameters::JoinEntered(first, p2, p3, most(name));
+        } else if (!p2.empty()) {
+            entered = CommandParameters::JoinEntered(p2, p3, "", most(name));
+        } else {
+            entered = CommandParameters::JoinEntered(p3, "", "", most(name));
+        }
+        return entered.empty() ? name : name + "," + entered;
+    }
+    return CommandParameters::JoinEntered(p1, p2, p3, most(command));
 }
 
 std::string CommandManager::GetCommandParametersTip(const std::string command) const

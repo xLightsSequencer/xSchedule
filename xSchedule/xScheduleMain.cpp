@@ -30,6 +30,7 @@
 #include <wx/numdlg.h>
 
 #include "xScheduleMain.h"
+#include "CommandParameters.h"
 #include "Diagnostics.h"
 
 #include <wx/dcmemory.h>
@@ -60,6 +61,7 @@
 #include "OutputProcessingDialog.h"
 #include <wx/clipbrd.h>
 #include "BackgroundPlaylistDialog.h"
+#include "ReportSecrets.h"
 #include "RestoreBackupDialog.h"
 #include "ShowBackups.h"
 #include "MatricesDialog.h"
@@ -91,6 +93,7 @@
 #include "utils/CurlManager.h"
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <chrono>
 
 #include "../xlights/include/xs_save.xpm"
@@ -1033,8 +1036,6 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     _timer.Start(_useHalfFrames ? rate / 2 : rate, false, "FrameTimer");
     _timerSchedule.Start(500, false, "ScheduleTimer");
 
-    StaticText_IP->SetLabel("    " + __schedule->GetOurIP() + ":" + wxString::Format("%d", __schedule->GetOptions()->GetWebServerPort()) + "   ");
-
     StaticBitmap_WebIcon->SetBitmap(_nowebicon);
     StaticBitmap_Slow->SetBitmap(_nowebicon);
     _webIconDisplayed = false;
@@ -1157,6 +1158,7 @@ void xScheduleFrame::LoadSchedule()
                                __schedule->GetOptions()->GetAllowUnauth(), __schedule->GetOptions()->GetDefaultPage());
 
     UpdateShowDirLabel();
+    UpdateWebAddressLabel(true);
 
     spdlog::debug("Adding IPs to ping.");
     AddIPs();
@@ -1173,6 +1175,19 @@ void xScheduleFrame::LoadSchedule()
     }
 
     spdlog::debug("Schedule loaded.");
+}
+
+// The address of the web page, or why there is none; the web server keeps trying a port that is not available.
+// Finding our own address can take a while, so it isn't looked up again when only the web server's state changed.
+void xScheduleFrame::UpdateWebAddressLabel(bool findAddress)
+{
+    if (findAddress) {
+        _ourIP = __schedule->GetOurIP();
+    }
+    _webAddressShown = _webServer == nullptr || _webServer->IsListening();
+    const std::string port = std::to_string(__schedule->GetOptions()->GetWebServerPort());
+    StaticText_IP->SetLabel(_webAddressShown ? "    " + _ourIP + ":" + port + "   " : "    Web server: port " + port + " is not available   ");
+    FlexGridSizer6->Layout();
 }
 
 void xScheduleFrame::UpdateShowDirLabel()
@@ -2042,18 +2057,21 @@ std::string xScheduleFrame::GetScheduleName(Schedule* schedule, const std::list<
         }
     }
 
-    if (schedule->GetNextTriggerTime() == "NOW!")
+    const std::string next = schedule->GetNextTriggerTime();
+    if (next == "NOW!")
     {
         for (const auto& it : active)
         {
             if (it->GetSchedule()->GetId() == schedule->GetId())
             {
-                return schedule->GetName() + " [NOW until " + it->GetSchedule()->GetNextEndTime() + "]"; // +wxString::Format(" Id:%i", schedule->GetId()).ToStdString();
+                // a running show that was deactivated and is still finishing has no end time; it starts afresh after that
+                const Schedule* s = it->GetSchedule()->IsActive() ? it->GetSchedule() : schedule;
+                return schedule->GetName() + " [NOW until " + s->GetNextEndTime() + "]"; // +wxString::Format(" Id:%i", schedule->GetId()).ToStdString();
             }
         }
     }
 
-    return schedule->GetName() + " [" + schedule->GetNextTriggerTime() + "]"; // +wxString::Format(" Id:%i", schedule->GetId()).ToStdString();
+    return schedule->GetName() + " [" + next + "]"; // +wxString::Format(" Id:%i", schedule->GetId()).ToStdString();
 }
 
 void xScheduleFrame::OnTreeCtrl_PlayListsSchedulesItemActivated(wxTreeEvent& event)
@@ -2369,7 +2387,7 @@ void xScheduleFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
         OutputManager::SetRetryOpen(__schedule->GetOptions()->IsRetryOpen());
         __schedule->GetOutputManager()->SetSyncEnabled(__schedule->GetOptions()->IsSync());
 
-        StaticText_IP->SetLabel("    " + __schedule->GetOurIP() + ":" + wxString::Format("%d", __schedule->GetOptions()->GetWebServerPort()) + "   ");
+        UpdateWebAddressLabel(true);
 
         VideoReader::SetHardwareAcceleratedVideo(__schedule->GetOptions()->IsHardwareAcceleratedVideo());
         ApplyLogLevel(__schedule->GetOptions()->GetLogLevel());
@@ -2463,12 +2481,12 @@ void xScheduleFrame::StatusMsgNotification(wxCommandEvent& event)
 
 void xScheduleFrame::RunAction(wxCommandEvent& event)
 {
-    wxArrayString a = wxSplit(event.GetString(), '|');
+    const auto [command, parameters] = CommandParameters::SplitAction(event.GetString());
 
-    if (a.Count() == 2) {
+    if (!command.empty()) {
         size_t rate = 0;
         wxString msg;
-        __schedule->Action(a[0], a[1], "", nullptr, nullptr, nullptr, rate, msg);
+        __schedule->Action(command, parameters, "", nullptr, nullptr, nullptr, rate, msg);
         if (msg != "") {
             SetTempMessage(msg);
         }
@@ -2756,7 +2774,7 @@ void xScheduleFrame::EditScheduleById(wxUint32 id)
     if (schedule == nullptr) return;
     if (schedule->Configure(this) != nullptr) {
         auto rs = __schedule->GetRunningSchedule(schedule);
-        if (rs != nullptr) rs->Reset();
+        if (rs != nullptr) rs->Update(*schedule);
     }
     UpdateSchedule();
     UpdateCalendar(true);
@@ -3442,8 +3460,7 @@ void xScheduleFrame::UpdateStatus(bool force)
         UserButton* b = __schedule->GetOptions()->GetButton((*it)->GetLabel().ToStdString());
 
         if (b != nullptr) {
-            [[maybe_unused]] wxString command = b->GetCommand();
-            wxString parameters = b->GetParameters();
+            wxString parameters = __schedule->GetCommandManager()->JoinParameters(b->GetCommand(), b->GetParameters(), "", "");
             Command* c = b->GetCommandObj();
             wxString msg;
             if (c != nullptr && c->IsValid(parameters, playlist, step, schedule, __schedule, msg, __schedule->IsQueuedPlaylistRunning())) {
@@ -3515,6 +3532,35 @@ void xScheduleFrame::OnBitmapButton_UnsavedClick(wxCommandEvent& event)
     UpdateUI();
 }
 
+// Only copies without the saved passwords go into the report. They are made in the report's own folder, where the log
+// file already is.
+static void AddFilesWithoutSecrets(wxDebugReport& report, const std::string& showDir)
+{
+    const std::string log = GetLogFileName();
+    std::vector<std::string> showFiles;
+    if (!showDir.empty()) showFiles = { OutputManager::GetNetworksFileName(), ScheduleManager::GetScheduleFile() };
+
+    std::vector<std::string> leftOut;
+    const auto files = ReportSecrets::PrepareFiles(showDir, showFiles, report.GetDirectory().ToStdString(), log, leftOut);
+    for (const auto& it : showFiles) {
+        if (std::find(files.begin(), files.end(), it) != files.end()) report.AddFile(it, it);
+    }
+    wxString name;
+    for (size_t i = 0; report.GetFile(i, &name, nullptr); ++i) {
+        if (name == log && std::find(files.begin(), files.end(), log) == files.end()) {
+            report.RemoveFile(name);
+            if (std::find(leftOut.begin(), leftOut.end(), log) == leftOut.end()) leftOut.push_back(log);
+            break;
+        }
+    }
+
+    if (!leftOut.empty()) {
+        wxString text = "Not in this report, as the passwords in it could not be hidden:\n";
+        for (const auto& it : leftOut) text += it + "\n";
+        report.AddText("left-out.txt", text, "Files left out of this report");
+    }
+}
+
 void xScheduleFrame::CreateDebugReport(xlCrashHandler* crashHandler)
 {
     spdlog::critical("Crash handler called.");
@@ -3524,16 +3570,7 @@ void xScheduleFrame::CreateDebugReport(xlCrashHandler* crashHandler)
         crashHandler->GetDebugReport().SetCompressedFileDirectory(xScheduleFrame::GetScheduleManager()->GetShowDir());
     }
 
-    if (xScheduleFrame::GetScheduleManager() != nullptr) {
-        wxFileName fn(xScheduleFrame::GetScheduleManager()->GetShowDir(), OutputManager::GetNetworksFileName());
-        if (FileExists(fn)) {
-            crashHandler->GetDebugReport().AddFile(fn.GetFullPath(), OutputManager::GetNetworksFileName());
-        }
-
-        if (FileExists(wxFileName(xScheduleFrame::GetScheduleManager()->GetShowDir(), ScheduleManager::GetScheduleFile()))) {
-            crashHandler->GetDebugReport().AddFile(wxFileName(xScheduleFrame::GetScheduleManager()->GetShowDir(), ScheduleManager::GetScheduleFile()).GetFullPath(), ScheduleManager::GetScheduleFile());
-        }
-    }
+    AddFilesWithoutSecrets(crashHandler->GetDebugReport(), xScheduleFrame::GetScheduleManager() != nullptr ? xScheduleFrame::GetScheduleManager()->GetShowDir() : "");
 
     if (xScheduleFrame::GetScheduleManager() != nullptr) {
         xScheduleFrame::GetScheduleManager()->CheckScheduleIntegrity(false);
@@ -4119,9 +4156,10 @@ void xScheduleFrame::EditSelectedItem(bool forceadvanced)
         Schedule* schedule = (Schedule*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
         if (schedule->Configure(this) != nullptr)
         {
-            TreeCtrl_PlayListsSchedules->SetItemText(treeitem, GetScheduleName(schedule, __schedule->GetRunningSchedules()));
             auto rs = __schedule->GetRunningSchedule(schedule);
-            if (rs != nullptr) rs->Reset();
+            if (rs != nullptr) rs->Update(*schedule);
+            TreeCtrl_PlayListsSchedules->SetItemText(treeitem, GetScheduleName(schedule, __schedule->GetRunningSchedules()));
+            UpdateSchedule();
         }
     }
 
@@ -4253,10 +4291,13 @@ void xScheduleFrame::UpdateUI(bool force)
 
     Brightness->SetValue(__schedule->GetBrightness());
 
+    if (_webServer != nullptr && _webServer->IsListening() != _webAddressShown) {
+        UpdateWebAddressLabel(false);
+    }
+
     if (!minimiseUIUpdates) {
 
         SetLabelIfChanged(StaticText_PacketsPerSec, wxString::Format("Packets/Sec: %d", __schedule->GetPPS()));
-
         if (__schedule->GetWebRequestToggle()) {
             if (!_webIconDisplayed) {
                 StaticBitmap_WebIcon->SetBitmap(_webicon);
@@ -4655,7 +4696,7 @@ void xScheduleFrame::SendStatus()
             {
                 if (__schedule->IsXyzzy())
                 {
-                    __schedule->DoXyzzy("q", "", result, "");
+                    __schedule->GetXyzzyStatus(result);
                 }
 
                 _webServer->SendMessageToAllWebSockets(result);

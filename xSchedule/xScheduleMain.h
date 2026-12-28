@@ -88,6 +88,8 @@ class xScheduleFrame : public xlFrame {
     wxBitmap _webicon;
     wxBitmap _slowicon;
     bool _webIconDisplayed = false;
+    bool _webAddressShown = true;
+    std::string _ourIP;
     bool _slowDisplayed = false;
     wxLongLong _lastSlow = 0;
     PluginManager _pluginManager;
@@ -109,6 +111,7 @@ class xScheduleFrame : public xlFrame {
     bool SaveSchedule();
     // shows the show folder on the main window, or what is wrong with it
     void UpdateShowDirLabel();
+    void UpdateWebAddressLabel(bool findAddress);
     // offers to save unsaved changes before the schedule is unloaded; false if the user chose to keep it (canCancel only)
     bool PromptToSaveSchedule(bool canCancel);
     // saves unsaved changes without asking anything, for a command: nobody may be at the computer to answer

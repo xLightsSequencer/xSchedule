@@ -10,6 +10,7 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include "MIDIQuarterFrames.h"
 #include "SyncManager.h"
 #include "ScheduleOptions.h"
 #include <log.h>
@@ -34,7 +35,7 @@ class SyncMIDI : public SyncBase
     MIDITimecodeThread* _threadTimecode = nullptr;
     mutable std::mutex _sendMutex; // one SendSync at a time; guards the two below
     mutable size_t _lastmsec = 999999999;
-    mutable bool _firstquarterframe = true;
+    mutable MIDIQuarterFrames _quarterFrames;
     #ifdef USE_CLOCK_THREAD
     MIDIClockThread* _threadClock = nullptr;
     mutable std::mutex _mutex;

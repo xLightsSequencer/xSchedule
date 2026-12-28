@@ -28,9 +28,12 @@ public:
     JsonConfig(const std::filesystem::path& file, const wxString& appName);
     ~JsonConfig() override;
 
-    // false when the file doesn't exist. A file that can't be read is kept beside it as <file>.bad.
+    // false when the file doesn't exist. A damaged file is kept beside it as <file>.bad. A file that can't be opened,
+    // because another program is using it, stays as it is: Save() then doesn't write over it.
     bool Load();
     bool Save();
+    // there is a file, but Load() couldn't read it
+    bool IsUnreadable() const { return _unreadable; }
     const std::filesystem::path& GetFile() const { return _file; }
 
     // copies every entry and group of another config (the registry, say) into this one
@@ -106,6 +109,7 @@ private:
     bool _dirty = false;
     bool _saveQueued = false;
     bool _importing = false;
+    bool _unreadable = false;
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
 };
 
@@ -123,6 +127,6 @@ JsonConfig* InstallJsonConfig(const std::string& fileName, const std::string& le
 void WipeJsonConfig(const std::string& fileName, const std::string& appName);
 
 // One of xSchedule's own settings, for a plugin with its own copy of wxWidgets (Windows). Falls back to the
-// registry for an xSchedule from before settings.json.
+// registry for an xSchedule from before settings.json. When the file is there but can't be read, it is def.
 std::string ReadXScheduleSetting(const std::string& key, const std::string& def = "");
 bool ReadXScheduleSettingBool(const std::string& key, bool def);

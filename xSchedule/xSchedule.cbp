@@ -326,13 +326,15 @@
 		<Unit filename="GammaDialog.h" />
 		<Unit filename="Holidays.cpp" />
 		<Unit filename="Holidays.h" />
+		<Unit filename="MQTTPacket.h" />
 		<Unit filename="MatricesDialog.cpp" />
 		<Unit filename="MatricesDialog.h" />
 		<Unit filename="MatrixDialog.cpp" />
 		<Unit filename="MatrixDialog.h" />
+		<Unit filename="MIDIDeviceName.h" />
+		<Unit filename="MIDIQuarterFrames.h" />
 		<Unit filename="MatrixMapper.cpp" />
 		<Unit filename="MatrixMapper.h" />
-		<Unit filename="MIDIDeviceName.h" />
 		<Unit filename="OSCPacket.cpp" />
 		<Unit filename="OSCPacket.h" />
 		<Unit filename="OptionsDialog.cpp" />
@@ -487,6 +489,7 @@
 		<Unit filename="PlayList/PlayListItemText.cpp" />
 		<Unit filename="PlayList/PlayListItemText.h" />
 		<Unit filename="PlayList/PolledFileText.h" />
+		<Unit filename="PlayList/TextItemMath.h" />
 		<Unit filename="PlayList/PlayListItemTextPanel.cpp" />
 		<Unit filename="PlayList/PlayListItemTextPanel.h" />
 		<Unit filename="PlayList/PlayListItemVideo.cpp" />
@@ -509,12 +512,16 @@
 		<Unit filename="PlayList/VideoWindowPositionDialog.h" />
 		<Unit filename="PluginManager.cpp" />
 		<Unit filename="PluginManager.h" />
+		<Unit filename="PluginThreadCall.h" />
 		<Unit filename="RemapDialog.cpp" />
 		<Unit filename="RemapDialog.h" />
 		<Unit filename="RemoteModeConfigDialog.cpp" />
 		<Unit filename="RemoteModeConfigDialog.h" />
+		<Unit filename="RemoteSync.h" />
 		<Unit filename="RestoreBackupDialog.cpp" />
 		<Unit filename="RestoreBackupDialog.h" />
+		<Unit filename="ReportSecrets.cpp" />
+		<Unit filename="ReportSecrets.h" />
 		<Unit filename="RGBEffects.cpp" />
 		<Unit filename="RGBEffects.h" />
 		<Unit filename="RunningSchedule.cpp" />
@@ -540,6 +547,7 @@
 		<Unit filename="StashKey.h" />
 		<Unit filename="StepTimecode.h" />
 		<Unit filename="CommandLimits.h" />
+		<Unit filename="CommandParameters.h" />
 		<Unit filename="SustainDialog.cpp" />
 		<Unit filename="SustainDialog.h" />
 		<Unit filename="SyncArtNet.cpp" />
@@ -569,6 +577,7 @@
 		<Unit filename="VirtualMatrixDialog.h" />
 		<Unit filename="WebServer.cpp" />
 		<Unit filename="WebServer.h" />
+		<Unit filename="XmlText.h" />
 		<Unit filename="Xyzzy.cpp" />
 		<Unit filename="Xyzzy.h" />
 		<Unit filename="events/EventARTNet.cpp" />

@@ -122,8 +122,10 @@ void ListenerARTNet::Poll() {
                     }
                 } else if (buffer[9] == 0x99) {
                     // Trigger data packet
-                    int oem = (((int)buffer[12]) << 8) + buffer[13];
-                    _listenerManager->ProcessPacket(GetType() + "Trigger", oem, &buffer[14], 2);
+                    ArtNetTrigger trigger;
+                    if (ParseArtNetTrigger(buffer, readSize, trigger)) {
+                        _listenerManager->ProcessPacket(GetType() + "Trigger", trigger.oem, trigger.keys, 2);
+                    }
                 } else if (buffer[9] == 0x97) {
                     // Timecode data packet
                     int frames = buffer[14];
@@ -133,7 +135,7 @@ void ListenerARTNet::Poll() {
                     int mode = buffer[18];
                     _lastMode = mode;
 
-                    const bool stop = hours == 0 && mins == 0 && secs == 0 && frames == 0;
+                    const bool stop = IsArtNetTimecodeStop(buffer);
                     long stepIndex = _listenerManager->GetStepMMSSIndex(hours);
 
                     long ms = ((hours * 60 + mins) * 60 + secs) * 1000;

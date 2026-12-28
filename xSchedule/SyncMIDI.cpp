@@ -262,7 +262,7 @@ SyncMIDI::SyncMIDI(SyncMIDI&& from) :
     {
         std::lock_guard<std::mutex> lock(from._sendMutex);
         _lastmsec = from._lastmsec;
-        _firstquarterframe = from._firstquarterframe;
+        _quarterFrames = from._quarterFrames;
     }
 
     // the device is in place before the threads are pointed at this object
@@ -337,7 +337,6 @@ void SyncMIDI::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS
     // the timecode thread and the main thread (SyncManager::SendStop) both send, and share the state below
     std::lock_guard<std::mutex> sendLock(_sendMutex);
     size_t& lastmsec = _lastmsec;
-    bool& firstquarterframe = _firstquarterframe;
 
     if (_midi == nullptr)
         return;
@@ -440,7 +439,7 @@ void SyncMIDI::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS
 #endif
             _midi->Write(buffer, wxMidiSystem::GetInstance()->GetTime());
         }
-        firstquarterframe = true;
+        _quarterFrames.Restart();
     } else {
         size_t ms = playlistMS;
         if (overridetimeSecs >= 0) {
@@ -476,63 +475,17 @@ void SyncMIDI::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS
 
         spdlog::debug("{}:{:02d}:{:02d}.{:02d}", hours, mins, secs, frames);
 
-        uint8_t data = 0;
-        if (firstquarterframe) {
-            for (int i = 0; i < 4; i++) {
-                switch (i) {
-                case 0:
-                    data = frames & 0x0F;
-                    break;
-                case 1:
-                    data = (frames & 0xF0) >> 4;
-                    break;
-                case 2:
-                    data = secs & 0x0F;
-                    break;
-                case 3:
-                    data = (secs & 0xF0) >> 4;
-                    break;
-                }
-                data += (i << 4);
-                wxMidiShortMessage msg(0xF1, data, 0);
-                msg.SetTimestamp(wxMidiSystem::GetInstance()->GetTime());
-                spdlog::debug("MIDI Short Message {:02x} Data {:02x} {:02x} Timestamp {:04x}", msg.GetStatus(), msg.GetData1(), msg.GetData2(), (int)msg.GetTimestamp());
-                {
+        for (uint8_t data : _quarterFrames.Next(hours, mins, secs, frames, GetTimeCodeBits())) {
+            wxMidiShortMessage msg(0xF1, data, 0);
+            msg.SetTimestamp(wxMidiSystem::GetInstance()->GetTime());
+            spdlog::debug("MIDI Short Message {:02x} Data {:02x} {:02x} Timestamp {:04x}", msg.GetStatus(), msg.GetData1(), msg.GetData2(), (int)msg.GetTimestamp());
+            {
 #ifdef USE_CLOCK_THREAD
-                    std::unique_lock<std::mutex> lock(_mutex);
+                std::unique_lock<std::mutex> lock(_mutex);
 #endif
-                    _midi->Write(&msg);
-                }
-            }
-        } else {
-            for (int i = 4; i < 8; i++) {
-                switch (i) {
-                case 4:
-                    data = mins & 0x0F;
-                    break;
-                case 5:
-                    data = (mins & 0xF0) >> 4;
-                    break;
-                case 6:
-                    data = hours & 0x0F;
-                    break;
-                case 7:
-                    data = ((hours & 0x10) >> 4) + GetTimeCodeBits();
-                    break;
-                }
-                data += (i << 4);
-                wxMidiShortMessage msg(0xF1, data, 0);
-                msg.SetTimestamp(wxMidiSystem::GetInstance()->GetTime());
-                spdlog::debug("MIDI Short Message {:02x} Data {:02x} {:02x} Timestamp {:04x}", msg.GetStatus(), msg.GetData1(), msg.GetData2(), (int)msg.GetTimestamp());
-                {
-#ifdef USE_CLOCK_THREAD
-                    std::unique_lock<std::mutex> lock(_mutex);
-#endif
-                    _midi->Write(&msg);
-                }
+                _midi->Write(&msg);
             }
         }
-        firstquarterframe = !firstquarterframe;
 #ifndef USE_CLOCK_THREAD
         SendClock();
 #endif

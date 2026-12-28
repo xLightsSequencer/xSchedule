@@ -24,6 +24,7 @@
 #include "OutputProcess.h"
 #include "OutputProcessExcludeDim.h"
 #include "Pinger.h"
+#include "RemoteSync.h"
 #include "RunningSchedule.h"
 #include "ScheduleManager.h"
 #include "xScheduleConfig.h"
@@ -31,8 +32,10 @@
 #include "Holidays.h"
 #include "StashKey.h"
 #include "CommandLimits.h"
+#include "CommandParameters.h"
 #include "ShowBackups.h"
 #include "UserButton.h"
+#include "XmlText.h"
 #include "Xyzzy.h"
 #include "xScheduleApp.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
@@ -338,11 +341,34 @@ int ScheduleManager::Sync(const std::string& filename, long ms) {
     return 50; // this is a problem
 }
 
+// Stops the playlist now instead of posting EVT_STOP: when the master goes to its next song the start is already
+// waiting behind this sync, so the event would come after it and stop the new song.
+int ScheduleManager::StopForSync(PlayList* playlist) {
+    const int frameMS = playlist->GetFrameMS();
+    PlayList* p = GetRunningPlayList(playlist->GetId());
+    if (p != nullptr) {
+        StopPlayList(p, false, !GetOptions()->IsRemoteAllOff(), true);
+    }
+
+    // brings the window up to date
+    wxCommandEvent event(EVT_DOCHECKSCHEDULE);
+    wxPostEvent(wxGetApp().GetTopWindow(), event);
+
+    _listenerManager->SetFrameMS(frameMS);
+    return frameMS;
+}
+
 int ScheduleManager::DoSync(const std::string& filename, long ms) {
     // spdlog::debug("DoSync Enter");
 
     PlayList* pl = GetRunningPlayList();
     PlayListStep* pls = nullptr;
+
+    const std::string playing = pl != nullptr && pl->GetRunningStep() != nullptr ? pl->GetRunningStep()->GetNameNoTime() : std::string();
+    if (RemoteSync::IsCodeForAnotherStep(filename, playing, ms)) {
+        spdlog::debug("Remote sync {} for step '{}' ignored: it is not playing.", ms, filename);
+        return pl != nullptr ? pl->GetFrameMS() : 50;
+    }
 
     // adjust the time we received by the desired latency
     if (ms >= 0) {
@@ -356,15 +382,10 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
         // dont touch the playlist but need to work out which step should be playing
         long stepMS = 0;
         PlayListStep* shouldberunning = pl->GetStepAtTime(ms, stepMS);
-        if (ms == 0xFFFFFFFF || ms == -1) {
+        if (RemoteSync::IsStop(ms)) {
             // timecode stop: as an FPP stop does
             spdlog::debug("Remote sync with no filename ... stop.");
-            wxCommandEvent event(EVT_STOP);
-            event.SetInt(pl->GetId());
-            if (!GetOptions()->IsRemoteAllOff()) {
-                event.SetString("sustain");
-            }
-            wxPostEvent(wxGetApp().GetTopWindow(), event);
+            return StopForSync(pl);
         } else if (shouldberunning != nullptr) {
             ms = stepMS;
             if (shouldberunning != pl->GetRunningStep()) {
@@ -377,9 +398,9 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
                 pl->GetRunningStep()->SetSyncPosition(ms, GetOptions()->GetRemoteAcceptableJitter(), true);
             }
         } else {
-            if (ms == 0xFFFFFFFE || ms == -2) {
+            if (RemoteSync::IsPause(ms)) {
                 pl->Suspend(true);
-            } else if (ms == 0xFFFFFFFD || ms == -3) {
+            } else if (RemoteSync::IsResume(ms)) {
                 pl->Suspend(false);
             } else if (ms < 0) {
                 spdlog::debug("Remote sync with no filename ... sync position {}ms is before the start of the playlist.", ms);
@@ -436,21 +457,16 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
     }
 
     if (pls != nullptr) {
-        if (ms == 0xFFFFFFFF || ms == -1) {
+        if (RemoteSync::IsStop(ms)) {
             if (pls->GetNameNoTime() == filename) {
-                wxCommandEvent event(EVT_STOP);
-                event.SetInt(pl->GetId());
-                if (!GetOptions()->IsRemoteAllOff()) {
-                    event.SetString("sustain");
-                }
-                wxPostEvent(wxGetApp().GetTopWindow(), event);
+                return StopForSync(pl);
             }
-        } else if (ms == 0xFFFFFFFE || ms == -2) {
+        } else if (RemoteSync::IsPause(ms)) {
             // pause
             if (pls->GetNameNoTime() == filename) {
                 pl->Suspend(true);
             }
-        } else if (ms == 0xFFFFFFFD || ms == -3) {
+        } else if (RemoteSync::IsResume(ms)) {
             // unpause
             if (pls->GetNameNoTime() == filename) {
                 pl->Suspend(false);
@@ -685,6 +701,11 @@ void ScheduleManager::MakeShowXml(wxXmlDocument& doc) {
     }
 
     _unknownNodes.AddTo(root);
+
+    // one character that XML doesn't allow, pasted into any text or name, would make the whole show unreadable
+    if (const size_t removed = XmlText::RemoveInvalid(root); removed > 0) {
+        spdlog::warn("Left {} control characters out of the saved schedule, as it couldn't be read again with them.", removed);
+    }
 }
 
 bool ScheduleManager::SaveToBackups(std::string& error) {
@@ -939,22 +960,20 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
             memset(_buffer, 0x00, totalChannels); // clear out any prior frame data
             _outputManager->StartFrame(msec);
             TestFrame(_buffer, totalChannels, msec);
-        }
 
-        // apply any output processing
-        for (const auto& it : _outputProcessing) {
-            it->Frame(_buffer, totalChannels, _outputProcessing);
-        }
+            // apply any output processing
+            for (const auto& it : _outputProcessing) {
+                it->Frame(_buffer, totalChannels, _outputProcessing);
+            }
 
-        if (outputframe && _brightness < 100) {
-            ApplyBrightness();
-        }
+            if (_brightness < 100) {
+                ApplyBrightness();
+            }
 
-        for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
-            it->Frame(_buffer, totalChannels);
-        }
+            for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
+                it->Frame(_buffer, totalChannels);
+            }
 
-        if (outputframe) {
             _outputManager->SetManyChannels(0, _buffer, totalChannels);
             _outputManager->EndFrame();
         }
@@ -1146,7 +1165,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                     if (_eventPlayLists.size() > 0) {
                         auto it = _eventPlayLists.begin();
                         while (it != _eventPlayLists.end()) {
-                            if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), true)) {
+                            if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), outputframe)) {
                                 auto temp = it;
                                 ++it;
                                 (*temp)->Stop();
@@ -1158,30 +1177,33 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                         }
                     }
 
-                    // apply any overlay data
-                    for (auto it = _overlayData.begin(); it != _overlayData.end(); ++it) {
-                        (*it)->Set(_buffer, totalChannels);
+                    if (outputframe) {
+                        // apply any overlay data
+                        for (auto it = _overlayData.begin(); it != _overlayData.end(); ++it) {
+                            (*it)->Set(_buffer, totalChannels);
+                        }
+
+                        frame->ManipulateBuffer(_buffer, totalChannels);
+                    }
+                }
+
+                // once per frame: on the tick in between, the buffer still holds the finished frame
+                if (outputframe) {
+                    // apply any output processing
+                    for (const auto& it : _outputProcessing) {
+                        it->Frame(_buffer, totalChannels, _outputProcessing);
                     }
 
-                    frame->ManipulateBuffer(_buffer, totalChannels);
-                }
+                    if (_brightness < 100) {
+                        ApplyBrightness();
+                    }
 
-                // apply any output processing
-                for (const auto& it : _outputProcessing) {
-                    it->Frame(_buffer, totalChannels, _outputProcessing);
-                }
+                    for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
+                        it->Frame(_buffer, totalChannels);
+                    }
 
-                if (outputframe && _brightness < 100) {
-                    ApplyBrightness();
-                }
+                    _listenerManager->ProcessFrame(_buffer, totalChannels);
 
-                for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
-                    it->Frame(_buffer, totalChannels);
-                }
-
-                _listenerManager->ProcessFrame(_buffer, totalChannels);
-
-                if (outputframe) {
                     _outputManager->SetManyChannels(0, _buffer, totalChannels);
                     _outputManager->EndFrame();
                 }
@@ -1195,7 +1217,7 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
 
                     auto it = _eventPlayLists.begin();
                     while (it != _eventPlayLists.end()) {
-                        if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), true)) {
+                        if ((*it)->Frame(_buffer, _outputManager->GetTotalChannels(), outputframe)) {
                             auto temp = it;
                             ++it;
                             (*temp)->Stop();
@@ -1206,22 +1228,22 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                         }
                     }
 
-                    frame->ManipulateBuffer(_buffer, totalChannels);
-
-                    // apply any output processing
-                    for (auto it2 = _outputProcessing.begin(); it2 != _outputProcessing.end(); ++it2) {
-                        (*it2)->Frame(_buffer, totalChannels, _outputProcessing);
-                    }
-
-                    if (outputframe && _brightness < 100) {
-                        ApplyBrightness();
-                    }
-
-                    for (auto it2 : *GetOptions()->GetVirtualMatrices()) {
-                        it2->Frame(_buffer, totalChannels);
-                    }
-
                     if (outputframe) {
+                        frame->ManipulateBuffer(_buffer, totalChannels);
+
+                        // apply any output processing
+                        for (auto it2 = _outputProcessing.begin(); it2 != _outputProcessing.end(); ++it2) {
+                            (*it2)->Frame(_buffer, totalChannels, _outputProcessing);
+                        }
+
+                        if (_brightness < 100) {
+                            ApplyBrightness();
+                        }
+
+                        for (auto it2 : *GetOptions()->GetVirtualMatrices()) {
+                            it2->Frame(_buffer, totalChannels);
+                        }
+
                         _outputManager->SetManyChannels(0, _buffer, totalChannels);
                         _outputManager->EndFrame();
                     }
@@ -1496,7 +1518,8 @@ int ScheduleManager::CheckSchedule() {
                 }
 
                 // some playlist are only allowed to start in specific minutes
-                if (!found && it2->ShouldFire()) {
+                const wxDateTime now = wxDateTime::Now();
+                if (!found && it2->ShouldFire(now)) {
                     // is hasnt been active before now
                     RunningSchedule* rs = new RunningSchedule(it, it2);
                     if (rs->GetSchedule() != nullptr && rs->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued()) {
@@ -1504,8 +1527,8 @@ int ScheduleManager::CheckSchedule() {
                     }
                     _activeSchedules.push_back(rs);
                     rs->GetPlayList()->StartSuspended(rs->GetSchedule()->GetLoop(), rs->GetSchedule()->GetRandom(), rs->GetSchedule()->GetLoops());
-                    // the next firing is timed from now, even if the playlist has to wait for the lights
-                    rs->GetSchedule()->DidFire();
+                    // it fired now, even if the playlist took a while to open or has to wait for the lights
+                    rs->GetSchedule()->DidFire(now);
 
                     if (_scheduleOptions->IsLateStartingScheduleUsesTime()) {
                         long late = rs->GetSchedule()->GetTimeSinceDue().GetSeconds().ToLong();
@@ -1554,9 +1577,16 @@ int ScheduleManager::CheckSchedule() {
         }
     }
 
+    bool deactivated = false;
     for (const auto& it : todelete) {
+        if (!it->GetSchedule()->GetEnabled()) deactivated = true;
         _activeSchedules.remove(it);
         delete it;
+    }
+    if (deactivated) {
+        // it may have been activated again while it finished: start it now rather than at the next schedule check
+        wxCommandEvent event(EVT_DOCHECKSCHEDULE);
+        wxPostEvent(wxGetApp().GetTopWindow(), event);
     }
 
     if (todelete.size() > 0 && _activeSchedules.size() == 0) {
@@ -1568,6 +1598,17 @@ int ScheduleManager::CheckSchedule() {
 
     _activeSchedules.sort(compare_runningschedules);
 
+    // One that is past its time but still finishing goes before the queue too. Only the first one that runs counts: the
+    // others wait for it. Not when it is paused: it wouldn't finish, and nor would those behind it.
+    for (const auto& it : _activeSchedules) {
+        if (it->GetPlayList()->IsRunning()) {
+            if (it->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued() && !it->GetSchedule()->CheckActive() && !it->GetPlayList()->IsPaused()) {
+                higherThanQueuedPlayListScheduleFound = true;
+            }
+            break;
+        }
+    }
+
     if (_immediatePlay == nullptr) {
         if (higherThanQueuedPlayListScheduleFound && !_queuedSongs->IsSuspended()) {
             _queuedSongs->Suspend(true);
@@ -1577,26 +1618,29 @@ int ScheduleManager::CheckSchedule() {
             bool first = true;
             for (const auto& it : _activeSchedules) {
                 if (first) {
-                    if (!it->IsStopped() && (it->GetPlayList()->IsRunning() || (it->GetSchedule()->GetFireFrequency() != "Fire once" && it->GetSchedule()->ShouldFire()))) {
+                    const wxDateTime now = wxDateTime::Now();
+                    if (!it->IsStopped() && (it->GetPlayList()->IsRunning() || (it->GetSchedule()->GetFireFrequency() != "Fire once" && it->GetSchedule()->ShouldFire(now)))) {
                         first = false;
 
                         PlayList* actuallyRunningPlaylist = GetRunningPlayList();
 
-                        if (actuallyRunningPlaylist != nullptr && actuallyRunningPlaylist != it->GetPlayList() && it->GetSchedule()->GetGracefullyInterrupt()) {
+                        // not waited for, as a step that stands still never ends: the song queue, which is put aside
+                        // above, and a playlist that the user paused
+                        if (actuallyRunningPlaylist != nullptr && actuallyRunningPlaylist != it->GetPlayList() && actuallyRunningPlaylist != _queuedSongs && !actuallyRunningPlaylist->IsPaused() && it->GetSchedule()->GetGracefullyInterrupt()) {
                             spdlog::info("   Playlist {} being gracefully interrupted by schedule {} on Playlist {}.", actuallyRunningPlaylist->GetNameNoTime(), it->GetSchedule()->GetName(), it->GetPlayList()->GetNameNoTime());
                             actuallyRunningPlaylist->SetSuspendAtEndOfCurrentStep();
                             if (!it->GetPlayList()->IsRunning() &&
                                 it->GetSchedule()->GetFireFrequency() != "Fire once" &&
-                                it->GetSchedule()->ShouldFire()) {
+                                it->GetSchedule()->ShouldFire(now)) {
                                 it->GetPlayList()->StartSuspended(it->GetSchedule()->GetLoop(), it->GetSchedule()->GetRandom(), it->GetSchedule()->GetLoops());
-                                it->GetSchedule()->DidFire(); // it fired now, though it plays when the step ends
+                                it->GetSchedule()->DidFire(now); // it fired now, though it plays when the step ends
                             }
                         } else {
                             if (!it->GetPlayList()->IsRunning() &&
                                 it->GetSchedule()->GetFireFrequency() != "Fire once" &&
-                                it->GetSchedule()->ShouldFire()) {
+                                it->GetSchedule()->ShouldFire(now)) {
                                 it->GetPlayList()->StartSuspended(it->GetSchedule()->GetLoop(), it->GetSchedule()->GetRandom(), it->GetSchedule()->GetLoops());
-                                it->GetSchedule()->DidFire();
+                                it->GetSchedule()->DidFire(now);
                                 toUnsuspend = it;
                             } else if (it->GetPlayList()->IsSuspended()) {
                                 toUnsuspend = it;
@@ -1741,7 +1785,7 @@ bool ScheduleManager::IsQueuedPlaylistRunning() const {
 }
 
 // localhost/xScheduleCommand?Command=<command>&Parameters=<comma separated parameters>
-bool ScheduleManager::Action(const wxString& command, const wxString& parameters, const wxString& data, PlayList* selplaylist, PlayListStep* selplayliststep, Schedule* selschedule, size_t& rate, wxString& msg) {
+bool ScheduleManager::Action(const wxString& command, const wxString& parametersIn, const wxString& data, PlayList* selplaylist, PlayListStep* selplayliststep, Schedule* selschedule, size_t& rate, wxString& msg) {
     Diagnostics::Activity activity("running a command", command.ToStdString());
     bool result = true;
     bool scheduleChanged = false;
@@ -1752,20 +1796,22 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
         result = false;
         msg = "Unknown command.";
     } else {
-        if (!cmd->IsValid(parameters, selplaylist, selplayliststep, selschedule, this, msg, IsQueuedPlaylistRunning())) {
+        if (!cmd->IsValid(parametersIn, selplaylist, selplayliststep, selschedule, this, msg, IsQueuedPlaylistRunning())) {
             result = false;
         } else {
             if (_mainThread != wxThread::GetCurrentId()) {
                 spdlog::debug("Action '{}':'{}' arrived not on main thread ... switching threads.",
-                              command.ToStdString(), parameters.ToStdString());
+                              command.ToStdString(), parametersIn.ToStdString());
 
                 // Because of what this function can do calling it on the main thread is dangerous ... so we need to switch threads
-                ActionMessageData* amd = new ActionMessageData(command, parameters, data);
+                ActionMessageData* amd = new ActionMessageData(command, parametersIn, data);
                 amd->_source = Diagnostics::GetCommandSource();
                 wxCommandEvent event(EVT_DOACTION);
                 event.SetClientData(amd);
                 wxPostEvent(wxGetApp().GetTopWindow(), event);
             } else {
+                // the commands with several parameters split them up themselves
+                const wxString parameters = cmd->_parms == 1 ? CommandParameters::Single(parametersIn) : parametersIn;
                 const std::string source = Diagnostics::GetCommandSource();
                 spdlog::info("Command '{}' '{}' from {}.", command.ToStdString(), parameters.ToStdString(), source.empty() ? std::string("xSchedule") : source);
                 if (command == "Stop all now") {
@@ -1859,12 +1905,9 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     scheduleChanged = true;
                 } else if (command == "Play specified playlist") {
                     PlayList* p = GetPlayList(DecodePlayList(parameters));
-
-                    if (p != nullptr) {
-                        if (!PlayPlayList(p, rate)) {
-                            result = false;
-                            msg = "Unable to start playlist.";
-                        }
+                    if (p == nullptr || !PlayPlayList(p, rate)) {
+                        result = false;
+                        msg = "Unable to start playlist.";
                     }
                     scheduleChanged = true;
                 } else if (command == "Play specified playlist next") {
@@ -2109,7 +2152,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
 
                     if (p != nullptr) {
                         if (_queuedSongs != nullptr && p->GetId() == _queuedSongs->GetId()) {
-                            _queuedSongs->Stop();
+                            _queuedSongs->Stop(true); // the next song is loaded and starts below
                             if (!_queuedSongs->GetSteps().empty()) {
                                 PlayListStep* skipped = _queuedSongs->GetSteps().front();
                                 _queuedSongs->RemoveStep(skipped);
@@ -2769,23 +2812,16 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     PlayList* p = GetRunningPlayList();
 
                     if (p != nullptr) {
-                        wxArrayString parms = wxSplit(parameters, ',');
+                        const auto [stepCommand, stepParameters] = CommandParameters::SplitCommand(parameters);
 
-                        if (parms.Count() > 0) {
-                            std::string newparms = "";
-                            for (size_t i = 1; i < parms.Count(); ++i) {
-                                if (newparms != "")
-                                    newparms += ",";
-                                newparms += parms[i].ToStdString();
-                            }
-
-                            p->SetCommandAtEndOfCurrentStep(parms[0].ToStdString(), newparms);
+                        if (!stepCommand.empty()) {
+                            p->SetCommandAtEndOfCurrentStep(stepCommand.ToStdString(), stepParameters.ToStdString());
 
                             // A song queued at the end of a scheduled playlist's step (Remote Falcon's graceful
                             // interrupt) plays straight after that step: the command only runs once the playlist
                             // has moved on, so pause there, as "play next" does, rather than let the next step
                             // start and then be cut off. That step restarts from its beginning after the queue.
-                            if (parms[0] == "Enqueue playlist step" && p != _immediatePlay && p != _queuedSongs) {
+                            if (stepCommand == "Enqueue playlist step" && p != _immediatePlay && p != _queuedSongs) {
                                 p->SetSuspendAtEndOfCurrentStep();
                             }
                         }
@@ -2829,7 +2865,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     for (const auto& it : _playLists) {
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
-                            it2->SetEnabled(false);
+                            SetScheduleEnabled(it2, false);
                         }
                     }
                     wxCommandEvent event(EVT_DOCHECKSCHEDULE);
@@ -2839,7 +2875,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     for (const auto& it : _playLists) {
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
-                            it2->SetEnabled(true);
+                            SetScheduleEnabled(it2, true);
                         }
                     }
                     wxCommandEvent event(EVT_DOCHECKSCHEDULE);
@@ -2853,7 +2889,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
                             if (it2->IsNamed(name)) {
-                                it2->SetEnabled(true);
+                                SetScheduleEnabled(it2, true);
                                 found = true;
                             }
                         }
@@ -2873,7 +2909,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
                             if (it2->IsNamed(name)) {
-                                it2->SetEnabled(false);
+                                SetScheduleEnabled(it2, false);
                                 found = true;
                             }
                         }
@@ -2906,7 +2942,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
 
                     if (b != nullptr) {
                         std::string c = b->GetCommand();
-                        std::string p = b->GetParameters();
+                        std::string p = _commandManager.JoinParameters(c, b->GetParameters(), "", "");
 
                         // a button can press another, but buttons that end up pressing themselves would never finish
                         static constexpr int MAX_BUTTON_PRESSES = 10;
@@ -2957,29 +2993,27 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         _activeSchedules.remove(rs);
                         delete rs;
 
-                        PlayList* orig = nullptr;
                         PlayList* pl = nullptr;
                         Schedule* sc = nullptr;
 
                         for (const auto& it : _playLists) {
                             if (it->GetId() == plid) {
-                                orig = it;
-                                pl = new PlayList(*it);
+                                pl = it;
                                 break;
                             }
                         }
 
                         if (pl != nullptr) {
-                            auto schs = orig->GetSchedules();
+                            auto schs = pl->GetSchedules();
                             for (const auto& it : schs) {
                                 if (it->GetId() == sid) {
-                                    sc = new Schedule(*it);
+                                    sc = it;
                                     break;
                                 }
                             }
 
                             if (sc != nullptr) {
-                                rs = new RunningSchedule(pl, sc);
+                                rs = new RunningSchedule(pl, sc); // plays its own copies
                                 _activeSchedules.push_back(rs);
                                 rs->GetPlayList()->StartSuspended(loop, random, loopsLeft, step);
 
@@ -3013,7 +3047,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         }
                     } else {
                         result = false;
-                        msg = "Only scheduled and immediately played playlists can be restarted.";
+                        msg = GetRunningPlayList() == nullptr ? "No playlist is playing." : "Only scheduled and immediately played playlists can be restarted.";
                     }
                     scheduleChanged = true;
                 } else if (command == "Bring to foreground") {
@@ -3197,7 +3231,7 @@ bool ScheduleManager::Action(const wxString& label, PlayList* selplaylist, PlayL
 
     if (b != nullptr) {
         std::string command = b->GetCommand();
-        std::string parameters = b->GetParameters();
+        std::string parameters = _commandManager.JoinParameters(command, b->GetParameters(), "", "");
 
         return Action(command, parameters, "", selplaylist, selplayliststep, selschedule, rate, msg);
     } else {
@@ -3593,12 +3627,12 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
                    "\",\"lengthms\":\"" + wxString::Format("%ld", (long)(p->GetRunningStep()->GetLengthMS())) +
                    "\",\"position\":\"" + FormatTime(p->GetRunningStep()->GetPosition()) +
                    "\",\"positionms\":\"" + wxString::Format("%ld", (long)(p->GetRunningStep()->GetPosition())) +
-                   "\",\"left\":\"" + FormatTime(p->GetRunningStep()->GetLengthMS() - p->GetRunningStep()->GetPosition()) +
-                   "\",\"leftms\":\"" + wxString::Format("%ld", (long)(p->GetRunningStep()->GetLengthMS() - p->GetRunningStep()->GetPosition())) +
+                   "\",\"left\":\"" + FormatTime(PlayListStep::GetTimeLeft(p->GetRunningStep()->GetLengthMS(), p->GetRunningStep()->GetPosition())) +
+                   "\",\"leftms\":\"" + wxString::Format("%ld", (long)PlayListStep::GetTimeLeft(p->GetRunningStep()->GetLengthMS(), p->GetRunningStep()->GetPosition())) +
                    "\",\"playlistposition\":\"" + FormatTime(p->GetPosition()) +
                    "\",\"playlistpositionms\":\"" + wxString::Format("%ld", (long)(p->GetPosition())) +
-                   "\",\"playlistleft\":\"" + FormatTime(p->GetLengthMS() - p->GetPosition()) +
-                   "\",\"playlistleftms\":\"" + wxString::Format("%ld", (long)(p->GetLengthMS() - p->GetPosition())) +
+                   "\",\"playlistleft\":\"" + FormatTime(PlayListStep::GetTimeLeft(p->GetLengthMS(), p->GetPosition())) +
+                   "\",\"playlistleftms\":\"" + wxString::Format("%ld", (long)PlayListStep::GetTimeLeft(p->GetLengthMS(), p->GetPosition())) +
                    "\",\"trigger\":\"" + std::string(IsCurrentPlayListScheduled() ? "scheduled" : (_immediatePlay != nullptr) ? "manual"
                                                                                                                               : "queued") +
                    "\",\"schedulename\":\"" + std::string((IsCurrentPlayListScheduled() && rs != nullptr) ? JSONSafe(rs->GetSchedule()->GetName()) : "N/A") +
@@ -3630,13 +3664,13 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
         wxDateTime from;
         wxDateTime to;
         if (parts.size() < 2 || !from.ParseISODate(parts[0].Trim().Trim(false)) || !to.ParseISODate(parts[1].Trim().Trim(false)) ||
-            to < from || (to - from).GetDays() > 61) {
+            to < from || ScheduleCalendar::DaysBetween(from, to) > 61) {
             result = false;
             msg = "Expected the first and last night, YYYY-MM-DD,YYYY-MM-DD, at most 62 nights apart.";
         } else {
             const bool inactive = parts.size() > 2 && parts[2].Trim().Trim(false).Lower() == "inactive";
             const auto show = GetCalendarShow();
-            const auto nights = ScheduleCalendar::NightsFrom(show, from, (to - from).GetDays() + 1, inactive);
+            const auto nights = ScheduleCalendar::NightsFrom(show, from, ScheduleCalendar::DaysBetween(from, to) + 1, inactive);
             auto when = [](const wxDateTime& t) { return t.Format("%Y-%m-%d %H:%M").ToStdString(); };
             data = "{\"nights\":[";
             for (size_t i = 0; i < nights.size(); ++i) {
@@ -3951,6 +3985,17 @@ bool ScheduleManager::IsScheduleActive(Schedule* schedule) {
     }
 
     return false;
+}
+
+void ScheduleManager::SetScheduleEnabled(Schedule* schedule, bool enabled) {
+    schedule->SetEnabled(enabled);
+    // A running show has its own copy of the schedule: once that is off, the next schedule check ends the show as at
+    // its off time. Switched on again before that check, nothing changes for the show, also if it was stopped or has
+    // finished. After that check the copy stays off, so that it goes and the show starts afresh.
+    RunningSchedule* rs = GetRunningSchedule(schedule);
+    if (rs != nullptr && (!enabled || rs->GetSchedule()->IsActive())) {
+        rs->GetSchedule()->SetEnabled(enabled);
+    }
 }
 
 RunningSchedule* ScheduleManager::GetRunningSchedule(Schedule* schedule) const {
@@ -4666,8 +4711,9 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
 
     m = GetOptions()->GetMatrices();
     for (auto n = m->begin(); n != m->end(); ++n) {
-        if ((*n)->GetStartChannelAsNumber() + (*n)->GetChannels() >= (size_t)_outputManager->GetTotalChannels()) {
-            wxString msg = wxString::Format("    ERR: Matrix '%s' is meant to finish at channel %ld but last available channel is %ld.", (*n)->GetName().c_str(), (long)((*n)->GetStartChannelAsNumber() + (*n)->GetChannels()), (long)_outputManager->GetTotalChannels());
+        const long lastChannel = (*n)->GetStartChannelAsNumber() + (long)(*n)->GetChannels() - 1;
+        if (lastChannel > (long)_outputManager->GetTotalChannels()) {
+            wxString msg = wxString::Format("    ERR: Matrix '%s' is meant to finish at channel %ld but last available channel is %ld.", (*n)->GetName().c_str(), lastChannel, (long)_outputManager->GetTotalChannels());
             LogAndWrite(f, msg.ToStdString());
             errcount++;
         }
@@ -5014,6 +5060,12 @@ bool ScheduleManager::DoXyzzy(const wxString& command, const wxString& parameter
     return true;
 }
 
+void ScheduleManager::GetXyzzyStatus(wxString& result) {
+    if (_xyzzy != nullptr) {
+        _xyzzy->Action("q", "", result, "");
+    }
+}
+
 PixelData::PixelData(size_t startChannel, const wxString& data, APPLYMETHOD blendMode) {
     _data = nullptr;
     _startChannel = startChannel;
@@ -5118,7 +5170,7 @@ bool ScheduleManager::DoText(PlayListItemText* pliText, const wxString& text, co
             } else if (pvl == "orientation") {
                 pliText->SetOrientation(pv[1]);
             } else if (pvl == "movement") {
-                pliText->SetOrientation(pv[1]);
+                pliText->SetMovement(pv[1]);
             } else if (pvl == "font") {
                 wxFont font;
                 font.SetNativeFontInfoUserDesc(pv[1]);
@@ -5169,43 +5221,52 @@ std::string ScheduleManager::FindStepForFSEQ(const std::string& fseq) const {
     return "";
 }
 
-void ScheduleManager::StartTiming(const std::string timingName) {
-    // find this fseq file and run it
+std::string ScheduleManager::FindStepForTiming(const std::string& timingName) const {
+    // more than one step may have the item: the one that is playing comes first
     PlayList* pl = GetRunningPlayList();
-    PlayListStep* pls = nullptr;
     if (pl != nullptr) {
-        pls = pl->GetStepWithTimingName(timingName);
-        StopPlayList(pl, false);
-    }
-
-    if (pls == nullptr) {
-        for (auto it = _playLists.begin(); it != _playLists.end(); ++it) {
-            pls = (*it)->GetStepWithTimingName(timingName);
-
-            if (pls != nullptr) {
-                pl = *it;
-                break;
-            }
+        PlayListStep* pls = pl->GetRunningStep();
+        size_t ms;
+        PlayListItem* ts = pls != nullptr ? pls->GetTimeSource(ms) : nullptr;
+        if (ts == nullptr || ts->GetNameNoTime() != timingName) {
+            pls = pl->GetStepWithTimingName(timingName);
+        }
+        if (pls != nullptr) {
+            return pls->GetNameNoTime();
         }
     }
 
-    if (pl != nullptr && pls != nullptr) {
-        spdlog::debug("... Starting {} {}.", pl->GetNameNoTime(), pls->GetNameNoTime());
-
-        size_t rate = 0;
-        PlayPlayList(pl, rate, false, pls->GetNameNoTime(), true);
-
-        if (_overrideMS != 0) {
-            rate = _overrideMS;
+    for (const auto& it : _playLists) {
+        PlayListStep* pls = it->GetStepWithTimingName(timingName);
+        if (pls != nullptr) {
+            return pls->GetNameNoTime();
         }
-
-        wxCommandEvent event1(EVT_FRAMEMS);
-        event1.SetInt(rate);
-        wxPostEvent(wxGetApp().GetTopWindow(), event1);
-
-        wxCommandEvent event2(EVT_SCHEDULECHANGED);
-        wxPostEvent(wxGetApp().GetTopWindow(), event2);
     }
+
+    spdlog::debug("No step with timing item '{}' found.", timingName);
+    return "";
+}
+
+// The step a sync with this name plays: looked for in the same order as DoSync and StartStep do
+PlayListStep* ScheduleManager::FindStepForSync(const std::string& stepName) const {
+    PlayList* pl = GetRunningPlayList();
+    if (pl != nullptr) {
+        PlayListStep* pls = pl->GetRunningStep();
+        if (pls == nullptr || pls->GetNameNoTime() != stepName) {
+            pls = pl->GetStep(stepName);
+        }
+        if (pls != nullptr) {
+            return pls;
+        }
+    }
+
+    for (const auto& it : _playLists) {
+        PlayListStep* pls = it->GetStep(stepName);
+        if (pls != nullptr) {
+            return pls;
+        }
+    }
+    return nullptr;
 }
 
 void ScheduleManager::StartStep(const std::string stepName) {

@@ -103,6 +103,7 @@ APinger::APinger(ListenerManager* lm, Controller* controller, bool tellsEvents) 
     if (dynamic_cast<ControllerEthernet*>(controller) != nullptr) {
         _ip = dynamic_cast<ControllerEthernet*>(controller)->GetIP();
     }
+    _controllerName = controller->GetName();
 
     CheckLocal();
 
@@ -200,7 +201,7 @@ void APinger::SetPingResult(Output::PINGSTATE result) {
     if (!_tellsEvents)
         return;
 
-    _listenerManager->ProcessPacket("Ping", GetPingResult(result), _ip);
+    _listenerManager->ProcessPacket("Ping", GetPingResult(result), _ip, _controllerName);
 }
 
 std::string APinger::GetName() const {

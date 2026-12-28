@@ -27,6 +27,7 @@ public:
         bool IsSomeoneListening() const;
         void SetAllowUnauthenticatedPagesToBypassLogin(bool allowUnauthPages);
         void SetDefaultPage(const std::string& defaultPage);
+        using HttpServer::IsListening;
         size_t GetConnectionCount() const { return ConnectionCount(); }
 
 protected:
