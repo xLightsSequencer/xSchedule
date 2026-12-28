@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "BranchCondition.h"
+#include "PlayListRequests.h"
 #include "../UnknownXmlNodes.h"
 
 class OutputManager;
@@ -30,7 +31,7 @@ class Schedule;
 class PlayListItem;
 class ScheduleOptions;
 
-class PlayList {
+class PlayList : protected PlayListRequests {
     friend struct PlayListTestAccess; // tests/unit
 protected:
     // What decides which step plays after the current one, to work it out again when that changes while the step plays:
@@ -59,8 +60,6 @@ protected:
     int _changeCount;
     std::string _name;
     bool _stopAtEndOfCurrentStep;
-    std::string _commandAtEndOfCurrentStep;
-    std::string _commandParametersAtEndOfCurrentStep;
     bool _firstOnlyOnce;
     bool _lastOnlyOnce;
     bool _alwaysShuffle;
@@ -122,9 +121,8 @@ public:
 
 #pragma region Getters and Setters
     void RemoveEmptySteps();
-    void SetCommandAtEndOfCurrentStep(const std::string& command, const std::string& parameters) {
-        _commandAtEndOfCurrentStep = command;
-        _commandParametersAtEndOfCurrentStep = parameters;
+    void AddCommandAtEndOfCurrentStep(const std::string& command, const std::string& parameters) {
+        AddCommand(command, parameters);
     }
     wxUint32 GetId() const {
         return _id;

@@ -38,8 +38,6 @@ bool compare_sched(const Schedule* first, const Schedule* second) {
 
 PlayList::PlayList(OutputManager* outputManager, wxXmlNode* node) {
     _reentrancyCounter = 0;
-    _commandAtEndOfCurrentStep = "";
-    _commandParametersAtEndOfCurrentStep = "";
     _loops = -1;
     _id = __playlistid++;
     _forceNextStep = "";
@@ -75,8 +73,7 @@ void PlayList::ForgetChildren() {
 }
 
 PlayList& PlayList::operator=(PlayList& playlist) {
-    _commandAtEndOfCurrentStep = "";
-    _commandParametersAtEndOfCurrentStep = "";
+    _commandsAtEndOfCurrentStep.clear();
     _lastSavedChangeCount = playlist._lastSavedChangeCount;
     _changeCount = playlist._changeCount;
     _firstOnlyOnce = playlist._firstOnlyOnce;
@@ -126,8 +123,6 @@ PlayList::PlayList(PlayList& playlist, bool newid, const PlayListStep* onlyStep)
     spdlog::debug("Copying playlist {} steps {}.", (const char*)playlist.GetName().c_str(), onlyStep == nullptr ? playlist.GetSteps().size() : 1);
 
     _reentrancyCounter = 0;
-    _commandAtEndOfCurrentStep = "";
-    _commandParametersAtEndOfCurrentStep = "";
     _forceNextStep = "";
     _jumpToEndStepsAtEndOfCurrentStep = false;
     _suspendAtEndOfStep = false;
@@ -168,8 +163,6 @@ PlayList::PlayList(PlayList& playlist, bool newid, const PlayListStep* onlyStep)
 
 PlayList::PlayList() {
     _reentrancyCounter = 0;
-    _commandAtEndOfCurrentStep = "";
-    _commandParametersAtEndOfCurrentStep = "";
     _loops = -1;
     _id = __playlistid++;
     _forceNextStep = "";
@@ -938,7 +931,7 @@ void PlayList::TogglePause() {
 
 int PlayList::Suspend(bool suspend) {
     // it makes way now, so it doesn't have to at the end of its step, unless that is for a song requested there
-    if (suspend && _commandAtEndOfCurrentStep != "Enqueue playlist step")
+    if (suspend && !IsQueuingSong())
         _suspendAtEndOfStep = false;
 
     if (_currentStep == nullptr)
@@ -1044,15 +1037,12 @@ bool PlayList::MoveToNextStep(bool suppressNext) {
     _currentStep->Stop();
     StopEveryStep();
 
-    if (_commandAtEndOfCurrentStep != "") {
-        spdlog::info("Step completed so running command: '{}' parameters: '{}'.", (const char*)_commandAtEndOfCurrentStep.c_str(), (const char*)_commandParametersAtEndOfCurrentStep.c_str());
+    for (const auto& [command, parameters] : TakeCommands()) {
+        spdlog::info("Step completed so running command: '{}' parameters: '{}'.", command, parameters);
 
         wxCommandEvent event(EVT_RUNACTION);
-        event.SetString(_commandAtEndOfCurrentStep + "|" + _commandParametersAtEndOfCurrentStep);
+        event.SetString(command + "|" + parameters);
         wxPostEvent(wxGetApp().GetTopWindow(), event);
-
-        _commandAtEndOfCurrentStep = "";
-        _commandParametersAtEndOfCurrentStep = "";
     }
 
     if (!suppressNext) {
