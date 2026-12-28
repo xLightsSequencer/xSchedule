@@ -19,6 +19,10 @@ XSCHEDULE RELEASE NOTES
                                playlist and Loop step buttons. On a phone the player comes first (issue #40)
     -enh (derwin)              Web interface: a dark theme, used when your browser or phone is set to dark (issue #40)
     -enh (derwin)              Web interface: on a phone, tabs at the bottom switch between the pages (issue #40)
+    -bug (ryanbuzzanca)        Web interface: long names wrap instead of running over the buttons, a long list of
+                               playlists scrolls and can be searched, the list on Home follows the playing song
+                               beyond the tenth, a light Nav Color gets dark text, and the menu, the settings and the
+                               zoom of the browser work with the keyboard and on a phone (issue #257)
     -enh (dkulp)               Date and time fields follow Windows dark mode (issue #42)
     -bug (derwin)              Web interface: the playing step is highlighted as soon as Home opens (issue #40)
     -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command
