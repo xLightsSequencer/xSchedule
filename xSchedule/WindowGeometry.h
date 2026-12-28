@@ -8,8 +8,12 @@
 
 #include <wx/gdicmn.h>
 
+class wxListCtrl;
 class wxSplitterWindow;
 class wxTopLevelWindow;
+
+// Makes the columns of a list wide enough for their headings and texts. The last one takes the room that is left.
+void FitListColumns(wxListCtrl* list);
 
 // Saving and restoring window positions and sizes in xSchedule's config (wxConfigBase::Get()).
 //
@@ -25,6 +29,13 @@ class wxTopLevelWindow;
 void LoadWindowGeometry(wxTopLevelWindow* win, const std::string& key, const std::string& legacyKey = "", const wxSize& defaultSize = wxDefaultSize);
 void SaveWindowGeometry(wxTopLevelWindow* win, const std::string& key);
 void DeleteWindowGeometry(const std::string& key, const std::string& legacyKey = "");
+
+// The part of a window that wants to be at r which fits in area: no larger than area, and wholly inside it.
+wxRect FitOnScreen(wxRect r, const wxRect& area);
+
+// Opens a window at this size, but no smaller than its minimum size, no larger than the screen its parent is on,
+// centred on the parent and wholly on that screen.
+void OpenOnScreen(wxTopLevelWindow* win, const wxSize& size);
 
 // A splitter's sash position (or, when fromEnd, the size of the second pane), in DIPs.
 // Returns false when nothing is saved under key or legacyKey.

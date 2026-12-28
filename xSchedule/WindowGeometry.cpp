@@ -4,8 +4,11 @@
 
 #include "WindowGeometry.h"
 
+#include <algorithm>
+
 #include <wx/config.h>
 #include <wx/display.h>
+#include <wx/listctrl.h>
 #include <wx/sizer.h>
 #include <wx/splitter.h>
 #include <wx/toplevel.h>
@@ -79,6 +82,16 @@ void LoadWindowGeometry(wxTopLevelWindow* win, const std::string& key, const std
                   haveSaved ? (dip ? "" : " (from old settings)") : " (default)");
 }
 
+void FitListColumns(wxListCtrl* list)
+{
+    for (int c = 0; c < list->GetColumnCount(); ++c) {
+        list->SetColumnWidth(c, wxLIST_AUTOSIZE_USEHEADER);
+        const int header = list->GetColumnWidth(c);
+        list->SetColumnWidth(c, wxLIST_AUTOSIZE);
+        list->SetColumnWidth(c, std::max(header, list->GetColumnWidth(c) + list->FromDIP(8)));
+    }
+}
+
 void SaveWindowGeometry(wxTopLevelWindow* win, const std::string& key)
 {
     wxConfigBase* config = wxConfigBase::Get();
@@ -106,6 +119,28 @@ void DeleteWindowGeometry(const std::string& key, const std::string& legacyKey)
             config->DeleteEntry(k + c);
         }
     }
+}
+
+wxRect FitOnScreen(wxRect r, const wxRect& area)
+{
+    r.width = std::min(r.width, area.width);
+    r.height = std::min(r.height, area.height);
+    r.x = std::max(area.x, std::min(r.x, area.x + area.width - r.width));
+    r.y = std::max(area.y, std::min(r.y, area.y + area.height - r.height));
+    return r;
+}
+
+void OpenOnScreen(wxTopLevelWindow* win, const wxSize& size)
+{
+    int display = wxDisplay::GetFromWindow(win->GetParent() != nullptr ? win->GetParent() : win);
+    if (display == wxNOT_FOUND) display = 0;
+    const wxRect area = wxDisplay(display).GetClientArea();
+
+    wxSize want = size;
+    want.IncTo(win->GetMinSize());
+    win->SetSize(FitOnScreen(wxRect(area.GetPosition(), want), area).GetSize());
+    win->CentreOnParent();
+    win->Move(FitOnScreen(win->GetRect(), area).GetPosition());
 }
 
 bool LoadSashPosition(wxSplitterWindow* splitter, const std::string& key, const std::string& legacyKey, bool fromEnd)
