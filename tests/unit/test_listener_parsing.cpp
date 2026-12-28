@@ -3,11 +3,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "MQTTPacket.h"
 #include "OSCPacket.h"
 #include "events/ListenerARTNet.h"
 #include "events/ListenerMQTT.h"
 #include "events/ListenerSerial.h"
 
+#include <chrono>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -214,6 +216,152 @@ TEST_CASE("MQTT publish packets", "[mqtt]") {
         REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
         CHECK(p.type == 9);
         CHECK(p.length == 5);
+    }
+}
+
+TEST_CASE("MQTT packet lengths take as many bytes as they need", "[mqtt]") {
+    struct Case { size_t body; Bytes length; };
+    for (const auto& c : { Case{ 0, { 0x00 } }, Case{ 127, { 0x7F } }, Case{ 128, { 0x80, 0x01 } }, Case{ 16383, { 0xFF, 0x7F } }, Case{ 16384, { 0x80, 0x80, 0x01 } } }) {
+        CAPTURE(c.body);
+        const Bytes body(c.body, 'x');
+        const auto b = MQTTPacketBuilder::MakePacket(0x90, body);
+        Bytes expected{ 0x90 };
+        expected.insert(expected.end(), c.length.begin(), c.length.end());
+        expected.insert(expected.end(), body.begin(), body.end());
+        CHECK(b == expected);
+
+        // and it is read back the same way
+        MQTTPacket p;
+        REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
+        CHECK(p.length == b.size());
+    }
+}
+
+TEST_CASE("MQTT connect packets", "[mqtt]") {
+    using namespace MQTTPacketBuilder;
+
+    SECTION("without a login") {
+        CHECK(MakeConnect("me", "", "", 60) == Bytes{ 0x10, 14, 0, 4, 'M', 'Q', 'T', 'T', 4, 0x00, 0, 60, 0, 2, 'm', 'e' });
+        // user name and password are only sent together
+        CHECK(MakeConnect("me", "u", "", 60) == MakeConnect("me", "", "", 60));
+    }
+    SECTION("with a login") {
+        CHECK(MakeConnect("me", "u", "pw", 300) == Bytes{ 0x10, 21, 0, 4, 'M', 'Q', 'T', 'T', 4, 0xC0, 0x01, 0x2C, 0, 2, 'm', 'e', 0, 1, 'u', 0, 2, 'p', 'w' });
+    }
+    SECTION("a long password moves nothing out of place") {
+        // 101 characters is the last that fits a length of one byte with these names
+        for (size_t len : { 101, 102, 150, 2000, 20000 }) {
+            CAPTURE(len);
+            const std::string password(len, 'p');
+            const auto b = MakeConnect("xSchedule", "u", password, 60);
+            MQTTPacket p;
+            REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
+            CHECK(p.type == 1);
+            CHECK(p.length == b.size());
+            const Bytes name{ 0, 4, 'M', 'Q', 'T', 'T', 4 };
+            const size_t body = 26 + len; // fixed parts 10, client id 2 + 9, user name 2 + 1, password 2 + len
+            REQUIRE(b.size() > body);
+            CHECK(std::equal(name.begin(), name.end(), b.end() - body));
+            CHECK(std::string(b.end() - len, b.end()) == password);
+        }
+    }
+}
+
+TEST_CASE("MQTT subscribe packets", "[mqtt]") {
+    CHECK(MQTTPacketBuilder::MakeSubscribe(0x1234, "a/b") == Bytes{ 0x82, 8, 0x12, 0x34, 0, 3, 'a', '/', 'b', 0 });
+
+    const auto b = MQTTPacketBuilder::MakeSubscribe(1, std::string(200, 't'));
+    MQTTPacket p;
+    REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
+    CHECK(p.length == b.size());
+}
+
+TEST_CASE("MQTT answers to the connect packet", "[mqtt]") {
+    MQTTPacket p;
+    Bytes b{ 0x20, 2, 0, 0 };
+    REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
+    CHECK(p.type == 2);
+    CHECK(p.returnCode == 0);
+    b[3] = 5; // not authorised
+    REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
+    CHECK(p.returnCode == 5);
+    b = { 0x20, 1, 0 };
+    CHECK(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::INVALID);
+}
+
+TEST_CASE("MQTT keep alive", "[mqtt]") {
+    using Timer = MQTTConnectionTimer;
+    using namespace std::chrono_literals;
+    const Timer::Time start = std::chrono::steady_clock::now();
+    Timer t;
+    CHECK_FALSE(t.IsPingDue(start + 1h)); // not connected
+    t.Connected(start);
+
+    CHECK(MQTTPacketBuilder::MakePing() == Bytes{ 0xC0, 0x00 });
+    // the broker must hear from us within the time we promised
+    CHECK(Timer::PING_AFTER + Timer::PING_TIMEOUT < Timer::KEEP_ALIVE);
+
+    CHECK_FALSE(t.IsPingDue(start + 29s));
+    CHECK(t.IsPingDue(start + 30s));
+    // anything sent counts
+    t.Sent(start + 20s);
+    CHECK_FALSE(t.IsPingDue(start + 49s));
+    CHECK(t.IsPingDue(start + 50s));
+
+    t.PingSent(start + 50s);
+    CHECK_FALSE(t.IsPingDue(start + 200s)); // one at a time
+    CHECK_FALSE(t.IsPingOverdue(start + 59s));
+    CHECK(t.IsPingOverdue(start + 60s));
+
+    SECTION("an answer") {
+        t.Heard();
+        CHECK_FALSE(t.IsPingOverdue(start + 1h));
+        CHECK_FALSE(t.IsPingDue(start + 79s));
+        CHECK(t.IsPingDue(start + 80s));
+    }
+    SECTION("more packets don't put off the next ping") {
+        t.Heard();
+        t.Heard();
+        CHECK(t.IsPingDue(start + 80s));
+    }
+    SECTION("no answer: a new connection starts afresh") {
+        t.Lost(start + 60s);
+        CHECK_FALSE(t.IsPingOverdue(start + 60s));
+        t.Connected(start + 61s);
+        CHECK_FALSE(t.IsPingOverdue(start + 1h));
+        CHECK_FALSE(t.IsPingDue(start + 90s));
+    }
+}
+
+TEST_CASE("MQTT waits longer and longer before connecting again", "[mqtt]") {
+    using namespace std::chrono_literals;
+    auto now = std::chrono::steady_clock::now();
+    MQTTConnectionTimer t;
+    // how long after the connection was lost it may be tried again
+    auto lost = [&]() {
+        t.Lost(now);
+        auto wait = 0s;
+        while (!t.MayConnect(now + wait)) wait += 1s;
+        now += wait;
+        return wait.count();
+    };
+
+    CHECK(t.MayConnect(now)); // straight away the first time
+    for (int expected : { 1, 2, 4, 8, 16, 32, 60, 60 }) {
+        CHECK(lost() == expected);
+    }
+
+    SECTION("a broker that takes the connection and drops it at once") {
+        t.Connected(now);
+        CHECK_FALSE(t.MayConnect(now + 1h));
+        now += 1s;
+        CHECK(lost() == 60);
+    }
+    SECTION("a connection that has worked") {
+        t.Connected(now);
+        now += 10s;
+        CHECK(lost() == 1);
+        CHECK(lost() == 2);
     }
 }
 
