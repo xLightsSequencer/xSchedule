@@ -43,9 +43,10 @@ p_xSchedule_Action xSMSDaemonApp::GetAction() {
 }
 
 namespace {
+// half a minute over ageMins, as the clock can be set back or forward a little while a test runs
 SMSMessage Text(const std::string& from, const std::string& text, int ageMins = 0) {
     SMSMessage msg;
-    msg._timestamp = wxDateTime::Now().MakeGMT() - wxTimeSpan::Minutes(ageMins);
+    msg._timestamp = wxDateTime::Now().MakeGMT() - wxTimeSpan::Minutes(ageMins) - wxTimeSpan::Seconds(30);
     msg._from = from;
     msg._rawMessage = text;
     return msg;
@@ -860,12 +861,12 @@ TEST_CASE("An SMS reply that waited too long isn't sent", "[sms]") {
     CountingService service(&options);
     service.answers = false;
     service.SendSuccessMessage(Text("+1001", "a"), "Thanks");
-    auto late = Text("+1002", "b", 10);
-    late._timestamp += wxTimeSpan::Seconds(2); // too old in 2 seconds
+    const auto late = Text("+1002", "b", 7);
     service.SendSuccessMessage(late, "Thanks");
     service.SendRejectMessage(late, "Sorry");
     service.SendSuccessMessage(Text("+1003", "c"), "Thanks");
-    REQUIRE(WaitFor([&] { return late.GetAgeMins() >= 10; }));
+    // too old by now: with a lower limit, as waiting for the clock to pass 10 minutes goes wrong when it is set back
+    options.SetMaxMsgAgeMinsForResponse(5);
     service.answers = true;
     REQUIRE(WaitFor([&] {
         std::lock_guard<std::mutex> l(service.lock);

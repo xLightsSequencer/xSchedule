@@ -103,7 +103,7 @@ bool Schedule::IsValidTime(const std::string& time)
     if (IsSunTime(t.ToStdString())) return true;
 
     // SetStartTime()/SetEndTime() keep the previous time when they can't read the text as a time
-    for (const wxString format : { wxString("%H:%M"), wxString("%H:%M:%S") }) {
+    for (const wxString& format : { wxString("%H:%M"), wxString("%H:%M:%S") }) {
         wxDateTime dt;
         wxString::const_iterator end;
         if (dt.ParseFormat(t, format, &end) && end == t.end()) return true;
