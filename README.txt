@@ -238,6 +238,9 @@ XSCHEDULE RELEASE NOTES
                                at the beginning, and every 90 minutes keeps to its times if xSchedule starts late (issue #90)
     -bug (ryanbuzzanca)        A queued song, or one chosen to play at the end of the current step, is loaded in the
                                background too, so the lights no longer stop for a moment when it starts (issue #158)
+    -bug (ryanbuzzanca)        An event playlist step lights up and ends while no show plays, also when only "Send data
+                               when not running sequence" is on. A show that ends while one plays no longer turns its
+                               lights off for a moment (issue #239)
     -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
                                also excluded from random (issue #89)
     -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept
