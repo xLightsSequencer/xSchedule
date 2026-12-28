@@ -91,10 +91,6 @@ else()
 endif()
 if(MSVC)
     target_compile_options(xschedule_testlib PUBLIC /utf-8 /bigobj)
-    # double to float and TCHAR to char in the shared xLights code, as in xSchedule/Directory.Build.targets
-    set(XL_TEST_SOURCES ${XS_TEST_SOURCES})
-    list(FILTER XL_TEST_SOURCES INCLUDE REGEX "^${XL_ROOT}/")
-    set_source_files_properties(${XL_TEST_SOURCES} PROPERTIES COMPILE_OPTIONS /wd4244)
 endif()
 find_package(CURL REQUIRED)
 target_link_libraries(xschedule_testlib PUBLIC ${wxWidgets_LIBRARIES} CURL::libcurl)
@@ -116,4 +112,6 @@ if(WIN32)
 endif()
 
 include(Catch)
-catch_discover_tests(xschedule_unit_tests)
+catch_discover_tests(xschedule_unit_tests TEST_SPEC "~[port]")
+# These use the same fixed network port: at the same time (ctest -j) one of them would find it in use and skip.
+catch_discover_tests(xschedule_unit_tests TEST_SPEC "[port]" PROPERTIES RESOURCE_LOCK fixed_port)

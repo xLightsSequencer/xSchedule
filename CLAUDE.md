@@ -35,7 +35,7 @@ call build_xSchedule_x64.cmd
 ```
 
 ### Warnings
-xSchedule's own code compiles without warnings on both systems; keep it that way and fix the code rather than silence it. `xSchedule/Directory.Build.targets` (read by MSBuild for xSchedule and its plugins) turns off the listed kinds in files that aren't ours: the `xlights` submodule, `libltc/` and `portmidi/`. wxWidgets' headers turn off C4244 and C4267 in every file that includes them, so check conversions to a smaller type yourself.
+xSchedule's own code compiles without warnings on both systems; keep it that way and fix the code rather than silence it. The warnings that are left come from the `xlights` submodule, `libltc/` and `portmidi/`. wxWidgets' headers turn off C4244 and C4267 in every file that includes them, so check conversions to a smaller type yourself.
 
 ### Unit Tests
 Catch2 tests live in `tests/unit/` (modelled on `xlights/tests/unit`). Standalone CMake project:
@@ -49,6 +49,7 @@ On Windows, run `xlights\ci_scripts\fetch_dependencies.ps1 -Only Dependencies` f
 - Production sources compiled into the tests are listed in `tests/unit/sources.cmake`: add a file when a test needs it. Each `tests/unit/test_*.cpp` is picked up automatically.
 - To reach private logic, add a `friend struct XxxTestAccess;` to the class (see `Schedule.h`) rather than making members public.
 - Known, not-yet-fixed bugs are pinned by tests tagged `[bug][!shouldfail]` (or `[!mayfail]` when platform dependent). When fixing one, remove the tag: a `[!shouldfail]` test that starts passing fails the run. List them with `xschedule_unit_tests "[bug]"`.
+- A test must also pass on a busy computer: wait for a condition with a generous limit instead of sleeping, and measure a time limit as the quickest of a few tries. Tests that need a fixed port get the `[port]` tag, so that `ctest -j` runs them one at a time.
 - Don't mix fixed dates with the real clock. A new `Schedule`'s last firing is two hours before now, and every-year holiday seasons are worked out from `Today()`. Pass the time in instead (`ShouldFireAt`, `CheckActiveAt`, `GetNextStartAfter`, `DidFire(when)`): a fixed-date test that reads the clock starts failing once its date has passed (PR #34).
 
 ### wxSmith Generated Code
