@@ -9,6 +9,12 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 XSCHEDULE RELEASE NOTES
 ---------------------------------
 2027.01  ??? ??, 2027
+    -enh (derwin)              Main window: a strip under the toolbar shows the playing step with its progress and time,
+                               why it plays, and what comes next (issue #41)
+    -enh (derwin)              Main window: brightness and volume are normal buttons, playlist lengths are shown as
+                               m:ss, and the status line fits on one row (issue #41)
+    -enh (derwin)              Main window: the controller list and warnings use colours that suit dark mode (issue #106)
+    -enh (dkulp)               Date and time fields follow Windows dark mode (issue #42)
     -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command
                                items, and buttons and commands that take one name (issue #125)
     -bug (ryanbuzzanca)        Run command at end of current step keeps a comma written as \, and no longer drops

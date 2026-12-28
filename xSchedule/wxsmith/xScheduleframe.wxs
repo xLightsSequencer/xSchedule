@@ -8,7 +8,7 @@
 		<object class="wxFlexGridSizer" variable="FlexGridSizer1" member="yes">
 			<cols>1</cols>
 			<growablecols>0</growablecols>
-			<growablerows>1</growablerows>
+			<growablerows>2</growablerows>
 			<object class="sizeritem">
 				<object class="wxPanel" name="ID_PANEL2" variable="Panel2" member="yes">
 					<style>wxBORDER_RAISED|wxTAB_TRAVERSAL</style>
@@ -139,10 +139,11 @@
 							<option>1</option>
 						</object>
 						<object class="sizeritem">
-							<object class="Custom" name="ID_CUSTOM1" subclass="BrightnessControl" variable="Brightness" member="yes">
-								<creating_code>$(THIS) = new $(CLASS)($(PARENT),$(ID),$(POS),$(SIZE),$(STYLE),wxDefaultValidator,$(NAME));</creating_code>
-								<style>ZERO</style>
-								<size>16,16d</size>
+							<object class="wxButton" name="ID_BUTTON10" variable="Button_Brightness" member="yes">
+								<label>100%</label>
+								<tooltip>Brightness. Click to switch the lights off, click again to restore</tooltip>
+								<style>wxBU_EXACTFIT</style>
+								<handler function="OnButton_BrightnessClick" entry="EVT_BUTTON" />
 							</object>
 							<flag>wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL</flag>
 							<border>5</border>
@@ -169,11 +170,11 @@
 							<option>1</option>
 						</object>
 						<object class="sizeritem">
-							<object class="Custom" name="ID_CUSTOM2" subclass="VolumeDisplay" variable="Custom_Volume" member="yes">
-								<creating_code>$(THIS) = new $(CLASS)($(PARENT),$(ID),$(POS),$(SIZE),$(STYLE),wxDefaultValidator,$(NAME));</creating_code>
-								<style>ZERO</style>
-								<size>16,16d</size>
-								<handler function="OnCustom_VolumeLeftDown" entry="EVT_LEFT_DOWN" />
+							<object class="wxButton" name="ID_BUTTON11" variable="Button_Volume" member="yes">
+								<label>100%</label>
+								<tooltip>Volume. Click to mute, click again to unmute</tooltip>
+								<style>wxBU_EXACTFIT</style>
+								<handler function="OnButton_VolumeClick" entry="EVT_BUTTON" />
 							</object>
 							<flag>wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL</flag>
 							<border>5</border>
@@ -186,6 +187,58 @@
 								<handler function="OnBitmapButton_VolumeUpClick" entry="EVT_BUTTON" />
 							</object>
 							<flag>wxTOP|wxBOTTOM|wxRIGHT|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL</flag>
+							<border>5</border>
+							<option>1</option>
+						</object>
+					</object>
+				</object>
+				<flag>wxALL|wxEXPAND</flag>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
+				<object class="wxPanel" name="ID_PANEL9" variable="Panel_NowPlaying" member="yes">
+					<object class="wxFlexGridSizer" variable="FlexGridSizer10" member="no">
+						<cols>1</cols>
+						<growablecols>0</growablecols>
+						<object class="sizeritem">
+							<object class="wxBoxSizer" variable="BoxSizer3" member="no">
+								<object class="sizeritem">
+									<object class="wxStaticText" name="ID_STATICTEXT11" variable="StaticText_NowPlayingStep" member="yes">
+										<label></label>
+										<minsize>120,-1</minsize>
+										<style>wxST_NO_AUTORESIZE|wxST_ELLIPSIZE_END</style>
+									</object>
+									<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
+									<border>5</border>
+									<option>1</option>
+								</object>
+								<object class="sizeritem">
+									<object class="wxStaticText" name="ID_STATICTEXT12" variable="StaticText_NowPlayingTime" member="yes">
+										<label></label>
+									</object>
+									<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
+									<border>5</border>
+								</object>
+							</object>
+							<flag>wxEXPAND</flag>
+							<option>1</option>
+						</object>
+						<object class="sizeritem">
+							<object class="wxGauge" name="ID_GAUGE1" variable="Gauge_NowPlaying" member="yes">
+								<range>1000</range>
+								<size>-1,6d</size>
+							</object>
+							<flag>wxLEFT|wxRIGHT|wxEXPAND</flag>
+							<border>5</border>
+							<option>1</option>
+						</object>
+						<object class="sizeritem">
+							<object class="wxStaticText" name="ID_STATICTEXT13" variable="StaticText_NowPlayingDetail" member="yes">
+								<label></label>
+								<minsize>120,-1</minsize>
+								<style>wxST_NO_AUTORESIZE|wxST_ELLIPSIZE_END</style>
+							</object>
+							<flag>wxALL|wxEXPAND</flag>
 							<border>5</border>
 							<option>1</option>
 						</object>
@@ -455,7 +508,7 @@
 				<object class="wxPanel" name="ID_PANEL4" variable="Panel4" member="yes">
 					<style>wxBORDER_RAISED|wxTAB_TRAVERSAL</style>
 					<object class="wxFlexGridSizer" variable="FlexGridSizer6" member="yes">
-						<cols>8</cols>
+						<cols>10</cols>
 						<growablecols>0</growablecols>
 						<object class="sizeritem">
 							<object class="wxStaticText" name="ID_STATICTEXT1" variable="StaticText_ShowDir" member="yes">
@@ -478,7 +531,6 @@
 						<object class="sizeritem">
 							<object class="wxStaticText" name="ID_STATICTEXT6" variable="StaticText_RemoteWarning" member="yes">
 								<label></label>
-								<fg>#FF0000</fg>
 							</object>
 							<flag>wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL</flag>
 							<border>5</border>
