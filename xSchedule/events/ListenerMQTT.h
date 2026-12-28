@@ -83,6 +83,7 @@ class ListenerMQTT : public ListenerBase {
     std::string _username = "";
     std::string _password = "";
     std::string _clientId = "xSchedule";
+    bool _cleanSession = false; // the broker forgets the client when it disconnects
     int _port = 1883;
     wxSocketClient _client;
     // topics still to send a subscribe for; filled on the main thread, sent by the listener thread, which is the

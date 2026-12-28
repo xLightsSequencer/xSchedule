@@ -25,6 +25,8 @@ XSCHEDULE RELEASE NOTES
                                fire them, and they act on the selected schedule's playlist like the button (issue #105)
     -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
                                instead of jumping into the first song or starting the first playlist (issue #108)
+    -bug (ryanbuzzanca)        MQTT events stay connected when an MQTT playlist item plays or another computer uses
+                               the same broker: the default Client Ids now differ for every connection (issue #210)
     -bug (derwin)              Jump to specified step accepts id:<id> instead of stopping the playlist, and
                                Activate/Deactivate specified schedule accept id:<id> and any case (issue #110)
     -bug (derwin)              Clear playlist queue no longer stops sync remotes when the queue isn't playing (issue #111)

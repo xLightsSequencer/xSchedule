@@ -16,6 +16,7 @@
 #include "PlayListItemMQTTPanel.h"
 #include "../xScheduleMain.h"
 #include "../ScheduleManager.h"
+#include "../MQTTClientId.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "../Diagnostics.h"
@@ -29,12 +30,13 @@ class MQTTThread : public wxThread
     std::string _username;
     std::string _password;
     std::string _clientId;
+    bool _cleanSession; // the broker forgets the client when it disconnects
     std::string _topic;
     std::string _data;
 
 public:
     MQTTThread(const std::string& brokerIP, int port, const std::string& clientId, const std::string& username, const std::string& password, const std::string& topic, const std::string& data) :
-        _brokerIP(brokerIP), _port(port), _username(username), _password(password), _clientId(clientId), _topic(topic), _data(data) { }
+        _brokerIP(brokerIP), _port(port), _username(username), _password(password), _clientId(MQTTConnectionClientId(clientId)), _cleanSession(_clientId != clientId), _topic(topic), _data(data) { }
 
     virtual void* Entry() override
     {
@@ -53,7 +55,7 @@ public:
             std::vector<uint8_t> body;
             PlayListItemMQTT::AppendString(body, "MQTT");
             body.push_back(0x04); // protocol version
-            uint8_t flags = 0x00;
+            uint8_t flags = _cleanSession ? 0x02 : 0x00;
             // I only think I need to handle where user and password are present
             if (_username != "" && _password != "")
             {

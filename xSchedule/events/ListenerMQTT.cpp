@@ -16,6 +16,7 @@
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "../PlayList/PlayListItemMQTT.h"
+#include "../MQTTClientId.h"
 
 #include <wx/socket.h>
 
@@ -27,7 +28,8 @@ ListenerMQTT::ListenerMQTT(ListenerManager* listenerManager, const std::string& 
     _port = port;
     _username = username;
     _password = password;
-    _clientId = clientId;
+    _clientId = MQTTConnectionClientId(clientId); // kept when connecting again, so that the broker ends a dead connection
+    _cleanSession = _clientId != clientId;
 }
 
 void ListenerMQTT::Start()
@@ -80,7 +82,7 @@ void ListenerMQTT::StartProcess(const std::string& localIP)
         index += PlayListItemMQTT::EncodeInt(&buffer[index], 0); // packer length
         index += PlayListItemMQTT::EncodeString(&buffer[index], "MQTT");
         buffer[index++] = 0x04; // protocol version
-        uint8_t flags = 0x00;
+        uint8_t flags = _cleanSession ? 0x02 : 0x00;
         if (_username != "" && _password != "")
         {
             flags |= 0x80;

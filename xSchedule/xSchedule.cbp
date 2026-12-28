@@ -328,6 +328,7 @@
 		<Unit filename="Holidays.h" />
 		<Unit filename="MatricesDialog.cpp" />
 		<Unit filename="MatricesDialog.h" />
+		<Unit filename="MQTTClientId.h" />
 		<Unit filename="MatrixDialog.cpp" />
 		<Unit filename="MatrixDialog.h" />
 		<Unit filename="MatrixMapper.cpp" />
