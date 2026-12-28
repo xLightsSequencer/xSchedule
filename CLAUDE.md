@@ -35,7 +35,7 @@ call build_xSchedule_x64.cmd
 ```
 
 ### Warnings
-xSchedule's own code compiles without warnings on both systems; keep it that way and fix the code rather than silence it. The warnings that are left come from the `xlights` submodule, `libltc/` and `portmidi/`. wxWidgets' headers turn off C4244 and C4267 in every file that includes them, so check conversions to a smaller type yourself.
+xSchedule's own code gives no warnings in the Release builds on Windows and Linux; keep it that way and fix the code rather than silence it. (The Linux Release build leaves out a few kinds, see `IGNORE_WARNINGS` in the `Makefile`.) The warnings that are left come from the `xlights` submodule and the bundled libraries: `libltc/`, `portmidi/`, `wxMIDI/` and `wxHTTPServer/`. wxWidgets' headers turn off C4244 and C4267 in every file that includes them, so check conversions to a smaller type yourself.
 
 ### Unit Tests
 Catch2 tests live in `tests/unit/` (modelled on `xlights/tests/unit`). Standalone CMake project:
