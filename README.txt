@@ -78,6 +78,8 @@ XSCHEDULE RELEASE NOTES
                                changes (issue #139)
     -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
                                instead of jumping into the first song or starting the first playlist (issue #108)
+    -bug (ryanbuzzanca)        MQTT events stay connected when an MQTT playlist item plays or another computer uses
+                               the same broker: the default Client Ids now differ for every connection (issue #210)
     -bug (derwin)              Jump to specified step accepts id:<id> instead of stopping the playlist, and
                                Activate/Deactivate specified schedule accept id:<id> and any case (issue #110)
     -bug (ryanbuzzanca)        Horizontal matrices from the top with 2, 4... strands: new and From Model ones are no longer

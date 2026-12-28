@@ -31,7 +31,7 @@ class EventMQTT: public EventBase
         void SetUsername(std::string username) { if (_username != username) { _username = username; _changeCount++; } }
         void SetPassword(std::string password) { if (_password != password) { _password = password; _changeCount++; } }
         void SetClientId(std::string clientId);
-        void SetDefaultClientId() { _clientId = "xSchedule"; }
+        void SetDefaultClientId() { _clientId = "xSchedule"; } // MQTTClientId.h has to know it
         void SetBrokerIP(std::string ip) { if (_ip != ip) { _ip = ip; _changeCount++; } }
         void SetBrokerPort(int port) { if (_port != port) { _port = port; _changeCount++; } }
         std::string GetTopic() const { return _topic; }

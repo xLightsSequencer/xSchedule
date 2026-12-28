@@ -65,7 +65,7 @@ public:
     std::string GetPassword() const { return _password; }
     std::string GetClientId() const { return _clientId; }
     virtual std::string GetTitle() const override;
-    void SetDefaultClientId() { _clientId = "xSchedule"; }
+    void SetDefaultClientId() { _clientId = "xSchedule"; } // MQTTClientId.h has to know it
     #pragma endregion Getters and Setters
 
     virtual wxXmlNode* Save() override;

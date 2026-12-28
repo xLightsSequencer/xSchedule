@@ -249,6 +249,10 @@ TEST_CASE("MQTT connect packets", "[mqtt]") {
     SECTION("with a login") {
         CHECK(MakeConnect("me", "u", "pw", 300) == Bytes{ 0x10, 21, 0, 4, 'M', 'Q', 'T', 'T', 4, 0xC0, 0x01, 0x2C, 0, 2, 'm', 'e', 0, 1, 'u', 0, 2, 'p', 'w' });
     }
+    SECTION("with a clean session") {
+        CHECK(MakeConnect("me", "", "", 60, true) == Bytes{ 0x10, 14, 0, 4, 'M', 'Q', 'T', 'T', 4, 0x02, 0, 60, 0, 2, 'm', 'e' });
+        CHECK(MakeConnect("me", "u", "pw", 300, true) == Bytes{ 0x10, 21, 0, 4, 'M', 'Q', 'T', 'T', 4, 0xC2, 0x01, 0x2C, 0, 2, 'm', 'e', 0, 1, 'u', 0, 2, 'p', 'w' });
+    }
     SECTION("a long password moves nothing out of place") {
         // 101 characters is the last that fits a length of one byte with these names
         for (size_t len : { 101, 102, 150, 2000, 20000 }) {

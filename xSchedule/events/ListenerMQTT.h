@@ -155,6 +155,7 @@ class ListenerMQTT : public ListenerBase {
     std::string _username = "";
     std::string _password = "";
     std::string _clientId = "xSchedule";
+    bool _cleanSession = false; // the broker forgets the client when it disconnects
     int _port = 1883;
     // A new one for every connection: a wxSocketClient that has seen the other end close keeps reporting that. Made
     // and used on the listener thread only.
