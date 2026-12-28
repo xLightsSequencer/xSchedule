@@ -179,7 +179,7 @@ TEST_CASE("The SMS blacklist finds a word next to any punctuation or emoji", "[s
     CheckBlacklist({ "badword" DOT, DOT "badword", "b!dword" DOT, "badword" APOSTROPHE DOT }, false);
     CheckBlacklist({ "bad" DOT "word", "badword" DOT "s" }, true);
     // the end of the file is not an entry: these have nothing between two of the characters
-    CheckBlacklist({ "hello. world", "wow... nice", "hello  world", "#lights", "bad phrase" }, true);
+    CheckBlacklist({ "hello. world", "wow... nice", "hello  world", "#lights", "bad phrases" }, true);
 }
 
 TEST_CASE("The SMS whitelist accepts a word next to any punctuation or emoji", "[sms]") {
@@ -259,11 +259,11 @@ TEST_CASE("The SMS blacklist finds a word next to a comma", "[sms]") {
     }
     options.SetUseLocalBlacklist(false);
 
-    // the text is shown without the comma, so that is the word that has to be good
+    // the text is shown with a space for the comma, so those are the words that have to be good
     options.SetUseLocalWhitelist(true);
     CHECK(IsShown(options, "good, word"));
-    CHECK(IsShown(options, "goo,d"));
-    CHECK_FALSE(IsShown(options, "word,good"));
+    CHECK(IsShown(options, "word,good"));
+    CHECK_FALSE(IsShown(options, "goo,d"));
 }
 
 TEST_CASE("The SMS word lists see escaped letters as they are shown", "[sms]") {

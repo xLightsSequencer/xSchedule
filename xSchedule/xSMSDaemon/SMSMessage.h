@@ -40,6 +40,8 @@ class SMSMessage
     static std::string _showDir;
     static int __nextId;
 
+    static bool HasBlacklisted(const std::string& message);
+
     public:
     // list files in the show folder are used before the ones installed with xSchedule; a new folder reloads them
     static void SetShowDir(const std::string& showDir);
@@ -199,8 +201,13 @@ class SMSMessage
         LoadList(_whitelist, fn);
     }
 
-    // no word of the message is in the blacklist, whatever punctuation or emoji is next to it
+    // commas cause issues in messages; one between two words becomes a space, so they stay apart
+    static std::string WithoutCommas(const std::string& text);
+
+    // no word or phrase of the message is in the blacklist, whatever punctuation or emoji is next to it
     bool PassesBlacklist() const;
+    // the same for the text as it will be shown, which can be cut to the maximum length
+    bool ShownPassesBlacklist() const;
 
     bool PassesPhoneBlacklist() const
     {

@@ -27,6 +27,10 @@ XSCHEDULE RELEASE NOTES
                                as it comes holds "ho" and "God", so "Thank God!" is now refused too (issue #209)
     -bug (ryanbuzzanca)        SMS plugin: a space at the end of a line in the word lists no longer hides that entry,
                                and a new line at the end of Blacklist.txt no longer refuses "hello. world"
+    -bug (ryanbuzzanca)        SMS plugin: entries with a space, a hyphen or an accent in the word lists now work.
+                               "hard on" is in Blacklist.txt, so "you worked hard on this" is refused (issue #221)
+    -bug (ryanbuzzanca)        SMS plugin: a comma between two words is shown as a space, and a message that is cut
+                               to a word in the blacklist is refused (issue #221)
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its
                                end and keeps to its loop count, instead of playing forever (issue #88)
     -bug (ryanbuzzanca)        A web server port that is in use no longer holds up the show with a message box. The
