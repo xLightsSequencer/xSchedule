@@ -2024,7 +2024,8 @@ std::string xScheduleFrame::GetScheduleName(Schedule* schedule, const std::list<
         }
     }
 
-    if (schedule->GetNextTriggerTime() == "NOW!")
+    const std::string next = schedule->GetNextTriggerTime();
+    if (next == "NOW!")
     {
         for (const auto& it : active)
         {
@@ -2037,7 +2038,7 @@ std::string xScheduleFrame::GetScheduleName(Schedule* schedule, const std::list<
         }
     }
 
-    return schedule->GetName() + " [" + schedule->GetNextTriggerTime() + "]"; // +wxString::Format(" Id:%i", schedule->GetId()).ToStdString();
+    return schedule->GetName() + " [" + next + "]"; // +wxString::Format(" Id:%i", schedule->GetId()).ToStdString();
 }
 
 void xScheduleFrame::OnTreeCtrl_PlayListsSchedulesItemActivated(wxTreeEvent& event)

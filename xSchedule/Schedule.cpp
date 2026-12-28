@@ -837,9 +837,39 @@ bool Schedule::CheckActiveAt(const wxDateTime& now)
     return _active;
 }
 
+wxDateTime Schedule::GetNextDayToTry(const wxDateTime& day) const
+{
+    const wxDateTime tomorrow = day + wxDateSpan::Day();
+    if (!_everyYear) return tomorrow;
+
+    wxDateTime start;
+    wxDateTime end;
+    GetDateRange(day, start, end);
+    if (!start.IsValid() || !end.IsValid() || (day >= start.GetDateOnly() && day <= end.GetDateOnly())) return tomorrow;
+
+    // day is outside its season, and GetDateRange gives that same season for every day until the next start date. It
+    // looks at the years around the one it is asked about, so stop at New Year and look again from there.
+    const int year = day.GetYear();
+    wxDateTime next(1, wxDateTime::Jan, year + 1);
+    for (int y : { year - 1, year, year + 1 })
+    {
+        const wxDateTime s = DateFor(true, y);
+        if (s.IsValid() && s > day && s < next) next = s;
+    }
+    next = next.GetDateOnly();
+    return next > tomorrow ? next : tomorrow;
+}
+
 wxDateTime Schedule::GetNextStartAfter(const wxDateTime& from, int maxDays) const
 {
+    int daysTried = 0;
+    return FindNextStart(from, maxDays, daysTried);
+}
+
+wxDateTime Schedule::FindNextStart(const wxDateTime& from, int maxDays, int& daysTried) const
+{
     const wxDateTime never((time_t)0);
+    daysTried = 0;
     if (!_enabled || _dow.empty())
     {
         return never;
@@ -855,8 +885,9 @@ wxDateTime Schedule::GetNextStartAfter(const wxDateTime& from, int maxDays) cons
         if (rangeEnd < last) last = rangeEnd;
     }
 
-    for (; day <= last; day += wxDateSpan::Day())
+    for (; day <= last; day = GetNextDayToTry(day))
     {
+        ++daysTried;
         wxDateTime start = day;
         SetTime(start, _startTime, _startTimeString, _onOffsetMins);
         start.SetSecond(0);
