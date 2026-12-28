@@ -259,6 +259,9 @@ static void InitialiseLogging(bool fromMain)
     // called just before xSchedule exits
     void RemoteFalcon_xSchedule_Unload() {
         spdlog::debug("RemoteFalcon_xSchedule_Unload");
+
+        // the library may be gone after this, and the thread that calls Remote Falcon runs its code
+        RemoteFalconFrame::FinishCalls();
     }
 
     void RemoteFalcon_xSchedule_NotifyStatus(const char* status) {

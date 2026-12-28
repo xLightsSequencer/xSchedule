@@ -84,7 +84,7 @@ void SMSDaemonOptions::Load(const std::string& showDir)
                     for (wxXmlNode* nnn = nn->GetChildren(); nnn != nullptr; nnn = nnn->GetNext()) {
                         if (nnn->GetName() == "MagicWord") {
                             auto* word = new MagicWord(nnn);
-                            // before 2026.10 every OK in Options doubled the words in the file
+                            // before 2027.01 every OK in Options doubled the words in the file
                             if (std::any_of(words.begin(), words.end(), [word](const MagicWord* w) { return w->SameAs(*word); })) {
                                 delete word;
                             } else {

@@ -13,6 +13,22 @@
 #include "EventBase.h"
 
 #include <map>
+#include <string>
+
+// Whether a Ping event set to this controller is about the one with this address and name. The event holds the address.
+// Events saved by older versions hold the text that was in the list: the name with what state the controller was in, or
+// before 2020 the address followed by a description.
+inline bool IsPingEventFor(const std::string& setTo, const std::string& address, const std::string& name)
+{
+    if (!address.empty()) {
+        if (setTo == address) return true;
+        // a host name without a dot could be the start of another controller's name
+        if (address.find('.') != std::string::npos && setTo.starts_with(address + " ")) return true;
+    }
+    if (name.empty() || !setTo.starts_with(name)) return false;
+    const std::string state = setTo.substr(name.size());
+    return state == "" || state == " (Inactive)" || state == " (Down)" || state == " (Inactive) (Down)";
+}
 
 class EventPing: public EventBase
 {
@@ -33,7 +49,7 @@ class EventPing: public EventBase
         std::string GetIP() const { return _ip; }
         void SetOnceOnly(bool onceOnly) { if (_onceOnly != onceOnly) { _onceOnly = onceOnly; _changeCount++; } }
         bool GetOnceOnly() const { return _onceOnly; }
-        virtual void Process(bool success, const std::string& ip, ScheduleManager* scheduleManager) override;
+        virtual void Process(bool success, const std::string& ip, const std::string& name, ScheduleManager* scheduleManager) override;
         static std::string GetParmToolTip();
 };
 

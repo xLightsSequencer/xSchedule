@@ -247,7 +247,7 @@ std::string PlayListItem::ReplaceTags(const std::string s, bool unescape, bool f
                 res.Replace("%RUNNING_PLAYLISTSTEPMS%", wxString::Format(wxT("%ld"), (long)pls->GetLengthMS()), true);
             }
             if (res.Contains("%RUNNING_PLAYLISTSTEPMSLEFT%")) {
-                res.Replace("%RUNNING_PLAYLISTSTEPMSLEFT%", wxString::Format(wxT("%ld"), (long)(pls->GetLengthMS() - pls->GetPosition())), true);
+                res.Replace("%RUNNING_PLAYLISTSTEPMSLEFT%", wxString::Format(wxT("%ld"), (long)PlayListStep::GetTimeLeft(pls->GetLengthMS(), pls->GetPosition())), true);
             }
 
             if (pl != nullptr && !pl->IsRandom()) {

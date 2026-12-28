@@ -133,9 +133,7 @@ void EventOSC::Process(const std::string& path, const std::string& p1, const std
         pp3.Replace(var, *it);
     }
 
-    std::string parameters = pp1.ToStdString();
-    if (pp2 != "") parameters += "," + pp2.ToStdString();
-    if (pp3 != "") parameters += "," + pp3.ToStdString();
+    const std::string parameters = scheduleManager->GetCommandManager()->JoinParameters(_command, pp1.ToStdString(), pp2.ToStdString(), pp3.ToStdString());
 
     spdlog::debug("Event fired {}:{} -> {}:{}", GetType(), GetName(), _command.c_str(), parameters);
 

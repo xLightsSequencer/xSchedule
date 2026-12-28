@@ -337,7 +337,8 @@ class SMSService
             std::lock_guard<std::recursive_mutex> addLock(_addLock);
             bool added = false;
 
-            Replace(msg._rawMessage, ",", ""); // remove commas from messages as these cause issues
+            msg._receivedMessage = msg._rawMessage;
+            msg._rawMessage = SMSMessage::WithoutCommas(msg._rawMessage);
 
             int maxAgeMins = _options->GetMaxMessageAge();
 
@@ -430,7 +431,14 @@ class SMSService
                                         // messages have to be under the max
                                         if (msg._message == cut)
                                         {
-                                            if (!_options->GetAcceptOneWordOnly() || msg._message.find(" ") == std::string::npos)
+                                            if (_options->GetUseLocalBlacklist() && !msg.ShownPassesBlacklist())
+                                            {
+                                                // a longer word was cut into one that is in the list
+                                                spdlog::warn("Rejected Msg: Blacklist, as shown : {}", msg.GetLog().ToStdString());
+                                                _rejectedMessages.push_back(msg);
+                                                SendRejectMessage(msg, _options->GetRejectMessage());
+                                            }
+                                            else if (!_options->GetAcceptOneWordOnly() || msg._message.find(" ") == std::string::npos)
                                             {
                                                 if (_options->GetUpperCase())
                                                 {
@@ -507,7 +515,8 @@ class SMSService
                                                     added = true;
                                                     spdlog::info("Accepted Msg: {}", msg.GetLog().ToStdString());
 
-                                                    if (msg._from != GetPhone()) {
+                                                    // with moderation the reply waits until the message is allowed
+                                                    if (msg._from != GetPhone() && (!_options->GetManualModeration() || msg.IsModeratedOk())) {
                                                         SendSuccessMessage(msg, _options->GetSuccessMessage());
                                                     }
                                                 }
