@@ -113,8 +113,8 @@ XSCHEDULE RELEASE NOTES
                                what goes, and No is the default (issue #257)
     -bug (ryanbuzzanca)        Deleting an IP to monitor is saved, and it is no longer pinged (issue #257)
     -bug (ryanbuzzanca)        Reset Window Locations puts the main window and its lists back at once (issue #257)
-    -bug (ryanbuzzanca)        Main window: Stop and Prior step are greyed out when they do nothing, such as during a
-                               queued song (issue #257)
+    -bug (ryanbuzzanca)        Main window: the playback buttons are greyed out when they do nothing, such as Stop
+                               during a queued song (issue #257)
     -bug (ryanbuzzanca)        A & in the name of a button shows (issue #257)
     -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)

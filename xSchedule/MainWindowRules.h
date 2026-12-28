@@ -37,11 +37,11 @@ inline int ButtonRows(size_t buttons, int columns)
     return columns < 1 ? 0 : (int)((buttons + columns - 1) / columns);
 }
 
-// How many rows show at once, the others are scrolled to: as many as fit in room, but never fewer than two.
-inline int VisibleButtonRows(int rows, int rowHeight, int room)
+// How many rows show at once, the others are scrolled to: as many as fit in room, but never fewer than least.
+inline int VisibleButtonRows(int rows, int rowHeight, int room, int least = 2)
 {
     const int fit = rowHeight < 1 ? rows : room / rowHeight;
-    return std::min(rows, std::max(fit, 2));
+    return std::min(rows, std::max(fit, least));
 }
 
 // ---- the coloured rows of the tree and the lists

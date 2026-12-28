@@ -28,6 +28,8 @@ void SaveWindowGeometry(wxTopLevelWindow* win, const std::string& key);
 bool ReadWindowGeometry(const std::string& key, const std::string& legacyKey, wxRect& saved, bool& dip);
 // The size a window opens with: at least what its layout needs, at most the screen (wxDefaultSize when unknown).
 wxSize FitWindowSize(wxSize size, const wxSize& need, const wxSize& screen);
+// The room on the screen a window is on, without the taskbar. wxDefaultSize when unknown.
+wxSize GetScreenSize(const wxTopLevelWindow* win);
 void DeleteWindowGeometry(const std::string& key, const std::string& legacyKey = "");
 
 // A splitter's sash position (or, when fromEnd, the size of the second pane), in DIPs.

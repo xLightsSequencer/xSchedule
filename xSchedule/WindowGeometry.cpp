@@ -48,6 +48,13 @@ wxSize FitWindowSize(wxSize size, const wxSize& need, const wxSize& screen)
     return size;
 }
 
+wxSize GetScreenSize(const wxTopLevelWindow* win)
+{
+    int d = wxDisplay::GetFromWindow(win);
+    if (d == wxNOT_FOUND) d = 0;
+    return d < (int)wxDisplay::GetCount() ? wxDisplay(d).GetClientArea().GetSize() : wxDefaultSize;
+}
+
 void LoadWindowGeometry(wxTopLevelWindow* win, const std::string& key, const std::string& legacyKey, const wxSize& defaultSize)
 {
     if (win == nullptr) return;
@@ -72,13 +79,7 @@ void LoadWindowGeometry(wxTopLevelWindow* win, const std::string& key, const std
     }
 
     // ... nor bigger than the screen it opens on
-    wxSize screen = wxDefaultSize;
-    int d = wxDisplay::GetFromWindow(win);
-    if (d == wxNOT_FOUND) d = 0;
-    if (d < (int)wxDisplay::GetCount()) {
-        screen = wxDisplay(d).GetClientArea().GetSize();
-    }
-    size = FitWindowSize(size, need, screen);
+    size = FitWindowSize(size, need, GetScreenSize(win));
 
     win->SetSize(size);
     if (!haveSaved) {

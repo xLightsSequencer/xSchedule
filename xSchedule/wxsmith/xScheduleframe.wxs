@@ -285,7 +285,7 @@
 														<item2>TreeCtrl_PlayListsSchedules</item2>
 														<item2>&lt;none&gt;</item2>
 													</items_text>
-													<minsize>170,40d</minsize>
+													<minsize>170,28d</minsize>
 													<handler function="OnTreeCtrl_PlayListsSchedulesItemActivated" entry="EVT_TREE_ITEM_ACTIVATED" />
 													<handler function="OnTreeCtrl_PlayListsSchedulesSelectionChanged" entry="EVT_TREE_SEL_CHANGED" />
 													<handler function="OnTreeCtrl_PlayListsSchedulesKeyDown" entry="EVT_TREE_KEY_DOWN" />
@@ -356,7 +356,7 @@
 											<growablerows>0</growablerows>
 											<object class="sizeritem">
 												<object class="wxListView" name="ID_LISTVIEW2" variable="ListView_Ping" member="yes">
-													<minsize>60,40d</minsize>
+													<minsize>60,24d</minsize>
 													<style>wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_NO_SORT_HEADER|wxVSCROLL</style>
 													<handler function="OnListView_PingItemActivated" entry="EVT_LIST_ITEM_ACTIVATED" />
 													<handler function="OnListView_PingItemRClick" entry="EVT_LIST_ITEM_RIGHT_CLICK" />

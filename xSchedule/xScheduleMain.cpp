@@ -483,7 +483,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     SearchCtrl_TreeFilter->ShowCancelButton(true);
     FlexGridSizer7->Add(SearchCtrl_TreeFilter, 0, wxLEFT|wxRIGHT|wxTOP|wxEXPAND, 5);
     TreeCtrl_PlayListsSchedules = new wxTreeCtrl(Panel6, ID_TREECTRL1, wxDefaultPosition, wxDefaultSize, wxTR_DEFAULT_STYLE, wxDefaultValidator, _T("ID_TREECTRL1"));
-    TreeCtrl_PlayListsSchedules->SetMinSize(wxDLG_UNIT(Panel6,wxSize(170,40)));
+    TreeCtrl_PlayListsSchedules->SetMinSize(wxDLG_UNIT(Panel6,wxSize(170,28)));
     FlexGridSizer7->Add(TreeCtrl_PlayListsSchedules, 1, wxALL|wxEXPAND|wxFIXED_MINSIZE, 5);
     BoxSizer1 = new wxBoxSizer(wxHORIZONTAL);
     Button_Add = new wxButton(Panel6, ID_BUTTON1, _("Add"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
@@ -503,7 +503,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     FlexGridSizer8->AddGrowableCol(0);
     FlexGridSizer8->AddGrowableRow(0);
     ListView_Ping = new wxListView(Panel7, ID_LISTVIEW2, wxDefaultPosition, wxDefaultSize, wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_NO_SORT_HEADER|wxVSCROLL, wxDefaultValidator, _T("ID_LISTVIEW2"));
-    ListView_Ping->SetMinSize(wxDLG_UNIT(Panel7,wxSize(60,40)));
+    ListView_Ping->SetMinSize(wxDLG_UNIT(Panel7,wxSize(60,24)));
     FlexGridSizer8->Add(ListView_Ping, 1, wxALL|wxEXPAND, 5);
     Panel7->SetSizer(FlexGridSizer8);
     SplitterWindow2->SplitHorizontally(Panel6, Panel7);
@@ -2411,9 +2411,9 @@ void xScheduleFrame::CreateButtons()
     Layout();
     if (!IsMaximized() && !IsIconized()) {
         // a size that was saved with fewer buttons can be too small now
-        wxSize size = GetClientSize();
-        size.IncTo(GetMinClientSize());
-        if (size != GetClientSize()) SetClientSize(size);
+        wxSize size = GetSize();
+        size.IncTo(GetMinSize());
+        if (size != GetSize()) SetSize(size);
     }
 
     UpdateUI();
@@ -2953,29 +2953,36 @@ void xScheduleFrame::LayoutButtons()
     const int widest = widths.empty() ? 0 : *std::max_element(widths.begin(), widths.end());
     const int scrollBar = wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, this);
 
-    // the smallest window still has room for the panes and two rows of buttons
+    // the smallest window still has room for the panes and two rows of buttons, but is never larger than the screen
+    SplitterWindow1->SetMinSize(wxDefaultSize);
     auto needed = [&](int rows) {
         ScrolledWindow_Buttons->SetMinSize(wxSize(widest + scrollBar, rows * rowHeight));
         return FlexGridSizer1->CalcMin();
     };
     const wxSize panes = needed(0);
-    const wxSize smallest = needed(std::min(2, ButtonRows(widths.size(), ButtonColumns(widths, panes.x))));
-    if (smallest != GetMinClientSize()) SetMinClientSize(smallest);
+    const wxSize smallest = ClientToWindowSize(needed(std::min(2, ButtonRows(widths.size(), ButtonColumns(widths, panes.x)))));
+    const wxSize smallestOnScreen = FitWindowSize(smallest, wxDefaultSize, GetScreenSize(this));
+    SetMinSize(smallestOnScreen);
+    const int least = smallestOnScreen.y < smallest.y ? 1 : 2;
 
     // the buttons get at most a quarter of the window
     const wxSize client = GetClientSize();
     const int room = std::min(client.y / 4, client.y - panes.y);
     int columns = ButtonColumns(widths, client.x);
-    int shown = VisibleButtonRows(ButtonRows(widths.size(), columns), rowHeight, room);
+    int shown = VisibleButtonRows(ButtonRows(widths.size(), columns), rowHeight, room, least);
     if (shown < ButtonRows(widths.size(), columns)) {
         columns = ButtonColumns(widths, client.x - scrollBar);
-        shown = VisibleButtonRows(ButtonRows(widths.size(), columns), rowHeight, room);
+        shown = VisibleButtonRows(ButtonRows(widths.size(), columns), rowHeight, room, least);
     }
     FlexGridSizer4->SetCols(columns);
     FlexGridSizer4->SetRows(ButtonRows(widths.size(), columns));
     ScrolledWindow_Buttons->SetScrollRate(0, rowHeight);
     ScrolledWindow_Buttons->SetMinSize(wxSize(widest + scrollBar, shown * rowHeight));
     ScrolledWindow_Buttons->FitInside();
+
+    // a sizer cuts off what is at the bottom when there is too little room, so the panes give way instead
+    const int missing = FlexGridSizer1->CalcMin().y - client.y;
+    if (missing > 0) SplitterWindow1->SetMinSize(wxSize(-1, std::max(1, SplitterWindow1->GetBestSize().y - missing)));
 }
 
 void xScheduleFrame::OnResize(wxSizeEvent& event)
@@ -3262,12 +3269,16 @@ void xScheduleFrame::UpdateStatus(bool force)
     auto usable = [&](const char* name) {
         Command* c = __schedule->GetCommand(name);
         wxString msg;
-        return transport != 0 && c != nullptr && c->IsValid("", nullptr, nullptr, nullptr, __schedule, msg, __schedule->IsQueuedPlaylistRunning());
+        PlayList* playlist = nullptr;
+        PlayListStep* step = nullptr;
+        Schedule* schedule = nullptr;
+        GetActionSelection(playlist, step, schedule);
+        return c != nullptr && c->IsValid("", playlist, step, schedule, __schedule, msg, __schedule->IsQueuedPlaylistRunning());
     };
-    BitmapButton_Prior->Enable(usable("Prior step in current playlist"));
-    BitmapButton_PlayPause->Enable(transport == 0 || usable("Pause"));
-    BitmapButton_Stop->Enable(usable("Stop"));
-    BitmapButton_Next->Enable(usable("Next step in current playlist"));
+    BitmapButton_Prior->Enable(transport != 0 && usable("Prior step in current playlist"));
+    BitmapButton_PlayPause->Enable(usable(transport == 0 ? "Play selected playlist" : "Pause"));
+    BitmapButton_Stop->Enable(transport != 0 && usable("Stop"));
+    BitmapButton_Next->Enable(transport != 0 && usable("Next step in current playlist"));
 
     if (p == nullptr || !p->IsRunning()) {
         if (scheduled != 0)

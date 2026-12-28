@@ -59,6 +59,9 @@ TEST_CASE("Rows of user buttons, and how many show before they scroll", "[mainwi
     // two rows always show
     CHECK(VisibleButtonRows(5, 36, 0) == 2);
     CHECK(VisibleButtonRows(1, 36, -50) == 1);
+    // or one, on a small screen
+    CHECK(VisibleButtonRows(5, 36, -50, 1) == 1);
+    CHECK(VisibleButtonRows(5, 36, 100, 1) == 2);
     CHECK(VisibleButtonRows(0, 0, 100) == 0);
 }
 
@@ -123,6 +126,8 @@ TEST_CASE("A window opens as large as it needs, and no larger than the screen", 
     CHECK(FitWindowSize(wxSize(300, 200), need, screen) == need);
     CHECK(FitWindowSize(wxSize(2560, 1400), need, screen) == screen);
     CHECK(FitWindowSize(wxSize(2560, 1400), need, wxDefaultSize) == wxSize(2560, 1400));
+    // the smallest size of a window is no larger than the screen either: 1366x768 at 150%, with the taskbar
+    CHECK(FitWindowSize(wxSize(1185, 870), wxDefaultSize, wxSize(1366, 696)) == wxSize(1185, 696));
 }
 
 TEST_CASE("Saved window positions are read, and gone after a reset", "[mainwindow]") {
