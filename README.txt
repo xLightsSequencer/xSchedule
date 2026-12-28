@@ -248,6 +248,9 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Refresh current playlist: a single step still stops at its end instead of playing the
                                whole playlist, a step that loops keeps looping, and commands and songs waiting for the
                                end of the step aren't lost (issue #248)
+    -bug (ryanbuzzanca)        The background playlist is still the background after it was renamed and the show is
+                               opened again. Changes to it are seen when you press Ok, and deleting it ends the
+                               background (issue #247)
     -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
                                also excluded from random (issue #89)
     -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept

@@ -59,4 +59,16 @@ bool FrameWithoutShow(PL* background, bool sendBackground, std::list<PL*>& event
     return true;
 }
 
+// The background is a copy, which doesn't follow changes to the playlist it was made from. This finds that playlist;
+// null if it was deleted.
+template <typename PL>
+PL* Original(const PL* background, const std::list<PL*>& playlists) {
+    if (background == nullptr) return nullptr;
+
+    for (const auto& it : playlists) {
+        if (it->GetId() == background->GetId()) return it;
+    }
+    return nullptr;
+}
+
 } // namespace BackgroundAndEvents

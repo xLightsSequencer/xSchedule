@@ -258,6 +258,7 @@ public:
     void AddPlayList(PlayList* playlist);
     bool IsQueuedPlaylistRunning() const;
     void RemovePlayList(PlayList* playlist);
+    void PlayListEdited(PlayList* playlist);
     PlayList* GetRunningPlayList() const;
     // The running playlist's position, safe to call from any thread. The Art-Net and MIDI timecode master threads
     // use it instead of GetRunningPlayList(): the main thread stops and deletes playlists while they run. Taken
