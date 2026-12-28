@@ -45,6 +45,15 @@ namespace SavedChoice {
         return static_cast<wxStringClientData*>(choice.GetClientObject(choice.GetSelection()))->GetData().ToStdString();
     }
 
+    // The port of a new item. Only Windows always lists COM1: elsewhere it would count as a saved port that isn't there.
+    inline std::string NewItemPort() {
+#ifdef _WIN32
+        return "COM1";
+#else
+        return "NotConnected";
+#endif
+    }
+
     // Shows a saved number also when it is outside the range of the box, such as a position on a screen to the left
     template <class Spin>
     void SetValue(Spin& spin, int saved) {

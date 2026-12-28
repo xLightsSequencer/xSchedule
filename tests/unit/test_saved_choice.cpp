@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "SavedChoice.h"
+#include "outputs/SerialOutput.h"
 #include "support/TestList.h"
 
 #include <algorithm>
@@ -73,6 +74,14 @@ TEST_CASE("A saved matrix that no longer exists is called missing", "[devices]")
     SavedChoice::Select(list, "Tree", "missing");
     CHECK(list.GetStringSelection() == "Tree (missing)");
     CHECK(SavedChoice::Get(list) == "Tree");
+}
+
+TEST_CASE("The port of a new serial or RDS item is one that is always in the list", "[devices]") {
+    TestList list({});
+    for (const auto& port : SerialOutput::GetPossibleSerialPorts()) list.Append(port);
+    SavedChoice::Select(list, SavedChoice::NewItemPort());
+    CHECK_FALSE(SavedChoice::IsAbsent(list));
+    CHECK(SavedChoice::Get(list) == SavedChoice::NewItemPort());
 }
 
 TEST_CASE("A saved number outside the range of its box is kept", "[devices]") {

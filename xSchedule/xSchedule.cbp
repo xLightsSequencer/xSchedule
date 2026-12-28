@@ -524,10 +524,10 @@
 		<Unit filename="RemoteModeConfigDialog.cpp" />
 		<Unit filename="RemoteModeConfigDialog.h" />
 		<Unit filename="RemoteSync.h" />
+		<Unit filename="RemovedItems.h" />
 		<Unit filename="RestoreBackupDialog.cpp" />
 		<Unit filename="RestoreBackupDialog.h" />
 		<Unit filename="ReportSecrets.cpp" />
-		<Unit filename="RemovedItems.h" />
 		<Unit filename="ReportSecrets.h" />
 		<Unit filename="RGBEffects.cpp" />
 		<Unit filename="RGBEffects.h" />

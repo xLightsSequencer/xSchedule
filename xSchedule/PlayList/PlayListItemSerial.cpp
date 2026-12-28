@@ -19,6 +19,7 @@
 #include "../xlights/src-core/outputs/serial.h"
 
 #include "../Diagnostics.h"
+#include "../SavedChoice.h"
 
 #include <log.h>
 
@@ -50,7 +51,7 @@ PlayListItemSerial::PlayListItemSerial() :
     PlayListItem() {
     _type = "PLISERIAL";
     _started = false;
-    _commPort = "COM1";
+    _commPort = SavedChoice::NewItemPort();
     _configuration = "8N1";
     _speed = 19200;
     _data = "";

@@ -1127,8 +1127,8 @@
     <ClInclude Include="SyncArtNet.h" />
     <ClInclude Include="RemoteModeConfigDialog.h" />
     <ClInclude Include="RemoteSync.h" />
-    <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="RemovedItems.h" />
+    <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="ReportSecrets.h" />
     <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="ShowFileStamp.h" />
