@@ -902,6 +902,13 @@ wxDateTime Schedule::FindNextStart(const wxDateTime& from, int maxDays, int& day
     return never;
 }
 
+bool Schedule::HasBegunAgain(const wxDateTime& from, const wxDateTime& now) const
+{
+    const wxDateTime start = GetLastStartTime(now);
+    // one that is on all day passes its start time without having been off
+    return start > from && IsActiveAt(now) && !IsActiveAt(start - wxTimeSpan::Minute());
+}
+
 bool Schedule::GetWindowStartingOn(const wxDateTime& night, wxDateTime& start, wxDateTime& end, bool& skipped) const
 {
     if (_dow.empty()) return false;

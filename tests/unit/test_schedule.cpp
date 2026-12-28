@@ -400,6 +400,46 @@ TEST_CASE("Overnight window and every Nth day", "[schedule]") {
     CHECK_FALSE(A::ActiveAt(s, D(5, 1, 2026, 21, 0)));
 }
 
+TEST_CASE("The next time of a schedule begins", "[schedule]") {
+    // issue #238: a show that was paused at its off time was still there the next evening, and nothing started
+    Schedule s;
+    A::Dates(s, D(1, 12, 2026), D(31, 12, 2026));
+    const wxDateTime started = D(21, 12, 2026, 17, 0) + wxTimeSpan::Seconds(2);
+
+    SECTION("in the evening") {
+        A::Times(s, 17, 22);
+        CHECK_FALSE(s.HasBegunAgain(started, D(21, 12, 2026, 21, 59)));
+        CHECK_FALSE(s.HasBegunAgain(started, D(21, 12, 2026, 22, 10))); // resuming it is still possible
+        CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 16, 59)));
+        CHECK(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+        CHECK(s.HasBegunAgain(started, D(22, 12, 2026, 21, 0))); // the computer was asleep until then
+
+        // minutes added after the off time are still the same evening
+        s.AddMinsToEndTime(30);
+        CHECK_FALSE(s.HasBegunAgain(started, D(21, 12, 2026, 22, 10)));
+        CHECK(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+    }
+    SECTION("not on every day") {
+        A::Times(s, 17, 22);
+        A::DOW(s, "MonThu"); // the 21st is a Monday
+        CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+        CHECK(s.HasBegunAgain(started, D(24, 12, 2026, 17, 0)));
+    }
+    SECTION("past midnight") {
+        A::Times(s, 17, 2);
+        CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 1, 0)));
+        CHECK(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+    }
+    SECTION("all day: it is never off") {
+        A::Times(s, 17, 17);
+        CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+        CHECK_FALSE(s.HasBegunAgain(started, D(23, 12, 2026, 12, 0)));
+        A::DOW(s, "MonTueThu"); // but not on Wednesday
+        CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+        CHECK(s.HasBegunAgain(started, D(24, 12, 2026, 17, 0)));
+    }
+}
+
 TEST_CASE("Next start looks further than a week ahead", "[schedule]") {
     Schedule s;
     A::Dates(s, D(1, 3, 2026), D(31, 3, 2026));

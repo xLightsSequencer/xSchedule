@@ -20,6 +20,7 @@ class RunningSchedule
     PlayList* _playlist = nullptr;
     Schedule* _schedule = nullptr;
     bool _stop = false;
+    wxDateTime _started; // when it was made, or last started again from the beginning
 
 public:
     RunningSchedule(PlayList* playlist, Schedule* schedule);
@@ -31,6 +32,7 @@ public:
     // the schedule was edited while it runs: follow its new settings
     void Update(const Schedule& edited);
     void Stop();
+    wxDateTime GetStarted() const { return _started; }
     bool IsStopped() const { return _stop; }
     bool ShouldBeRunning() const;
     // false once the playlist has finished or was stopped, until the schedule fires again
