@@ -14,6 +14,7 @@ XSCHEDULE RELEASE NOTES
     -enh (derwin)              Main window: brightness and volume are normal buttons, playlist lengths are shown as
                                m:ss, and the status line fits on one row (issue #41)
     -enh (derwin)              Main window: the controller list and warnings use colours that suit dark mode (issue #106)
+    -enh (derwin)              Web interface: a Buttons page with your buttons, next to the controller status (issue #40)
     -enh (dkulp)               Date and time fields follow Windows dark mode (issue #42)
     -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command
                                items, and buttons and commands that take one name (issue #125)
