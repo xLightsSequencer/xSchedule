@@ -517,6 +517,8 @@
 		<Unit filename="RemoteSync.h" />
 		<Unit filename="RestoreBackupDialog.cpp" />
 		<Unit filename="RestoreBackupDialog.h" />
+		<Unit filename="ReportSecrets.cpp" />
+		<Unit filename="ReportSecrets.h" />
 		<Unit filename="RGBEffects.cpp" />
 		<Unit filename="RGBEffects.h" />
 		<Unit filename="RunningSchedule.cpp" />

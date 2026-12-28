@@ -53,6 +53,7 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        MQTT events connect with a long password, such as an access token (issue #179)
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
+    -bug (ryanbuzzanca)        Crash reports: passwords in the show file and the log are replaced by *** (issue #226)
     -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
     -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer

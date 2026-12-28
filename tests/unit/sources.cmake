@@ -40,6 +40,9 @@ set(XS_TEST_SOURCES
     # show backups
     ${XS_SRC}/ShowBackups.cpp
 
+    # crash reports without passwords
+    ${XS_SRC}/ReportSecrets.cpp
+
     # network packet parsing
     ${XS_SRC}/OSCPacket.cpp
 

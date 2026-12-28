@@ -479,6 +479,7 @@
     <ClCompile Include="SyncMIDI.cpp" />
     <ClCompile Include="RemoteModeConfigDialog.cpp" />
     <ClCompile Include="RestoreBackupDialog.cpp" />
+    <ClCompile Include="ReportSecrets.cpp" />
     <ClCompile Include="ShowBackups.cpp" />
     <ClCompile Include="PlayList\PlayListItemMIDIPanel.cpp">
       <Filter>PlayList</Filter>
@@ -1112,6 +1113,7 @@
     <ClInclude Include="RemoteModeConfigDialog.h" />
     <ClInclude Include="RemoteSync.h" />
     <ClInclude Include="RestoreBackupDialog.h" />
+    <ClInclude Include="ReportSecrets.h" />
     <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="StashKey.h" />
     <ClInclude Include="StepTimecode.h" />
