@@ -779,6 +779,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="ShowFileStamp.h" />
     <ClInclude Include="StashKey.h" />
+    <ClInclude Include="PlayList\SelectionAfterDelete.h" />
     <ClInclude Include="PlayList\StepClock.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />

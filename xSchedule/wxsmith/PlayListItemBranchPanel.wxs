@@ -8,7 +8,7 @@
 			<growablecols>0</growablecols>
 			<object class="sizeritem">
 				<object class="wxStaticText" name="ID_STATICTEXT_HELP" variable="StaticText_Help" member="yes">
-					<label>A step holding a branch doesn&apos;t play. It picks the step that plays next.</label>
+					<label>A step holding a branch doesn&apos;t play.&#x0A;It picks the step that plays next.</label>
 				</object>
 				<flag>wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL</flag>
 				<border>5</border>

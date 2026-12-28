@@ -148,10 +148,8 @@ void PlayListStepPanel::ValidateWindow() {
     }
 
     if (CheckBox_TimeCodeOverride->GetValue()) {
-        StaticText_BaseTime->Enable(true);
         TimeCodeBaseTime->Enable(true);
     } else {
-        StaticText_BaseTime->Enable(false);
         TimeCodeBaseTime->Enable(false);
     }
 }
