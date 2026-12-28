@@ -331,6 +331,7 @@
 		<Unit filename="MatricesDialog.h" />
 		<Unit filename="MatrixDialog.cpp" />
 		<Unit filename="MatrixDialog.h" />
+		<Unit filename="MIDIQuarterFrames.h" />
 		<Unit filename="MatrixMapper.cpp" />
 		<Unit filename="MatrixMapper.h" />
 		<Unit filename="OSCPacket.cpp" />
@@ -513,6 +514,7 @@
 		<Unit filename="RemapDialog.h" />
 		<Unit filename="RemoteModeConfigDialog.cpp" />
 		<Unit filename="RemoteModeConfigDialog.h" />
+		<Unit filename="RemoteSync.h" />
 		<Unit filename="RestoreBackupDialog.cpp" />
 		<Unit filename="RestoreBackupDialog.h" />
 		<Unit filename="RGBEffects.cpp" />

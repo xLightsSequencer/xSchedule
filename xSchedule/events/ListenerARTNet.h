@@ -17,6 +17,20 @@
 
 class wxDatagramSocket;
 
+// An ArtTimeCode packet has the frames, seconds, minutes and hours at bytes 14 to 17. All zeros is a stop.
+inline bool IsArtNetTimecodeStop(const uint8_t* packet)
+{
+    return packet[14] == 0 && packet[15] == 0 && packet[16] == 0 && packet[17] == 0;
+}
+
+// A master that is playing sends its first frame as frame 1, so that remotes don't take it as a stop
+inline void KeepArtNetTimecodePlaying(uint8_t* packet)
+{
+    if (IsArtNetTimecodeStop(packet)) {
+        packet[14] = 1;
+    }
+}
+
 // The universe (15 bit Port-Address) of an ArtDmx packet: SubUni at byte 14, Net at byte 15. Byte 13 is the
 // Physical input port, which says nothing about the universe.
 inline int ArtNetDmxUniverse(const uint8_t* packet)

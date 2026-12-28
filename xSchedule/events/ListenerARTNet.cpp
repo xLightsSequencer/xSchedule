@@ -134,7 +134,7 @@ void ListenerARTNet::Poll() {
                     int mode = buffer[18];
                     _lastMode = mode;
 
-                    const bool stop = hours == 0 && mins == 0 && secs == 0 && frames == 0;
+                    const bool stop = IsArtNetTimecodeStop(buffer);
                     long stepIndex = _listenerManager->GetStepMMSSIndex(hours);
 
                     long ms = ((hours * 60 + mins) * 60 + secs) * 1000;

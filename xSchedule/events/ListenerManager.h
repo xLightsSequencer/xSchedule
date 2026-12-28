@@ -34,6 +34,7 @@ protected:
     ScheduleManager* _scheduleManager;
     std::atomic<wxWindow*> _notifyScan; // set and used on the main thread; listener threads only test it for null
     long _lastSyncMS = -1;
+    std::string _lastSyncStep;
     std::atomic<int> _lastFrameMS = 50;
 
     // Listener threads (and the pinger) never touch the events, playlists or schedule themselves: what they receive
@@ -85,6 +86,10 @@ public:
     // Called from listener threads; the sync itself happens on the main thread. stepIndex is from GetStepMMSSIndex:
     // the start time of that step in the running playlist is added to ms.
     int Sync(const std::string& filename, long ms, const std::string& type, long stepIndex = NO_STEP);
+    // For OSC, whose master names the step or its timing item, and may send a frame number of that step or how far
+    // through it is (0 to 1) instead of a time. When both are negative ms is the position. The main thread works out
+    // the step and the position.
+    void SyncOSCStep(const std::string& stepName, const std::string& timingName, long ms, int32_t frame, float progress, const std::string& type);
     ScheduleManager* GetScheduleManager() const {
         return _scheduleManager;
     }

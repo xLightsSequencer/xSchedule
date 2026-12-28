@@ -47,6 +47,24 @@ XSCHEDULE RELEASE NOTES
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
     -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer
                                fire them, and they act on the selected schedule's playlist like the button (issue #105)
+    -bug (ryanbuzzanca)        FPP remotes no longer play another song when the master plays a sequence that none of
+                               their playlists has (issue #137)
+    -bug (ryanbuzzanca)        FPP remotes ignore a stop for a song that is not playing, instead of showing that song
+                               for a moment or stopping the next one (issue #153)
+    -bug (ryanbuzzanca)        FPP remotes no longer stop the next song as it starts, which left the lights off for up
+                               to 0.2 seconds when the master went from one song to the next (issue #206)
+    -bug (ryanbuzzanca)        OSC remotes follow the time or frame number an xSchedule master sends, at any frame
+                               rate, instead of jumping to the start or stopping (issue #138)
+    -bug (ryanbuzzanca)        OSC remotes no longer go back to the start of a song again and again when the name of
+                               its step has a / in it (issue #211)
+    -bug (ryanbuzzanca)        OSC remotes follow a master that sends Progress (issue #172)
+    -bug (ryanbuzzanca)        OSC remotes with the /Timecode/%TIMINGITEM% path find the step by its timing item, also
+                               when the step has a name of its own (issue #174)
+    -bug (ryanbuzzanca)        Choosing another sequence for an FSEQ step with Fast start audio updates its length
+    -bug (ryanbuzzanca)        Art-Net timecode master: a looping playlist no longer tells remotes to stop each time it
+                               starts again (issue #173)
+    -bug (ryanbuzzanca)        MIDI timecode master: the time is no longer a minute ahead for a moment when the minute
+                               changes (issue #139)
     -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
                                instead of jumping into the first song or starting the first playlist (issue #108)
     -bug (derwin)              Jump to specified step accepts id:<id> instead of stopping the playlist, and

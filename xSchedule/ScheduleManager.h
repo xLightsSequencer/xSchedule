@@ -145,7 +145,6 @@ class ScheduleManager {
     void StartVirtualMatrices();
     void StopVirtualMatrices();
     void StartStep(const std::string stepName);
-    void StartTiming(const std::string timgingName);
     PlayListItem* FindRunProcessNamed(const std::string& item) const;
     void TestFrame(uint8_t* buffer, long totalChannels, long msec);
 
@@ -326,6 +325,7 @@ private:
     void StopRunningPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain = false, bool stopSchedules = false);
     bool StartPlayNextIfReady();
     void PlayBranchPlayList(PlayList* running, const BranchTarget& target, bool done);
+    int StopForSync(PlayList* playlist);
 public:
     bool StoreData(const wxString& key, const wxString& data, wxString& msg) const;
     bool RetrieveData(const wxString& key, wxString& data, wxString& msg) const;
@@ -349,6 +349,8 @@ public:
     void GetXyzzyStatus(wxString& result);
     PlayListStep* GetStepContainingPlayListItem(wxUint32 id) const;
     std::string FindStepForFSEQ(const std::string& fseq) const;
+    std::string FindStepForTiming(const std::string& timingName) const;
+    PlayListStep* FindStepForSync(const std::string& stepName) const;
     std::string DecodePlayList(const std::string& playlistparameter);
     std::string DecodeStep(const std::string& stepparameter);
     std::string DecodeSchedule(const std::string& scheduleparameter);

@@ -23,6 +23,7 @@
 #include "OutputProcess.h"
 #include "OutputProcessExcludeDim.h"
 #include "Pinger.h"
+#include "RemoteSync.h"
 #include "RunningSchedule.h"
 #include "ScheduleManager.h"
 #include "xScheduleConfig.h"
@@ -338,11 +339,34 @@ int ScheduleManager::Sync(const std::string& filename, long ms) {
     return 50; // this is a problem
 }
 
+// Stops the playlist now instead of posting EVT_STOP: when the master goes to its next song the start is already
+// waiting behind this sync, so the event would come after it and stop the new song.
+int ScheduleManager::StopForSync(PlayList* playlist) {
+    const int frameMS = playlist->GetFrameMS();
+    PlayList* p = GetRunningPlayList(playlist->GetId());
+    if (p != nullptr) {
+        StopPlayList(p, false, !GetOptions()->IsRemoteAllOff(), true);
+    }
+
+    // brings the window up to date
+    wxCommandEvent event(EVT_DOCHECKSCHEDULE);
+    wxPostEvent(wxGetApp().GetTopWindow(), event);
+
+    _listenerManager->SetFrameMS(frameMS);
+    return frameMS;
+}
+
 int ScheduleManager::DoSync(const std::string& filename, long ms) {
     // spdlog::debug("DoSync Enter");
 
     PlayList* pl = GetRunningPlayList();
     PlayListStep* pls = nullptr;
+
+    const std::string playing = pl != nullptr && pl->GetRunningStep() != nullptr ? pl->GetRunningStep()->GetNameNoTime() : std::string();
+    if (RemoteSync::IsCodeForAnotherStep(filename, playing, ms)) {
+        spdlog::debug("Remote sync {} for step '{}' ignored: it is not playing.", ms, filename);
+        return pl != nullptr ? pl->GetFrameMS() : 50;
+    }
 
     // adjust the time we received by the desired latency
     if (ms >= 0) {
@@ -356,15 +380,10 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
         // dont touch the playlist but need to work out which step should be playing
         long stepMS = 0;
         PlayListStep* shouldberunning = pl->GetStepAtTime(ms, stepMS);
-        if (ms == 0xFFFFFFFF || ms == -1) {
+        if (RemoteSync::IsStop(ms)) {
             // timecode stop: as an FPP stop does
             spdlog::debug("Remote sync with no filename ... stop.");
-            wxCommandEvent event(EVT_STOP);
-            event.SetInt(pl->GetId());
-            if (!GetOptions()->IsRemoteAllOff()) {
-                event.SetString("sustain");
-            }
-            wxPostEvent(wxGetApp().GetTopWindow(), event);
+            return StopForSync(pl);
         } else if (shouldberunning != nullptr) {
             ms = stepMS;
             if (shouldberunning != pl->GetRunningStep()) {
@@ -377,9 +396,9 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
                 pl->GetRunningStep()->SetSyncPosition(ms, GetOptions()->GetRemoteAcceptableJitter(), true);
             }
         } else {
-            if (ms == 0xFFFFFFFE || ms == -2) {
+            if (RemoteSync::IsPause(ms)) {
                 pl->Suspend(true);
-            } else if (ms == 0xFFFFFFFD || ms == -3) {
+            } else if (RemoteSync::IsResume(ms)) {
                 pl->Suspend(false);
             } else if (ms < 0) {
                 spdlog::debug("Remote sync with no filename ... sync position {}ms is before the start of the playlist.", ms);
@@ -436,21 +455,16 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
     }
 
     if (pls != nullptr) {
-        if (ms == 0xFFFFFFFF || ms == -1) {
+        if (RemoteSync::IsStop(ms)) {
             if (pls->GetNameNoTime() == filename) {
-                wxCommandEvent event(EVT_STOP);
-                event.SetInt(pl->GetId());
-                if (!GetOptions()->IsRemoteAllOff()) {
-                    event.SetString("sustain");
-                }
-                wxPostEvent(wxGetApp().GetTopWindow(), event);
+                return StopForSync(pl);
             }
-        } else if (ms == 0xFFFFFFFE || ms == -2) {
+        } else if (RemoteSync::IsPause(ms)) {
             // pause
             if (pls->GetNameNoTime() == filename) {
                 pl->Suspend(true);
             }
-        } else if (ms == 0xFFFFFFFD || ms == -3) {
+        } else if (RemoteSync::IsResume(ms)) {
             // unpause
             if (pls->GetNameNoTime() == filename) {
                 pl->Suspend(false);
@@ -5172,43 +5186,52 @@ std::string ScheduleManager::FindStepForFSEQ(const std::string& fseq) const {
     return "";
 }
 
-void ScheduleManager::StartTiming(const std::string timingName) {
-    // find this fseq file and run it
+std::string ScheduleManager::FindStepForTiming(const std::string& timingName) const {
+    // more than one step may have the item: the one that is playing comes first
     PlayList* pl = GetRunningPlayList();
-    PlayListStep* pls = nullptr;
     if (pl != nullptr) {
-        pls = pl->GetStepWithTimingName(timingName);
-        StopPlayList(pl, false);
-    }
-
-    if (pls == nullptr) {
-        for (auto it = _playLists.begin(); it != _playLists.end(); ++it) {
-            pls = (*it)->GetStepWithTimingName(timingName);
-
-            if (pls != nullptr) {
-                pl = *it;
-                break;
-            }
+        PlayListStep* pls = pl->GetRunningStep();
+        size_t ms;
+        PlayListItem* ts = pls != nullptr ? pls->GetTimeSource(ms) : nullptr;
+        if (ts == nullptr || ts->GetNameNoTime() != timingName) {
+            pls = pl->GetStepWithTimingName(timingName);
+        }
+        if (pls != nullptr) {
+            return pls->GetNameNoTime();
         }
     }
 
-    if (pl != nullptr && pls != nullptr) {
-        spdlog::debug("... Starting {} {}.", pl->GetNameNoTime(), pls->GetNameNoTime());
-
-        size_t rate = 0;
-        PlayPlayList(pl, rate, false, pls->GetNameNoTime(), true);
-
-        if (_overrideMS != 0) {
-            rate = _overrideMS;
+    for (const auto& it : _playLists) {
+        PlayListStep* pls = it->GetStepWithTimingName(timingName);
+        if (pls != nullptr) {
+            return pls->GetNameNoTime();
         }
-
-        wxCommandEvent event1(EVT_FRAMEMS);
-        event1.SetInt(rate);
-        wxPostEvent(wxGetApp().GetTopWindow(), event1);
-
-        wxCommandEvent event2(EVT_SCHEDULECHANGED);
-        wxPostEvent(wxGetApp().GetTopWindow(), event2);
     }
+
+    spdlog::debug("No step with timing item '{}' found.", timingName);
+    return "";
+}
+
+// The step a sync with this name plays: looked for in the same order as DoSync and StartStep do
+PlayListStep* ScheduleManager::FindStepForSync(const std::string& stepName) const {
+    PlayList* pl = GetRunningPlayList();
+    if (pl != nullptr) {
+        PlayListStep* pls = pl->GetRunningStep();
+        if (pls == nullptr || pls->GetNameNoTime() != stepName) {
+            pls = pl->GetStep(stepName);
+        }
+        if (pls != nullptr) {
+            return pls;
+        }
+    }
+
+    for (const auto& it : _playLists) {
+        PlayListStep* pls = it->GetStep(stepName);
+        if (pls != nullptr) {
+            return pls;
+        }
+    }
+    return nullptr;
 }
 
 void ScheduleManager::StartStep(const std::string stepName) {

@@ -10,6 +10,7 @@
 
 #include "ListenerManager.h"
 #include <wx/wx.h>
+#include "../RemoteSync.h"
 #include "../ScheduleManager.h"
 #include "../ScheduleOptions.h"
 #include "../StepTimecode.h"
@@ -32,6 +33,7 @@
 #include "EventE131.h"
 #include "EventARTNet.h"
 #include "../PlayList/PlayList.h"
+#include "../PlayList/PlayListStep.h"
 
 #include <algorithm>
 #include <vector>
@@ -799,8 +801,6 @@ void ListenerManager::MidiRedirect(wxWindow* notify, int deviceId)
     }
 }
 
-#define MIN_SYNC_INTERVAL_MS 500
-
 int ListenerManager::Sync(const std::string& filename, long ms, const std::string& type, long stepIndex)
 {
     if (!_stop) {
@@ -809,6 +809,35 @@ int ListenerManager::Sync(const std::string& filename, long ms, const std::strin
         });
     }
     return _lastFrameMS;
+}
+
+void ListenerManager::SyncOSCStep(const std::string& stepName, const std::string& timingName, long ms, int32_t frame, float progress, const std::string& type)
+{
+    if (!_stop) {
+        RunOnMainThread([this, stepName, timingName, ms, frame, progress, type]() {
+            if (_stop) return;
+
+            std::string step = stepName;
+            long position = ms;
+            if (_sync == 2) {
+                if (step.empty()) {
+                    step = _scheduleManager->FindStepForTiming(timingName);
+                    // Not a timing item here: go on with the name as it is. It may be a step's name. If not, what plays
+                    // stops, as for an unknown step name: OSC has no stop, so the old song would play on.
+                    if (step.empty()) step = timingName;
+                }
+                if (progress >= 0 || frame >= 0) {
+                    PlayListStep* pls = _scheduleManager->FindStepForSync(step);
+                    if (progress >= 0) {
+                        position = RemoteSync::PositionForProgress(progress, pls != nullptr ? pls->GetLengthMS() : RemoteSync::UNKNOWN_STEP_LENGTH_MS);
+                    } else {
+                        position = RemoteSync::PositionForFrame(frame, pls != nullptr ? pls->GetFrameMS() : RemoteSync::UNKNOWN_STEP_FRAME_MS);
+                    }
+                }
+            }
+            DoSync(step, position, type, NO_STEP);
+        });
+    }
 }
 
 void ListenerManager::DoSync(const std::string& filename, long ms, const std::string& type, long stepIndex)
@@ -832,17 +861,21 @@ void ListenerManager::DoSync(const std::string& filename, long ms, const std::st
 
     if ((_sync == 1 && type == "FPP") || (_sync == 6 && type == "FPP CSV"))
     {
-        _lastFrameMS = _scheduleManager->Sync(_scheduleManager->FindStepForFSEQ(filename), ms);
+        const std::string step = filename.empty() ? std::string() : _scheduleManager->FindStepForFSEQ(filename);
+        if (RemoteSync::FollowsFPPSync(filename, step, ms)) {
+            _lastFrameMS = _scheduleManager->Sync(step, ms);
+        }
     }
     else if ((_sync == 3 && type == "ARTNet") ||
         (_sync == 2 && type == "OSC") ||
         (_sync == 5 && type == "MIDI") ||
         (_sync == 7 && type == "SMPTE"))
     {
-		if (_lastSyncMS < 0 || _lastSyncMS >= ms || ms > _lastSyncMS + MIN_SYNC_INTERVAL_MS)
+		if (RemoteSync::IsDue(filename, ms, _lastSyncStep, _lastSyncMS))
 		{
 			_lastFrameMS = _scheduleManager->Sync(filename, ms);
             _lastSyncMS = ms;
+            _lastSyncStep = filename;
         }
     }
     else
