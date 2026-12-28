@@ -46,6 +46,8 @@
 #include "SMSSettingsDialog.h"
 #include "SMSDaemonOptions.h"
 #include "SMSService.h"
+#include "SMSQueueAnswer.h"
+#include "SMSText.h"
 #include "TestMessagesDialog.h"
 #include "Bandwidth.h"
 #include "voip_ms.h"
@@ -245,7 +247,7 @@ xSMSDaemonFrame::~xSMSDaemonFrame()
     //*)
 }
 
-bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& parameters, const std::wstring& data, const std::wstring& reference, std::wstring& response)
+bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& parameters, const std::wstring& data, const std::wstring& reference, std::wstring& response, size_t maxResponse)
 {
     // text for use inside a JSON string: SMS messages are sent in by anyone and may hold quotes or line breaks
     auto jsonEscape = [](const std::wstring& s) {
@@ -277,48 +279,46 @@ bool xSMSDaemonFrame::Action(const std::string& command, const std::wstring& par
     {
         if (_smsService != nullptr)
         {
-            response = _("{\"result\":\"ok\",\"reference\":\"")+ref+_("\",\"messages\":[");
+            const std::wstring start = L"{\"result\":\"ok\",\"reference\":\"" + ref + L"\",\"messages\":[";
+            std::vector<SMSQueueAnswer::Message> list;
             auto msgs = _smsService->GetMessages();
             for (auto it : msgs)
             {
-                response += _("{\"timestamp\":\"");
-                response += it._timestamp.FromTimezone(wxDateTime::TZ::GMT0).FormatTime();
-                response += _("\",\"status\":\"");
+                std::wstring json = L"{\"timestamp\":\"";
+                json += it._timestamp.FromTimezone(wxDateTime::TZ::GMT0).FormatTime();
+                json += _("\",\"status\":\"");
                 std::string st = it.GetStatus();
-                response += jsonEscape(std::wstring(st.begin(), st.end()));
-                response += _("\",\"message\":\"");
-                response += jsonEscape(it.GetUIMessage().ToStdWstring());
+                json += jsonEscape(std::wstring(st.begin(), st.end()));
+                json += _("\",\"message\":\"");
+                json += jsonEscape(it.GetUIMessage().ToStdWstring());
                 if (it._displayed)
                 {
-                    response += _("\",\"displayed\":\"true");
+                    json += _("\",\"displayed\":\"true");
                 }
                 else
                 {
-                    response += _("\",\"displayed\":\"false");
+                    json += _("\",\"displayed\":\"false");
                 }
                 if (_options.GetManualModeration())
                 {
                     if (it.IsModeratedOk())
                     {
-                        response += _("\",\"moderatedok\":\"true");
+                        json += _("\",\"moderatedok\":\"true");
                     }
                     else
                     {
-                        response += _("\",\"moderatedok\":\"false");
+                        json += _("\",\"moderatedok\":\"false");
                     }
-                    response += _("\",\"id\":\"") + wxString::Format("%d", it.GetId());
+                    json += _("\",\"id\":\"") + wxString::Format("%d", it.GetId());
                 }
                 else
                 {
-                    response += _("\",\"moderatedok\":\"disabled");
+                    json += _("\",\"moderatedok\":\"disabled");
                 }
-                response += _("\"},");
+                json += L"\"}";
+                list.push_back({ json, _options.GetManualModeration() && !it.IsModeratedOk() });
             }
-            if (response[response.length() - 1] == ',')
-            {
-                response = response.substr(0, response.length() - 1);
-            }
-            response += _("]}");
+            response = SMSQueueAnswer::Build(start, list, maxResponse);
             return true;
         }
         else
@@ -421,8 +421,16 @@ void xSMSDaemonFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
     // not modal: a modal loop in the plugin would stop the show (issue #98)
     ShowPluginDialog(dlg, dlg->Button_Ok->GetId(), [this](bool ok) {
         if (ok) {
-            SaveOptions();
-            LoadOptions();
+            if (SaveOptions())
+            {
+                LoadOptions();
+            }
+            else
+            {
+                // the file still has the old ones
+                ApplyOptions();
+                ShowPluginMessage(this, _("The SMS options could not be saved. They are used until SMS is turned off or xSchedule is closed."), _("SMS"));
+            }
         }
         Start();
 
@@ -584,7 +592,11 @@ void xSMSDaemonFrame::LoadOptions()
 {
     SMSMessage::SetShowDir(_showDir);
     _options.Load(_showDir);
+    ApplyOptions();
+}
 
+void xSMSDaemonFrame::ApplyOptions()
+{
     if (_smsService != nullptr)
     {
         if (_options.GetSMSService() != _smsService->GetServiceName())
@@ -627,9 +639,9 @@ void xSMSDaemonFrame::LoadOptions()
     StaticText_Phone->SetLabel(_options.GetPhone());
 }
 
-void xSMSDaemonFrame::SaveOptions()
+bool xSMSDaemonFrame::SaveOptions()
 {
-    _options.Save(_showDir);
+    return _options.Save(_showDir);
 }
 
 void xSMSDaemonFrame::Start()
@@ -657,21 +669,8 @@ bool xSMSDaemonFrame::SetText(const std::string& t, const std::string& text, con
     {
         char result[4096];
 
-        std::wstring s;
-        if (!wtext.empty())
-        {
-            s = wtext;
-        }
-        else
-        {
-            s = std::wstring(text.begin(), text.end());
-        }
-	static std::wstring COMMA = {','};
-        std::wstring p(t.begin(), t.end());
-        p += COMMA;
-        p += s;
-        p += COMMA;
-        _action("Set current text", (const wchar_t*)p.c_str(), "", result, sizeof(result));
+        const std::wstring p = SMSText::SetCurrentTextParameters(t, wtext.empty() ? SMSText::ToWide(text) : wtext);
+        _action("Set current text", p.c_str(), "", result, sizeof(result));
         std::string res(result);
 
         if (Contains(res, "result\":\"ok") && text != "")

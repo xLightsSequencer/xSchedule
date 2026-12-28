@@ -19,6 +19,18 @@ XSCHEDULE RELEASE NOTES
                                the text disappear (issue #129)
     -bug (ryanbuzzanca)        The time left shows 0, not a huge number, when a step runs past its length (issue #131)
     -bug (ryanbuzzanca)        An abandoned game closes after 15 seconds also while a web page is open (issue #132)
+    -bug (ryanbuzzanca)        SMS plugin: allowing a message no longer holds up the lights while the reply is sent.
+                               Replies go out in the background, one after another (issue #187)
+    -bug (ryanbuzzanca)        SMS plugin: Maximum Messages Per Phone Number is saved, and a limit of 1 lets through 1
+                               message, not 2. Ok in Options doesn't count messages again (issue #188)
+    -bug (ryanbuzzanca)        SMS plugin: Ok in Options no longer doubles the magic words or keeps deleted ones, and
+                               options that can't be saved are used all the same, with a message (issue #189)
+    -bug (ryanbuzzanca)        SMS plugin: messages older than an hour count as old as they are, instead of twice that,
+                               so they stay up to Maximum Message Age (issue #190)
+    -bug (ryanbuzzanca)        The SMS web page shows all messages when about 25 or more are waiting (issue #191)
+    -bug (ryanbuzzanca)        SMS plugin: a comma in the Default Message, and accents there and in the parameters of
+                               magic words, work. Message length counts most emoji as one character (issue #193)
+    -bug (ryanbuzzanca)        SMS plugin: a new Message Retrieve Interval is used as soon as you press Ok (issue #194)
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
     -bug (ryanbuzzanca)        SMS plugin: with moderation on, the Success Response is sent when you allow the

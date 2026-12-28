@@ -16,17 +16,6 @@
 #include "support/TempDir.h"
 #include "xSMSDaemon/SMSService.h"
 
-#if !__has_include("test_sms_plugin.cpp") // which has its own
-#include "xSMSDaemon/xSMSDaemonApp.h"
-
-p_xSchedule_Action xSMSDaemonApp::GetAction() {
-    return [](const char*, const wchar_t*, const char*, char* buffer, size_t bufferSize) {
-        if (bufferSize > 0) buffer[0] = 0;
-        return true;
-    };
-}
-#endif
-
 namespace {
 class CountingService : public SMSService {
 public:

@@ -513,6 +513,7 @@
 		<Unit filename="PluginManager.cpp" />
 		<Unit filename="PluginManager.h" />
 		<Unit filename="PluginThreadCall.h" />
+		<Unit filename="PluginWebAnswer.h" />
 		<Unit filename="RemapDialog.cpp" />
 		<Unit filename="RemapDialog.h" />
 		<Unit filename="RemoteModeConfigDialog.cpp" />

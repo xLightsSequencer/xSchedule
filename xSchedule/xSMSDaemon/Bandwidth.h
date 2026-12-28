@@ -85,7 +85,7 @@ class Bandwidth : public SMSService
                             if (m.contains("time")) {
                                 auto timestamp = wxString(m["time"].get<std::string>());
                                 msg._timestamp.ParseISOCombined(timestamp);
-                                msg._timestamp += wxTimeSpan(0, _options->GetTimezoneAdjust());
+                                msg.AdjustTime(_options->GetTimezoneAdjust());
                             }
                             
                             if (m.contains("from")) {

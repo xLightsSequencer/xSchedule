@@ -93,7 +93,7 @@ class Twilio : public SMSService
                             wxString::const_iterator end;
                             //"Sat, 10 Jun 2017 14:03:59 +0000"
                             msg._timestamp.ParseFormat(timestamp, "%a, %d %b %Y %H:%M:%S ", &end);
-                            msg._timestamp += wxTimeSpan(0, _options->GetTimezoneAdjust());
+                            msg.AdjustTime(_options->GetTimezoneAdjust());
                             msg._from = m.value("from", std::string());
                             msg._rawMessage = m.value("body", std::string());
 

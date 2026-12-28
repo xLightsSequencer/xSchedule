@@ -1143,6 +1143,7 @@
     </ClInclude>
     <ClInclude Include="PluginManager.h" />
     <ClInclude Include="PluginThreadCall.h" />
+    <ClInclude Include="PluginWebAnswer.h" />
     <ClInclude Include="xSchedulePlugin.h" />
     <ClInclude Include="PlayList\PlayListItemPluginPanel.h">
       <Filter>PlayList</Filter>

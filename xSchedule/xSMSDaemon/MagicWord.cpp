@@ -10,6 +10,7 @@
 
 #include "MagicWord.h"
 #include "SMSMessage.h"
+#include "SMSText.h"
 #include "xSMSDaemonApp.h"
 
 #include <wx/wx.h>
@@ -53,22 +54,20 @@ void MagicWord::Save(wxXmlNode* mws)
     mws->AddChild(node);
 }
 
-void MagicWord::Fire()
+void MagicWord::Fire() const
 {
     char result[4096];
 
-    std::wstring s;
-    if (_parm1 != "") {
-        s = std::wstring(_parm1.begin(), _parm1.end());
-    }
+    // joined as typed: a box may hold several values separated by commas
+    std::wstring s = SMSText::ToWide(_parm1);
     if (_parm2 != "") {
-        s += _(",") + std::wstring(_parm2.begin(), _parm2.end());
+        s += L"," + SMSText::ToWide(_parm2);
     }
     if (_parm3 != "") {
-        s += _(",") + std::wstring(_parm3.begin(), _parm3.end());
+        s += L"," + SMSText::ToWide(_parm3);
     }
 
-    xSMSDaemonApp::GetAction()(_command.c_str(), (const wchar_t*)s.c_str(), "", result, sizeof(result));
+    xSMSDaemonApp::GetAction()(_command.c_str(), s.c_str(), "", result, sizeof(result));
     std::string res(result);
 
     if (Contains(res, _("result\":\"ok"))) {
@@ -95,12 +94,11 @@ wxString MatchForm(const std::string& text)
 }
 }
 
-bool MagicWord::CheckMessage(const SMSMessage& msg)
+bool MagicWord::Matches(const SMSMessage& msg) const
 {
     const wxString name = MatchForm(_name);
     if (!name.empty() && MatchForm(msg._message) == name) {
         spdlog::debug("Magic word {} found.", _name);
-        Fire();
         return true;
     }
     return false;
