@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "OSCPacket.h"
+#include "RemoteSync.h"
 #include "ScheduleOptions.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
@@ -37,6 +38,11 @@ std::string OSCPacket::GetTypeChar(OSCTYPE type) {
 // Reads 4 big endian bytes
 static uint32_t ReadBE32(const uint8_t* p) {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+}
+
+// A time from 0 up as an int, also when it is too large for one
+static int ToMS(double ms) {
+    return ms >= RemoteSync::MAX_POSITION_MS ? RemoteSync::MAX_POSITION_MS : (int)ms;
 }
 
 std::string OSCPacket::GetP(int p) const {
@@ -142,7 +148,7 @@ OSCPacket::OSCPacket(const std::string& path, float value) {
     _isSync = false;
 }
 
-OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options, int frameMS) {
+OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options) {
     _isOk = false;
     _isSync = false;
     _stepName = "";
@@ -167,79 +173,75 @@ OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options, int fra
     _path = path;
 
     if (pathLen >= 10 && path.substr(0, 10) == "/Timecode/") {
-        _isSync = true;
+        // the rest of the path is the name, which may have slashes of its own: the master sends names as they are
         if (options->GetRemotePath() == "/Timecode/%STEPNAME%") {
             _stepName = path.substr(10);
-            if (_stepName.find('/') != std::string::npos)
-                return;
         } else {
             _timingName = path.substr(10);
-            if (_timingName.find('/') != std::string::npos)
+        }
+
+        // without a number that the options can use there is no position to go to, and it is no sync
+        const bool isFloat = options->IsTime() ? options->GetTimeCode() == OSCTIME::TIME_SECONDS : options->GetFrameCode() == OSCFRAME::FRAME_PROGRESS;
+        const size_t tags = roundTo4(path.size() + 1);
+        if (tags >= (size_t)buffsize || buffer[tags] != ',')
+            return;
+        const size_t tagLen = strnlen((const char*)&buffer[tags], buffsize - tags);
+        const size_t number = tags + roundTo4(tagLen + 1); // the first argument, behind all the type tags
+        const char type = tagLen > 1 ? (char)buffer[tags + 1] : 0;
+        if ((type != 'i' && type != 'f') || number + 4 > (size_t)buffsize)
+            return;
+        if (type != (isFloat ? 'f' : 'i')) {
+            _isWrongKindOfNumber = true;
+            return;
+        }
+
+        int32_t i = 0;
+        float f = 0;
+        const uint32_t value = ReadBE32(&buffer[number]);
+        if (isFloat) {
+            memcpy(&f, &value, sizeof(f));
+            if (!(f >= 0)) // or not a number at all
+                return;
+        } else {
+            memcpy(&i, &value, sizeof(i));
+            // -1, -2 and -3 ms are a stop, pause and resume, as they are for the other listeners
+            const bool isMS = options->IsTime() && options->GetTimeCode() == OSCTIME::TIME_MILLISECONDS;
+            if (i < 0 && !(isMS && RemoteSync::IsCode(i)))
                 return;
         }
-        int32_t i = -1;
-        float f = -1;
-
-        if (buffsize < roundTo4(path.size() + 1) + 8)
-            return;
-
-        char type = buffer[roundTo4(path.size() + 1) + 1];
-
-        if (type == 'i') {
-            memcpy(&i, &buffer[roundTo4(path.size() + 1) + 4], sizeof(int32_t));
-        } else if (type == 'f') {
-            memcpy(&f, &buffer[roundTo4(path.size() + 1) + 4], sizeof(float));
-        }
+        _isSync = true;
 
         if (options->IsTime()) {
             switch (options->GetTimeCode()) {
             case OSCTIME::TIME_SECONDS:
-                _ms = f * 1000;
-                if (f == -1)
-                    return;
+                _ms = ToMS(f * 1000);
                 break;
             case OSCTIME::TIME_MILLISECONDS:
                 _ms = i;
-                if (i == -1)
-                    return;
                 break;
             }
         } else {
             switch (options->GetFrameCode()) {
             case OSCFRAME::FRAME_DEFAULT:
-                _ms = i * frameMS;
-                if (i == -1)
-                    return;
+                _frame = i;
                 break;
             case OSCFRAME::FRAME_24:
-                _ms = i * 1000 / 24;
-                if (i == -1)
-                    return;
+                _ms = ToMS(i * 1000.0 / 24);
                 break;
             case OSCFRAME::FRAME_25:
-                _ms = i * 1000 / 25;
-                if (i == -1)
-                    return;
+                _ms = ToMS(i * 1000.0 / 25);
                 break;
             case OSCFRAME::FRAME_2997:
-                _ms = (int)((float)i * 1000.0 / 29.97);
-                if (i == -1)
-                    return;
+                _ms = ToMS((float)i * 1000.0 / 29.97);
                 break;
             case OSCFRAME::FRAME_30:
-                _ms = i * 1000 / 30;
-                if (i == -1)
-                    return;
+                _ms = ToMS(i * 1000.0 / 30);
                 break;
             case OSCFRAME::FRAME_60:
-                _ms = i * 1000 / 60;
-                if (i == -1)
-                    return;
+                _ms = ToMS(i * 1000.0 / 60);
                 break;
             case OSCFRAME::FRAME_PROGRESS:
                 _progress = f;
-                if (f == -1)
-                    return;
                 break;
             }
         }
@@ -324,14 +326,6 @@ void OSCPacket::AddParameter(OSCTYPE type, const std::string value) {
     } break;
     default:
         break;
-    }
-}
-
-int OSCPacket::GetMS(int lengthMS) const {
-    if (_progress >= 0) {
-        return (int)((float)lengthMS * _progress);
-    } else {
-        return _ms;
     }
 }
 

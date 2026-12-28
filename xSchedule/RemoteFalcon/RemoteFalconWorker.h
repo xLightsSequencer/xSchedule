@@ -1,0 +1,161 @@
+#pragma once
+
+/***************************************************************
+ * This source files comes from the xLights project
+ * https://www.xlights.org
+ * https://github.com/xLightsSequencer/xLights
+ * See the github commit history for a record of contributing
+ * developers.
+ * Copyright claimed based on commit dates recorded in Github
+ * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
+ **************************************************************/
+
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <exception>
+#include <functional>
+#include <mutex>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include <log.h>
+
+enum class CALL_KIND {
+    CK_NORMAL,
+    CK_BACKGROUND, // lets the other calls that are waiting go first
+    CK_KEEP_LAST   // the last one of these is still made when the time given to Finish() is up
+};
+
+// Runs the plugin's calls to Remote Falcon one after the other, in the order they were given, on one thread of its own.
+// The main thread, which also makes the frames for the lights, never waits for it except in Finish().
+class RemoteFalconWorker
+{
+public:
+    using Clock = std::chrono::steady_clock;
+
+    RemoteFalconWorker() = default;
+    RemoteFalconWorker(const RemoteFalconWorker&) = delete;
+    RemoteFalconWorker& operator=(const RemoteFalconWorker&) = delete;
+    ~RemoteFalconWorker()
+    {
+        {
+            std::lock_guard<std::mutex> l(_lock);
+            _calls.clear();
+        }
+        Finish(Clock::duration::zero());
+    }
+
+    void Post(std::function<void()> call, CALL_KIND kind = CALL_KIND::CK_NORMAL)
+    {
+        std::lock_guard<std::mutex> l(_lock);
+        _calls.push_back({ kind, std::move(call) });
+        if (!_started) {
+            _thread = std::thread([this]() { Run(); });
+            _started = true;
+        }
+        _wake.notify_all();
+    }
+
+    // Makes the calls that are left and ends the thread. When the time is up, only the call to keep is still made.
+    void Finish(Clock::duration limit)
+    {
+        {
+            std::lock_guard<std::mutex> l(_lock);
+            if (!_started) return;
+            _finishing = true;
+            _giveUp = Clock::now() + limit;
+            _wake.notify_all();
+        }
+        _thread.join();
+        std::lock_guard<std::mutex> l(_lock);
+        _started = false;
+        _finishing = false;
+    }
+
+    // for the unit tests, which have to know that Finish() has begun
+    bool IsFinishing()
+    {
+        std::lock_guard<std::mutex> l(_lock);
+        return _finishing;
+    }
+
+private:
+    struct Call {
+        CALL_KIND kind;
+        std::function<void()> call;
+    };
+
+    void DropLateCalls()
+    {
+        bool last = true;
+        for (auto it = _calls.end(); it != _calls.begin();) {
+            --it;
+            if (it->kind == CALL_KIND::CK_KEEP_LAST && std::exchange(last, false)) continue;
+            it = _calls.erase(it);
+        }
+    }
+
+    void Run()
+    {
+        std::unique_lock<std::mutex> l(_lock);
+        for (;;) {
+            if (_finishing && Clock::now() >= _giveUp) {
+                DropLateCalls();
+            }
+            if (_calls.empty()) {
+                if (_finishing) return;
+                _wake.wait(l);
+                continue;
+            }
+
+            auto next = std::find_if(_calls.begin(), _calls.end(), [](const Call& c) { return c.kind != CALL_KIND::CK_BACKGROUND; });
+            if (next == _calls.end()) {
+                next = _calls.begin();
+            }
+
+            auto call = std::move(next->call);
+            _calls.erase(next);
+            l.unlock();
+            try {
+                call();
+            } catch (const std::exception& ex) {
+                spdlog::error("Remote Falcon call failed: {}", ex.what());
+            }
+            call = nullptr;
+            l.lock();
+        }
+    }
+
+    std::mutex _lock;
+    std::condition_variable _wake;
+    std::deque<Call> _calls;
+    std::thread _thread;
+    Clock::time_point _giveUp;
+    bool _started = false;
+    bool _finishing = false;
+};
+
+// What the worker thread has for the window. The window empties it on the main thread; once the window is gone nobody
+// does, so nothing the worker leaves here can touch a window that no longer exists.
+class RemoteFalconMailbox
+{
+public:
+    void Put(std::function<void()> item)
+    {
+        std::lock_guard<std::mutex> l(_lock);
+        _items.push_back(std::move(item));
+    }
+
+    std::vector<std::function<void()>> Take()
+    {
+        std::lock_guard<std::mutex> l(_lock);
+        return std::exchange(_items, {});
+    }
+
+private:
+    std::mutex _lock;
+    std::vector<std::function<void()>> _items;
+};

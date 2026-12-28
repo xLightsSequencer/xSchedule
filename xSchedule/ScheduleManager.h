@@ -147,7 +147,6 @@ class ScheduleManager {
     void StartVirtualMatrices();
     void StopVirtualMatrices();
     void StartStep(const std::string stepName);
-    void StartTiming(const std::string timgingName);
     PlayListItem* FindRunProcessNamed(const std::string& item) const;
     void TestFrame(uint8_t* buffer, long totalChannels, long msec);
 
@@ -214,6 +213,8 @@ public:
     RunningSchedule* GetRunningSchedule() const;
     RunningSchedule* GetRunningSchedule(const std::string& schedulename) const;
     RunningSchedule* GetRunningSchedule(Schedule* schedule) const;
+    // activates or deactivates a schedule, ending its show if it is running
+    void SetScheduleEnabled(Schedule* schedule, bool enabled);
     ScheduleOptions* GetOptions() const {
         return _scheduleOptions;
     }
@@ -326,6 +327,7 @@ private:
     void StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, bool sustain = false, bool stopSchedules = false);
     bool StartPlayNextIfReady();
     void PlayBranchPlayList(PlayList* running, const BranchTarget& target, bool done);
+    int StopForSync(PlayList* playlist);
 public:
     bool StoreData(const wxString& key, const wxString& data, wxString& msg) const;
     bool RetrieveData(const wxString& key, wxString& data, wxString& msg) const;
@@ -336,15 +338,21 @@ public:
     bool ToggleCurrentPlayListLoop(wxString& msg);
     bool ToggleCurrentPlayListStepLoop(wxString& msg);
     bool IsOutputToLights() const;
+    // false when nothing is playing, also while a schedule whose playlist has finished is still active
     bool IsCurrentPlayListScheduled() const {
-        return _immediatePlay == nullptr && GetRunningPlayList() != _queuedSongs;
+        const PlayList* running = GetRunningPlayList();
+        return _immediatePlay == nullptr && running != nullptr && running != _queuedSongs;
     }
     void SetOutputToLights(xScheduleFrame* frame, bool otl, bool interactive);
     void CheckScheduleIntegrity(bool display);
     void ImportxLightsSchedule(const std::string& filename);
     bool DoXyzzy(const wxString& command, const wxString& parameters, wxString& result, const wxString& reference);
+    // the state of a running game for the open web pages; doesn't count as somebody playing, so an abandoned game closes
+    void GetXyzzyStatus(wxString& result);
     PlayListStep* GetStepContainingPlayListItem(wxUint32 id) const;
     std::string FindStepForFSEQ(const std::string& fseq) const;
+    std::string FindStepForTiming(const std::string& timingName) const;
+    PlayListStep* FindStepForSync(const std::string& stepName) const;
     std::string DecodePlayList(const std::string& playlistparameter);
     std::string DecodeStep(const std::string& stepparameter);
     std::string DecodeSchedule(const std::string& scheduleparameter);

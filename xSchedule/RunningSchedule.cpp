@@ -41,6 +41,7 @@ bool RunningSchedule::operator<(const RunningSchedule& rs) const
 void RunningSchedule::Reset()
 {
     _stop = false;
+    _schedule->DidFire(); // so that a repeating schedule due this minute doesn't play a short playlist again
     if (!_playlist->IsRunning())
     {
         _playlist->StartSuspended(_schedule->GetLoop(), _schedule->GetRandom(), _schedule->GetLoops());
@@ -49,6 +50,15 @@ void RunningSchedule::Reset()
     {
         _playlist->Stop();
         _playlist->StartSuspended(_schedule->GetLoop(), _schedule->GetRandom(), _schedule->GetLoops());
+    }
+}
+
+void RunningSchedule::Update(const Schedule& edited)
+{
+    _schedule->UpdateFrom(edited);
+    // one that is now past its off time isn't started again: the next check of the schedules finishes it
+    if (_schedule->CheckActive()) {
+        Reset();
     }
 }
 
@@ -63,7 +73,7 @@ bool RunningSchedule::ShouldBeRunning() const
     return !_stop && _schedule->CheckActive();
 }
 
-bool RunningSchedule::IsPlayingOrDue() const
+bool RunningSchedule::IsPlayingOrDue(const wxDateTime& now) const
 {
-    return !_stop && (_playlist->IsRunning() || _schedule->ShouldFireAgain());
+    return !_stop && (_playlist->IsRunning() || _schedule->ShouldFireAgain(now));
 }

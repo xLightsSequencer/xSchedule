@@ -216,9 +216,7 @@ void EventMIDI::ProcessMIDICommand(uint8_t data1, uint8_t data2, ScheduleManager
     p2.Replace("%DATA2255%", wxString::Format("%d", d2255));
     p3.Replace("%DATA2255%", wxString::Format("%d", d2255));
 
-    std::string parameters = p1.ToStdString();
-    if (p2 != "") parameters += "," + p2.ToStdString();
-    if (p3 != "") parameters += "," + p3.ToStdString();
+    const std::string parameters = scheduleManager->GetCommandManager()->JoinParameters(_command, p1.ToStdString(), p2.ToStdString(), p3.ToStdString());
 
     spdlog::debug("Event fired {}:{} -> {}:{}", GetType(), GetName(), _command.c_str(), parameters);
 

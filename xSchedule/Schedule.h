@@ -45,6 +45,7 @@ class Schedule
     std::string _fireFrequency;
     int _onOffsetMins = 0;
     int _offOffsetMins = 0;
+    int _addedMins = 0; // by AddMinsToEndTime, already in the off time
     bool _hardStop = false;
     bool _stopAtEndOfLoop = false; // at the off time finish the playlist's current loop rather than its current step
     // nights the schedule does not run (dates only, sorted); month and day only when it repeats every year
@@ -64,6 +65,8 @@ class Schedule
     wxDateTime GetLastStartTime(const wxDateTime& now) const;
     // minutes between firings, 0 for Fire once
     int GetFireIntervalMinutes() const;
+    // the end of the date range of a schedule that runs all day: with 00:00 the end date is still one of its days
+    static void AllDayEnd(wxDateTime& end);
     bool IsOkDOW(const wxDateTime& date) const;
     bool IsOkNthDay(const wxDateTime& date) const;
     bool IsSkipDate(const wxDateTime& night) const;
@@ -71,10 +74,16 @@ class Schedule
     void GetDateRange(const wxDateTime& now, wxDateTime& start, wxDateTime& end) const;
     // the start or end date in the given year: the holiday plus its offset, or the fixed date moved to that year
     wxDateTime DateFor(bool start, int year) const;
+    // the end of the every year season that starts on start in the given year
+    wxDateTime SeasonEnd(const wxDateTime& start, int year) const;
     // the year of the holiday a stored date was resolved from (the offset can carry it into another year)
     int HolidayYear(bool start) const;
     // for every year schedules: the season running on today, otherwise the next one
     void GetCurrentOrNextSeason(const wxDateTime& today, wxDateTime& start, wxDateTime& end) const;
+    // the next day worth trying after day: skips most days between two seasons of an every year schedule
+    wxDateTime GetNextDayToTry(const wxDateTime& day) const;
+    // GetNextStartAfter, which also gives how many days it had to try
+    wxDateTime FindNextStart(const wxDateTime& from, int maxDays, int& daysTried) const;
     // IsActiveAt that also records the result as the schedule's active state
     bool CheckActiveAt(const wxDateTime& now);
     // IsActiveAt, optionally ignoring whether the schedule is enabled and its skip dates (so a calendar can still
@@ -189,15 +198,16 @@ class Schedule
         std::string GetNextTriggerTime();
         std::string GetNextEndTime(const wxDateTime& now = wxDateTime::Now()) const;
         void AddMinsToEndTime(int mins);
+        // for the copy a running show keeps: take over the settings of the schedule it was made from, edited since
+        void UpdateFrom(const Schedule& edited);
         wxDateTime GetNextTriggerDateTime();
         // the next date, from the given one, that every nth day matches
         std::string GetNextNthDay(const wxDateTime& from = wxDateTime::Now()) const;
-        bool ShouldFire() const;
+        bool ShouldFire(const wxDateTime& now = wxDateTime::Now()) const;
         // whether a schedule that is active at now should (re)start its playlist, given when it last did
         bool ShouldFireAt(const wxDateTime& now, const wxDateTime& lastFired) const;
         // whether a schedule that is active and has already played should play again now; "Fire once" never does
-        bool ShouldFireAgain() const { return _fireFrequency != "Fire once" && ShouldFire(); }
-        // the playlist was (re)started because the schedule fired at now: later firings are timed from this slot,
-        // not from when the playlist actually got the lights (it may have to wait for a graceful interruption)
+        bool ShouldFireAgain(const wxDateTime& now = wxDateTime::Now()) const { return _fireFrequency != "Fire once" && ShouldFire(now); }
+        // the playlist was (re)started at now, so a repeating schedule doesn't fire again in that minute
         void DidFire(const wxDateTime& now = wxDateTime::Now());
 };

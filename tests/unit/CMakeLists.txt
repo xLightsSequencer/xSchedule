@@ -81,8 +81,9 @@ target_include_directories(xschedule_testlib PUBLIC
     ${XS_REPO_ROOT}/dependencies/spdlog/include
     ${CMAKE_CURRENT_LIST_DIR}                 # support/
     ${XL_ROOT}/tests/unit)                    # xLights' support/TempDir.h
-# Same defines as the application build (xSchedule.cbp / xSchedule.vcxproj).
-target_compile_definitions(xschedule_testlib PUBLIC wxUSE_UNICODE EXCLUDENETWORKUI DISCOVERYONLY)
+# Same defines as the application build (xSchedule.cbp / xSchedule.vcxproj), plus EXCLUDE_COMMAND_VALIDATION as in
+# the SMS plugin: checking a command against the show needs the whole application.
+target_compile_definitions(xschedule_testlib PUBLIC wxUSE_UNICODE EXCLUDENETWORKUI DISCOVERYONLY EXCLUDE_COMMAND_VALIDATION)
 if(WIN32)
     target_compile_definitions(xschedule_testlib PUBLIC __MSVC__ NOMINMAX _CRT_SECURE_NO_WARNINGS)
 else()
@@ -102,6 +103,7 @@ endif()
 
 file(GLOB XS_TEST_SOURCES_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/test_*.cpp)
 add_executable(xschedule_unit_tests ${XS_TEST_SOURCES_TESTS} ${CMAKE_CURRENT_LIST_DIR}/support/main.cpp)
+target_compile_definitions(xschedule_unit_tests PRIVATE XS_SRC="${XS_SRC}")  # for files that are installed as they are
 target_link_libraries(xschedule_unit_tests PRIVATE xschedule_testlib Catch2::Catch2)
 if(WIN32)
     # The bundle's DLLs next to the exe; catch_discover_tests runs it as part of the build.

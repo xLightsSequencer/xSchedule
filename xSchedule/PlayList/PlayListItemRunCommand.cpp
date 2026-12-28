@@ -97,9 +97,7 @@ void PlayListItemRunCommand::Frame(uint8_t* buffer, size_t size, size_t ms, size
         _started = true;
         spdlog::info("Launching command {} {},{},{}.", (const char*)_command.c_str(), (const char*)_parm1.c_str(), (const char*)_parm2.c_str(), (const char*)_parm3.c_str());
 
-        std::string parms = _parm1;
-        if (_parm2 != "") parms += "," + _parm2;
-        if (_parm3 != "") parms += "," + _parm3;
+        const std::string parms = xScheduleFrame::GetScheduleManager()->GetCommandManager()->JoinParameters(_command, _parm1, _parm2, _parm3);
 
         ActionMessageData* amd = new ActionMessageData(_command, parms, "");
         wxCommandEvent event(EVT_DOACTION);

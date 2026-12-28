@@ -10,6 +10,8 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include <wx/datetime.h>
+
 class Schedule;
 class PlayList;
 
@@ -26,9 +28,11 @@ public:
     PlayList* GetPlayList() const { return _playlist; }
     Schedule* GetSchedule() const { return _schedule; }
     void Reset();
+    // the schedule was edited while it runs: follow its new settings
+    void Update(const Schedule& edited);
     void Stop();
     bool IsStopped() const { return _stop; }
     bool ShouldBeRunning() const;
     // false once the playlist has finished or was stopped, until the schedule fires again
-    bool IsPlayingOrDue() const;
+    bool IsPlayingOrDue(const wxDateTime& now = wxDateTime::Now()) const;
 };
