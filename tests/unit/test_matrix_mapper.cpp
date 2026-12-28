@@ -225,3 +225,37 @@ TEST_CASE("Show folders compare as folders", "[xlights]") {
     CHECK(IsSameFolder("C:\\Show", "c:/show/"));
 #endif
 }
+
+TEST_CASE("A horizontal matrix starts each string at its start corner's side", "[matrixmapper][corner]") {
+    const auto wired = [](const std::string& corner, int strands, int width, int height, int x, int y) {
+        const int strand = corner.find("Bottom") != std::string::npos ? y : height - 1 - y;
+        int node = corner.find("Left") != std::string::npos ? x : width - 1 - x;
+        if ((strand % strands) % 2 == 1) node = width - 1 - node; // every second strand of a string runs back
+        return (size_t)(strand * width + node) * 3 + 1;
+    };
+    for (const std::string corner : { "Bottom Left", "Bottom Right", "Top Left", "Top Right" }) {
+        for (int strands : { 1, 2, 3, 4, 6 }) {
+            CAPTURE(corner, strands);
+            const std::string strandAttr = std::to_string(strands);
+            const std::string attrs = " parm1=\"3\" parm2=\"" + std::to_string(5 * strands) + "\" parm3=\"" + strandAttr + "\" StartSide=\"" + corner.substr(0, 1) +
+                                      "\" Dir=\"" + (corner.find("Left") != std::string::npos ? "L" : "R") + "\" StartChannel=\"1\"/>";
+            SetLayout("<model name=\"M\" DisplayAs=\"Horiz Matrix\"" + attrs + "<model name=\"T\" DisplayAs=\"Tree\" StrandDir=\"Horizontal\"" + attrs);
+            auto fromModel = FromModel("M"), fromTree = FromModel("T");
+            MatrixMapper mm(&OM(), 3, strands, 5 * strands, "Horizontal", corner, "1", "test", "");
+            REQUIRE(mm.GetWidth() == 5);
+            REQUIRE(mm.GetHeight() == 3 * strands);
+            int wrong = 0, wrongFromModel = 0, wrongFromTree = 0;
+            for (int x = 0; x < mm.GetWidth(); ++x) {
+                for (int y = 0; y < mm.GetHeight(); ++y) {
+                    const size_t channel = wired(corner, strands, mm.GetWidth(), mm.GetHeight(), x, y);
+                    if (mm.Map(x, y) != channel) ++wrong;
+                    if (fromModel->Map(x, y) != channel) ++wrongFromModel;
+                    if (fromTree->Map(x, y) != channel) ++wrongFromTree;
+                }
+            }
+            CHECK(wrong == 0);
+            CHECK(wrongFromModel == 0);
+            CHECK(wrongFromTree == 0);
+        }
+    }
+}

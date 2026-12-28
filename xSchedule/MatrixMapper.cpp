@@ -416,7 +416,8 @@ size_t MatrixMapper::Map(int x, int y) const {
         case MMSTARTLOCATION::TOP_LEFT:
             loc += (GetHeight() - y - 1) * GetWidth() * 3;
             if (_strandsPerString % 2 == 0) {
-                if (y % 2 == 0) {
+                // y counts from the bottom and the number of rows is even, so the first strand, the top row, has an odd y
+                if (y % 2 == 1) {
                     loc += x * 3;
                 } else {
                     loc += (GetWidth() - x - 1) * 3;
@@ -432,7 +433,7 @@ size_t MatrixMapper::Map(int x, int y) const {
         case MMSTARTLOCATION::TOP_RIGHT:
             loc += (GetHeight() - y - 1) * GetWidth() * 3;
             if (_strandsPerString % 2 == 0) {
-                if (y % 2 == 1) {
+                if (y % 2 == 0) {
                     loc += x * 3;
                 } else {
                     loc += (GetWidth() - x - 1) * 3;
