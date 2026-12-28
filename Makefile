@@ -90,6 +90,7 @@ wxwidgets33: FORCE
 	elif test -n "`wx-config --version 2>/dev/null`"; then \
 		echo "wxWidgets already installed: `wx-config --version` (xLights expects $(WXWIDGETS_TAG))"; \
 	elif test ! -d wxWidgets-$(WXWIDGETS_TAG); then \
+		set -e; \
 		echo Downloading wxwidgets; \
 		git clone --depth=1 --shallow-submodules --recurse-submodules -b $(WXWIDGETS_TAG) https://github.com/xLightsSequencer/wxWidgets wxWidgets-$(WXWIDGETS_TAG); \
 		cd wxWidgets-$(WXWIDGETS_TAG); \

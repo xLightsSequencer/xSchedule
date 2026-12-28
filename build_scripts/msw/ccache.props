@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Compiles through ccache. Only for win_CI.yml, which passes this file as ForceImportBeforeCppTargets; the release
+     and nightly builds don't use it. ccache.exe answers as cl.exe and calls the real one further on in the PATH. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <CLToolPath>$(MSBuildThisFileDirectory)..\..\.ccache-bin\cl</CLToolPath>
+    <MultiProcCL>true</MultiProcCL>   <!-- one compiler call per file, instead of one for all of them -->
+    <TrackFileAccess>false</TrackFileAccess>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <!-- ccache can't keep a .pdb shared by all files. The Release link leaves debug information out anyway. -->
+      <DebugInformationFormat>None</DebugInformationFormat>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>

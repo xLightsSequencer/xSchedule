@@ -3,8 +3,10 @@ name: Windows xSchedule CI
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ '**.md', 'README.txt', 'LICENSE', 'tests/**' ]   # not part of this build
   pull_request:
     branches: [ main ]
+    paths-ignore: [ '**.md', 'README.txt', 'LICENSE', 'tests/**' ]
   workflow_dispatch:
 
 concurrency:
@@ -14,6 +16,10 @@ concurrency:
 jobs:
   build:
     runs-on: windows-2025-vs2026
+    env:
+      CCACHE_DIR: ${{ github.workspace }}\.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: WCSIZE
     steps:
     - name: Checkout xSchedule
       uses: actions/checkout@v5
@@ -22,9 +28,42 @@ jobs:
     - name: Setup msbuild
       uses: microsoft/setup-msbuild@v3
 
+    # The same cache as in Unit_Tests.yml. The build itself fetches what is missing or has another version.
+    - name: Cache the dependency bundle
+      uses: actions/cache@v5
+      with:
+        path: |
+          xlights/dependencies-bundle
+          xlights/bin64
+        key: xl-deps-${{ hashFiles('xlights/ci_scripts/deps_version.txt') }}
+
+    - name: Install ccache
+      run: ci_scripts\install_ccache.ps1
+
+    # ccache only reuses an object file when the compiler, its options, the source and every header it includes
+    # are the same, so an older cache can be used for any commit. Only pushes to main save one (see Unit_Tests.yml).
+    - name: Restore ccache
+      id: ccache
+      if: github.event_name == 'push' || github.event_name == 'pull_request'
+      uses: actions/cache/restore@v5
+      with:
+        path: .ccache
+        key: ccache-win-ci-${{ github.sha }}
+        restore-keys: ccache-win-ci-
+
     - name: Build xSchedule
       working-directory: xSchedule
-      run: msbuild /m:10 xSchedule.sln /p:Configuration="Release" -p:Platform="x64"
+      run: |
+        msbuild /m:10 xSchedule.sln /p:Configuration="Release" -p:Platform="x64" "/p:ForceImportBeforeCppTargets=$env:GITHUB_WORKSPACE\build_scripts\msw\ccache.props"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        ..\.ccache-bin\ccache.exe --show-stats
+
+    - name: Save ccache
+      if: github.event_name == 'push' && steps.ccache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: .ccache
+        key: ccache-win-ci-${{ github.sha }}
 
     - name: Upload xSchedule Exe
       uses: actions/upload-artifact@v6
