@@ -6,6 +6,7 @@ set(XS_TEST_SOURCES
     # scheduling
     ${XS_SRC}/Schedule.cpp
     ${XS_SRC}/ScheduleDialog.cpp
+    ${XS_SRC}/WindowGeometry.cpp
     ${XS_SRC}/City.cpp
     ${XS_SRC}/Holidays.cpp
     ${XS_SRC}/ScheduleCalendar.cpp

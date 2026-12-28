@@ -13,6 +13,10 @@ XSCHEDULE RELEASE NOTES
                                why it plays, and what comes next (issue #41)
     -enh (derwin)              Main window: brightness and volume are normal buttons, playlist lengths are shown as
                                m:ss, and the status line fits on one row (issue #41)
+    -enh (ryanbuzzanca)        Main window: the lists, their buttons and the month of the calendar no longer shrink
+                               away in a small window, and it opens a bit larger the first time. Your buttons use the
+                               whole width and scroll when there are many. Text on coloured rows can be read in dark
+                               mode, and the lights button says automatic, on or off (issue #257)
     -enh (derwin)              Main window: the controller list and warnings use colours that suit dark mode (issue #106)
     -enh (derwin)              Web interface: a Buttons page with your buttons, next to the controller status (issue #40)
     -enh (derwin)              Web interface: Home shows the elapsed and remaining time, and has labelled Shuffle, Loop
@@ -108,6 +112,14 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
     -bug (ryanbuzzanca)        Crash reports: passwords in the show file and the log are replaced by *** (issue #226)
+    -bug (ryanbuzzanca)        Main window: Delete, Ctrl+C and Ctrl+V only work on a playlist or schedule while the
+                               tree is in use, not while you are in another list. The question before deleting says
+                               what goes, and No is the default (issue #257)
+    -bug (ryanbuzzanca)        Deleting an IP to monitor is saved, and it is no longer pinged (issue #257)
+    -bug (ryanbuzzanca)        Reset Window Locations puts the main window and its lists back at once (issue #257)
+    -bug (ryanbuzzanca)        Main window: the playback buttons are greyed out when they do nothing, such as Stop
+                               during a queued song (issue #257)
+    -bug (ryanbuzzanca)        A & in the name of a button shows (issue #257)
     -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
     -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer
