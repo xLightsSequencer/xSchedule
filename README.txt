@@ -27,8 +27,8 @@ XSCHEDULE RELEASE NOTES
                                instead of jumping into the first song or starting the first playlist (issue #108)
     -bug (derwin)              Jump to specified step accepts id:<id> instead of stopping the playlist, and
                                Activate/Deactivate specified schedule accept id:<id> and any case (issue #110)
-    -bug (ryanbuzzanca)        Horizontal matrices from the top with 2, 4... strands per string are no longer mirrored. If
-                               you chose the other corner to get the right picture, choose the real one (issue #219)
+    -bug (ryanbuzzanca)        Horizontal matrices from the top with 2, 4... strands: new and From Model ones are no longer
+                               mirrored, others stay as they are. If mirrored, choose the first pixel's corner (issue #219)
     -bug (derwin)              Clear playlist queue no longer stops sync remotes when the queue isn't playing (issue #111)
     -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
                                Messages no longer stops the show while the window is open (issue #98)
