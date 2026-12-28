@@ -1,7 +1,8 @@
 function populateSideBar() {
 
+        // phones have the tabs at the bottom instead
         var sidebar1 = `
-        <div class="list-group">
+        <div class="list-group hidden-xs">
         <div class="list-group-item active main-color-bg"><span class="glyphicon glyphicon-cog" aria-hidden="true"></span> Navigation </div>
         <a style="cursor: pointer;" onclick="updatePage('page','home')" class="list-group-item"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>  Home </a>
         <a style="cursor: pointer;" onclick="updatePage('page','playlists')" class="list-group-item"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>  Playlists </a>
