@@ -55,6 +55,7 @@ function updatePage(type, pageName, args, fromHistory) {
   $('#home').attr('class', "");
   $('#playlists').attr('class', "dropdown");
   $('#calendar').attr('class', "");
+  $('#buttons').attr('class', "");
   $('#plugins').attr('class', "dropdown");
   $('#settings').attr('class', "");
   currentPage = pageName;
