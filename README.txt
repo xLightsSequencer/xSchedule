@@ -83,6 +83,8 @@ XSCHEDULE RELEASE NOTES
                                (issue #182)
     -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
                                set the physical port now work, and universe 0 can be chosen (issue #100)
+    -bug (ryanbuzzanca)        Serial events using the OpenDMX protocol no longer fire on the wrong channel. The sender
+                               must send 512 channels and pause between frames, or the events don't fire (issue #181)
     -bug (ryanbuzzanca)        MQTT events work again by themselves after the broker was restarted (issue #177)
     -bug (ryanbuzzanca)        MQTT events notice within a minute that the broker or the network has gone, and
                                reconnect when it is back (issue #178)
