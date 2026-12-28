@@ -139,6 +139,8 @@ XSCHEDULE RELEASE NOTES
                                their limits, and buttons that press each other no longer crash xSchedule (issue #112)
     -bug (derwin)              Every nth day keeps its pattern through New Year, by counting from the year the season
                                started. Check the offset of a schedule whose dates started in an earlier year (issue #92)
+    -bug (ryanbuzzanca)        A schedule with a priority above 10 finishes its step or loop at its off time before a
+                               requested song plays, instead of being cut off (issue #222)
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every
