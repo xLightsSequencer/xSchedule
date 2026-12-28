@@ -59,6 +59,11 @@ struct SlowDecode {
 
 struct TempSong {
     std::string file = wxFileName::CreateTempFileName("xspreload").ToStdString();
+    // the system can hand out the name of a deleted song again, so its count starts over
+    TempSong() {
+        std::unique_lock<std::mutex> l(g_decoder.lock);
+        g_decoder.decoded.erase(file);
+    }
     ~TempSong() { wxRemoveFile(file); }
 };
 } // namespace

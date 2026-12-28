@@ -1,14 +1,22 @@
 name: Ubuntu CI
 
+# Builds with the Makefile on plain Ubuntu, wxWidgets included. Pushes and pull requests reuse the
+# wxWidgets that was built last and the compiler output in ccache. The weekly run and runs started
+# by hand (xlights_update.yml starts one) use neither, so a build from scratch stays tested.
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ '**.md', 'README.txt', 'LICENSE', 'tests/**' ]   # not part of this build
   pull_request:
     branches: [ main ]
+    paths-ignore: [ '**.md', 'README.txt', 'LICENSE', 'tests/**' ]
+  schedule:
+    - cron: '0 8 * * 0'   # Sundays 08:00 UTC
   workflow_dispatch:
 
+# Per event, so a push doesn't cancel the weekly run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -16,11 +24,76 @@ jobs:
 
     runs-on: ubuntu-24.04
 
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 150M   # one build is about 40 MB
+
     steps:
     - uses: actions/checkout@v5
       with:
           submodules: 'true'
     - name: Install dependencies
-      run: sudo apt-get update && sudo apt-get install g++ gcc build-essential libgtk-3-dev libunwind-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev freeglut3-dev libegl-dev libwayland-dev libavcodec-dev libavformat-dev libavfilter-dev libswscale-dev libsdl2-dev libavutil-dev libportmidi-dev libzstd-dev libwebp-dev libcurl4-openssl-dev libsecret-1-dev libsecret-common libltc-dev cbp2make
+      run: sudo apt-get update && sudo apt-get install g++ gcc build-essential libgtk-3-dev libunwind-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev freeglut3-dev libegl-dev libwayland-dev libavcodec-dev libavformat-dev libavfilter-dev libswscale-dev libsdl2-dev libavutil-dev libportmidi-dev libzstd-dev libwebp-dev libcurl4-openssl-dev libsecret-1-dev libsecret-common libltc-dev cbp2make ccache
+
+    # What goes into the built wxWidgets: its source (the commit, in case a tag is moved), the configure options in
+    # the Makefile, the compiler and the libraries it is built with.
+    - name: wxWidgets cache key
+      id: wx-key
+      shell: bash
+      run: |
+        tag=$(cat xlights/ci_scripts/deps_version.txt)
+        commit=$(git ls-remote https://github.com/xLightsSequencer/wxWidgets "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)
+        test -n "$commit"
+        built_with=$( (cat /etc/os-release; g++ --version; dpkg-query -W 'lib*-dev') | sha256sum | cut -c1-16)
+        echo "key=wx-$tag-${commit:0:12}-$(uname -m)-$built_with-${{ hashFiles('Makefile', '.github/workflows/Ubuntu_CI.yml') }}" | tee -a "$GITHUB_OUTPUT"
+
+    - name: Restore wxWidgets
+      id: wx
+      if: github.event_name == 'push' || github.event_name == 'pull_request'
+      uses: actions/cache/restore@v5
+      with:
+        path: wx-stage
+        key: ${{ steps.wx-key.outputs.key }}
+
+    - name: Build wxWidgets
+      if: steps.wx.outputs.cache-hit != 'true'
+      run: make wxwidgets33 DESTDIR="$PWD/wx-stage"
+
+    - name: Save wxWidgets
+      if: (github.event_name == 'push' || github.event_name == 'pull_request') && steps.wx.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: wx-stage
+        key: ${{ steps.wx-key.outputs.key }}
+
+    # The Makefile leaves wxWidgets alone when this file names the version it wants.
+    - name: Install wxWidgets
+      run: |
+        sudo cp -dR wx-stage/usr/. /usr/
+        sudo cp xlights/ci_scripts/deps_version.txt /etc/wxwidgets_tag
+        wx-config --version
+
+    # An older cache can be used for any commit: ccache compiles a file again when it or a header it includes changed.
+    # Only pushes to main save one (see CLAUDE.md, Caches on GitHub Actions).
+    - name: Restore ccache
+      id: ccache
+      if: github.event_name == 'push' || github.event_name == 'pull_request'
+      uses: actions/cache/restore@v5
+      with:
+        path: .ccache
+        key: ccache-ubuntu-ci-${{ github.sha }}
+        restore-keys: ccache-ubuntu-ci-
+
     - name: Make
-      run: make -j 4
+      run: |
+        ccache --zero-stats
+        PATH="/usr/lib/ccache:$PATH" make -j 4
+        ccache --show-stats
+
+    - name: Save ccache
+      if: github.event_name == 'push' && steps.ccache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: .ccache
+        key: ccache-ubuntu-ci-${{ github.sha }}

@@ -3,17 +3,24 @@ name: Windows xSchedule CI
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ '**.md', 'README.txt', 'LICENSE', 'tests/**' ]   # not part of this build
   pull_request:
     branches: [ main ]
+    paths-ignore: [ '**.md', 'README.txt', 'LICENSE', 'tests/**' ]
   workflow_dispatch:
 
+# Per event, so a push doesn't cancel a run started by hand.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: windows-2025-vs2026
+    env:
+      CCACHE_DIR: ${{ github.workspace }}\.ccache
+      CCACHE_COMPRESSLEVEL: 9   # 0.7 GB instead of 0.9: with /GL the object files are large
+      CCACHE_MAXSIZE: 900M
     steps:
     - name: Checkout xSchedule
       uses: actions/checkout@v5
@@ -22,9 +29,51 @@ jobs:
     - name: Setup msbuild
       uses: microsoft/setup-msbuild@v3
 
+    # The cache Unit_Tests.yml saves. The build itself fetches the bundle when it isn't there.
+    - name: Dependency bundle cache key
+      id: deps-key
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: ci_scripts\deps_cache_key.ps1
+
+    - name: Restore the dependency bundle
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          xlights/dependencies-bundle
+          xlights/bin64
+        key: ${{ steps.deps-key.outputs.key }}
+
+    - name: Install ccache
+      run: ci_scripts\install_ccache.ps1
+
+    # An older cache can be used for any commit: ccache compiles a file again when it or a header it includes changed.
+    # Only pushes to main save one (see CLAUDE.md, Caches on GitHub Actions).
+    - name: Restore ccache
+      if: github.event_name == 'push' || github.event_name == 'pull_request'
+      uses: actions/cache/restore@v5
+      with:
+        path: .ccache
+        key: ccache-win-ci-${{ github.sha }}
+        restore-keys: ccache-win-ci-
+
     - name: Build xSchedule
+      id: build
       working-directory: xSchedule
-      run: msbuild /m:10 xSchedule.sln /p:Configuration="Release" -p:Platform="x64"
+      run: |
+        ccache --zero-stats
+        msbuild /m:10 xSchedule.sln /p:Configuration="Release" -p:Platform="x64" "/p:ForceImportBeforeCppTargets=$env:GITHUB_WORKSPACE\build_scripts\msw\ccache.props"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        ccache --show-stats
+        "compiled=$((ccache --print-stats | Select-String '^cache_miss\s+(\d+)').Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
+
+    # Not after every push, it is large: only when 30 of the 300 files had to be compiled again.
+    - name: Save ccache
+      if: github.event_name == 'push' && steps.build.outputs.compiled >= 30
+      uses: actions/cache/save@v5
+      with:
+        path: .ccache
+        key: ccache-win-ci-${{ github.sha }}
 
     - name: Upload xSchedule Exe
       uses: actions/upload-artifact@v6
