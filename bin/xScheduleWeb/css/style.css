@@ -1,6 +1,8 @@
 body{
   background:#f4f4f4;
   min-height: 100vh;
+  /* names are often file names, without a space to wrap at */
+  overflow-wrap: break-word;
 }
 
 /* Navbar */
@@ -23,9 +25,8 @@ body{
   position: fixed;
   z-index: 5;
 }
-}
 .navbar-default .navbar-brand {
-  color: #ecf0f1;
+  color: #fff;
 }
 .navbar-default .navbar-brand:hover,
 .navbar-default .navbar-brand:focus {
@@ -39,7 +40,8 @@ body{
 }
 .navbar-default .navbar-nav > li > a:hover,
 .navbar-default .navbar-nav > li > a:focus {
-  color: rgba(0, 0, 0, .5);
+  color: #fff;
+  background-color: rgba(0, 0, 0, .25);
 }
 .navbar-default .navbar-nav > .active > a,
 .navbar-default .navbar-nav > .active > a:hover,
@@ -74,6 +76,48 @@ body{
   color: #ffbbbc;
 }
 
+/* a light Nav Color: dark text on it */
+.navbar-default.nav-light .navbar-brand,
+.navbar-default.nav-light .navbar-brand:hover,
+.navbar-default.nav-light .navbar-brand:focus,
+.nav-light .navbar-nav > li > a,
+.nav-light .navbar-nav > li > a:hover,
+.nav-light .navbar-nav > li > a:focus,
+.nav-light .navbar-nav > .active > a,
+.nav-light .navbar-nav > .active > a:hover,
+.nav-light .navbar-nav > .active > a:focus,
+.nav-light .navbar-nav > .open > a,
+.nav-light .navbar-nav > .open > a:hover,
+.nav-light .navbar-nav > .open > a:focus {
+  color: #222;
+}
+.nav-light .navbar-nav > li > a:hover,
+.nav-light .navbar-nav > li > a:focus,
+.nav-light .navbar-nav > .active > a,
+.nav-light .navbar-nav > .active > a:hover,
+.nav-light .navbar-nav > .active > a:focus,
+.nav-light .navbar-nav > .open > a,
+.nav-light .navbar-nav > .open > a:hover,
+.nav-light .navbar-nav > .open > a:focus {
+  background-color: rgba(0, 0, 0, .15);
+}
+.nav-light .navbar-toggle .icon-bar {
+  background-color: #222;
+}
+
+/* the lists of playlists and plugins hang in the fixed bar, so a long one has to scroll by itself */
+@media (min-width: 768px) {
+  .navbar-nav .dropdown-menu {
+    max-height: calc(100vh - 40px);
+    width: max-content;
+    max-width: 400px;
+    overflow-y: auto;
+  }
+  .navbar-nav .dropdown-menu > li > a {
+    white-space: normal;
+  }
+}
+
 /* Custom */
 .main-color-bg{
   background-color: #004800 !important;
@@ -100,8 +144,10 @@ height: 95vh;
    margin-right: 3px;
    margin-bottom: 3px;
  }
- @media notSoBigButtons and (max-width: 500px) {
-   min-width: 48%;
+ @media (max-width: 500px) {
+   .notSoBigButtons{
+     width: 48%;
+   }
 }
 
  .buttonLabel{
@@ -119,14 +165,9 @@ height: 95vh;
    padding-top: 24%;
    margin-right: 3px;
    margin-bottom: 3px;
-   word-break: break-all;
+   white-space: normal;
+   overflow-wrap: anywhere;
  }
- @media bigButtons and (max-width: 500px) {
-   min-width: 48%;
-}
-
-.navbar-default .navbar-brand{
-  color: #fff;}
 
 
 /* Header */
@@ -137,6 +178,13 @@ height: 95vh;
   margin-bottom: 15px;
   padding-top: 40px;
   margin-bottom: 15px;
+}
+
+/* the menu needs two lines here */
+@media (min-width: 768px) and (max-width: 991px) {
+  #header{
+    padding-top: 73px;
+  }
 }
 
 #header .create{
@@ -164,6 +212,8 @@ height: 95vh;
 }
 #pageContent {
     min-height: 100%;
+    /* so that the footer doesn't cover the end of a page. The pages with a #main add their own room to it. */
+    padding-bottom: 50px;
 }
 
 #login{
@@ -171,7 +221,7 @@ height: 95vh;
 }
 #main {
     overflow: auto;
-    padding-bottom: 100px;
+    padding-bottom: 50px;
 }
 
 /* Footer */
@@ -182,12 +232,17 @@ padding-top: 0;
 width: 100%;
 position: fixed;
 bottom: 0;
+/* above the list headings and the page numbers, which Bootstrap raises to 2 and 3 */
+z-index: 5;
 }
 #footer{
   background:#2e2e2e;
   color:#ffffff;
   text-align:center;
   padding:11px;
+}
+#footer a{
+  color:#8cbfeb;
 }
 
 
@@ -268,6 +323,51 @@ table-layout: fixed;
 }*/
 
 /* SMS Plugin styles */
+.smstable {
+  width: 100%;
+  border: 1px solid #ccc;
+}
+.smstable .smsrow {
+  border-bottom: 1px solid #ccc;
+}
+.smstable .smsdisplayed {
+  background-color: #FFFF80;
+  color: #222;
+}
+.smstable td {
+  padding: 1em 5px;
+  overflow-wrap: anywhere;
+}
+.smstime {
+  width: 18%;
+}
+.smsstatus {
+  width: 25%;
+}
+.smsallow {
+  width: 20%;
+}
+/* phones: the message below its time, status and button */
+@media (max-width: 767px) {
+  .smstable, .smstable tbody {
+    display: block;
+  }
+  .smstable .smsrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .smstable .smsrow td {
+    flex: 1 1 0;
+  }
+  .smstable .smsrow .smsallow {
+    flex: 0 0 110px;
+  }
+  .smstable .smsrow .smsmessage {
+    flex: 1 0 100%;
+    padding-top: 0;
+  }
+}
 .btn-filled-red {
     background-color: #e68983;
 	border: 5;
@@ -328,6 +428,54 @@ table-layout: fixed;
   text-overflow: ellipsis;
   max-width: 120px;
 }
+/* phones: a night is too narrow for the names, but has room for the times. A tap shows the rest. */
+@media (max-width: 767px) {
+  .calendar-schedule {
+    text-overflow: clip;
+  }
+  .calendar-name {
+    display: none;
+  }
+  .calendar-holiday {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* a night step by step: the step and its note below the schedule */
+  .table-responsive > .calendar-plan > thead > tr,
+  .table-responsive > .calendar-plan > tbody > tr {
+    display: flex;
+    flex-wrap: wrap;
+    border-top: 1px solid #ddd;
+  }
+  .table-responsive > .calendar-plan > thead > tr > th,
+  .table-responsive > .calendar-plan > tbody > tr > td {
+    flex: 1 0 100%;
+    border: 0;
+    padding: 2px 5px 2px 145px;
+    white-space: normal;
+  }
+  .table-responsive > .calendar-plan > thead > tr > th:nth-child(-n+3),
+  .table-responsive > .calendar-plan > tbody > tr > td:nth-child(-n+3) {
+    flex: 0 0 70px;
+    padding: 2px 5px;
+  }
+  .table-responsive > .calendar-plan > thead > tr > th:nth-child(3),
+  .table-responsive > .calendar-plan > tbody > tr > td:nth-child(3),
+  .table-responsive > .calendar-plan > tbody > tr > td[colspan] {
+    flex: 1 1 0;
+  }
+  .table-responsive > .calendar-plan > thead > tr > th:nth-child(5),
+  .table-responsive > .calendar-plan > tbody > tr > td:nth-child(n+3):empty {
+    display: none;
+  }
+  /* nothing plays: no schedule, so the step takes its place */
+  .table-responsive > .calendar-plan > tbody > tr > td:nth-child(3):empty + td {
+    flex: 1 1 0;
+    padding: 2px 5px;
+  }
+}
 
 /* Home page: the player */
 #currentStep .progress {
@@ -369,6 +517,10 @@ table-layout: fixed;
   min-width: 220px;
 }
 
+.level-control .level-menu {
+  color: #333;
+}
+
 .level-control .level-menu input[type=range] {
   width: 100%;
   margin: 10px 0;
@@ -378,8 +530,51 @@ table-layout: fixed;
   cursor: pointer;
 }
 
+/* Settings page: the words of a row belong to its box */
+th label {
+  margin-bottom: 0;
+}
+
+/* headings stay whole. DataTables keeps room in them for sort arrows, which these tables don't have. */
+thead th {
+  overflow-wrap: normal;
+}
+#tablePlaylists th, #tableSteps th, #playlist th {
+  padding-right: 8px;
+}
+
+/* where the columns' own widths don't apply, all would be the same */
+@media (max-width: 991px) {
+  #tableSteps tr > :first-child, #playlist tr > :first-child {
+    width: 44%;
+  }
+  #testModels tr > :first-child {
+    width: 45%;
+  }
+  #testModels tr > :nth-child(2) {
+    width: 20%;
+  }
+}
+@media (min-width: 768px) and (max-width: 991px) {
+  #tablePlaylists tr > :first-child {
+    width: 40%;
+  }
+}
+
 /* phones: tabs at the bottom, in place of the footer's text */
 @media (max-width: 767px) {
+  /* the open menu ends above the tabs and scrolls */
+  #navbar {
+    max-height: calc(100vh - 107px);
+    max-height: calc(100dvh - 107px);
+  }
+  /* smaller text makes an iPhone zoom in on the field */
+  .form-control {
+    font-size: 16px;
+  }
+  #pageContent {
+    padding-bottom: 0;
+  }
   body {
     padding-bottom: 70px;
   }
@@ -407,6 +602,17 @@ table-layout: fixed;
   #tabBar a.active {
     color: #fff;
     background-color: rgba(0, 0, 0, .5);
+  }
+  #tabBar.nav-light a, #tabBar.nav-light a.active {
+    color: #222;
+  }
+  #tabBar.nav-light a.active {
+    background-color: rgba(0, 0, 0, .15);
+  }
+  .nav-light .navbar-nav .open .dropdown-menu > li > a,
+  .nav-light .navbar-nav .open .dropdown-menu > li > a:hover,
+  .nav-light .navbar-nav .open .dropdown-menu > li > a:focus {
+    color: #222;
   }
   #tabBar .glyphicon {
     display: block;
