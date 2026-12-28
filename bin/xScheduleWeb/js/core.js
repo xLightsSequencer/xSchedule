@@ -140,7 +140,7 @@ function getPage(settings, pageName) {
 
 function populateUI() {
   $('#headerName').text(uiSettings.webName);
-  $('#nav').css("background-color", uiSettings.webColor);
+  $('#nav, #tabBar').css("background-color", uiSettings.webColor);
   document.title = uiSettings.webName;
   $('#toggleButtonContainer').html("");
   //Nav Buttons

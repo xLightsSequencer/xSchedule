@@ -18,6 +18,7 @@ XSCHEDULE RELEASE NOTES
     -enh (derwin)              Web interface: Home shows the elapsed and remaining time, and has labelled Shuffle, Loop
                                playlist and Loop step buttons. On a phone the player comes first (issue #40)
     -enh (derwin)              Web interface: a dark theme, used when your browser or phone is set to dark (issue #40)
+    -enh (derwin)              Web interface: on a phone, tabs at the bottom switch between the pages (issue #40)
     -enh (dkulp)               Date and time fields follow Windows dark mode (issue #42)
     -bug (derwin)              Web interface: the playing step is highlighted as soon as Home opens (issue #40)
     -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command
