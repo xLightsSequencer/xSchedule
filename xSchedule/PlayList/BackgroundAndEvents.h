@@ -32,12 +32,13 @@ void FrameBackground(PL* background, uint8_t* buffer, size_t size, bool outputfr
     background->Frame(buffer, size, outputframe);
 }
 
-// one frame of each event; those that have ended are deleted
+// One frame of each event. Those that have ended are deleted. With keepEnded that waits for the next frame, in which they
+// play nothing.
 template <typename PL>
-void FrameEvents(std::list<PL*>& events, uint8_t* buffer, size_t size, bool outputframe) {
+void FrameEvents(std::list<PL*>& events, uint8_t* buffer, size_t size, bool outputframe, bool keepEnded = false) {
     auto it = events.begin();
     while (it != events.end()) {
-        if ((*it)->Frame(buffer, size, outputframe)) {
+        if ((*it)->Frame(buffer, size, outputframe) && !keepEnded) {
             (*it)->Stop();
             delete *it;
             it = events.erase(it);
@@ -50,12 +51,12 @@ void FrameEvents(std::list<PL*>& events, uint8_t* buffer, size_t size, bool outp
 // One frame of what plays while no show does. sendBackground is the option for the background only: an event was asked
 // for, so it always plays. Returns false if there was nothing to play.
 template <typename PL>
-bool FrameWithoutShow(PL* background, bool sendBackground, std::list<PL*>& events, uint8_t* buffer, size_t size, bool outputframe) {
+bool FrameWithoutShow(PL* background, bool sendBackground, std::list<PL*>& events, uint8_t* buffer, size_t size, bool outputframe, bool keepEnded = false) {
     if (!sendBackground) background = nullptr;
     if (background == nullptr && events.empty()) return false;
 
     FrameBackground(background, buffer, size, outputframe);
-    FrameEvents(events, buffer, size, outputframe);
+    FrameEvents(events, buffer, size, outputframe, keepEnded);
     return true;
 }
 

@@ -20,8 +20,11 @@ class StepEndCommands {
     std::list<std::pair<std::string, std::string>> _commands; // each with its parameters
 
 public:
+    // One that waits already moves to the end rather than run twice: an event can ask for the same in every frame.
     void Add(const std::string& command, const std::string& parameters) {
-        _commands.emplace_back(command, parameters);
+        std::pair<std::string, std::string> added{ command, parameters };
+        _commands.remove(added);
+        _commands.push_back(std::move(added));
     }
     std::list<std::pair<std::string, std::string>> Take() {
         return std::exchange(_commands, {});
@@ -45,7 +48,7 @@ struct PlayListRequests {
 
     // PL is PlayList, or a stand-in for it in the unit tests
     template <typename PL>
-    static PlayListRequests Of(const PL& playlist) {
+    static PlayListRequests Of(PL& playlist) {
         return { .stopAtEndOfStep = playlist.IsStoppingAtEndOfCurrentStep(),
                  .finishingUp = playlist.IsFinishingUp(),
                  .stopAtEndOfLoop = playlist.IsStoppingAtEndOfThisLoop(),

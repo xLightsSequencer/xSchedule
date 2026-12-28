@@ -16,12 +16,27 @@ TEST_CASE("All commands for the end of a step run, in order", "[playlist][reques
     commands.Add("Set brightness to n%", "40");
     commands.Add("Set volume to", "33");
     commands.Add("Adjust volume by", "10");
-    commands.Add("Adjust volume by", "10"); // asked for twice, so it runs twice
-    CHECK(commands.Take() == Commands{ { "Set brightness to n%", "40" }, { "Set volume to", "33" }, { "Adjust volume by", "10" }, { "Adjust volume by", "10" } });
+    CHECK(commands.Take() == Commands{ { "Set brightness to n%", "40" }, { "Set volume to", "33" }, { "Adjust volume by", "10" } });
     CHECK(commands.Take().empty()); // once only
 
     commands.Add("Stop", ""); // for the next step
     CHECK(commands.Take() == Commands{ { "Stop", "" } });
+}
+
+TEST_CASE("A command that is asked for again while it waits runs once", "[playlist][requests]") {
+    // an event can ask for it in every frame
+    StepEndCommands commands;
+    for (int frame = 0; frame < 1000; ++frame) {
+        commands.Add("Adjust volume by", "-1");
+        commands.Add("Adjust volume by", "-2"); // other parameters: another command
+    }
+    CHECK(commands.Take() == Commands{ { "Adjust volume by", "-1" }, { "Adjust volume by", "-2" } });
+
+    // the last one asked for is the last to run
+    commands.Add("Set brightness to n%", "40");
+    commands.Add("Set brightness to n%", "100");
+    commands.Add("Set brightness to n%", "40");
+    CHECK(commands.Take() == Commands{ { "Set brightness to n%", "100" }, { "Set brightness to n%", "40" } });
 }
 
 TEST_CASE("A song requested for the end of a step is noticed among other commands", "[playlist][requests]") {
@@ -70,7 +85,7 @@ struct FakePlayList {
 
 TEST_CASE("A playlist that is loaded again carries on with what was asked of it", "[playlist][requests]") {
     // issue #248: "Refresh current playlist" turned one step into the whole playlist
-    auto refresh = [](const FakePlayList& before, bool sameStep = true) {
+    auto refresh = [](FakePlayList before, bool sameStep = true) {
         FakePlayList after;
         PlayListRequests::Of(before).ApplyTo(after, sameStep);
         return after;

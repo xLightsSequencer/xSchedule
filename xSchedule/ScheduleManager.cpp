@@ -855,8 +855,10 @@ void ScheduleManager::AllOff() {
     memset(_buffer, 0x00, _outputManager->GetTotalChannels()); // clear out any prior frame data
     _outputManager->StartFrame(0);
 
-    // except the background and event lights
-    if (BackgroundAndEvents::FrameWithoutShow(_backgroundPlayList, _scheduleOptions->IsSendBackgroundWhenNotRunning(), _eventPlayLists, _buffer, _outputManager->GetTotalChannels(), true)) {
+    // Except the background and event lights. An event that ends here is kept until the next Frame(), which turns its lights
+    // off: without it this could be the last frame sent.
+    const bool lights = BackgroundAndEvents::FrameWithoutShow(_backgroundPlayList, _scheduleOptions->IsSendBackgroundWhenNotRunning(), _eventPlayLists, _buffer, _outputManager->GetTotalChannels(), true, true);
+    if (lights) {
         // apply any overlay data
         for (auto it = _overlayData.begin(); it != _overlayData.end(); ++it) {
             (*it)->Set(_buffer, _outputManager->GetTotalChannels());
@@ -868,10 +870,9 @@ void ScheduleManager::AllOff() {
         it->Frame(_buffer, _outputManager->GetTotalChannels(), _outputProcessing);
     }
 
-    // if (_brightness < 100)
-    //{
-    //     ApplyBrightness();
-    // }
+    if (lights && _brightness < 100) {
+        ApplyBrightness();
+    }
 
     for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
         it->Frame(_buffer, _outputManager->GetTotalChannels());
@@ -2968,6 +2969,10 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                                 _activeSchedules.push_back(rs);
                                 rs->GetPlayList()->StartSuspended(loop, random, loopsLeft, step);
                                 requests.ApplyTo(*rs->GetPlayList(), rs->GetPlayList()->GetStep(step) != nullptr);
+                                if (requests.suspendAtEndOfStep) {
+                                    // what waits for the end of its step would start now if nothing seemed to play
+                                    rs->GetPlayList()->Suspend(false);
+                                }
 
                                 _activeSchedules.sort(compare_runningschedules);
                             }

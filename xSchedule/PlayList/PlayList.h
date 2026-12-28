@@ -153,9 +153,7 @@ public:
     void JumpToStepAtEndOfCurrentStep(const std::string& step) {
         _forceNextStep = step;
     }
-    const std::string& GetStepAtEndOfCurrentStep() const {
-        return _forceNextStep;
-    }
+    std::string GetStepAtEndOfCurrentStep();
     PlayListStep* GetNextStep(bool& didloop) {
         return NextStep(didloop, false);
     }
@@ -331,7 +329,8 @@ public:
         return res;
     }
     // One step for a command that asks for a random one. Shuffling needs at least four steps, but this takes any number.
-    // Null if there are none.
+    // Null if there are none. A playlist that doesn't run has no current step: the one picked last counts as that, so it
+    // doesn't come twice in a row either.
     template <typename Steps>
     static typename Steps::value_type PickStepForCommand(const Steps& steps, bool firstOnlyOnce, bool lastOnlyOnce, std::list<wxUint32>& played, const typename Steps::value_type current, unsigned int random) {
         auto choices = RandomSteps(steps, firstOnlyOnce, lastOnlyOnce);
@@ -341,7 +340,12 @@ public:
         if (choices.size() < 2) {
             return choices.empty() ? nullptr : choices.front();
         }
-        return PickRandomStep(choices, played, current, random);
+        typename Steps::value_type last = current;
+        if (last == nullptr && !played.empty()) {
+            const auto it = std::find_if(choices.begin(), choices.end(), [&](const auto& step) { return step->GetId() == played.back(); });
+            if (it != choices.end()) last = *it;
+        }
+        return PickRandomStep(choices, played, last, random);
     }
     // Lets go of the audio that was loaded ahead for any of steps but keep. A song takes about 0.5 MB a second.
     template <typename Steps>

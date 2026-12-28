@@ -1221,6 +1221,13 @@ PlayListStep* PlayList::GetStep(const std::string& step) {
     return nullptr;
 }
 
+// The step that was asked for with a jump at the end of the current one, empty if none was. By id, as it may be renamed
+// in the playlist this one was copied from.
+std::string PlayList::GetStepAtEndOfCurrentStep() {
+    const PlayListStep* step = _forceNextStep.empty() ? nullptr : GetStep(_forceNextStep);
+    return step == nullptr ? _forceNextStep : PlayListStep::GetStepNameWithId(step->GetId());
+}
+
 PlayListStep* PlayList::GetStep(wxUint32 step) {
     {
         ReentrancyCounter rec(_reentrancyCounter);

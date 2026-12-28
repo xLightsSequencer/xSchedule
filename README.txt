@@ -246,8 +246,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Run command at end of current step: when it is used several times during a step, all the
                                commands run in that order, instead of only the last one (issue #243)
     -bug (ryanbuzzanca)        Refresh current playlist: a single step still stops at its end instead of playing the
-                               whole playlist, a step that loops keeps looping, and commands and songs waiting for the
-                               end of the step aren't lost (issue #248)
+                               whole playlist, a step that loops keeps looping, and commands, songs and playlists
+                               waiting for the end of the step still wait for it (issue #248)
     -bug (ryanbuzzanca)        The background playlist is still the background after it was renamed and the show is
                                opened again. Changes to it are seen when you press Ok, and deleting it ends the
                                background (issue #247)

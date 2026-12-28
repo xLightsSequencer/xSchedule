@@ -274,6 +274,15 @@ TEST_CASE("A command that asks for a random step takes any number of steps", "[p
         played.clear();
         for (size_t i = 0; i < steps.size(); ++i) pass.insert(pick(steps, nullptr, (unsigned int)i * 7919));
         CHECK(pass.size() == steps.size()); // each of them before one comes again
+
+        ShuffleStep* last = nullptr;
+        int twice = 0;
+        for (unsigned int random = 0; random < 60; ++random) {
+            ShuffleStep* step = pick(steps, nullptr, random * 7919 / 3);
+            if (step == last) ++twice;
+            last = step;
+        }
+        CHECK(twice == 0); // nor twice in a row when all of them have had their turn
     }
 
     // another step than the one that plays, if there is one

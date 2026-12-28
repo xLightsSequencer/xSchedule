@@ -29,11 +29,11 @@ struct FakePlayList {
         ++starts;
     }
     void Stop() { at = -1; }
+    // like PlayList, it still lights its last frame when it says that it has ended
     bool Frame(uint8_t* buffer, size_t size, bool outputframe) {
         if (at >= length) return true;
         if (outputframe && channel < size) buffer[channel] = 255;
-        ++at;
-        return false;
+        return ++at >= length;
     }
 };
 
@@ -65,6 +65,22 @@ TEST_CASE("Events play while no show does, whatever the background option says",
             CHECK(background == (sendBackground && hasBackground ? 10 : 0));
         }
     }
+}
+
+TEST_CASE("An event that ends in an extra frame is there for the next one, which turns its lights off", "[events][background]") {
+    // Lights off shows the events. If nothing is sent while no show plays, only the end of an event sends a dark frame.
+    int deleted = 0;
+    std::list<FakePlayList*> events{ new FakePlayList{ 1, 0, 1, &deleted, 0 } };
+    uint8_t lit[1] = {};
+    CHECK(BackgroundAndEvents::FrameWithoutShow(static_cast<FakePlayList*>(nullptr), false, events, lit, sizeof(lit), true, true));
+    CHECK(lit[0] == 255);
+    CHECK(events.size() == 1);
+
+    uint8_t dark[1] = {};
+    BackgroundAndEvents::FrameEvents(events, dark, sizeof(dark), true);
+    CHECK(dark[0] == 0);
+    CHECK(events.empty());
+    CHECK(deleted == 1);
 }
 
 TEST_CASE("The background starts again when it has ended", "[events][background]") {
