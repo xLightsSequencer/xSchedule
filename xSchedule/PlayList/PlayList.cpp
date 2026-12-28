@@ -559,7 +559,7 @@ bool PlayList::Frame(uint8_t* buffer, size_t size, bool outputframe) {
         }
 
         bool didloop;
-        const bool changed = _upNext.Update(StepAfter(_currentStep, didloop, true), _forceNextStep);
+        const bool changed = _upNext.Update(StepAfter(_currentStep, didloop, true), _forceNextStep, _ending.IsEnding());
         if (changed || _preloadedFor != _currentStep) {
             _preloadedFor = _currentStep;
             PreloadNextStep();
@@ -771,7 +771,7 @@ PlayListStep* PlayList::StepAfter(PlayListStep* from, bool& didloop, bool peek) 
         }
 
         // too few steps to shuffle: carry on in order below, so the playlist still ends and counts its loops
-        if (IsRandom() && !_ending.lastLoop && SupportsRandom()) {
+        if (IsRandom() && !_ending.IsEnding() && SupportsRandom()) {
             if (peek) {
                 return nullptr; // choosing a random step records it as played
             }
@@ -1141,8 +1141,7 @@ bool PlayList::JumpToStep(PlayListStep* pls) {
     bool success = true;
 
     _pauseTime = 0;
-    _ending.lastLoop = false;
-    _ending.goOnAfterLastStep = false;
+    _ending.Jumped();
     _loopStep = false;
     _forceNextStep = "";
 

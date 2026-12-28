@@ -237,11 +237,12 @@ TEST_CASE("A song chosen while a step plays is looked at once", "[playlist][next
     std::list<Step*> steps{ &a };
     PlayList::Order order;
     std::string forced;
+    bool ending = false;
     PlayListTestAccess::UpNext upNext;
     int loads = 0;
     auto frames = [&] {
         for (int i = 0; i < 40; ++i) {
-            if (upNext.Update(Next(steps, &a, order), forced)) ++loads;
+            if (upNext.Update(Next(steps, &a, order), forced, ending)) ++loads;
         }
         return loads;
     };
@@ -265,6 +266,10 @@ TEST_CASE("A song chosen while a step plays is looked at once", "[playlist][next
     CHECK(frames() == 7);
     order.loops = true;
     CHECK(frames() == 8);
+    ending = true; // the off time: a branch that goes back isn't followed any more
+    CHECK(frames() == 9);
+    ending = false; // minutes were added
+    CHECK(frames() == 10);
 }
 
 TEST_CASE("A playlist goes on when its end is taken back", "[playlist][next]") {
@@ -301,6 +306,17 @@ TEST_CASE("A playlist goes on when its end is taken back", "[playlist][next]") {
     ending.TakeBack();
     CHECK(next(&outro) == &a);
     CHECK(didloop);
+
+    // a jump forgets the end of the loop, but not that the playlist was told to finish after its step
+    ending.AfterThisLoop();
+    ending.Jumped();
+    CHECK_FALSE(ending.IsEnding());
+    ending.AfterThisStep();
+    ending.Jumped();
+    CHECK(ending.IsEnding()); // so a shuffled one ends too
+    CHECK(next(&a) == &outro);
+    CHECK(next(&outro) == nullptr);
+    ending.TakeBack();
 
     // and it can be told to end again
     ending.AfterThisLoop();

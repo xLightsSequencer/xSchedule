@@ -38,12 +38,14 @@ protected:
     struct UpNext {
         const void* inOrder = nullptr;
         std::string forced;
+        bool ending = false; // a branch back is followed until the playlist has to end
 
         // true if anything is different from the last time
-        bool Update(const void* nowInOrder, const std::string& nowForced) {
-            if (inOrder == nowInOrder && forced == nowForced) return false;
+        bool Update(const void* nowInOrder, const std::string& nowForced, bool nowEnding) {
+            if (inOrder == nowInOrder && forced == nowForced && ending == nowEnding) return false;
             inOrder = nowInOrder;
             forced = nowForced;
+            ending = nowEnding;
             return true;
         }
     };
@@ -68,6 +70,11 @@ protected:
             jumpToEndSteps = false;
             lastLoop = false;
             goOnAfterLastStep = true;
+        }
+        // someone jumped to another step: the loop goes on from there, but past its last step it still ends
+        void Jumped() {
+            lastLoop = false;
+            goOnAfterLastStep = false;
         }
         bool IsEnding() const { return jumpToEndSteps || lastLoop; }
     };
@@ -377,8 +384,9 @@ public:
         }
         return -1;
     }
-    // What plays after from before the order of the playlist is looked at: the step asked for with "jump at the end of the
-    // current step", if any, or null to end after a last step that plays only once. No value: go on in order.
+    // Whether something else than the playlist's order decides what plays after the step "from": the step asked for with
+    // "jump at the end of the current step", if any, or null to end after a last step that plays only once. No value: the
+    // order decides.
     template <typename Steps>
     static std::optional<typename Steps::value_type> JumpOrEnd(const Steps& steps, const typename Steps::value_type from, const typename Steps::value_type jump, bool lastStepEnds) {
         if (jump != nullptr) return jump;
@@ -496,6 +504,9 @@ public:
     }
     void ClearStopAtEndOfCurrentStep() {
         _stopAtEndOfCurrentStep = false;
+    }
+    bool IsStoppingAtEndOfCurrentStep() const {
+        return _stopAtEndOfCurrentStep;
     }
     void TogglePause();
     void RemoveAllSteps();

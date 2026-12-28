@@ -235,6 +235,7 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        A playlist that loops with a Branch step ends at the schedule's off time, also with Play
                                last step only once or Stop at the end of the playlist loop. A Branch that goes back
                                counts as the end of the loop then (issue #237)
+    -bug (ryanbuzzanca)        A shuffled playlist ends after its off time also when you jump to one of its steps then
     -bug (ryanbuzzanca)        Add to the current schedule n minutes during the last song: the show goes on, instead
                                of ending after that song (issue #241)
     -bug (ryanbuzzanca)        A scheduled show that was paused and still is when its next time comes starts again by
