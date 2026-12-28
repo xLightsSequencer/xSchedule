@@ -1502,6 +1502,7 @@ int ScheduleManager::CheckSchedule() {
     spdlog::debug("Checking the schedule ...");
 
     bool higherThanQueuedPlayListScheduleFound = false;
+    bool cutShort = false;
 
     // check all the schedules and add into the list any that should be in the active schedules list
     for (const auto& it : _playLists) {
@@ -1510,6 +1511,17 @@ int ScheduleManager::CheckSchedule() {
             spdlog::debug("   Checking playlist {} schedule {}.", it->GetNameNoTime(), it2->GetName());
             if (it2->CheckActive()) {
                 spdlog::debug("   It should be active.");
+                const wxDateTime now = wxDateTime::Now();
+
+                // One that is still there from its last time starts afresh now. It was paused, or put aside for another
+                // playlist, when its off time came, and so never got to its end.
+                if (RunningSchedule* last = GetRunningSchedule(it2); last != nullptr && it2->HasBegunAgain(last->GetStarted(), now)) {
+                    spdlog::info("   Scheduler removing playlist {} due to schedule {}: it is left from its last time.", it->GetNameNoTime(), it2->GetName());
+                    _activeSchedules.remove(last);
+                    delete last;
+                    cutShort = true;
+                }
+
                 bool found = false;
 
                 for (const auto& it3 : _activeSchedules) {
@@ -1524,7 +1536,6 @@ int ScheduleManager::CheckSchedule() {
                 }
 
                 // some playlist are only allowed to start in specific minutes
-                const wxDateTime now = wxDateTime::Now();
                 if (!found && it2->ShouldFire(now)) {
                     // is hasnt been active before now
                     RunningSchedule* rs = new RunningSchedule(it, it2);
@@ -1553,7 +1564,6 @@ int ScheduleManager::CheckSchedule() {
     }
 
     std::list<RunningSchedule*> todelete;
-    bool hardStopped = false;
     for (const auto& it : _activeSchedules) {
         if (!it->GetSchedule()->CheckActive()) {
             if (!it->GetPlayList()->IsRunning()) {
@@ -1567,7 +1577,7 @@ int ScheduleManager::CheckSchedule() {
                         // only the schedule's own copy ends: anything else playing, even the same playlist started by
                         // hand, carries on without a black frame
                         it->Stop();
-                        hardStopped = true;
+                        cutShort = true;
                         todelete.push_back(it);
                     } else if (it->GetSchedule()->IsStopAtEndOfLoop()) {
                         // finish the current pass through the playlist (and its end steps) then stop
@@ -1597,7 +1607,7 @@ int ScheduleManager::CheckSchedule() {
         wxPostEvent(wxGetApp().GetTopWindow(), event);
     }
 
-    if (todelete.size() > 0 && (hardStopped || _activeSchedules.size() == 0) && GetRunningPlayList() == nullptr) {
+    if ((cutShort || (todelete.size() > 0 && _activeSchedules.size() == 0)) && GetRunningPlayList() == nullptr) {
         // A schedule cut short or the last active one removed, and nothing else is playing ... lets blank the show
         AllOff();
     }

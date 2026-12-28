@@ -16,6 +16,7 @@
 RunningSchedule::RunningSchedule(PlayList* playlist, Schedule* schedule)
 {
     _stop = false;
+    _started = wxDateTime::Now();
     _playlist = new PlayList(*playlist);
     _schedule = new Schedule(*schedule);
 
@@ -41,6 +42,7 @@ bool RunningSchedule::operator<(const RunningSchedule& rs) const
 void RunningSchedule::Reset()
 {
     _stop = false;
+    _started = wxDateTime::Now();
     _schedule->DidFire(); // so that a repeating schedule due this minute doesn't play a short playlist again
     if (!_playlist->IsRunning())
     {

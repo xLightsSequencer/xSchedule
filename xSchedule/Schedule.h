@@ -202,6 +202,8 @@ class Schedule
         bool IsActiveAt(const wxDateTime& now) const;
         // the first start time after from, looking up to maxDays ahead; the epoch if there is none
         wxDateTime GetNextStartAfter(const wxDateTime& from, int maxDays = 400) const;
+        // whether the schedule is on at now, and has been off since from: that window began after it
+        bool HasBegunAgain(const wxDateTime& from, const wxDateTime& now) const;
         // the window (start, end) that starts on the given night, if there is one, worked out by IsActiveAt. An
         // inactive schedule or a skip date still gets its window (skipped is set for a skip date) so a calendar can
         // show it; check GetEnabled() and skipped before treating it as one that runs.
