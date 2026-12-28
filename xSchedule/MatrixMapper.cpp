@@ -80,6 +80,16 @@ MatrixMapper::MatrixMapper(OutputManager* outputManager, wxXmlNode* n) {
 
     if (_strandsPerString < 1)
         _strandsPerString = 1;
+
+    // Before version 2 a horizontal matrix from the top with an even number of strands per string was mirrored (issue #219).
+    // The other corner gives the picture the show was set up with.
+    if (_fromModel == "" && wxAtoi(n->GetAttribute("Version", "1")) < 2 && _orientation == MMORIENTATION::HORIZONTAL && _strandsPerString % 2 == 0) {
+        if (_startLocation == MMSTARTLOCATION::TOP_LEFT) {
+            _startLocation = MMSTARTLOCATION::TOP_RIGHT;
+        } else if (_startLocation == MMSTARTLOCATION::TOP_RIGHT) {
+            _startLocation = MMSTARTLOCATION::TOP_LEFT;
+        }
+    }
 }
 
 wxXmlNode* MatrixMapper::Save() {
@@ -93,6 +103,7 @@ wxXmlNode* MatrixMapper::Save() {
     res->AddAttribute("StartLocation", wxString::Format(wxT("%i"), (int)_startLocation));
     res->AddAttribute("StartChannel", _startChannel);
     res->AddAttribute("FromModel", _fromModel);
+    res->AddAttribute("Version", "2"); // which corner StartLocation is, see the constructor
 
     return res;
 }
@@ -416,7 +427,8 @@ size_t MatrixMapper::Map(int x, int y) const {
         case MMSTARTLOCATION::TOP_LEFT:
             loc += (GetHeight() - y - 1) * GetWidth() * 3;
             if (_strandsPerString % 2 == 0) {
-                if (y % 2 == 0) {
+                // y counts from the bottom and the number of rows is even, so the first strand, the top row, has an odd y
+                if (y % 2 == 1) {
                     loc += x * 3;
                 } else {
                     loc += (GetWidth() - x - 1) * 3;
@@ -432,7 +444,7 @@ size_t MatrixMapper::Map(int x, int y) const {
         case MMSTARTLOCATION::TOP_RIGHT:
             loc += (GetHeight() - y - 1) * GetWidth() * 3;
             if (_strandsPerString % 2 == 0) {
-                if (y % 2 == 1) {
+                if (y % 2 == 0) {
                     loc += x * 3;
                 } else {
                     loc += (GetWidth() - x - 1) * 3;

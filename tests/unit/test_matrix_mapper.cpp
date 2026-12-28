@@ -14,6 +14,8 @@
 
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 // RGBEffects normally loads the show folder's xlights_rgbeffects.xml, found through the running app. The tests
 // don't link RGBEffects.cpp; instead these definitions serve the layout from g_layout.
@@ -224,4 +226,91 @@ TEST_CASE("Show folders compare as folders", "[xlights]") {
 #ifdef __WXMSW__
     CHECK(IsSameFolder("C:\\Show", "c:/show/"));
 #endif
+}
+
+TEST_CASE("A horizontal matrix starts each string at its start corner's side", "[matrixmapper][corner]") {
+    const auto wired = [](const std::string& corner, int strands, int width, int height, int x, int y) {
+        const int strand = corner.find("Bottom") != std::string::npos ? y : height - 1 - y;
+        int node = corner.find("Left") != std::string::npos ? x : width - 1 - x;
+        if ((strand % strands) % 2 == 1) node = width - 1 - node; // every second strand of a string runs back
+        return (size_t)(strand * width + node) * 3 + 1;
+    };
+    for (const std::string corner : { "Bottom Left", "Bottom Right", "Top Left", "Top Right" }) {
+        for (int strands : { 1, 2, 3, 4, 6 }) {
+            CAPTURE(corner, strands);
+            const std::string strandAttr = std::to_string(strands);
+            const std::string attrs = " parm1=\"3\" parm2=\"" + std::to_string(5 * strands) + "\" parm3=\"" + strandAttr + "\" StartSide=\"" + corner.substr(0, 1) +
+                                      "\" Dir=\"" + (corner.find("Left") != std::string::npos ? "L" : "R") + "\" StartChannel=\"1\"/>";
+            SetLayout("<model name=\"M\" DisplayAs=\"Horiz Matrix\"" + attrs + "<model name=\"T\" DisplayAs=\"Tree\" StrandDir=\"Horizontal\"" + attrs);
+            auto fromModel = FromModel("M"), fromTree = FromModel("T");
+            MatrixMapper mm(&OM(), 3, strands, 5 * strands, "Horizontal", corner, "1", "test", "");
+            REQUIRE(mm.GetWidth() == 5);
+            REQUIRE(mm.GetHeight() == 3 * strands);
+            int wrong = 0, wrongFromModel = 0, wrongFromTree = 0;
+            for (int x = 0; x < mm.GetWidth(); ++x) {
+                for (int y = 0; y < mm.GetHeight(); ++y) {
+                    const size_t channel = wired(corner, strands, mm.GetWidth(), mm.GetHeight(), x, y);
+                    if (mm.Map(x, y) != channel) ++wrong;
+                    if (fromModel->Map(x, y) != channel) ++wrongFromModel;
+                    if (fromTree->Map(x, y) != channel) ++wrongFromTree;
+                }
+            }
+            CHECK(wrong == 0);
+            CHECK(wrongFromModel == 0);
+            CHECK(wrongFromTree == 0);
+        }
+    }
+}
+
+TEST_CASE("A matrix saved before the corners were right keeps its picture", "[matrixmapper][corner]") {
+    const auto channels = [](const MatrixMapper& mm) {
+        std::vector<size_t> res;
+        for (int y = 0; y < mm.GetHeight(); ++y) {
+            for (int x = 0; x < mm.GetWidth(); ++x) res.push_back(mm.Map(x, y));
+        }
+        return res;
+    };
+    for (const std::string orientation : { "Horizontal", "Vertical" }) {
+        for (const std::string corner : { "Bottom Left", "Bottom Right", "Top Left", "Top Right" }) {
+            for (int strands : { 1, 2, 3, 4 }) {
+                CAPTURE(orientation, corner, strands);
+                MatrixMapper mm(&OM(), 3, strands, 5 * strands, orientation, corner, "1", "test", "");
+
+                std::unique_ptr<wxXmlNode> saved(mm.Save());
+                MatrixMapper loaded(&OM(), saved.get());
+                CHECK(loaded.GetStartLocation() == corner);
+                CHECK(channels(loaded) == channels(mm));
+
+                // as an older version saved it
+                saved->DeleteAttribute("Version");
+                MatrixMapper old(&OM(), saved.get());
+                const bool wasMirrored = orientation == "Horizontal" && corner.substr(0, 3) == "Top" && strands % 2 == 0;
+                const std::string shown = !wasMirrored ? corner : corner == "Top Left" ? "Top Right" : "Top Left";
+                CHECK(old.GetStartLocation() == shown);
+                CHECK(channels(old) == channels(MatrixMapper(&OM(), 3, strands, 5 * strands, orientation, shown, "1", "test", "")));
+                CHECK_FALSE(old.IsDirty());
+
+                // saving and loading it again changes nothing more
+                std::unique_ptr<wxXmlNode> again(old.Save());
+                CHECK(MatrixMapper(&OM(), again.get()).GetStartLocation() == shown);
+            }
+        }
+    }
+
+    // what version 2026.09 gave: 3 strings of 10, 2 strands each, from the top left
+    wxXmlNode n(nullptr, wxXML_ELEMENT_NODE, "Matrix");
+    for (const auto& [name, value] : { std::pair("Strings", "3"), std::pair("StrandsPerString", "2"), std::pair("StringLength", "10"), std::pair("Orientation", "0"),
+                                       std::pair("StartLocation", "2"), std::pair("StartChannel", "1") }) {
+        n.AddAttribute(name, value);
+    }
+    MatrixMapper mm(&OM(), &n);
+    CHECK(mm.Map(0, 5) == 13);
+    CHECK(mm.Map(4, 5) == 1);
+    CHECK(mm.Map(0, 4) == 16);
+    CHECK(mm.Map(4, 4) == 28);
+
+    // the corner of a matrix from a model comes from the model, which is right
+    SetLayout(R"(<model name="M" DisplayAs="Horiz Matrix" parm1="3" parm2="10" parm3="2" StartSide="T" Dir="L" StartChannel="1"/>)");
+    CHECK(FromModel("M")->GetStartLocation() == "Top Left");
+    CHECK(FromModel("M")->Map(0, 5) == 1);
 }
