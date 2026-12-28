@@ -26,6 +26,8 @@ public:
     PlayList* GetPlayList() const { return _playlist; }
     Schedule* GetSchedule() const { return _schedule; }
     void Reset();
+    // the schedule was edited while it runs: follow its new settings
+    void Update(const Schedule& edited);
     void Stop();
     bool IsStopped() const { return _stop; }
     bool ShouldBeRunning() const;

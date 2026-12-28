@@ -60,4 +60,6 @@ class CommandManager
 		std::list<Command*> GetCommands() const { return _commands; }
 		Command* GetCommand(std::string name) const;
         std::string GetCommandParametersTip(const std::string command) const;
+        // the parameters an event, button or Run Command item holds, as Action takes them
+        std::string JoinParameters(const std::string& command, const std::string& p1, const std::string& p2, const std::string& p3) const;
 };

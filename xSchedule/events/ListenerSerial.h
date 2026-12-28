@@ -170,6 +170,10 @@ protected:
     unsigned char _buffer[2048];
     int _valid; // how many chars in buffer are valid
 
+    // the port has gone (a USB adapter unplugged): closes it, and the listener thread reopens it every 30 seconds until
+    // it is back
+    void PortLost();
+
 public:
     ListenerSerial(ListenerManager* _listenerManager, const std::string& commPort, const std::string& serialConfig, int baudRate, const std::string& protocol);
     virtual ~ListenerSerial() {
