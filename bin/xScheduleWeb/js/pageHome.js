@@ -55,15 +55,28 @@ function checkForUpdate() {
     dashboardLoadStatus();
     updatePlayerToggles();
 
-    if (oldPlayingStatus.stepid != playingStatus.stepid) {
-      $('#table' + oldPlayingStatus.stepid).removeClass('success');
-      $('#table' + oldPlayingStatus.stepid).removeClass('warning');
-      $('#table' + playingStatus.stepid).addClass('success');
-      $('#table' + oldPlayingStatus.nextstepid).removeClass('warning');
-      $('#table' + playingStatus.nextstepid).addClass('warning');
+    if (oldPlayingStatus.stepid != playingStatus.stepid || oldPlayingStatus.nextstepid != playingStatus.nextstepid) {
+      markSteps(oldPlayingStatus.stepid != playingStatus.stepid);
     }
   }
   oldPlayingStatus = playingStatus;
+}
+
+// Marks the playing step and the next one, and shows the table's page with the playing step when that changed.
+// The table holds the rows of its other pages itself, so they are not in the document.
+function markSteps(showPage) {
+  if (!$.fn.DataTable.isDataTable('#tableSteps')) return;
+  var table = $('#tableSteps').DataTable();
+  $(table.rows().nodes()).removeClass('success warning');
+  $(table.row('#table' + playingStatus.nextstepid).node()).addClass('warning');
+  var playing = table.row('#table' + playingStatus.stepid);
+  $(playing.node()).removeClass('warning').addClass('success');
+
+  // -1 when a search hides it
+  var row = table.rows({ search: 'applied' }).indexes().indexOf(playing.index());
+  if (showPage && row >= 0) {
+    table.page(pageOfRow(row, table.page.len())).draw('page');
+  }
 }
 
 // The buttons under the playing step: previous, pause / resume, stop, next, and shuffle and loop
@@ -193,7 +206,7 @@ function populateTableIdle(status, query) {
 
       $('#tablePlaylists').dataTable({
         "ordering": false,
-        "searching": false,
+        "searching": response.playlists.length > 10,
       });
 
 
@@ -227,15 +240,14 @@ function populateTablePlaying() {
            </tr>`;
         $("#playlistItems").append(playing);
       }
-      // the status that marks these usually came before the table did
-      $('#table' + playingStatus.stepid).addClass('success');
-      $('#table' + playingStatus.nextstepid).addClass('warning');
 
       // load Table Logic
       $('#tableSteps').dataTable({
         "ordering": false,
-        "searching": false,
+        "searching": response.steps.length > 10,
       });
+      // the status that marks these usually came before the table did
+      markSteps(true);
 
 
     }

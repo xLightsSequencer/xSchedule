@@ -12,15 +12,15 @@
                   <legend>Global Settings</legend>
                   <ul>
                     <div class="form-group">
-                      <label for="exampleInputEmail1">Show Name:</label>
+                      <label for="webNameSetting">Show Name:</label>
                       <input type="text" class="form-control" id="webNameSetting" placeholder="Show Name">
                     </div>
                     <div class="form-group">
-                      <label for="exampleInputPassword1">Nav Color Picker:</label>
+                      <label for="webColorSetting">Nav Color Picker:</label>
                       <input type="text" class="form-control " id="webColorSetting" placeholder="#000000">
                     </div>
                     <div class="form-group">
-                      <label>Notification Level:</label>
+                      <label for="notificationLevelSetting">Notification Level:</label>
                     <select class="form-control" id="notificationLevelSetting">
                         <option value='1'>Default</option>
                         <option value='2'>Debug</option>
@@ -29,8 +29,8 @@
                     </div>
 
                     <div class="form-group">
-                      <label>Navigation Control Buttons:</label><br />
-                      <label class="text-danger">SMART buttons disabled on mobile due to screen resolution</label><br />
+                      <label>Navigation Control Buttons:</label>
+                      <p class="help-block">Smart Volume and Smart Brightness: drag the button up or down on a computer. On a phone, tap it for a slider.</p>
                       <table class="table table-striped table-hover  table-bordered">
                         <thead>
                           <tr>
@@ -40,31 +40,31 @@
                         </thead>
                         <tbody>
                           <tr>
-                            <th class="col-md-8">Smart Brightness</th>
+                            <th class="col-md-8"><label for="smartBrightnessSetting">Smart Brightness</label></th>
                             <th class="col-md-5"><input type="checkbox" class="form-check-input" id="smartBrightnessSetting"></th>
                           </tr>
                           <tr>
-                            <th class="col-md-8">Toggle Randomize Playlist</th>
+                            <th class="col-md-8"><label for="toggleRandomSetting">Toggle Randomize Playlist</label></th>
                             <th class="col-md-5"><input type="checkbox" class="form-check-input" id="toggleRandomSetting"></th>
                           </tr>
                           <tr>
-                            <th class="col-md-8">Toggle Output To Lights</th>
+                            <th class="col-md-8"><label for="outputToLightsSetting">Toggle Output To Lights</label></th>
                             <th class="col-md-5"><input type="checkbox" class="form-check-input" id="outputToLightsSetting"></th>
                           </tr>
                           <tr>
-                            <th class="col-md-8">Toggle Repeat Playlist</th>
+                            <th class="col-md-8"><label for="repeatPlaylistSetting">Toggle Repeat Playlist</label></th>
                             <th class="col-md-5"><input type="checkbox" class="form-check-input" id="repeatPlaylistSetting"></th>
                           </tr>
                           <tr>
-                            <th class="col-md-8">Toggle Repeat Current Step</th>
+                            <th class="col-md-8"><label for="repeatStepsSetting">Toggle Repeat Current Step</label></th>
                             <th class="col-md-5"><input type="checkbox" class="form-check-input" id="repeatStepsSetting"></th>
                           </tr>
                           <tr>
-                            <th class="col-md-8">Smart Volume</th>
+                            <th class="col-md-8"><label for="smartVolumeSetting">Smart Volume</label></th>
                             <th class="col-md-5"><input type="checkbox" class="form-check-input" id="smartVolumeSetting"></th>
                           </tr>
                           <tr>
-                            <th class="col-md-8">Toggle Mute</th>
+                            <th class="col-md-8"><label for="toggleMuteSetting">Toggle Mute</label></th>
                             <th class="col-md-5"><input type="checkbox" class="form-check-input" id="toggleMuteSetting"></th>
                           </tr>
                         </tbody>
@@ -96,7 +96,7 @@
         <div class="modal-content">
           <div class="modal-header">
             <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-            <h4 class="modal-title" id="myModalLabel">Help - Playlists</h4>
+            <h4 class="modal-title" id="myModalLabel">Help - Settings</h4>
           </div>
           <div class="modal-body">
             <p>Please reference xLights.org for support</p>

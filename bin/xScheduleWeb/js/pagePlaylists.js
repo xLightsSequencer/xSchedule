@@ -34,6 +34,14 @@ function playlistsLoadPlaylists() {
 
         $("#playlist").append(notPlaying);
       }
+      // all of them on one page, with a search box when there are many
+      if (response.playlists.length > 10) {
+        $('#playlist').dataTable({
+          "ordering": false,
+          "paging": false,
+          "info": false,
+        });
+      }
     }
   });
 }
@@ -93,7 +101,7 @@ function playlistsShowSteps(playlist, response) {
   }
   $('#playlist').dataTable({
     "ordering": false,
-    "searching": false,
+    "searching": response.steps.length > 10,
   });
 }
 
