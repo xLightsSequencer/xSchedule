@@ -656,6 +656,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="SeasonCheckDialog.h" />
     <ClInclude Include="ScheduleCalendar.h" />
     <ClInclude Include="LocalIPOverride.h" />
+    <ClInclude Include="MainWindowRules.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />
     <ClInclude Include="MIDIDeviceName.h" />

@@ -329,6 +329,7 @@
 		<Unit filename="MQTTClientId.h" />
 		<Unit filename="LocalIPOverride.cpp" />
 		<Unit filename="LocalIPOverride.h" />
+		<Unit filename="MainWindowRules.h" />
 		<Unit filename="MQTTPacket.h" />
 		<Unit filename="MatricesDialog.cpp" />
 		<Unit filename="MatricesDialog.h" />

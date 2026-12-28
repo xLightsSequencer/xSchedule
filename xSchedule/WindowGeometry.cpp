@@ -28,23 +28,33 @@ bool ReadRect(wxConfigBase* config, const std::string& key, wxRect& r)
 }
 }
 
+bool ReadWindowGeometry(const std::string& key, const std::string& legacyKey, wxRect& saved, bool& dip)
+{
+    wxConfigBase* config = wxConfigBase::Get();
+    if (config == nullptr) return false;
+
+    dip = true;
+    if (ReadRect(config, key, saved)) return true;
+
+    // older versions saved physical pixels
+    dip = false;
+    return !legacyKey.empty() && ReadRect(config, legacyKey, saved);
+}
+
+wxSize FitWindowSize(wxSize size, const wxSize& need, const wxSize& screen)
+{
+    size.IncTo(need);
+    size.DecToIfSpecified(screen);
+    return size;
+}
+
 void LoadWindowGeometry(wxTopLevelWindow* win, const std::string& key, const std::string& legacyKey, const wxSize& defaultSize)
 {
     if (win == nullptr) return;
 
-    wxConfigBase* config = wxConfigBase::Get();
     wxRect saved;
-    bool haveSaved = false;
     bool dip = true;
-    if (config != nullptr) {
-        if (ReadRect(config, key, saved)) {
-            haveSaved = true;
-        } else if (!legacyKey.empty() && ReadRect(config, legacyKey, saved)) {
-            // older versions saved physical pixels
-            haveSaved = true;
-            dip = false;
-        }
-    }
+    const bool haveSaved = ReadWindowGeometry(key, legacyKey, saved, dip);
 
     wxSize size = win->GetSize();
     if (haveSaved) {
@@ -60,14 +70,15 @@ void LoadWindowGeometry(wxTopLevelWindow* win, const std::string& key, const std
     if (win->GetSizer() != nullptr) {
         need.IncTo(win->GetSizer()->ComputeFittingWindowSize(win));
     }
-    size.IncTo(need);
 
     // ... nor bigger than the screen it opens on
+    wxSize screen = wxDefaultSize;
     int d = wxDisplay::GetFromWindow(win);
     if (d == wxNOT_FOUND) d = 0;
     if (d < (int)wxDisplay::GetCount()) {
-        size.DecToIfSpecified(wxDisplay(d).GetClientArea().GetSize());
+        screen = wxDisplay(d).GetClientArea().GetSize();
     }
+    size = FitWindowSize(size, need, screen);
 
     win->SetSize(size);
     if (!haveSaved) {

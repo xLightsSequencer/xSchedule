@@ -251,7 +251,6 @@
 				<object class="wxSplitterWindow" name="ID_SPLITTERWINDOW1" variable="SplitterWindow1" member="yes">
 					<minsize>10</minsize>
 					<orientation>vertical</orientation>
-					<size>52,39</size>
 					<object class="wxPanel" name="ID_PANEL3" variable="Panel3" member="yes">
 						<object class="wxFlexGridSizer" variable="FlexGridSizer2" member="no">
 							<cols>1</cols>
@@ -286,7 +285,7 @@
 														<item2>TreeCtrl_PlayListsSchedules</item2>
 														<item2>&lt;none&gt;</item2>
 													</items_text>
-													<minsize>170,150d</minsize>
+													<minsize>170,40d</minsize>
 													<handler function="OnTreeCtrl_PlayListsSchedulesItemActivated" entry="EVT_TREE_ITEM_ACTIVATED" />
 													<handler function="OnTreeCtrl_PlayListsSchedulesSelectionChanged" entry="EVT_TREE_SEL_CHANGED" />
 													<handler function="OnTreeCtrl_PlayListsSchedulesKeyDown" entry="EVT_TREE_KEY_DOWN" />
@@ -357,6 +356,7 @@
 											<growablerows>0</growablerows>
 											<object class="sizeritem">
 												<object class="wxListView" name="ID_LISTVIEW2" variable="ListView_Ping" member="yes">
+													<minsize>60,40d</minsize>
 													<style>wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_NO_SORT_HEADER|wxVSCROLL</style>
 													<handler function="OnListView_PingItemActivated" entry="EVT_LIST_ITEM_ACTIVATED" />
 													<handler function="OnListView_PingItemRClick" entry="EVT_LIST_ITEM_RIGHT_CLICK" />
@@ -384,7 +384,7 @@
 									<handler function="OnNotebook_RunningPageChanged" entry="EVT_NOTEBOOK_PAGE_CHANGED" />
 									<object class="notebookpage">
 										<object class="wxListView" name="ID_LISTVIEW1" variable="ListView_Running" member="yes">
-											<minsize>170,150d</minsize>
+											<minsize>170,40d</minsize>
 											<style>wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_NO_SORT_HEADER</style>
 											<handler function="OnListView_RunningItemActivated" entry="EVT_LIST_ITEM_ACTIVATED" />
 										</object>
@@ -402,7 +402,7 @@
 											<object class="wxFlexGridSizer" variable="FlexGridSizer9" member="no">
 												<cols>1</cols>
 												<growablecols>0</growablecols>
-												<growablerows>1</growablerows>
+												<growablerows>2</growablerows>
 												<object class="sizeritem">
 													<object class="wxBoxSizer" variable="BoxSizer2" member="no">
 														<object class="sizeritem">
@@ -442,6 +442,12 @@
 															<border>5</border>
 															<option>1</option>
 														</object>
+													</object>
+													<flag>wxEXPAND</flag>
+													<option>1</option>
+												</object>
+												<object class="sizeritem">
+													<object class="wxBoxSizer" variable="BoxSizer4" member="no">
 														<object class="sizeritem">
 															<object class="wxCheckBox" name="ID_CHECKBOX1" variable="CheckBox_CalendarInactive" member="yes">
 																<label>Show inactive</label>
@@ -450,6 +456,7 @@
 															</object>
 															<flag>wxALL|wxALIGN_CENTER_VERTICAL</flag>
 															<border>5</border>
+															<option>1</option>
 														</object>
 														<object class="sizeritem">
 															<object class="wxButton" name="ID_BUTTON9" variable="Button_CalendarCheck" member="yes">
@@ -466,6 +473,7 @@
 												</object>
 												<object class="sizeritem">
 													<object class="Custom" name="ID_CUSTOM3" subclass="CalendarMonthCtrl" variable="Calendar_Month" member="yes">
+														<minsize>160,90d</minsize>
 														<creating_code>$(THIS) = new $(CLASS)($(PARENT),$(ID),$(POS),$(SIZE),$(STYLE),wxDefaultValidator,$(NAME));</creating_code>
 														<style>0</style>
 													</object>
@@ -498,7 +506,8 @@
 				<option>1</option>
 			</object>
 			<object class="sizeritem">
-				<object class="wxPanel" name="ID_PANEL1" variable="Panel1" member="yes">
+				<object class="wxScrolledWindow" name="ID_SCROLLEDWINDOW1" variable="ScrolledWindow_Buttons" member="yes">
+					<style>wxVSCROLL|wxTAB_TRAVERSAL</style>
 					<object class="wxFlexGridSizer" variable="FlexGridSizer4" member="yes" />
 				</object>
 				<flag>wxALL|wxEXPAND</flag>

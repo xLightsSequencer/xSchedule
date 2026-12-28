@@ -643,6 +643,7 @@
     <ClInclude Include="CommandManager.h" />
     <ClInclude Include="ESEQFile.h" />
     <ClInclude Include="LocalIPOverride.h" />
+    <ClInclude Include="MainWindowRules.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />
     <ClInclude Include="MIDIDeviceName.h" />
