@@ -2629,31 +2629,27 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     PlayList* p = GetRunningPlayList();
 
                     if (p != nullptr) {
-                        auto r = p->GetRandomStep();
+                        auto r = p->GetRandomStepForCommand();
                         if (r != nullptr) {
-                            p->JumpToStep(r->GetNameNoTime());
-                            rate = 25; // always start fast                        }
+                            p->JumpToStep(PlayListStep::GetStepNameWithId(r->GetId()));
+                            rate = 25; // always start fast
                             scheduleChanged = true;
+                        } else {
+                            result = false;
+                            msg = "The playlist has no steps to play.";
                         }
                     }
-                } else if (command == "Jump to random step in specified playlist") {
+                } else if (command == "Jump to random step in specified playlist" || command == "Play one random step in specified playlist") {
                     PlayList* p = GetPlayList(DecodePlayList(parameters));
 
                     if (p != nullptr) {
-                        auto r = p->GetRandomStep();
+                        auto r = p->GetRandomStepForCommand();
                         if (r != nullptr) {
-                            PlayPlayList(p, rate, false, r->GetNameNoTime(), false);
+                            PlayPlayList(p, rate, false, PlayListStep::GetStepNameWithId(r->GetId()), command == "Play one random step in specified playlist");
                             scheduleChanged = true;
-                        }
-                    }
-                } else if (command == "Play one random step in specified playlist") {
-                    PlayList* p = GetPlayList(DecodePlayList(parameters));
-
-                    if (p != nullptr) {
-                        auto r = p->GetRandomStep();
-                        if (r != nullptr) {
-                            PlayPlayList(p, rate, false, r->GetNameNoTime(), true);
-                            scheduleChanged = true;
+                        } else {
+                            result = false;
+                            msg = "The playlist has no steps to play.";
                         }
                     }
                 } else if (command == "Start test mode") {

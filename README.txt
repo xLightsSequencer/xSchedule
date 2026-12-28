@@ -241,6 +241,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        An event playlist step lights up and ends while no show plays, also when only "Send data
                                when not running sequence" is on. A show that ends while one plays no longer turns its
                                lights off for a moment (issue #239)
+    -bug (ryanbuzzanca)        Play one random step and Jump to random step also pick at random when the playlist has
+                               fewer than 4 steps, and no longer crash xSchedule when it has none (issue #242)
     -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
                                also excluded from random (issue #89)
     -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept

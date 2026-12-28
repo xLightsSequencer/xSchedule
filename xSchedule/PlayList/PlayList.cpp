@@ -1292,6 +1292,15 @@ PlayListStep* PlayList::GetRandomStep() {
     }
 }
 
+PlayListStep* PlayList::GetRandomStepForCommand() {
+    ReentrancyCounter rec(_reentrancyCounter);
+    PlayListStep* step = PickStepForCommand(_steps, _firstOnlyOnce, _lastOnlyOnce, _played, _currentStep, rand());
+    if (step != nullptr) {
+        spdlog::info("Playlist {}: a command randomly chose step {}.", GetNameNoTime(), step->GetNameNoTime());
+    }
+    return step;
+}
+
 bool PlayList::LoopStep(const std::string step) {
     {
         ReentrancyCounter rec(_reentrancyCounter);
