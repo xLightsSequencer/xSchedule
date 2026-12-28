@@ -221,11 +221,12 @@ void PlayListItemScreenMap::Frame(uint8_t* buffer, size_t size, size_t ms, size_
             image = sourceBitmap.ConvertToImage();
         }
 
+        const long startChannel = _matrixMapper->GetStartChannelAsNumber();
         for (int x = 0; x < _matrixMapper->GetWidth(); ++x)
         {
             for (int y = 0; y < _matrixMapper->GetHeight(); ++y)
             {
-                const size_t ch = _matrixMapper->Map(x, _matrixMapper->GetHeight() - y - 1);
+                const size_t ch = _matrixMapper->Map(x, _matrixMapper->GetHeight() - y - 1, startChannel);
                 if (ch == MatrixMapper::NO_PIXEL) continue;
                 const size_t bl = ch - 1;
 

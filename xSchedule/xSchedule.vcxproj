@@ -660,6 +660,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="MatrixMapper.h" />
     <ClInclude Include="MIDIQuarterFrames.h" />
     <ClInclude Include="md5.h" />
+    <ClInclude Include="MQTTClientId.h" />
     <ClInclude Include="MQTTPacket.h" />
     <ClInclude Include="MyTreeItemData.h" />
     <ClInclude Include="OptionsDialog.h" />
@@ -757,6 +758,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="PlayList\VideoWindowPositionDialog.h" />
     <ClInclude Include="PluginManager.h" />
     <ClInclude Include="PluginThreadCall.h" />
+    <ClInclude Include="PluginWebAnswer.h" />
     <ClInclude Include="ProjectorCodes.h" />
     <ClInclude Include="ReentrancyCounter.h" />
     <ClInclude Include="RemapDialog.h" />

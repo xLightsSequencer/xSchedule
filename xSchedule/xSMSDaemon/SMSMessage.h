@@ -49,7 +49,8 @@ class SMSMessage
     static wxFileName FindList(const std::string& name);
 
     int _id;
-    wxDateTime _timestamp;
+    wxDateTime _timestamp; // Timezone Adjust included
+    int _timeAdjustMins = 0;
 	std::string _rawMessage;
     std::string _receivedMessage; // _rawMessage before the commas were removed
 	std::string _message;
@@ -60,6 +61,7 @@ class SMSMessage
     bool _filtered = false;
     bool _moderatedOk = false;
     int _moderatedOkCount = 0;
+    bool _answered = false; // with the Success Response, which can still be on its way
 
     SMSMessage()
     {
@@ -79,6 +81,14 @@ class SMSMessage
         {
             _moderatedOkCount++;
         }
+    }
+    // this is the same message, retrieved again: what happened to it before goes on
+    void ContinueFrom(const SMSMessage& earlier)
+    {
+        _displayCount = earlier._displayCount;
+        _moderatedOk = earlier._moderatedOk;
+        _moderatedOkCount = earlier._moderatedOkCount;
+        _answered = earlier._answered;
     }
     int IsFirstModeratedOk() const { return _moderatedOkCount == 1 && _moderatedOk; }
     void Censor(bool reject)
@@ -140,10 +150,29 @@ class SMSMessage
         return _id;
     }
 
+    // for Timezone Adjust
+    void AdjustTime(int mins)
+    {
+        _timestamp += wxTimeSpan(0, mins);
+        _timeAdjustMins += mins;
+    }
+
+    // as the service gave it
+    wxDateTime GetSentTime() const
+    {
+        return _timestamp - wxTimeSpan(0, _timeAdjustMins);
+    }
+
     int GetAgeMins() const
     {
-        wxTimeSpan age = wxDateTime::Now().MakeGMT() - _timestamp;
-        return age.GetDays() * 24 * 60 + age.GetHours() * 60 + age.GetMinutes();
+        return GetAgeMins(_timeAdjustMins);
+    }
+
+    // with another Timezone Adjust
+    int GetAgeMins(int adjustMins) const
+    {
+        wxTimeSpan age = wxDateTime::Now().MakeGMT() - (GetSentTime() + wxTimeSpan(0, adjustMins));
+        return age.GetMinutes(); // the whole age, days and hours included
     }
 
     bool operator==(const int i) const
@@ -151,9 +180,10 @@ class SMSMessage
         return _id == i;
     }
 
+    // the same message, also when it was retrieved with another Timezone Adjust
 	bool operator==(const SMSMessage& other) const
 	{
-		return _timestamp == other._timestamp && _rawMessage == other._rawMessage;
+        return GetSentTime() == other.GetSentTime() && _rawMessage == other._rawMessage;
 	}
 
     bool operator<(const SMSMessage& other) const

@@ -647,6 +647,7 @@
     <ClInclude Include="MatrixMapper.h" />
     <ClInclude Include="MIDIQuarterFrames.h" />
     <ClInclude Include="md5.h" />
+    <ClInclude Include="MQTTClientId.h" />
     <ClInclude Include="MyTreeItemData.h" />
     <ClInclude Include="OptionsDialog.h" />
     <ClInclude Include="PlayList\VideoWindowPositionDialog.h" />
@@ -1144,6 +1145,7 @@
     </ClInclude>
     <ClInclude Include="PluginManager.h" />
     <ClInclude Include="PluginThreadCall.h" />
+    <ClInclude Include="PluginWebAnswer.h" />
     <ClInclude Include="xSchedulePlugin.h" />
     <ClInclude Include="PlayList\PlayListItemPluginPanel.h">
       <Filter>PlayList</Filter>

@@ -156,6 +156,8 @@
 		<Unit filename="SMSDaemonOptions.cpp" />
 		<Unit filename="SMSDaemonoptions.h" />
 		<Unit filename="SMSMessage.cpp" />
+		<Unit filename="SMSQueueAnswer.h" />
+		<Unit filename="SMSReplyQueue.h" />
 		<Unit filename="SMSService.h" />
 		<Unit filename="SMSSettingsDialog.cpp" />
 		<Unit filename="MagicWord.h" />
@@ -165,6 +167,7 @@
 		<Unit filename="MagicWordsDialog.h" />
 		<Unit filename="MagicWordsDialog.cpp" />
 		<Unit filename="SMSSettingsDialog.h" />
+		<Unit filename="SMSText.h" />
 		<Unit filename="TestMessagesDialog.cpp" />
 		<Unit filename="TestMessagesDialog.h" />
 		<Unit filename="Twilio.h" />

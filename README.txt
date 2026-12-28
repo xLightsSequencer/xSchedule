@@ -19,6 +19,20 @@ XSCHEDULE RELEASE NOTES
                                the text disappear (issue #129)
     -bug (ryanbuzzanca)        The time left shows 0, not a huge number, when a step runs past its length (issue #131)
     -bug (ryanbuzzanca)        An abandoned game closes after 15 seconds also while a web page is open (issue #132)
+    -bug (ryanbuzzanca)        SMS plugin: allowing a message no longer holds up the lights while the reply is sent.
+                               Replies go out in the background, one after another (issue #187)
+    -bug (ryanbuzzanca)        SMS plugin: Maximum Messages Per Phone Number is saved, and a limit of 1 lets through 1
+                               message, not 2. Ok in Options doesn't count messages again (issue #188)
+    -bug (ryanbuzzanca)        SMS plugin: Ok in Options no longer doubles the magic words or keeps deleted ones, and
+                               options that can't be saved are used all the same, with a message (issue #189)
+    -bug (ryanbuzzanca)        SMS plugin: messages older than an hour count as old as they are, instead of twice that,
+                               so they stay up to Maximum Message Age (issue #190)
+    -bug (ryanbuzzanca)        The SMS web page shows all messages when about 25 or more are waiting (issue #191)
+    -bug (ryanbuzzanca)        SMS plugin: a comma in the Default Message, and accents there and in the parameters of
+                               magic words, work. Message length counts most emoji as one character (issue #193)
+    -bug (ryanbuzzanca)        SMS plugin: a new Message Retrieve Interval is used as soon as you press Ok (issue #194)
+    -bug (ryanbuzzanca)        SMS plugin: Ok in Options no longer answers visitors a second time, and messages you
+                               allowed stay allowed (issue #217)
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
     -bug (ryanbuzzanca)        The song queue no longer stays paused after Stop all now, Clear playlist queue or Next
@@ -100,6 +114,8 @@ XSCHEDULE RELEASE NOTES
                                changes (issue #139)
     -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
                                instead of jumping into the first song or starting the first playlist (issue #108)
+    -bug (ryanbuzzanca)        MQTT events stay connected when an MQTT playlist item plays or another computer uses
+                               the same broker: the default Client Ids now differ for every connection (issue #210)
     -bug (derwin)              Jump to specified step accepts id:<id> instead of stopping the playlist, and
                                Activate/Deactivate specified schedule accept id:<id> and any case (issue #110)
     -bug (ryanbuzzanca)        Horizontal matrices from the top with 2, 4... strands: new and From Model ones are no longer
@@ -146,6 +162,8 @@ XSCHEDULE RELEASE NOTES
                                before saving over it, instead of quietly opening an empty show (issue #102)
     -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of
                                listing them as steps of their own (issue #95)
+    -enh (ryanbuzzanca)        Text and Screen Map items and the games use less processor time on a matrix whose start
+                               channel is given by controller or universe (issue #164)
     -bug (ryanbuzzanca)        Repeating schedules no longer miss a firing when the one before started some seconds
                                late, for example because its song was slow to open (issue #135)
     -bug (ryanbuzzanca)        Changing only a schedule's days of the week is saved: xSchedule asks about it on exit,
@@ -163,6 +181,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Web calendar and Check Season no longer leave out the last night when the clocks go
                                forward in the period shown (issue #166)
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
+    -bug (ryanbuzzanca)        Check Season no longer stops the lights while it works, and it and a night's window no
+                               longer crash when the show folder is changed while they are open (issue #165)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)
     -bug (derwin)              Song#:MM:SS timecode: a remote plays the same song as the master when the MIDI timecode

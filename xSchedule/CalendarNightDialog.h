@@ -22,12 +22,9 @@
 
 #include <functional>
 
-class ScheduleManager;
-
 // A night from the Calendar tab, played out step by step (ScheduleCalendar::PlayByPlay)
 class CalendarNightDialog: public wxDialog
 {
-    ScheduleManager* _manager = nullptr;
     wxDateTime _night;
     std::function<void(wxUint32)> _edit;
 
@@ -38,7 +35,7 @@ class CalendarNightDialog: public wxDialog
 	public:
 
 		// edit opens a schedule (by id) for editing; the night is worked out again afterwards
-		CalendarNightDialog(wxWindow* parent, ScheduleManager* manager, const wxDateTime& night, std::function<void(wxUint32)> edit, wxWindowID id=wxID_ANY,const wxPoint& pos=wxDefaultPosition,const wxSize& size=wxDefaultSize);
+		CalendarNightDialog(wxWindow* parent, const wxDateTime& night, std::function<void(wxUint32)> edit, wxWindowID id=wxID_ANY,const wxPoint& pos=wxDefaultPosition,const wxSize& size=wxDefaultSize);
 		virtual ~CalendarNightDialog();
 
 		// a time to the minute in the computer's 12 or 24 hour style

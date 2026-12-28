@@ -49,7 +49,7 @@ set(XS_TEST_SOURCES
     # network packet parsing
     ${XS_SRC}/OSCPacket.cpp
 
-    # SMS plugin (xSMSDaemonApp::GetAction is provided by the tests)
+    # SMS plugin (xSMSDaemonApp::GetAction is provided by test_sms_plugin.cpp)
     ${XS_SRC}/xSMSDaemon/MagicWord.cpp
     ${XS_SRC}/xSMSDaemon/SMSDaemonOptions.cpp
     ${XS_SRC}/xSMSDaemon/SMSMessage.cpp

@@ -52,13 +52,14 @@ inline std::vector<uint8_t> MakePacket(uint8_t type, const std::vector<uint8_t>&
 }
 
 // keepAlive: the broker drops the connection when it hears nothing for one and a half times this many seconds
-inline std::vector<uint8_t> MakeConnect(const std::string& clientId, const std::string& username, const std::string& password, uint16_t keepAlive) {
+// cleanSession: the broker forgets the client when it disconnects
+inline std::vector<uint8_t> MakeConnect(const std::string& clientId, const std::string& username, const std::string& password, uint16_t keepAlive, bool cleanSession = false) {
     std::vector<uint8_t> body;
     AppendString(body, "MQTT");
     body.push_back(0x04); // protocol version
     // I only think I need to handle where user and password are present
     const bool login = username != "" && password != "";
-    body.push_back(login ? 0xC0 : 0x00); // flags
+    body.push_back((login ? 0xC0 : 0x00) | (cleanSession ? 0x02 : 0x00)); // flags
     body.push_back(keepAlive >> 8);
     body.push_back(keepAlive & 0xFF);
     AppendString(body, clientId);

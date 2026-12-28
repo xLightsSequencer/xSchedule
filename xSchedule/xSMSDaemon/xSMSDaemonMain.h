@@ -60,7 +60,8 @@ class xSMSDaemonFrame : public wxFrame
     void SaveShowDir() const;
 
     void LoadOptions();
-    void SaveOptions();
+    void ApplyOptions(); // the ones in memory
+    bool SaveOptions();
     void Start();
     void Stop();
     bool IsOptionsValid() const;
@@ -71,7 +72,7 @@ public:
 
         xSMSDaemonFrame(wxWindow* parent, const std::string& showdir, const std::string& xScheduleURL, p_xSchedule_Action action, wxWindowID id = -1);
         virtual ~xSMSDaemonFrame();
-        bool Action(const std::string& command, const std::wstring& parameters, const std::wstring& data, const std::wstring& reference, std::wstring& response);
+        bool Action(const std::string& command, const std::wstring& parameters, const std::wstring& data, const std::wstring& reference, std::wstring& response, size_t maxResponse = std::wstring::npos);
         void NotifyStatus(const std::string& status);
         void UpdateModeration();
         bool FireEvent(const std::string& eventType, const std::string& eventParameter) { return false; }

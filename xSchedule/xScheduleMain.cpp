@@ -2686,14 +2686,14 @@ void xScheduleFrame::ShowCalendarMonth(const wxDateTime& date)
 void xScheduleFrame::OpenCalendarNight(const wxDateTime& night)
 {
     if (__schedule == nullptr) return;
-    CalendarNightDialog dlg(this, __schedule, night, [this](wxUint32 id) { EditScheduleById(id); });
+    CalendarNightDialog dlg(this, night, [this](wxUint32 id) { EditScheduleById(id); });
     dlg.ShowModal();
 }
 
 void xScheduleFrame::OnButton_CalendarCheckClick(wxCommandEvent& event)
 {
     if (__schedule == nullptr) return;
-    SeasonCheckDialog dlg(this, __schedule, Calendar_Month->GetSelection(), [this](wxUint32 id) { EditScheduleById(id); },
+    SeasonCheckDialog dlg(this, Calendar_Month->GetSelection(), [this](wxUint32 id) { EditScheduleById(id); },
                           [this](const wxDateTime& night) {
                               ShowCalendarMonth(night);
                               OpenCalendarNight(night);

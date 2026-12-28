@@ -116,6 +116,11 @@ function populateSMS(response){
 		//console.log(tr);
 		$('#smstable').append(tr);
 	  }
+	  // there are more messages than fit in the answer
+	  if (response.notlisted != undefined)
+	  {
+		$('#smstable').append("<tr class='smsrow'><td colspan='4'>" + escapeHtml(response.notlisted) + (response.notlisted == 1 ? " more message is" : " more messages are") + " not shown here.</td></tr>");
+	  }
   }
 }
 

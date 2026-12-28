@@ -29,8 +29,6 @@ class MagicWord
         int _changeCount;
         int _lastSavedChangeCount;
 
-        void Fire();
-
 	public:
         MagicWord();
 		MagicWord(wxXmlNode* node);
@@ -38,6 +36,8 @@ class MagicWord
 		void Save(wxXmlNode* node);
         int GetId() const { return _id; }
         bool operator==(const MagicWord& eb) const { return _id == eb._id; }
+        // the same word with the same command
+        bool SameAs(const MagicWord& mw) const { return _name == mw._name && _command == mw._command && _parm1 == mw._parm1 && _parm2 == mw._parm2 && _parm3 == mw._parm3; }
         bool IsDirty() const { return _lastSavedChangeCount != _changeCount; }
         void ClearDirty() { _lastSavedChangeCount = _changeCount; }
         std::string GetMagicWord() const { return _name; }
@@ -50,5 +50,6 @@ class MagicWord
         void SetP2(std::string value) { if (value != _parm2) { _parm2 = value; _changeCount++; } }
         void SetP3(std::string value) { if (value != _parm3) { _parm3 = value; _changeCount++; } }
         void SetMagicWord(std::string value) { if (value != _name) { _name = value; _changeCount++; } }
-        bool CheckMessage(const SMSMessage& msg);
+        bool Matches(const SMSMessage& msg) const;
+        void Fire() const;
 };

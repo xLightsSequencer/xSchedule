@@ -38,6 +38,7 @@ BEGIN_EVENT_TABLE(EventMQTTPanel,wxPanel)
 	//*)
 END_EVENT_TABLE()
 
+// MQTTClientId.h has to know the default Client Id of this panel
 EventMQTTPanel::EventMQTTPanel(wxWindow* parent,wxWindowID id,const wxPoint& pos,const wxSize& size)
 {
 	//(*Initialize(EventMQTTPanel)
