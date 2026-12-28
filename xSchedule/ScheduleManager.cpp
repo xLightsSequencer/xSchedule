@@ -1548,10 +1548,14 @@ int ScheduleManager::CheckSchedule() {
 
     _activeSchedules.sort(compare_runningschedules);
 
-    // One that is past its time but still finishing goes before the queue too. Not when it is paused: it wouldn't finish.
+    // One that is past its time but still finishing goes before the queue too. Only the first one that runs counts: the
+    // others wait for it. Not when it is paused: it wouldn't finish, and nor would those behind it.
     for (const auto& it : _activeSchedules) {
-        if (it->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued() && !it->GetSchedule()->CheckActive() && it->GetPlayList()->IsRunning() && !it->GetPlayList()->IsPaused()) {
-            higherThanQueuedPlayListScheduleFound = true;
+        if (it->GetPlayList()->IsRunning()) {
+            if (it->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued() && !it->GetSchedule()->CheckActive() && !it->GetPlayList()->IsPaused()) {
+                higherThanQueuedPlayListScheduleFound = true;
+            }
+            break;
         }
     }
 
