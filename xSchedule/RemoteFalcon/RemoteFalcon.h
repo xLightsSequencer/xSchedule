@@ -29,7 +29,7 @@
 
 class RemoteFalcon
 {
-    static std::string __token;
+    std::string __token;
     std::string _URLBase;
 
     public:
@@ -44,7 +44,9 @@ class RemoteFalcon
             __token = token;
         }
 
-        static std::string DeTokenfy(std::string s)
+        const std::string& GetToken() const { return __token; }
+
+        std::string DeTokenfy(std::string s) const
         {
             Replace(s, __token, "{token}");
             return s;
@@ -65,32 +67,25 @@ class RemoteFalcon
             return CurlManager::HTTPSGet(_URLBase + "/highestVotedPlaylist", "", "", 10, { {"remotetoken", __token} }, responseCode);
         }
 
-        std::string UpdatePlaylistQueue()
-        {
-            nlohmann::json val;
-            val["remoteToken"] = __token;
-            return CurlManager::HTTPSPost(_URLBase + "/updatePlaylistQueue", val.dump(), "", "", "JSON", 10, { { "remotetoken", __token } });
-        }
-
         std::string PurgeQueue(int* responseCode = nullptr) {
             nlohmann::json val;
             val["remoteToken"] = __token;
             return CurlManager::HTTPSDelete(_URLBase + "/purgeQueue", val.dump(), "", "", "JSON", 10, { { "remotetoken", __token } }, responseCode);
         }
 
-        std::string EnableMangaedPSA(bool enable) {
+        std::string EnableMangaedPSA(bool enable, int* responseCode = nullptr) {
             nlohmann::json val;
             val["remoteToken"] = __token;
             val["managedPsaEnabled"] = enable ? "Y" : "N";
-            return CurlManager::HTTPSPost(_URLBase + "/updateManagedPsa", val.dump(), "", "", "JSON", 10, { { "remotetoken", __token } });
+            return CurlManager::HTTPSPost(_URLBase + "/updateManagedPsa", val.dump(), "", "", "JSON", 10, { { "remotetoken", __token } }, responseCode);
         }
 
-        std::string EnableViewerControl(bool enable)
+        std::string EnableViewerControl(bool enable, int* responseCode = nullptr)
         {
             nlohmann::json val;
             val["remoteToken"] = __token;
             val["viewerControlEnabled"] = enable ? "Y" : "N";
-            return CurlManager::HTTPSPost(_URLBase + "/updateViewerControl", val.dump(), "", "", "JSON", 10, { {"remotetoken", __token} });
+            return CurlManager::HTTPSPost(_URLBase + "/updateViewerControl", val.dump(), "", "", "JSON", 10, { {"remotetoken", __token} }, responseCode);
         }
 
         std::string SendPlayingSong(const std::string& playing)
@@ -133,8 +128,8 @@ class RemoteFalcon
             }
 
             auto const url = _URLBase + "/syncPlaylists";
-            spdlog::debug(RemoteFalcon::DeTokenfy(url));
-            spdlog::debug(RemoteFalcon::DeTokenfy(val.dump()));
+            spdlog::debug(DeTokenfy(url));
+            spdlog::debug(DeTokenfy(val.dump()));
             return CurlManager::HTTPSPost(url, val.dump(), "", "", "JSON", 10, { {"remotetoken", __token} }, responseCode);
         }
 };

@@ -144,7 +144,7 @@ void SeasonCheckDialog::Check()
     wxDateTime first = DatePickerCtrl_From->GetValue().GetDateOnly();
     wxDateTime last = DatePickerCtrl_To->GetValue().GetDateOnly();
     if (last < first) std::swap(first, last);
-    const int count = std::min(MaxNights, (int)(last - first).GetDays() + 1);
+    const int count = std::min(MaxNights, ScheduleCalendar::DaysBetween(first, last) + 1);
 
     const auto show = _manager->GetCalendarShow();
     ScheduleCalendar::SeasonCheck check;
@@ -192,7 +192,7 @@ void SeasonCheckDialog::Check()
     // nights without a show, a row for each run of them
     for (size_t i = 0; i < check.noShow.size();) {
         size_t j = i;
-        while (j + 1 < check.noShow.size() && (check.noShow[j + 1] - check.noShow[j]).GetDays() == 1) ++j;
+        while (j + 1 < check.noShow.size() && ScheduleCalendar::DaysBetween(check.noShow[j], check.noShow[j + 1]) == 1) ++j;
         const wxString when = i == j ? date(check.noShow[i]) : date(check.noShow[i]) + " - " + date(check.noShow[j]);
         add(when, "No show", "", Nights((int)(j - i + 1)) + " with nothing on, between nights with a show", { 0, check.noShow[i] });
         i = j + 1;

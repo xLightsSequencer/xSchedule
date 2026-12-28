@@ -144,7 +144,9 @@
 		<Unit filename="../xScheduleConfig.h" />
 		<Unit filename="../JsonConfig.h" />
 		<Unit filename="../WindowGeometry.cpp" />
+		<Unit filename="../CommandParameters.h" />
 		<Unit filename="../PluginDialogs.h" />
+		<Unit filename="../PluginThreadCall.h" />
 		<Unit filename="../PluginTurnOffPrompt.h" />
 		<Unit filename="../OpenTextFile.h" />
 		<Unit filename="../WindowGeometry.h" />
@@ -158,6 +160,8 @@
 		<Unit filename="RemoteFalconOptions.h" />
 		<Unit filename="RemoteFalconSettingsDialog.cpp" />
 		<Unit filename="RemoteFalconSettingsDialog.h" />
+		<Unit filename="RemoteFalconState.h" />
+		<Unit filename="RemoteFalconWorker.h" />
 		<Unit filename="xSchedule.cpp" />
 		<Unit filename="xSchedule.h" />
 		<Unit filename="RemoteFalcon.h" />

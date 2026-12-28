@@ -15,12 +15,70 @@
 #include "../ScheduleOptions.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
-#include "../PlayList/PlayListItemMQTT.h"
 #include "../MQTTClientId.h"
+#include "../MQTTPacket.h"
 
 #include <wx/socket.h>
 
+#ifndef __WXMSW__
+#include <cerrno>
+#include <fcntl.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
 #include <log.h>
+
+namespace {
+std::string MQTTRefusedReason(int returnCode)
+{
+    switch (returnCode) {
+    case 1: return "protocol version not supported";
+    case 2: return "client id not accepted";
+    case 3: return "broker unavailable";
+    case 4: return "wrong user name or password";
+    case 5: return "not allowed to connect";
+    default: return "reason " + std::to_string(returnCode);
+    }
+}
+
+// Reads what has arrived without waiting. Above 0: the number of bytes; 0: nothing to read; below 0: the connection has gone.
+// Not wxSocketClient::Read: it takes a connection that Windows has given up (WSAECONNABORTED) for one with nothing to
+// read yet and tries again for ever, and outside Windows it waits.
+int ReadArrived(wxSocketClient& client, uint8_t* buffer, size_t size)
+{
+#ifdef __WXMSW__
+    const int read = ::recv(client.GetSocket(), (char*)buffer, (int)size, 0);
+    if (read < 0 && WSAGetLastError() == WSAEWOULDBLOCK) return 0;
+#else
+    const int read = (int)::recv(client.GetSocket(), buffer, size, MSG_DONTWAIT);
+    if (read < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return 0;
+#endif
+    return read > 0 ? read : -1; // a read of nothing: the other end has closed the connection
+}
+
+#ifndef __WXMSW__
+// Outside Windows a wxSOCKET_BLOCK socket waits in connect() for as long as the system likes, which is minutes when the
+// broker's computer is off, and Stop() on the main thread waits for the listener thread. So try the address first. Only a
+// broker that goes away in the instant between this and the real connection can still hold it up.
+bool AcceptsConnections(const wxIPV4address& addr, int waitMS)
+{
+    const int s = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (s < 0) return false;
+    ::fcntl(s, F_SETFL, ::fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+    bool ok = ::connect(s, addr.GetAddressData(), (socklen_t)addr.GetAddressDataLen()) == 0;
+    if (!ok && errno == EINPROGRESS) {
+        pollfd waiting{ s, POLLOUT, 0 };
+        int error = 0;
+        socklen_t size = sizeof(error);
+        ok = ::poll(&waiting, 1, waitMS) == 1 && ::getsockopt(s, SOL_SOCKET, SO_ERROR, &error, &size) == 0 && error == 0;
+    }
+    ::close(s);
+    return ok;
+}
+#endif
+}
 
 ListenerMQTT::ListenerMQTT(ListenerManager* listenerManager, const std::string& ip, int port, const std::string& username, const std::string& password, const std::string& clientId, const std::string& localIP) : ListenerBase(listenerManager, localIP)
 {
@@ -57,82 +115,114 @@ void ListenerMQTT::Stop()
 void ListenerMQTT::StartProcess(const std::string& localIP)
 {
     _isOk = false;
+    _rx.clear();
+
+    if (Connect()) {
+        spdlog::debug("ListenerMQTT listening");
+        _timer.Connected(std::chrono::steady_clock::now());
+        {
+            // the broker may have forgotten our subscriptions when the connection dropped
+            std::unique_lock<std::mutex> lock(_topicLock);
+            _toSubscribe = _subscribed;
+        }
+        _isOk = true;
+    } else if (!_stop) {
+        spdlog::error("Failed to start MQTT Listener.");
+        StopProcess();
+        _timer.Lost(std::chrono::steady_clock::now());
+    }
+}
+
+bool ListenerMQTT::Connect()
+{
     wxIPV4address addr;
-    addr.Hostname(_ip);
+    if (!addr.Hostname(_ip)) {
+        // the address would stay 0.0.0.0, which is this computer on Linux
+        spdlog::warn("MQTT broker {} was not found.", _ip);
+        return false;
+    }
     addr.Service(_port);
 
-    //int keepalive = 60;
-    //if (!_client.SetOption(SOL_SOCKET, SO_KEEPALIVE, &keepalive, sizeof(keepalive))) {
-    //    spdlog::error("Failed to set MQTT Socket keepalive.");
-    //}
+#ifndef __WXMSW__
+    if (!AcceptsConnections(addr, 500)) {
+        return false;
+    }
+#endif
 
-    if (_client.Connect(addr, false) || _client.WaitOnConnect(0, 500))
-    {
-        spdlog::debug("ListenerMQTT connected to {}:{}", _ip, _port);
-        uint8_t buffer[1444];
-        // fixed header (up to 5) + protocol name (6) + version, flags, keep alive (4) + 3 strings of 2 + length each
-        if (_clientId.size() + _username.size() + _password.size() + 5 + 6 + 4 + 6 > sizeof(buffer)) {
-            spdlog::error("MQTT client id, username and password are too long.");
-            _client.Close();
-            return;
-        }
-        memset(buffer, 0x00, sizeof(buffer));
-        int index = 0;
-        buffer[index++] = 0x10; // connect to publish
-        index += PlayListItemMQTT::EncodeInt(&buffer[index], 0); // packer length
-        index += PlayListItemMQTT::EncodeString(&buffer[index], "MQTT");
-        buffer[index++] = 0x04; // protocol version
-        uint8_t flags = _cleanSession ? 0x02 : 0x00;
-        if (_username != "" && _password != "")
-        {
-            flags |= 0x80;
-            flags |= 0x40;
-        }
-        buffer[index++] = flags;
-        buffer[index++] = 0x00; // keep alive
-        buffer[index++] = 0x00;
-        index += PlayListItemMQTT::EncodeString(&buffer[index], _clientId);
-        if (_username != "" && _password != "")
-        {
-            index += PlayListItemMQTT::EncodeString(&buffer[index], _username);
-            index += PlayListItemMQTT::EncodeString(&buffer[index], _password);
-        }
-        PlayListItemMQTT::EncodeInt(&buffer[1], index - 2); // set the packet length
-
-        _client.Write(buffer, index);
-        if ((int)_client.LastWriteCount() != index) {
-            spdlog::warn("MQTT connect packet only partly sent.");
-        }
-        memset(buffer, 0x00, sizeof(buffer));
-        _client.WaitForRead(0, 500);
-
-        _client.Peek(buffer, sizeof(buffer));
-
-        // wait for up to 100ms for data
-        int i = 0;
-        while (_client.LastCount() == 0 && i < 100)
-        {
-            wxMilliSleep(1);
-            _client.Peek(buffer, sizeof(buffer));
-            i++;
-        }
-
-        _client.Read(buffer, std::min((int)_client.LastCount(), (int)sizeof(buffer)));
-        if (_client.GetLastIOReadSize() > 0)
-        {
-            if ((buffer[0] & 0xF0) >> 4 == 2)
-            {
-                _isOk = true;
-            }
-        }
-        if (_isOk) {
-            spdlog::debug("ListenerMQTT listening");
-        }
+    // wxSOCKET_BLOCK: the socket belongs to this thread alone. Without it the main thread's event loop watches it too.
+    _client = std::make_unique<wxSocketClient>(wxSOCKET_BLOCK);
+    _client->SetTimeout(5); // for sending on Windows; the default is 10 minutes
+    if (!_client->Connect(addr, false)) {
+        _client->WaitOnConnect(0, 500); // also true when the broker refuses
+    }
+    if (!_client->IsConnected()) {
+        return false;
     }
 
-    if (!_isOk) {
-        spdlog::error("Failed to start MQTT Listener.");
+#ifndef __WXMSW__
+    // the socket itself blocks here, so wxWidgets never gets to its own timeout
+    const timeval sendTimeout{ 5, 0 };
+    ::setsockopt(_client->GetSocket(), SOL_SOCKET, SO_SNDTIMEO, &sendTimeout, sizeof(sendTimeout));
+#endif
+
+    spdlog::debug("ListenerMQTT connected to {}:{}", _ip, _port);
+    if (!Send(MQTTPacketBuilder::MakeConnect(_clientId, _username, _password, (uint16_t)MQTTConnectionTimer::KEEP_ALIVE.count(), _cleanSession))) {
+        spdlog::warn("MQTT connect packet not sent.");
+        return false;
     }
+
+    // Wait up to 2 seconds for the answer. What the broker sends right after it stays in _rx for Poll.
+    const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    MQTTPacket packet;
+    auto res = MQTTParseResult::INCOMPLETE;
+    while (res == MQTTParseResult::INCOMPLETE && !_stop && std::chrono::steady_clock::now() < giveUp) {
+        const bool open = Receive(100);
+        res = ParseMQTTPacket(_rx.data(), _rx.size(), packet);
+        if (!open) break;
+    }
+    if (res != MQTTParseResult::OK || packet.type != 2) {
+        if (!_stop) {
+            spdlog::warn("MQTT broker {}:{} did not answer the connect packet.", _ip, _port);
+        }
+        return false;
+    }
+    if (packet.returnCode != 0) {
+        spdlog::error("MQTT broker {}:{} refused the connection: {}.", _ip, _port, MQTTRefusedReason(packet.returnCode));
+        return false;
+    }
+    _rx.erase(_rx.begin(), _rx.begin() + packet.length);
+    return true;
+}
+
+bool ListenerMQTT::Send(const std::vector<uint8_t>& packet)
+{
+    _client->Write(packet.data(), packet.size());
+    if (_client->Error() || _client->LastWriteCount() != packet.size()) {
+        return false;
+    }
+    _timer.Sent(std::chrono::steady_clock::now());
+    return true;
+}
+
+bool ListenerMQTT::Receive(long waitMS)
+{
+    // also true when the connection has gone
+    if (!_client->WaitForRead(0, waitMS) || _stop) return true;
+
+    uint8_t buffer[1500];
+    const int read = ReadArrived(*_client, buffer, sizeof(buffer));
+    if (read > 0) {
+        _rx.insert(_rx.end(), buffer, buffer + read);
+        _timer.Heard();
+    }
+    return read > 0 || (read == 0 && _client->IsConnected());
+}
+
+void ListenerMQTT::Lost(const std::string& why)
+{
+    spdlog::error("MQTT connection to {}:{} lost, reconnecting: {}.", _ip, _port, why);
+    StopProcess();
+    _timer.Lost(std::chrono::steady_clock::now());
 }
 
 void ListenerMQTT::Subscribe(const std::string& topic)
@@ -148,31 +238,7 @@ void ListenerMQTT::Subscribe(const std::string& topic)
     }
 }
 
-bool ListenerMQTT::SendSubscribe(const std::string& topic)
-{
-    uint8_t buffer[1444];
-    if (topic.length() + 16 > sizeof(buffer)) {
-        spdlog::error("MQTT topic too long to subscribe to: {}.", topic);
-        return true; // drop it rather than retrying forever
-    }
-
-    memset(buffer, 0x00, sizeof(buffer));
-    int index = 0;
-
-    buffer[index++] = 0x82; // subscribe
-    index += PlayListItemMQTT::EncodeInt(&buffer[index], 5 + topic.length());
-    buffer[index++] = (_msgId & 0xFF00) >> 8;
-    buffer[index++] = (_msgId & 0xFF);
-    _msgId = (_msgId % 0xFFFF) + 1; // packet identifiers are 1-65535
-    index += PlayListItemMQTT::EncodeString(&buffer[index], topic);
-    buffer[index++] = 0x00;
-
-    spdlog::info("MQTT subscribing to topic {}.", topic);
-    _client.Write(buffer, index);
-    return !_client.Error() && (int)_client.LastWriteCount() == index;
-}
-
-void ListenerMQTT::SendPendingSubscribes()
+bool ListenerMQTT::SendPendingSubscribes()
 {
     std::list<std::string> pending;
     {
@@ -180,53 +246,25 @@ void ListenerMQTT::SendPendingSubscribes()
         pending.swap(_toSubscribe);
     }
 
-    std::list<std::string> failed;
     for (const auto& topic : pending) {
-        if (!_isOk || !SendSubscribe(topic)) {
-            spdlog::debug("MQTT Failed to subscribe to {}", topic);
-            failed.push_back(topic);
+        if (topic.length() > MQTTPacketBuilder::MAX_STRING) {
+            spdlog::error("MQTT topic too long to subscribe to: {}.", topic);
+            continue;
         }
-    }
-
-    if (!failed.empty()) {
-        std::unique_lock<std::mutex> lock(_topicLock);
-        for (const auto& topic : failed) {
-            if (std::find(begin(_toSubscribe), end(_toSubscribe), topic) == end(_toSubscribe)) {
-                _toSubscribe.push_back(topic);
-            }
+        spdlog::info("MQTT subscribing to topic {}.", topic);
+        if (!Send(MQTTPacketBuilder::MakeSubscribe(_msgId, topic))) {
+            return false; // all topics are sent again after reconnecting
         }
+        _msgId = (_msgId % 0xFFFF) + 1; // packet identifiers are 1-65535
     }
-}
-
-void ListenerMQTT::Reconnect()
-{
-    if (std::chrono::steady_clock::now() < _nextRetry) {
-        // returning straight away would spin the listener thread
-        wxMilliSleep(100);
-        return;
-    }
-
-    spdlog::info("MQTT listener connecting to {}:{}.", _ip, _port);
-    StopProcess();
-    StartProcess(_localIP);
-
-    if (_isOk) {
-        _retryDelay = std::chrono::seconds(1);
-        // the broker forgets our subscriptions when the connection drops
-        std::unique_lock<std::mutex> lock(_topicLock);
-        _toSubscribe = _subscribed;
-    } else {
-        _retryDelay = std::min(_retryDelay * 2, std::chrono::milliseconds(std::chrono::minutes(1)));
-    }
-    _nextRetry = std::chrono::steady_clock::now() + _retryDelay;
+    return true;
 }
 
 void ListenerMQTT::StopProcess()
 {
-    spdlog::info("MQTT Listener stopping.");
     _rx.clear();
-    if (_client.IsConnected()) {
-        _client.Close();
+    if (_client != nullptr) {
+        _client.reset();
         spdlog::info("MQTT Listener closed.");
     }
     _isOk = false;
@@ -235,45 +273,28 @@ void ListenerMQTT::StopProcess()
 void ListenerMQTT::Poll()
 {
     if (!_isOk) {
-        if (!_stop) {
-            Reconnect();
+        if (_stop) return;
+        if (!_timer.MayConnect(std::chrono::steady_clock::now())) {
+            // returning straight away would spin the listener thread
+            wxMilliSleep(100);
+            return;
         }
+        spdlog::info("MQTT listener connecting to {}:{}.", _ip, _port);
+        StartProcess(_localIP);
         return;
     }
 
-    // IsConnected() stays true when the broker closes the connection; a read of 0 bytes sets IsClosed()
-    if (!_client.IsConnected() || _client.IsClosed()) {
-        spdlog::error("MQTT client has disconnected; reconnecting.");
-        _isOk = false;
-        _rx.clear();
-        _retryDelay = std::chrono::seconds(1);
-        _nextRetry = std::chrono::steady_clock::now() + _retryDelay;
+    if (!SendPendingSubscribes()) {
+        Lost("a subscribe could not be sent");
         return;
     }
-
-    SendPendingSubscribes();
 
     //spdlog::debug("Polling for MQTT packet.");
-    _client.WaitForRead(0, 500);
+    const bool open = Receive(500);
     if (_stop)
         return;
 
-    unsigned char buffer[1500];
-    _client.Peek(buffer, sizeof(buffer));
-    if (_client.LastCount() == 0) return;
-
-    _client.Read(buffer, std::min((int)_client.LastCount(), (int)sizeof(buffer)));
-    if (_stop)
-        return;
-
-    size_t readSize = _client.GetLastIOReadSize();
-    if (readSize == 0) {
-        return;
-    }
-
-    // A read can hold part of a packet or several packets: collect the bytes and take out whole packets
-    _rx.insert(_rx.end(), buffer, buffer + std::min(readSize, sizeof(buffer)));
-
+    // A read can hold part of a packet or several packets: take out the whole packets
     while (!_rx.empty()) {
         MQTTPacket packet;
         auto res = ParseMQTTPacket(_rx.data(), _rx.size(), packet);
@@ -281,23 +302,33 @@ void ListenerMQTT::Poll()
             break;
         }
         if (res == MQTTParseResult::INVALID) {
-            spdlog::error("Invalid MQTT packet; reconnecting.");
-            _client.Close();
-            _isOk = false;
-            _rx.clear();
-            _retryDelay = std::chrono::seconds(1);
-            _nextRetry = std::chrono::steady_clock::now() + _retryDelay;
+            Lost("invalid packet received");
             return;
         }
 
         if (packet.type == 3) {
             spdlog::debug("MQTT Topic: {}.", packet.topic);
             _listenerManager->ProcessPacket(GetType(), packet.topic, packet.payload);
-        } else if (packet.type == 9 || packet.type == 13) {
-            // SUBACK, PINGRESP
-        } else {
+        } else if (packet.type != 9 && packet.type != 13) { // SUBACK, PINGRESP
             spdlog::debug("Unexpected MQTT Packet: {}.", packet.type);
         }
         _rx.erase(_rx.begin(), _rx.begin() + packet.length);
+    }
+
+    if (!open) {
+        Lost("the broker closed the connection");
+        return;
+    }
+
+    // only after reading, so an answer that has already arrived counts
+    const auto now = std::chrono::steady_clock::now();
+    if (_timer.IsPingOverdue(now)) {
+        Lost("the broker no longer answers");
+    } else if (_timer.IsPingDue(now)) {
+        if (Send(MQTTPacketBuilder::MakePing())) {
+            _timer.PingSent(now);
+        } else {
+            Lost("a ping could not be sent");
+        }
     }
 }

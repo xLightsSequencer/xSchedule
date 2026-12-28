@@ -9,5 +9,3 @@
  **************************************************************/
 
 #include "RemoteFalcon.h"
-
-std::string RemoteFalcon::__token = "";

@@ -10,6 +10,8 @@
 
 #include "pathutil.h"
 
+#include <log.h>
+
 #include <wx/filename.h>
 
 #include <cctype>
@@ -276,4 +278,42 @@ void HttpLoginThrottle::Failed(const std::string& client, Clock::time_point now)
 void HttpLoginThrottle::Succeeded(const std::string& client)
 {
     _clients.erase(client);
+}
+
+bool HttpLogins::SetPassword(const std::string& password)
+{
+    if (password == _password) {
+        return false;
+    }
+    _password = password;
+    _lastUse.clear();
+    return true;
+}
+
+bool HttpLogins::IsLoggedIn(const std::string& client, Clock::time_point now)
+{
+    if (_password.empty()) {
+        return true;
+    }
+    auto it = _lastUse.find(client);
+    if (it == _lastUse.end()) {
+        return false;
+    }
+    if (now - it->second > _timeout) {
+        spdlog::debug("Security: Removing ip {} due to timeout.", client);
+        _lastUse.erase(it);
+        return false;
+    }
+    return true;
+}
+
+bool HttpLogins::Use(const std::string& client, Clock::time_point now)
+{
+    if (!IsLoggedIn(client, now)) {
+        return false;
+    }
+    if (!_password.empty()) {
+        _lastUse[client] = now;
+    }
+    return true;
 }

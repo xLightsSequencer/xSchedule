@@ -8,38 +8,140 @@ Issue Tracker is found here: https://github.com/xLightsSequencer/xSchedule/issue
 
 XSCHEDULE RELEASE NOTES
 ---------------------------------
-2026.10  ??? ??, 2026
+2027.01  ??? ??, 2027
+    -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command
+                               items, and buttons and commands that take one name (issue #125)
+    -bug (ryanbuzzanca)        Run command at end of current step keeps a comma written as \, and no longer drops
+                               commands whose parameters contain a | (issue #126)
+    -bug (ryanbuzzanca)        Refresh current playlist no longer crashes xSchedule while a schedule is active but
+                               nothing is playing (issue #123)
+    -bug (ryanbuzzanca)        Set current text: movement= changes the movement instead of the orientation, which made
+                               the text disappear (issue #129)
+    -bug (ryanbuzzanca)        The time left shows 0, not a huge number, when a step runs past its length (issue #131)
+    -bug (ryanbuzzanca)        An abandoned game closes after 15 seconds also while a web page is open (issue #132)
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
+    -bug (ryanbuzzanca)        SMS plugin: with moderation on, the Success Response is sent when you allow the
+                               message, not already when it arrives (issue #207)
+    -bug (ryanbuzzanca)        SMS plugin: the word lists find a word next to "!", a comma or an emoji. Blacklist.txt
+                               as it comes holds "ho" and "God", so "Thank God!" is now refused too (issue #209)
+    -bug (ryanbuzzanca)        SMS plugin: a space at the end of a line in the word lists no longer hides that entry,
+                               and a new line at the end of Blacklist.txt no longer refuses "hello. world"
+    -bug (ryanbuzzanca)        SMS plugin: entries with a space, a hyphen or an accent in the word lists now work.
+                               "hard on" is in Blacklist.txt, so "you worked hard on this" is refused (issue #221)
+    -bug (ryanbuzzanca)        SMS plugin: a comma between two words is shown as a space, and a message that is cut
+                               to a word in the blacklist is refused (issue #221)
     -bug (derwin)              A shuffled playlist with too few songs to shuffle (3 or fewer) now stops at its
                                end and keeps to its loop count, instead of playing forever (issue #88)
+    -bug (ryanbuzzanca)        A web server port that is in use no longer holds up the show with a message box. The
+                               main window shows it, and the port is tried again every few seconds (issue #124)
+    -bug (ryanbuzzanca)        Web requests to a plugin are answered once, not twice (issue #128)
+    -bug (ryanbuzzanca)        A new web password logs out the pages that used the old one (issue #130)
     -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no
                                longer cut short (issue #96)
+    -bug (ryanbuzzanca)        Ping events set to one controller fire when that controller stops answering, and
+                               not for another whose address begins the same (issue #175)
+    -bug (ryanbuzzanca)        ARTNet Trigger events fire: the OEM, key and sub key were misread. Check events you
+                               had set to other values to make them work (issue #176)
+    -bug (ryanbuzzanca)        LOR input events come back by themselves after the USB adapter was unplugged or reset
+                               (issue #182)
     -bug (derwin)              Art-Net events match the right universe: universes above 255 and senders that
                                set the physical port now work, and universe 0 can be chosen (issue #100)
+    -bug (ryanbuzzanca)        MQTT events work again by themselves after the broker was restarted (issue #177)
+    -bug (ryanbuzzanca)        MQTT events notice within a minute that the broker or the network has gone, and
+                               reconnect when it is back (issue #178)
+    -bug (ryanbuzzanca)        MQTT events connect with a long password, such as an access token (issue #179)
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
+    -bug (ryanbuzzanca)        Crash reports: passwords in the show file and the log are replaced by *** (issue #226)
     -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
     -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer
                                fire them, and they act on the selected schedule's playlist like the button (issue #105)
+    -bug (ryanbuzzanca)        FPP remotes no longer play another song when the master plays a sequence that none of
+                               their playlists has (issue #137)
+    -bug (ryanbuzzanca)        FPP remotes ignore a stop for a song that is not playing, instead of showing that song
+                               for a moment or stopping the next one (issue #153)
+    -bug (ryanbuzzanca)        FPP remotes no longer stop the next song as it starts, which left the lights off for up
+                               to 0.2 seconds when the master went from one song to the next (issue #206)
+    -bug (ryanbuzzanca)        OSC remotes follow the time or frame number an xSchedule master sends, at any frame
+                               rate, instead of jumping to the start or stopping (issue #138)
+    -bug (ryanbuzzanca)        OSC remotes no longer go back to the start of a song again and again when the name of
+                               its step has a / in it (issue #211)
+    -bug (ryanbuzzanca)        OSC remotes follow a master that sends Progress (issue #172)
+    -bug (ryanbuzzanca)        OSC remotes with the /Timecode/%TIMINGITEM% path find the step by its timing item, also
+                               when the step has a name of its own (issue #174)
+    -bug (ryanbuzzanca)        Choosing another sequence for an FSEQ step with Fast start audio updates its length
+    -bug (ryanbuzzanca)        Art-Net timecode master: a looping playlist no longer tells remotes to stop each time it
+                               starts again (issue #173)
+    -bug (ryanbuzzanca)        MIDI timecode master: the time is no longer a minute ahead for a moment when the minute
+                               changes (issue #139)
     -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
                                instead of jumping into the first song or starting the first playlist (issue #108)
     -bug (ryanbuzzanca)        MQTT events stay connected when an MQTT playlist item plays or another computer uses
                                the same broker: the default Client Ids now differ for every connection (issue #210)
     -bug (derwin)              Jump to specified step accepts id:<id> instead of stopping the playlist, and
                                Activate/Deactivate specified schedule accept id:<id> and any case (issue #110)
+    -bug (ryanbuzzanca)        Horizontal matrices from the top with 2, 4... strands: new and From Model ones are no longer
+                               mirrored, others stay as they are. If mirrored, choose the first pixel's corner (issue #219)
     -bug (derwin)              Clear playlist queue no longer stops sync remotes when the queue isn't playing (issue #111)
+    -bug (ryanbuzzanca)        Remote Falcon: stopping the plugin or opening its Options no longer freezes the lights
+                               or loses the request being fetched: that one plays after the next start, unless the
+                               queue is cleared on start (issue #184)
+    -bug (ryanbuzzanca)        Remote Falcon: plugin commands, and starting the plugin, no longer freeze the lights
+                               until Remote Falcon answers. An error is shown in the plugin's window (issue #185)
+    -bug (ryanbuzzanca)        Remote Falcon: if the internet isn't up when the plugin starts, the mode and viewer
+                               control are asked for again until it answers, so votes are played (issue #186)
+    -bug (ryanbuzzanca)        Remote Falcon: viewer_control stop holds until viewer_control start, or until the plugin
+                               is started again with "Enable/Disable Remote Falcon Website" on (issue #192)
+    -bug (ryanbuzzanca)        Remote Falcon: after the token is changed, the new account also gets the playlist
     -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
                                Messages no longer stops the show while the window is open (issue #98)
+    -bug (ryanbuzzanca)        Set current text: moving text starts at the right place again when the step plays again,
+                               and no longer slows down the show (issue #160)
+    -bug (ryanbuzzanca)        Text item: %HOUR12% and %AMPM% show 12 PM at noon and 12 AM at midnight instead of 00 AM
+                               (issue #167)
+    -bug (ryanbuzzanca)        Text and Screen Map items work on a matrix made from a custom model, which stayed dark
+                               (issue #161)
+    -bug (ryanbuzzanca)        Virtual matrices no longer flicker while nothing is playing or in test mode, when output
+                               processing is used (issue #163)
+    -bug (ryanbuzzanca)        Playlist editor: Add FSEQ, Add FSEQ + Video and Add Audio Only put the songs after the
+                               current step also when an item in it is selected (issue #168)
+    -bug (ryanbuzzanca)        Check Schedule no longer reports a matrix that ends exactly at the last channel as too
+                               long (issue #161)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
                                on every frame, which could hold up the lights on a slow or network drive (issue #113)
+    -bug (ryanbuzzanca)        SMS plugin: the password no longer gets into the log when something else answers in
+                               place of the SMS service, such as a WiFi sign-in page (issue #224)
     -bug (derwin)              Windows: MIDI events, MIDI timecode and MIDI playlist items no longer crash
                                xSchedule when the MIDI device is opened (issue #119)
+    -bug (ryanbuzzanca)        Check Schedule reports an FSEQ & Video item whose sequence is damaged or in use, instead
+                               of crashing (issue #155)
+    -bug (ryanbuzzanca)        Settings are no longer lost when the disk is full while they are saved (issue #159)
+    -bug (ryanbuzzanca)        Settings are no longer replaced by old ones when another program, such as a virus
+                               scanner, has the settings file open while xSchedule starts (issue #169)
+    -bug (ryanbuzzanca)        Pasting text with an invisible control character, such as a line break from Word, no
+                               longer makes the saved show unreadable (issue #171)
     -bug (derwin)              A show file that can't be read is reported on the main window, and xSchedule asks
                                before saving over it, instead of quietly opening an empty show (issue #102)
     -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of
                                listing them as steps of their own (issue #95)
+    -bug (ryanbuzzanca)        Repeating schedules no longer miss a firing when the one before started some seconds
+                               late, for example because its song was slow to open (issue #135)
+    -bug (ryanbuzzanca)        Changing only a schedule's days of the week is saved: xSchedule asks about it on exit,
+                               as for any other change (issue #136)
+    -bug (ryanbuzzanca)        A schedule for the whole of every year that runs past midnight no longer stops at
+                               midnight on New Year's Eve (issue #145)
+    -bug (ryanbuzzanca)        Schedules that start or end on 29 February keep their off time and dates in other years,
+                               where they start or end on 28 February (issue #146)
+    -bug (ryanbuzzanca)        Editing or deactivating a schedule while it plays now takes effect on the running show:
+                               past its new off time, or deactivated, the show ends as at its off time (issue #147)
+    -bug (ryanbuzzanca)        Repeating schedules that start at sunset or another sun time keep their interval after
+                               midnight instead of missing a firing (issue #148)
+    -bug (ryanbuzzanca)        Schedules on from 00:00 to 00:00 also run on their end date, so a one day schedule
+                               works. If you set the end date a day late to get that day, set it back (issue #149)
+    -bug (ryanbuzzanca)        Web calendar and Check Season no longer leave out the last night when the clocks go
+                               forward in the period shown (issue #166)
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)
@@ -49,12 +151,20 @@ XSCHEDULE RELEASE NOTES
                                their limits, and buttons that press each other no longer crash xSchedule (issue #112)
     -bug (derwin)              Every nth day keeps its pattern through New Year, by counting from the year the season
                                started. Check the offset of a schedule whose dates started in an earlier year (issue #92)
+    -bug (ryanbuzzanca)        A schedule with a priority above 10 finishes its step or loop at its off time before a
+                               requested song plays, instead of being cut off (issue #222)
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
+    -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every
+                               minute while xSchedule works out when they next start (issue #157)
     -bug (derwin)              Late starting scheduled sequence uses time: repeating schedules that fire on time start
                                at the beginning, and every 90 minutes keeps to its times if xSchedule starts late (issue #90)
+    -bug (ryanbuzzanca)        A queued song, or one chosen to play at the end of the current step, is loaded in the
+                               background too, so the lights no longer stop for a moment when it starts (issue #158)
     -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
                                also excluded from random (issue #89)
+    -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept
+                               ready, except for items with Fast start audio (issue #162)
     -bug (derwin)              Editing a playlist with two or more "every step" steps no longer loses one of them
 
 2026.09  Dec 15, 2026

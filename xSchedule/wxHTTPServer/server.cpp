@@ -50,51 +50,64 @@ HttpServer::~HttpServer()
 
 bool HttpServer::Start(const HttpContext &context)
 {
-    
     wxASSERT(!_server || (_server && _server->IsClosed()));
 
-	if (_server && _server->IsConnected())
-		Stop();
+    if (_server && _server->IsConnected())
+        Stop();
 
-	_context = context;
+    _context = context;
 
-	// Create the address - defaults to localhost:0 initially
-	_address.Service(_context.Port);
+    Listen(true);
 
-	wxLogMessage(_("starting server on %s:%u..."), _address.IPAddress(), _address.Service());
-    spdlog::info("starting server on {}:{}...", _address.IPAddress().ToStdString(), _address.Service());
+    // also while the port can't be opened, to try it again
+    _sweep.Start(5000);
 
-	// Create the socket
-	_server = new wxSocketServer(_address, wxSOCKET_REUSEADDR);
+    return IsListening();
+}
 
-	// We use IsOk() here to see if the server is really listening
+bool HttpServer::Listen(bool logFailure)
+{
+    // Create the address - defaults to localhost:0 initially
+    _address.Service(_context.Port);
+
+    if (logFailure)
+    {
+        wxLogMessage(_("starting server on %s:%u..."), _address.IPAddress(), _address.Service());
+        spdlog::info("starting server on {}:{}...", _address.IPAddress().ToStdString(), _address.Service());
+    }
+
+    // Create the socket
+    delete _server;
+    _server = new wxSocketServer(_address, wxSOCKET_REUSEADDR);
+
+    // We use IsOk() here to see if the server is really listening
     if (!_server->IsOk())
     {
-        wxLogError(_("unable to start the server on the specified port"));
-        spdlog::error("unable to start the server on the specified port");
+        if (logFailure)
+        {
+            wxLogError(_("unable to start the server on the specified port"));
+            spdlog::error("Unable to start the web server on port {}. Another program may be using it, or xSchedule may not be allowed to. It is tried again every few seconds.", _address.Service());
+        }
+        return false;
     }
-	else
-	{
-		IPaddress address;
-        if (!_server->GetLocal(address))
-        {
-            wxLogError(_("unable to retrieve the address to which you are connected"));
-            spdlog::error("unable to retrieve the address to which you are connected");
-        }
-        else
-        {
-            wxLogMessage(_("server running on %s:%u"), address.IPAddress(), address.Service());
-            spdlog::info("server running on {}:{}", address.IPAddress().ToStdString(), address.Service());
-        }
 
-		// Setup the event handler and subscribe to connection events
-		_server->SetEventHandler(*this, SERVER_ID);
-		_server->SetNotify(wxSOCKET_CONNECTION_FLAG);
-		_server->Notify(true);
-		_sweep.Start(5000);
-	}
+    IPaddress address;
+    if (!_server->GetLocal(address))
+    {
+        wxLogError(_("unable to retrieve the address to which you are connected"));
+        spdlog::error("unable to retrieve the address to which you are connected");
+    }
+    else
+    {
+        wxLogMessage(_("server running on %s:%u"), address.IPAddress(), address.Service());
+        spdlog::info("server running on {}:{}", address.IPAddress().ToStdString(), address.Service());
+    }
 
-	return _server->IsOk();
+    // Setup the event handler and subscribe to connection events
+    _server->SetEventHandler(*this, SERVER_ID);
+    _server->SetNotify(wxSOCKET_CONNECTION_FLAG);
+    _server->Notify(true);
+    return true;
 }
 
 bool HttpServer::Stop()
@@ -141,6 +154,13 @@ void HttpServer::DropConnection(wxSocketBase *socket)
 // disappears without closing (a phone leaving the wifi) does not hold a connection forever.
 void HttpServer::OnSweep(wxTimerEvent &event)
 {
+    if (!IsListening())
+    {
+        wxLogNull logNo; // reported when it was started
+        Listen(false);
+        return;
+    }
+
     auto now = std::chrono::steady_clock::now();
     std::vector<wxSocketBase *> stale;
     for (auto it = _connections.begin(); it != _connections.end(); ++it)

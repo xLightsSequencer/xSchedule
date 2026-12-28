@@ -17,6 +17,7 @@
 #include "../xScheduleMain.h"
 #include "../ScheduleManager.h"
 #include "../MQTTClientId.h"
+#include "../MQTTPacket.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "../Diagnostics.h"
@@ -52,26 +53,7 @@ public:
         if (client.Connect(addr, false) || client.WaitOnConnect(0, 500))
         {
             spdlog::debug("    PlayListMQTT Connected to MQTT Broker.");
-            std::vector<uint8_t> body;
-            PlayListItemMQTT::AppendString(body, "MQTT");
-            body.push_back(0x04); // protocol version
-            uint8_t flags = _cleanSession ? 0x02 : 0x00;
-            // I only think I need to handle where user and password are present
-            if (_username != "" && _password != "")
-            {
-                flags |= 0x80;
-                flags |= 0x40;
-            }
-            body.push_back(flags);
-            body.push_back(0x00); // keep alive 30 seconds
-            body.push_back(30);
-            PlayListItemMQTT::AppendString(body, _clientId);
-            if (_username != "" && _password != "")
-            {
-                PlayListItemMQTT::AppendString(body, _username);
-                PlayListItemMQTT::AppendString(body, _password);
-            }
-            std::vector<uint8_t> packet = PlayListItemMQTT::MakePacket(0x10, body); // connect
+            std::vector<uint8_t> packet = MQTTPacketBuilder::MakeConnect(_clientId, _username, _password, 30, _cleanSession);
 
             spdlog::debug("    PlayListMQTT Sending connect packet.");
             client.Write(packet.data(), packet.size());
@@ -91,10 +73,10 @@ public:
                         data.resize(PlayListItemMQTT::MAX_MQTT_PAYLOAD);
                     }
 
-                    body.clear();
-                    PlayListItemMQTT::AppendString(body, _topic);
+                    std::vector<uint8_t> body;
+                    MQTTPacketBuilder::AppendString(body, _topic);
                     body.insert(body.end(), data.begin(), data.end());
-                    packet = PlayListItemMQTT::MakePacket(0x30, body); // publish
+                    packet = MQTTPacketBuilder::MakePacket(0x30, body); // publish
                     client.Write(packet.data(), packet.size());
                     spdlog::info("PlayListMQTT MQTT Sent.");
                     client.WaitForRead(0, 500);
@@ -207,36 +189,6 @@ std::vector<uint8_t> PlayListItemMQTT::PrepareData(const std::string& s)
     return DecodeEscapedData(s);
 }
 
-void PlayListItemMQTT::AppendInt(std::vector<uint8_t>& pb, int value)
-{
-    do {
-        uint8_t enc = value % 128;
-        value = value / 128;
-        if (value > 0) {
-            enc = enc | 128;
-        }
-        pb.push_back(enc);
-    } while (value > 0);
-}
-
-void PlayListItemMQTT::AppendString(std::vector<uint8_t>& pb, const std::string& str)
-{
-    size_t len = std::min(str.size(), (size_t)0xFFFF);
-    pb.push_back((len & 0xFF00) >> 8);
-    pb.push_back(len & 0xFF);
-    pb.insert(pb.end(), str.begin(), str.begin() + len);
-}
-
-std::vector<uint8_t> PlayListItemMQTT::MakePacket(uint8_t type, const std::vector<uint8_t>& body)
-{
-    std::vector<uint8_t> res;
-    res.reserve(body.size() + 5);
-    res.push_back(type);
-    AppendInt(res, (int)body.size());
-    res.insert(res.end(), body.begin(), body.end());
-    return res;
-}
-
 int PlayListItemMQTT::DecodeInt(uint8_t* pb, int& oldindex)
 {
     int index = 0;
@@ -271,33 +223,6 @@ std::string PlayListItemMQTT::DecodeString(uint8_t* pb, int& oldindex)
 
     oldindex += index;
     return value;
-}
-
-int PlayListItemMQTT::EncodeInt(uint8_t* pb, int value)
-{
-    int index = 0;
-    do {
-        uint8_t enc = value % 128;
-        value = value / 128;
-        if (value > 0)
-        {
-            enc = enc | 128;
-        }
-        pb[index++] = enc;
-    } while (value > 0);
-    return index;
-}
-
-int PlayListItemMQTT::EncodeString(uint8_t* pb, const std::string& str)
-{
-    int index = 0;
-    pb[index++] = (str.size() & 0xFF00) >> 8;
-    pb[index++] = str.size() & 0xFF;
-    for (auto it : str)
-    {
-        pb[index++] = it;
-    }
-    return index;
 }
 
 void PlayListItemMQTT::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe)

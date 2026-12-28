@@ -37,14 +37,8 @@ public:
     static constexpr size_t MAX_MQTT_PAYLOAD = 256 * 1024;
 
     static std::vector<uint8_t> PrepareData(const std::string& s);
-    static void AppendInt(std::vector<uint8_t>& pb, int value);
-    static void AppendString(std::vector<uint8_t>& pb, const std::string& str);
-    // A complete MQTT packet: the type byte, the encoded remaining length and the body.
-    static std::vector<uint8_t> MakePacket(uint8_t type, const std::vector<uint8_t>& body);
     static int DecodeInt(uint8_t* pb, int& index);
     static std::string DecodeString(uint8_t* pb, int& index);
-    static int EncodeInt(uint8_t* pb, int value);
-    static int EncodeString(uint8_t* pb, const std::string& str);
 
 #pragma region Constructors and Destructors
     PlayListItemMQTT(wxXmlNode* node);
