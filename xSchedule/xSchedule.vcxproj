@@ -790,6 +790,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="xScheduleMain.h" />
     <ClInclude Include="MatrixDialog.h" />
     <ClInclude Include="xSchedulePlugin.h" />
+    <ClInclude Include="XmlText.h" />
     <ClInclude Include="Xyzzy.h" />
     <ClInclude Include="..\xlights\src-core\media\FFmpegAudioDecoder.h" />
     <ClInclude Include="..\xlights\src-core\media\FFmpegVideoReader.h" />

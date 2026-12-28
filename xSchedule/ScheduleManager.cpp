@@ -33,6 +33,7 @@
 #include "CommandParameters.h"
 #include "ShowBackups.h"
 #include "UserButton.h"
+#include "XmlText.h"
 #include "Xyzzy.h"
 #include "xScheduleApp.h"
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
@@ -685,6 +686,11 @@ bool ScheduleManager::Save() {
     }
 
     _unknownNodes.AddTo(root);
+
+    // one character that XML doesn't allow, pasted into any text or name, would make the whole show unreadable
+    if (const size_t removed = XmlText::RemoveInvalid(root); removed > 0) {
+        spdlog::warn("Left {} control characters out of the saved schedule, as it couldn't be read again with them.", removed);
+    }
 
     // write to a temporary file that replaces the show file only once it is complete,
     // so a failed save (disk full, folder not writable) cannot damage the existing schedule

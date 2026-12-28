@@ -850,10 +850,11 @@ long PlayListItemFSEQVideo::GetFSEQChannels() const {
     } else {
         if (wxFile::Exists(_fseqFileName)) {
             std::unique_ptr<FSEQFile> fseqFile(FSEQFile::openFSEQFile(_fseqFileName));
-            long ch = fseqFile->getMaxChannel(); // +1;
-            return ch;
-        } else {
-            return 0;
+            if (fseqFile) {
+                long ch = fseqFile->getMaxChannel(); // +1;
+                return ch;
+            }
         }
     }
+    return 0;
 }
