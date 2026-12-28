@@ -25,11 +25,6 @@ int __scheduleid = 0;
 namespace {
 // The show's location for sun based times. Options change it on the main thread; schedules are checked on the main
 // thread too, but plugins can query them from their own threads, so it is copied under a lock.
-struct SunLocation {
-    bool known = true;
-    double latitude = 0;
-    double longitude = 0;
-};
 std::mutex __locationLock;
 SunLocation __location = { true, -33.861481, 151.205475 }; // Sydney, the default city
 
@@ -90,6 +85,11 @@ void Schedule::SetLocation(const ShowLocation& location)
     l.known = location.Resolve(l.latitude, l.longitude);
     std::lock_guard<std::mutex> lock(__locationLock);
     __location = l;
+}
+
+void Schedule::KeepLocation()
+{
+    _keptLocation = GetSunLocation();
 }
 
 bool Schedule::IsSunTime(const std::string& time)
@@ -351,6 +351,7 @@ Schedule::Schedule(const Schedule& schedule, bool newid)
     _endHolidayOffset = schedule._endHolidayOffset;
     _stopAtEndOfLoop = schedule._stopAtEndOfLoop;
     _skipDates = schedule._skipDates;
+    _keptLocation = schedule._keptLocation;
 }
 
 Schedule* Schedule::Configure(wxWindow* parent)
@@ -392,7 +393,7 @@ std::optional<bool> Schedule::SunWindowAllDay(const wxDateTime& date) const
     {
         return std::nullopt;
     }
-    const SunLocation location = GetSunLocation();
+    const SunLocation location = _keptLocation.value_or(GetSunLocation());
     if (!location.known)
     {
         return std::nullopt;
@@ -419,7 +420,7 @@ void Schedule::SetTime(wxDateTime& toset, const wxDateTime& time, const std::str
     {
         const City::SunEvent event = SunEventOf(timeString);
 
-        const SunLocation location = GetSunLocation();
+        const SunLocation location = _keptLocation.value_or(GetSunLocation());
         if (location.known)
         {
             wxDateTime sun = City::GetSunTime(location.latitude, location.longitude, toset, event);

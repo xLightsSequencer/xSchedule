@@ -15,6 +15,7 @@
 #include "Schedule.h"
 
 #include <algorithm>
+#include <array>
 #include <climits>
 #include <cmath>
 
@@ -70,22 +71,34 @@ std::string HolidaysOn(const wxDateTime& date)
     return res;
 }
 
+namespace {
+
+// Night::samePriority
+std::vector<std::pair<int, int>> SamePriority(const Show& show, const std::vector<Window>& windows)
+{
+    std::vector<std::pair<int, int>> res;
+    for (int a = 0; a < (int)windows.size(); ++a) {
+        for (int b = a + 1; b < (int)windows.size(); ++b) {
+            const auto& wa = windows[a];
+            const auto& wb = windows[b];
+            if (!wa.Competes() || !wb.Competes() || !Overlap(wa, wb)) continue;
+            const Schedule& sa = *show.schedules[wa.entry].schedule;
+            const Schedule& sb = *show.schedules[wb.entry].schedule;
+            if (!Schedule::PlaysBefore(sa, sb) && !Schedule::PlaysBefore(sb, sa)) res.emplace_back(a, b);
+        }
+    }
+    return res;
+}
+
+} // namespace
+
 Night NightOf(const Show& show, const wxDateTime& date, bool includeInactive)
 {
     Night n;
     n.date = date.GetDateOnly();
     n.holidays = HolidaysOn(n.date);
     n.windows = WindowsOn(show, n.date, includeInactive);
-    for (int a = 0; a < (int)n.windows.size(); ++a) {
-        for (int b = a + 1; b < (int)n.windows.size(); ++b) {
-            const auto& wa = n.windows[a];
-            const auto& wb = n.windows[b];
-            if (!wa.Competes() || !wb.Competes() || !Overlap(wa, wb)) continue;
-            const Schedule& sa = *show.schedules[wa.entry].schedule;
-            const Schedule& sb = *show.schedules[wb.entry].schedule;
-            if (!Schedule::PlaysBefore(sa, sb) && !Schedule::PlaysBefore(sb, sa)) n.samePriority.emplace_back(a, b);
-        }
-    }
+    n.samePriority = SamePriority(show, n.windows);
     return n;
 }
 
@@ -116,6 +129,7 @@ struct Run {
     long long start = 0;
     long long end = 0;
     bool tonight = false; // starts on the night asked about
+    bool fireOnce = false;
 
     enum class State { Waiting, Active, Ending, Done };
     State state = State::Waiting;
@@ -134,7 +148,6 @@ struct Run {
     std::string pendingNote; // for the next row this run opens
     long long waitFrom = -1;   // when it was first held back by a step finishing before a graceful interruption
 
-    bool FireOnce() const { return schedule->GetFireFrequency() == "Fire once"; }
     // passes through the playlist: -1 for as many as fit
     int Passes() const { return !schedule->GetLoop() ? 1 : schedule->GetLoops() > 0 ? schedule->GetLoops() : -1; }
     long long StepLength() const {
@@ -181,7 +194,7 @@ struct Run {
         }
         running = false;
         sequence.clear();
-        if (state == State::Ending || FireOnce()) state = State::Done;
+        if (state == State::Ending || fireOnce) state = State::Done;
     }
 
     // the playlist's last step if it only plays at the end, then stop
@@ -307,24 +320,23 @@ void AddNote(std::string& note, const std::string& more)
     note += more;
 }
 
-} // namespace
-
-std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t maxPlays, std::vector<Finding>* findings)
+// PlayByPlay, given the windows of the night before, the night itself and the one after
+std::vector<Play> PlayWindows(const Show& show, const wxDateTime& day, const std::array<const std::vector<Window>*, 3>& windows, size_t maxPlays, std::vector<Finding>* findings)
 {
     std::vector<Play> res;
     std::vector<Finding> found;
-    const wxDateTime day = night.GetDateOnly();
 
     // the nights either side can overlap this one (an all day window, or one that runs past midnight)
     std::vector<Run> runs;
     for (int offset : { -1, 0, 1 }) {
-        for (const auto& w : WindowsOn(show, day + wxDateSpan::Days(offset), false)) {
+        for (const auto& w : *windows[offset + 1]) {
             if (!w.Competes()) continue;
             const auto& e = show.schedules[w.entry];
             if (e.playlist < 0 || e.playlist >= (int)show.playlists.size()) continue;
             Run r;
             r.entry = w.entry;
             r.schedule = e.schedule;
+            r.fireOnce = e.schedule->GetFireFrequency() == "Fire once";
             r.show = &show;
             r.playlist = &show.playlists[e.playlist];
             r.start = Ms(w.start);
@@ -410,7 +422,7 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
             if (r.state == Run::State::Ending && r.running) {
                 candidates.push_back(i);
             } else if (r.state == Run::State::Active &&
-                       (r.running || (!r.FireOnce() && r.schedule->ShouldFireAt(At(t), At(r.lastFired))))) {
+                       (r.running || (!r.fireOnce && r.schedule->ShouldFireAt(At(t), At(r.lastFired))))) {
                 candidates.push_back(i);
             }
         }
@@ -483,7 +495,7 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
             if (r.state == Run::State::Waiting) next = std::min(next, r.start);
             if (r.state == Run::State::Active) {
                 if (r.end > t) next = std::min(next, r.end);
-                if (!r.running && !r.FireOnce()) idleRepeat = true;
+                if (!r.running && !r.fireOnce) idleRepeat = true;
             }
         }
         // a repeating schedule waiting to fire again is checked each minute, as the scheduler does
@@ -589,6 +601,17 @@ std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t m
     return res;
 }
 
+} // namespace
+
+std::vector<Play> PlayByPlay(const Show& show, const wxDateTime& night, size_t maxPlays, std::vector<Finding>* findings)
+{
+    const wxDateTime day = night.GetDateOnly();
+    const auto before = WindowsOn(show, day - wxDateSpan::Day(), false);
+    const auto tonight = WindowsOn(show, day, false);
+    const auto after = WindowsOn(show, day + wxDateSpan::Day(), false);
+    return PlayWindows(show, day, { &before, &tonight, &after }, maxPlays, findings);
+}
+
 std::string Duration(long long ms)
 {
     const long long s = (std::max(0LL, ms) + 500) / 1000;
@@ -619,42 +642,68 @@ std::string Describe(const Show& show, const Finding& f)
     return "";
 }
 
-SeasonCheck CheckSeason(const Show& show, const wxDateTime& first, int count)
+SeasonChecker::SeasonChecker(const Show& show, const wxDateTime& first, int count) :
+    _show(show), _count(std::clamp(count, 0, 366)), _next(first.GetDateOnly())
 {
-    SeasonCheck res;
-    count = std::clamp(count, 0, 366);
-    std::vector<wxDateTime> empty;
-    bool shown = false;
-    wxDateTime d = first.GetDateOnly();
-    for (int i = 0; i < count; ++i, d += wxDateSpan::Day()) {
-        const Night n = NightOf(show, d, false);
-        bool any = false;
-        for (const auto& w : n.windows) {
-            if (w.skipped) res.skipped.push_back({ d, w.entry });
-            if (w.Competes()) any = true;
-        }
-        for (const auto& [a, b] : n.samePriority) {
-            res.clashes.push_back({ d, n.windows[a].entry, n.windows[b].entry });
-        }
-        if (!any) {
-            // only counted as a night without a show once one has been seen, and if another comes after it
-            if (shown) empty.push_back(d);
-            continue;
-        }
-        shown = true;
-        res.noShow.insert(res.noShow.end(), empty.begin(), empty.end());
-        empty.clear();
+    for (auto& e : _show.schedules) {
+        if (e.schedule == nullptr) continue;
+        auto copy = std::make_shared<Schedule>(*e.schedule);
+        copy->KeepLocation(); // a show loaded meanwhile can be somewhere else
+        e.schedule = copy.get();
+        _schedules.push_back(std::move(copy));
+    }
+}
+
+bool SeasonChecker::CheckFor(std::chrono::microseconds budget)
+{
+    const auto until = std::chrono::steady_clock::now() + budget;
+    while (!IsDone()) {
+        CheckNight();
+        if (std::chrono::steady_clock::now() >= until) break;
+    }
+    return IsDone();
+}
+
+const std::vector<Window>& SeasonChecker::WindowsOf(const wxDateTime& night)
+{
+    auto it = _windows.find(night);
+    if (it == _windows.end()) it = _windows.emplace(night, WindowsOn(_show, night, false)).first;
+    return it->second;
+}
+
+void SeasonChecker::CheckNight()
+{
+    const wxDateTime d = _next;
+    _next += wxDateSpan::Day();
+    ++_checked;
+
+    const wxDateTime day = d.GetDateOnly();
+    const wxDateTime dayBefore = day - wxDateSpan::Day();
+    _windows.erase(_windows.begin(), _windows.lower_bound(dayBefore));
+    const auto& windows = WindowsOf(day);
+    bool any = false;
+    for (const auto& w : windows) {
+        if (w.skipped) _result.skipped.push_back({ d, w.entry });
+        if (w.Competes()) any = true;
+    }
+    for (const auto& [a, b] : SamePriority(_show, windows)) {
+        _result.clashes.push_back({ d, windows[a].entry, windows[b].entry });
+    }
+    if (any) {
+        _shown = true;
+        _result.noShow.insert(_result.noShow.end(), _empty.begin(), _empty.end());
+        _empty.clear();
 
         std::vector<Finding> findings;
-        PlayByPlay(show, d, 2000, &findings);
+        PlayWindows(_show, day, { &WindowsOf(dayBefore), &windows, &WindowsOf(day + wxDateSpan::Day()) }, 2000, &findings);
         for (const auto& f : findings) {
-            auto it = std::find_if(res.timing.begin(), res.timing.end(), [&f](const SeasonCheck::Timing& t) { return t.entry == f.entry && t.kind == f.kind; });
-            if (it == res.timing.end()) {
+            auto it = std::find_if(_result.timing.begin(), _result.timing.end(), [&f](const SeasonCheck::Timing& t) { return t.entry == f.entry && t.kind == f.kind; });
+            if (it == _result.timing.end()) {
                 SeasonCheck::Timing t;
                 t.entry = f.entry;
                 t.kind = f.kind;
-                res.timing.push_back(t);
-                it = res.timing.end() - 1;
+                _result.timing.push_back(t);
+                it = _result.timing.end() - 1;
             }
             // counted once a night
             if (!it->lastNight.IsValid() || !it->lastNight.IsSameDate(d)) {
@@ -666,11 +715,24 @@ SeasonCheck CheckSeason(const Show& show, const wxDateTime& first, int count)
                 it->worstNight = d;
             }
         }
+    } else if (_shown) {
+        // only counted as a night without a show once one has been seen, and if another comes after it
+        _empty.push_back(d);
     }
-    std::stable_sort(res.timing.begin(), res.timing.end(), [](const SeasonCheck::Timing& a, const SeasonCheck::Timing& b) {
-        return a.entry < b.entry || (a.entry == b.entry && a.kind < b.kind);
-    });
-    return res;
+
+    if (IsDone()) {
+        std::stable_sort(_result.timing.begin(), _result.timing.end(), [](const SeasonCheck::Timing& a, const SeasonCheck::Timing& b) {
+            return a.entry < b.entry || (a.entry == b.entry && a.kind < b.kind);
+        });
+    }
+}
+
+SeasonCheck CheckSeason(const Show& show, const wxDateTime& first, int count)
+{
+    SeasonChecker checker(show, first, count);
+    while (!checker.CheckFor(std::chrono::hours(1))) {
+    }
+    return checker.GetResult();
 }
 
 } // namespace ScheduleCalendar

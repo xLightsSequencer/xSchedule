@@ -18,6 +18,7 @@
 #include "Schedule.h"
 #include "ScheduleCalendar.h"
 #include "ScheduleManager.h"
+#include "xScheduleMain.h"
 
 #include <wx/settings.h>
 #include <wx/uilocale.h>
@@ -43,8 +44,8 @@ namespace {
 constexpr size_t MaxRows = 2000;
 }
 
-CalendarNightDialog::CalendarNightDialog(wxWindow* parent, ScheduleManager* manager, const wxDateTime& night, std::function<void(wxUint32)> edit, wxWindowID id, const wxPoint& pos, const wxSize& size) :
-    _manager(manager), _night(night.GetDateOnly()), _edit(std::move(edit))
+CalendarNightDialog::CalendarNightDialog(wxWindow* parent, const wxDateTime& night, std::function<void(wxUint32)> edit, wxWindowID id, const wxPoint& pos, const wxSize& size) :
+    _night(night.GetDateOnly()), _edit(std::move(edit))
 {
 	//(*Initialize(CalendarNightDialog)
 	wxBoxSizer* BoxSizer1;
@@ -119,7 +120,10 @@ wxString CalendarNightDialog::FormatShortTime(const wxDateTime& t)
 
 void CalendarNightDialog::Fill()
 {
-    const auto show = _manager->GetCalendarShow();
+    // not kept: the show may have been loaded again since the last time
+    ScheduleManager* manager = xScheduleFrame::GetScheduleManager();
+    if (manager == nullptr) return;
+    const auto show = manager->GetCalendarShow();
     const auto night = ScheduleCalendar::NightOf(show, _night, false);
     wxString heading = _night.Format("%A, ") + _night.FormatDate();
     if (!night.holidays.empty()) heading += " - " + wxString(night.holidays);
