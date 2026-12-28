@@ -8,7 +8,6 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
-#define ZERO 0
 
 // When defined web status is sent every frame ... great for finding issues with connectivity to web clients.
 // Must be commented out in release builds
@@ -161,6 +160,34 @@ std::string FormatTime(size_t timems, bool ms = false) {
     }
 }
 
+static void SetLabelIfChanged(wxStaticText* label, const wxString& text)
+{
+    if (label->GetLabel() != text) {
+        label->SetLabel(text);
+    }
+}
+
+// The status fills are light colors meant for black text, so dark mode gets a darker shade of the same color.
+static wxColour StatusFill(const wxColour& light)
+{
+    return IsDarkMode() ? light.ChangeLightness(45) : light;
+}
+
+static void SetPercentIfChanged(wxButton* button, int value)
+{
+    const wxString text = wxString::Format("%d%%", value);
+    if (button->GetLabel() != text) {
+        button->SetLabel(text);
+    }
+}
+
+// a playlist as the tree shows it: its name and, if it has one, its length
+static std::string PlayListLabel(PlayList* playlist)
+{
+    const size_t ms = playlist->GetLengthMS();
+    return playlist->GetNameNoTime() + (ms == 0 ? std::string() : " [" + FormatTime(ms) + "]");
+}
+
 // helper functions
 enum class wxbuildinfoformat {
     short_f, long_f };
@@ -199,12 +226,17 @@ const wxWindowID xScheduleFrame::ID_BITMAPBUTTON4 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BITMAPBUTTON5 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BITMAPBUTTON7 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BITMAPBUTTON10 = wxNewId();
-const wxWindowID xScheduleFrame::ID_CUSTOM1 = wxNewId();
+const wxWindowID xScheduleFrame::ID_BUTTON10 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BITMAPBUTTON11 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BITMAPBUTTON8 = wxNewId();
-const wxWindowID xScheduleFrame::ID_CUSTOM2 = wxNewId();
+const wxWindowID xScheduleFrame::ID_BUTTON11 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BITMAPBUTTON9 = wxNewId();
 const wxWindowID xScheduleFrame::ID_PANEL2 = wxNewId();
+const wxWindowID xScheduleFrame::ID_STATICTEXT11 = wxNewId();
+const wxWindowID xScheduleFrame::ID_STATICTEXT12 = wxNewId();
+const wxWindowID xScheduleFrame::ID_GAUGE1 = wxNewId();
+const wxWindowID xScheduleFrame::ID_STATICTEXT13 = wxNewId();
+const wxWindowID xScheduleFrame::ID_PANEL9 = wxNewId();
 const wxWindowID xScheduleFrame::ID_SEARCHCTRL1 = wxNewId();
 const wxWindowID xScheduleFrame::ID_TREECTRL1 = wxNewId();
 const wxWindowID xScheduleFrame::ID_BUTTON1 = wxNewId();
@@ -302,113 +334,6 @@ const long xScheduleFrame::ID_MNU_EDIT = wxNewId();
 const long xScheduleFrame::ID_MNU_EDITADV = wxNewId();
 const long xScheduleFrame::ID_BUTTON_USER = wxNewId();
 
-class BrightnessControl : public wxControl
-{
-    int _value;
-
-public:
-
-    BrightnessControl(wxWindow* parent,
-        wxWindowID id,
-        const wxPoint& pos = wxDefaultPosition,
-        const wxSize& size = wxDefaultSize,
-        long style = 0,
-        const wxValidator& validator = wxDefaultValidator,
-        const wxString& name = wxStaticBitmapNameStr) : wxControl(parent, id, pos, size, style, validator, name)
-    {
-        _value = 100;
-        Connect(wxEVT_PAINT, (wxObjectEventFunction)&BrightnessControl::OnPaint);
-    }
-    virtual ~BrightnessControl() {};
-    virtual void SetValue(int value)
-    {
-        if (_value != value) { _value = value; Refresh(); }
-    }
-protected:
-    void OnPaint(wxPaintEvent& event)
-    {
-        wxPaintDC dc(this);
-        int grey = (_value * 255) / 100;
-        wxColor c(grey, grey, grey, 255);
-        dc.SetBrush(wxBrush(c));
-        int w, h;
-        GetSize(&w, &h);
-        dc.DrawRectangle(0, 0, w, h);
-        if (_value < 60)         {
-            dc.SetTextForeground(*wxWHITE);
-        }
-        else         {
-            dc.SetTextForeground(*wxBLACK);
-        }
-        wxString text = wxString::Format("%i%%", _value);
-        int tw, th;
-        dc.GetTextExtent(text, &tw, &th);
-        dc.DrawText(text, (32 - tw) / 2, (32 - th) / 2);
-        dc.SetBrush(wxNullBrush);
-        dc.SetPen(wxNullPen);
-    }
-
-private:
-    //wxDECLARE_DYNAMIC_CLASS(BrightnessControl);
-    wxDECLARE_EVENT_TABLE();
-};
-
-BEGIN_EVENT_TABLE(BrightnessControl, wxControl)
-//(*EventTable(PerspectivesPanel)
-//*)
-END_EVENT_TABLE()
-
-class VolumeDisplay : public wxControl
-{
-    int _value;
-
-public:
-
-    VolumeDisplay(wxWindow* parent,
-        wxWindowID id,
-        const wxPoint& pos = wxDefaultPosition,
-        const wxSize& size = wxDefaultSize,
-        long style = 0,
-        const wxValidator& validator = wxDefaultValidator,
-        const wxString& name = wxStaticBitmapNameStr) : wxControl(parent, id, pos, size, style, validator, name)
-    {
-        _value = 100;
-        Connect(wxEVT_PAINT, (wxObjectEventFunction)&VolumeDisplay::OnPaint);
-    }
-    virtual ~VolumeDisplay() {};
-    virtual void SetValue(int value)
-    {
-        if (_value != value) { _value = value; Refresh(); }
-    }
-protected:
-    void OnPaint(wxPaintEvent& event)
-    {
-        wxPaintDC dc(this);
-        dc.SetBrush(wxBrush(*wxLIGHT_GREY));
-        int w, h;
-        GetSize(&w, &h);
-        dc.DrawRectangle(0, 0, w, h);
-        dc.SetBrush(wxBrush(*wxYELLOW));
-        dc.DrawRectangle(0, h - ((h * _value) / 100), w, h);
-        dc.SetTextForeground(*wxBLACK);
-        wxString text = wxString::Format("%i%%", _value);
-        int tw, th;
-        dc.GetTextExtent(text, &tw, &th);
-        dc.DrawText(text, (32 - tw) / 2, (32 - th) / 2);
-        dc.SetBrush(wxNullBrush);
-        dc.SetPen(wxNullPen);
-    }
-
-private:
-    //wxDECLARE_DYNAMIC_CLASS(VolumeDisplay);
-    wxDECLARE_EVENT_TABLE();
-};
-
-BEGIN_EVENT_TABLE(VolumeDisplay, wxControl)
-//(*EventTable(PerspectivesPanel)
-//*)
-END_EVENT_TABLE()
-
 wxDEFINE_EVENT(EVT_FRAMEMS, wxCommandEvent);
 wxDEFINE_EVENT(EVT_STATUSMSG, wxCommandEvent);
 wxDEFINE_EVENT(EVT_RUNACTION, wxCommandEvent);
@@ -456,6 +381,8 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     //(*Initialize(xScheduleFrame)
     wxBoxSizer* BoxSizer1;
     wxBoxSizer* BoxSizer2;
+    wxBoxSizer* BoxSizer3;
+    wxFlexGridSizer* FlexGridSizer10;
     wxFlexGridSizer* FlexGridSizer2;
     wxFlexGridSizer* FlexGridSizer3;
     wxFlexGridSizer* FlexGridSizer5;
@@ -472,7 +399,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     SetClientSize(wxSize(696,233));
     FlexGridSizer1 = new wxFlexGridSizer(0, 1, 0, 0);
     FlexGridSizer1->AddGrowableCol(0);
-    FlexGridSizer1->AddGrowableRow(1);
+    FlexGridSizer1->AddGrowableRow(2);
     Panel2 = new wxPanel(this, ID_PANEL2, wxDefaultPosition, wxDefaultSize, wxBORDER_RAISED|wxTAB_TRAVERSAL, _T("ID_PANEL2"));
     FlexGridSizer5 = new wxFlexGridSizer(0, 17, 0, 0);
     BitmapButton_Prior = new wxBitmapButton(Panel2, ID_BITMAPBUTTON12, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON12"));
@@ -503,18 +430,37 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     FlexGridSizer5->Add(BitmapButton_Unsaved, 1, wxRIGHT|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     BitmapButton_BrightnessDown = new wxBitmapButton(Panel2, ID_BITMAPBUTTON10, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON10"));
     FlexGridSizer5->Add(BitmapButton_BrightnessDown, 1, wxTOP|wxBOTTOM|wxLEFT|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-    Brightness = new BrightnessControl(Panel2,ID_CUSTOM1,wxDefaultPosition,wxDLG_UNIT(Panel2,wxSize(16,16)),ZERO,wxDefaultValidator,_T("ID_CUSTOM1"));
-    FlexGridSizer5->Add(Brightness, 1, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+    Button_Brightness = new wxButton(Panel2, ID_BUTTON10, _("100%"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT, wxDefaultValidator, _T("ID_BUTTON10"));
+    Button_Brightness->SetToolTip(_("Brightness. Click to switch the lights off, click again to restore"));
+    FlexGridSizer5->Add(Button_Brightness, 1, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     BitmapButton_BrightnessUp = new wxBitmapButton(Panel2, ID_BITMAPBUTTON11, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON11"));
     FlexGridSizer5->Add(BitmapButton_BrightnessUp, 1, wxTOP|wxBOTTOM|wxRIGHT|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     BitmapButton_VolumeDown = new wxBitmapButton(Panel2, ID_BITMAPBUTTON8, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON8"));
     FlexGridSizer5->Add(BitmapButton_VolumeDown, 1, wxTOP|wxBOTTOM|wxLEFT|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-    Custom_Volume = new VolumeDisplay(Panel2,ID_CUSTOM2,wxDefaultPosition,wxDLG_UNIT(Panel2,wxSize(16,16)),ZERO,wxDefaultValidator,_T("ID_CUSTOM2"));
-    FlexGridSizer5->Add(Custom_Volume, 1, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+    Button_Volume = new wxButton(Panel2, ID_BUTTON11, _("100%"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT, wxDefaultValidator, _T("ID_BUTTON11"));
+    Button_Volume->SetToolTip(_("Volume. Click to mute, click again to unmute"));
+    FlexGridSizer5->Add(Button_Volume, 1, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     BitmapButton_VolumeUp = new wxBitmapButton(Panel2, ID_BITMAPBUTTON9, wxNullBitmap, wxDefaultPosition, wxDLG_UNIT(Panel2,wxSize(16,16)), wxBU_AUTODRAW|wxBORDER_NONE, wxDefaultValidator, _T("ID_BITMAPBUTTON9"));
     FlexGridSizer5->Add(BitmapButton_VolumeUp, 1, wxTOP|wxBOTTOM|wxRIGHT|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     Panel2->SetSizer(FlexGridSizer5);
     FlexGridSizer1->Add(Panel2, 1, wxALL|wxEXPAND, 0);
+    Panel_NowPlaying = new wxPanel(this, ID_PANEL9, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("ID_PANEL9"));
+    FlexGridSizer10 = new wxFlexGridSizer(0, 1, 0, 0);
+    FlexGridSizer10->AddGrowableCol(0);
+    BoxSizer3 = new wxBoxSizer(wxHORIZONTAL);
+    StaticText_NowPlayingStep = new wxStaticText(Panel_NowPlaying, ID_STATICTEXT11, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_NO_AUTORESIZE|wxST_ELLIPSIZE_END, _T("ID_STATICTEXT11"));
+    StaticText_NowPlayingStep->SetMinSize(wxSize(120,-1));
+    BoxSizer3->Add(StaticText_NowPlayingStep, 1, wxALL|wxALIGN_CENTER_VERTICAL, 5);
+    StaticText_NowPlayingTime = new wxStaticText(Panel_NowPlaying, ID_STATICTEXT12, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT12"));
+    BoxSizer3->Add(StaticText_NowPlayingTime, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5);
+    FlexGridSizer10->Add(BoxSizer3, 1, wxEXPAND, 0);
+    Gauge_NowPlaying = new wxGauge(Panel_NowPlaying, ID_GAUGE1, 1000, wxDefaultPosition, wxDLG_UNIT(Panel_NowPlaying,wxSize(-1,6)), 0, wxDefaultValidator, _T("ID_GAUGE1"));
+    FlexGridSizer10->Add(Gauge_NowPlaying, 1, wxLEFT|wxRIGHT|wxEXPAND, 5);
+    StaticText_NowPlayingDetail = new wxStaticText(Panel_NowPlaying, ID_STATICTEXT13, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_NO_AUTORESIZE|wxST_ELLIPSIZE_END, _T("ID_STATICTEXT13"));
+    StaticText_NowPlayingDetail->SetMinSize(wxSize(120,-1));
+    FlexGridSizer10->Add(StaticText_NowPlayingDetail, 1, wxALL|wxEXPAND, 5);
+    Panel_NowPlaying->SetSizer(FlexGridSizer10);
+    FlexGridSizer1->Add(Panel_NowPlaying, 1, wxALL|wxEXPAND, 0);
     SplitterWindow1 = new wxSplitterWindow(this, ID_SPLITTERWINDOW1, wxDefaultPosition, wxSize(52,39), wxSP_3D, _T("ID_SPLITTERWINDOW1"));
     SplitterWindow1->SetMinimumPaneSize(10);
     SplitterWindow1->SetSashGravity(0.5);
@@ -607,7 +553,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     Panel1->SetSizer(FlexGridSizer4);
     FlexGridSizer1->Add(Panel1, 1, wxALL|wxEXPAND, 0);
     Panel4 = new wxPanel(this, ID_PANEL4, wxDefaultPosition, wxDefaultSize, wxBORDER_RAISED|wxTAB_TRAVERSAL, _T("ID_PANEL4"));
-    FlexGridSizer6 = new wxFlexGridSizer(0, 8, 0, 0);
+    FlexGridSizer6 = new wxFlexGridSizer(0, 10, 0, 0);
     FlexGridSizer6->AddGrowableCol(0);
     StaticText_ShowDir = new wxStaticText(Panel4, ID_STATICTEXT1, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_NO_AUTORESIZE|wxST_ELLIPSIZE_MIDDLE, _T("ID_STATICTEXT1"));
     StaticText_ShowDir->SetMinSize(wxSize(120,-1));
@@ -615,7 +561,6 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     StaticText_IP = new wxStaticText(Panel4, ID_STATICTEXT3, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
     FlexGridSizer6->Add(StaticText_IP, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     StaticText_RemoteWarning = new wxStaticText(Panel4, ID_STATICTEXT6, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT6"));
-    StaticText_RemoteWarning->SetForegroundColour(wxColour(255,0,0));
     FlexGridSizer6->Add(StaticText_RemoteWarning, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     StaticText_PacketsPerSec = new wxStaticText(Panel4, ID_STATICTEXT4, _("Packets/Sec: 0          "), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT4"));
     FlexGridSizer6->Add(StaticText_PacketsPerSec, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
@@ -762,9 +707,10 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     Connect(ID_BITMAPBUTTON5, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_StepLoopClick);
     Connect(ID_BITMAPBUTTON7, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_UnsavedClick);
     Connect(ID_BITMAPBUTTON10, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_BrightnessDownClick);
+    Connect(ID_BUTTON10, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnButton_BrightnessClick);
     Connect(ID_BITMAPBUTTON11, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_BrightnessUpClick);
     Connect(ID_BITMAPBUTTON8, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_VolumeDownClick);
-    Custom_Volume->Connect(wxEVT_LEFT_DOWN, (wxObjectEventFunction)&xScheduleFrame::OnCustom_VolumeLeftDown, NULL, this);
+    Connect(ID_BUTTON11, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnButton_VolumeClick);
     Connect(ID_BITMAPBUTTON9, wxEVT_COMMAND_BUTTON_CLICKED, (wxObjectEventFunction)&xScheduleFrame::OnBitmapButton_VolumeUpClick);
     Connect(ID_SEARCHCTRL1, wxEVT_COMMAND_TEXT_UPDATED, (wxObjectEventFunction)&xScheduleFrame::OnSearchCtrl_TreeFilterText);
     Connect(ID_SEARCHCTRL1, wxEVT_COMMAND_SEARCHCTRL_CANCEL_BTN, (wxObjectEventFunction)&xScheduleFrame::OnSearchCtrl_TreeFilterCancel);
@@ -834,7 +780,6 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     Connect(wxEVT_SIZE, (wxObjectEventFunction)&xScheduleFrame::OnResize);
     //*)
 
-    Brightness->Connect(wxEVT_LEFT_DOWN, (wxObjectEventFunction)&xScheduleFrame::OnCustom_BrightnessLeftDown, 0, this);
     Connect(ID_LISTVIEW1, wxEVT_COMMAND_LIST_ITEM_SELECTED, (wxObjectEventFunction)&xScheduleFrame::OnListView_RunningItemSelected);
 
     Connect(wxID_ANY, EVT_FRAMEMS, (wxObjectEventFunction)&xScheduleFrame::RateNotification);
@@ -863,6 +808,13 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
 
     SetTitle("xLights Scheduler " + GetXScheduleDisplayVersionString());
 
+    // the widest text these show, so the toolbar doesn't move when the number gets shorter
+    Button_Brightness->SetMinSize(Button_Brightness->GetBestSize());
+    Button_Volume->SetMinSize(Button_Volume->GetBestSize());
+
+    StaticText_NowPlayingStep->SetFont(StaticText_NowPlayingStep->GetFont().Bold());
+
+    StaticText_RemoteWarning->SetForegroundColour(RedOrLightRed());
     StaticText_RemoteWarning->SetFont(wxFont(14, wxFONTFAMILY_DEFAULT, wxFONTSTYLE_NORMAL,
         wxFONTWEIGHT_BOLD, false, wxEmptyString, wxFONTENCODING_DEFAULT));
 
@@ -980,13 +932,11 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
 
     BitmapButton_BrightnessUp->SetToolTip("Increase Brightness");
     BitmapButton_BrightnessDown->SetToolTip("Decrease Brightness");
-    Brightness->SetToolTip("Brightness. Click to switch the lights off, click again to restore");
     BitmapButton_BrightnessDown->SetBitmap(_brightnessdown);
     BitmapButton_BrightnessUp->SetBitmap(_brightnessup);
 
     BitmapButton_VolumeUp->SetToolTip("Increase Volume");
     BitmapButton_VolumeDown->SetToolTip("Decrease Volume");
-    Custom_Volume->SetToolTip("Volume. Click to mute, click again to unmute");
     BitmapButton_VolumeDown->SetBitmap(_volumedown);
     BitmapButton_VolumeUp->SetBitmap(_volumeup);
 
@@ -1045,11 +995,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
 #ifndef NDEBUG
     spdlog::debug("xSchedule Crash Menu item not removed.");
 #ifdef _MSC_VER
-    if (IsDarkMode()) {
-        SetBackgroundColour(wxColour(0x006000));
-    } else {
-        SetBackgroundColour(*wxGREEN);
-    }
+    SetBackgroundColour(StatusFill(wxColour(146, 244, 155)));
 #endif
 #else
     // only keep the crash option if the EnableCrash.txt file exists
@@ -1205,7 +1151,7 @@ void xScheduleFrame::UpdateShowDirLabel()
         }
         else
         {
-            StaticText_ShowDir->SetForegroundColour(wxColour(255,128,0));
+            StaticText_ShowDir->SetForegroundColour(BlueOrLightBlue());
             StaticText_ShowDir->SetFont(wxFont(12, wxFONTFAMILY_DEFAULT, wxFONTSTYLE_NORMAL,
                 wxFONTWEIGHT_BOLD, false, wxEmptyString, wxFONTENCODING_DEFAULT));
             MenuItem_UsexLightsFolder->Enable(true);
@@ -1621,7 +1567,7 @@ void xScheduleFrame::OnTreeCtrlMenu(wxCommandEvent &event)
 
         PlayList* newpl = new PlayList(*playlist, true);
 
-        wxTreeItemId  newitem = TreeCtrl_PlayListsSchedules->AppendItem(TreeCtrl_PlayListsSchedules->GetRootItem(), playlist->GetName(), -1, -1, new MyTreeItemData(newpl));
+        wxTreeItemId  newitem = TreeCtrl_PlayListsSchedules->AppendItem(TreeCtrl_PlayListsSchedules->GetRootItem(), PlayListLabel(playlist), -1, -1, new MyTreeItemData(newpl));
         TreeCtrl_PlayListsSchedules->Expand(newitem);
         TreeCtrl_PlayListsSchedules->EnsureVisible(newitem);
         __schedule->AddPlayList(newpl);
@@ -1956,19 +1902,6 @@ void xScheduleFrame::LoadShowDir()
 
 // Setting a label repaints (and on some platforms re-measures) it even when the text is unchanged, and
 // these are updated on every frame or second.
-static void SetLabelIfChanged(wxStaticText* label, const wxString& text)
-{
-    if (label->GetLabel() != text) {
-        label->SetLabel(text);
-    }
-}
-
-// The status fills are light colors meant for black text, so dark mode gets a darker shade of the same color.
-static wxColour StatusFill(const wxColour& light)
-{
-    return IsDarkMode() ? light.ChangeLightness(45) : light;
-}
-
 static std::string FormatWhen(const wxDateTime& when)
 {
     if (!when.IsValid()) return "Never";
@@ -2023,7 +1956,7 @@ void xScheduleFrame::UpdateTree() const
             continue;
         }
 
-        auto pl = TreeCtrl_PlayListsSchedules->AppendItem(root, it->GetName(), -1, -1, new MyTreeItemData(it));
+        auto pl = TreeCtrl_PlayListsSchedules->AppendItem(root, PlayListLabel(it), -1, -1, new MyTreeItemData(it));
         if (it == selected) newSelection = pl;
 
         for (const auto& it2 : schedules)
@@ -3477,13 +3410,89 @@ void xScheduleFrame::UpdateStatus(bool force)
 
     logger_frame->debug("            Updated buttons {}ms", sw.Time());
 
-    Custom_Volume->SetValue(__schedule->GetVolume());
+    SetPercentIfChanged(Button_Volume, __schedule->GetVolume());
+    UpdateNowPlaying();
 
     SetLabelIfChanged(StaticText_Time, wxDateTime::Now().FormatTime());
 
     SendStatus();
 
     logger_frame->debug("            Status Sent {}ms", sw.Time());
+}
+
+// The strip under the toolbar: what is playing, how far it is, why it plays and what comes next. This runs every second.
+void xScheduleFrame::UpdateNowPlaying()
+{
+    wxString title = "Nothing playing";
+    wxString time;
+    wxString detail;
+    int progress = 0;
+
+    PlayList* p = __schedule->GetRunningPlayList();
+    PlayListStep* step = p != nullptr && p->IsRunning() ? p->GetRunningStep() : nullptr;
+    if (step != nullptr) {
+        title = step->GetNameNoTime();
+        const size_t length = step->GetLengthMS();
+        const size_t position = step->GetPosition();
+        time = FormatTime(position);
+        if (length > 0) {
+            time += " / " + FormatTime(length);
+            progress = (int)(std::min(position, length) * 1000 / length);
+        }
+
+        detail = p->GetNameNoTime();
+        RunningSchedule* rs = __schedule->GetRunningSchedule();
+        if (__schedule->IsSlave()) {
+            detail += "  -  following a remote";
+        } else if (__schedule->IsCurrentPlayListScheduled() && rs != nullptr) {
+            detail += "  -  schedule " + rs->GetSchedule()->GetName();
+            // a schedule that was deactivated and is still finishing has no end time
+            wxDateTime end;
+            if (end.ParseFormat(rs->GetSchedule()->GetNextEndTime(), "%Y-%m-%d %H:%M")) {
+                detail += " until " + (end.IsSameDate(wxDateTime::Now()) ? end.Format("%H:%M").ToStdString() : FormatWhen(end));
+            }
+        } else if (__schedule->IsQueuedPlaylistRunning()) {
+            detail += "  -  queued";
+        } else {
+            detail += "  -  started manually";
+        }
+        PlayListStep* next = p->IsRandom() ? nullptr : p->PeekNextStep();
+        if (next != nullptr) {
+            detail += "  -  next: " + next->GetNameNoTime();
+        }
+        if (p->IsPaused()) {
+            detail = "Paused  -  " + detail;
+        }
+    } else {
+        PlayList* nextPlayList = nullptr;
+        Schedule* nextSchedule = nullptr;
+        __schedule->GetNextScheduledPlayList(&nextPlayList, &nextSchedule);
+        if (nextPlayList != nullptr && nextSchedule != nullptr) {
+            // not one that is on now but was stopped
+            const wxDateTime when = nextSchedule->GetNextTriggerDateTime();
+            if (when.IsValid() && when > wxDateTime::Now()) {
+                detail = "Next: " + nextPlayList->GetNameNoTime() + "  -  schedule " + nextSchedule->GetName() + "  -  " + FormatWhen(when);
+            }
+        }
+    }
+
+    // names can hold an &, which must not turn into a shortcut
+    auto show = [](wxStaticText* label, const wxString& text) {
+        if (label->GetLabelText() != text) {
+            label->SetLabelText(text);
+            return true;
+        }
+        return false;
+    };
+    if (show(StaticText_NowPlayingStep, title)) StaticText_NowPlayingStep->SetToolTip(title);
+    if (show(StaticText_NowPlayingDetail, detail)) StaticText_NowPlayingDetail->SetToolTip(detail);
+    const size_t timeLength = StaticText_NowPlayingTime->GetLabelText().length();
+    if (show(StaticText_NowPlayingTime, time) && time.length() != timeLength) {
+        Panel_NowPlaying->Layout();
+    }
+    if (Gauge_NowPlaying->GetValue() != progress) {
+        Gauge_NowPlaying->SetValue(progress);
+    }
 }
 
 void xScheduleFrame::OnBitmapButton_OutputToLightsClick(wxCommandEvent& event)
@@ -3735,7 +3744,7 @@ void xScheduleFrame::OnBitmapButton_VolumeUpClick(wxCommandEvent& event)
     UpdateUI();
 }
 
-void xScheduleFrame::OnCustom_VolumeLeftDown(wxMouseEvent& event)
+void xScheduleFrame::OnButton_VolumeClick(wxCommandEvent& event)
 {
     __schedule->ToggleMute();
     UpdateUI();
@@ -3753,7 +3762,7 @@ void xScheduleFrame::OnBitmapButton_BrightnessUpClick(wxCommandEvent& event)
     UpdateUI();
 }
 
-void xScheduleFrame::OnCustom_BrightnessLeftDown(wxMouseEvent& event)
+void xScheduleFrame::OnButton_BrightnessClick(wxCommandEvent& event)
 {
     __schedule->ToggleBrightness();
     UpdateUI();
@@ -4114,7 +4123,7 @@ void xScheduleFrame::AddPlayList(bool forceadvanced)
     }
     else
     {
-        wxTreeItemId  newitem = TreeCtrl_PlayListsSchedules->AppendItem(TreeCtrl_PlayListsSchedules->GetRootItem(), playlist->GetName(), -1, -1, new MyTreeItemData(playlist));
+        wxTreeItemId  newitem = TreeCtrl_PlayListsSchedules->AppendItem(TreeCtrl_PlayListsSchedules->GetRootItem(), PlayListLabel(playlist), -1, -1, new MyTreeItemData(playlist));
         TreeCtrl_PlayListsSchedules->Expand(newitem);
         TreeCtrl_PlayListsSchedules->EnsureVisible(newitem);
         __schedule->AddPlayList(playlist);
@@ -4148,7 +4157,7 @@ void xScheduleFrame::EditSelectedItem(bool forceadvanced)
         PlayList* playlist = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
         if (playlist->Configure(this, __schedule->GetOutputManager(), __schedule->GetOptions(), forceadvanced || __schedule->GetOptions()->IsAdvancedMode()) != nullptr)
         {
-            TreeCtrl_PlayListsSchedules->SetItemText(treeitem, playlist->GetName());
+            TreeCtrl_PlayListsSchedules->SetItemText(treeitem, PlayListLabel(playlist));
         }
     }
     else if (IsSchedule(treeitem))
@@ -4274,6 +4283,23 @@ void xScheduleFrame::DoAction(wxCommandEvent& event)
     delete amd;
 }
 
+static const wxColour PING_ANSWERED(146, 244, 155);
+static const wxColour PING_FAILED(0xe7, 0x74, 0x71);
+static const wxColour PING_WAITING(244, 241, 146);
+
+// Colours a controller by its last ping, in the shades the tree uses. An inactive one gets a paler shade, halfway to
+// the colour of the list.
+static void SetPingColour(wxListView* list, int item, const wxColour& state, bool inactive)
+{
+    wxColour fill = StatusFill(state);
+    if (inactive) {
+        const wxColour back = wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX);
+        fill.Set((fill.Red() + back.Red()) / 2, (fill.Green() + back.Green()) / 2, (fill.Blue() + back.Blue()) / 2);
+    }
+    list->SetItemBackgroundColour(item, fill);
+    list->SetItemTextColour(item, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOXTEXT));
+}
+
 void xScheduleFrame::UpdateUI(bool force)
 {
     wxASSERT(wxThread::IsMain());
@@ -4289,7 +4315,7 @@ void xScheduleFrame::UpdateUI(bool force)
 
     logger_frame->debug("        Status updated {}ms", sw.Time());
 
-    Brightness->SetValue(__schedule->GetBrightness());
+    SetPercentIfChanged(Button_Brightness, __schedule->GetBrightness());
 
     if (_webServer != nullptr && _webServer->IsListening() != _webAddressShown) {
         UpdateWebAddressLabel(false);
@@ -4412,23 +4438,10 @@ void xScheduleFrame::UpdateUI(bool force)
                 case Output::PINGSTATE::PING_OPEN:
                 case Output::PINGSTATE::PING_OPENED:
                 case Output::PINGSTATE::PING_WEBOK:
-                    if (it->IsInactive()) {
-                        ListView_Ping->SetItemBackgroundColour(item, wxColour(180,255,180));
-                    }
-                    else {
-                        ListView_Ping->SetItemBackgroundColour(item, *wxGREEN);
-                    }
-                    ListView_Ping->SetItemTextColour(item, *wxBLACK);
+                    SetPingColour(ListView_Ping, item, PING_ANSWERED, it->IsInactive());
                     break;
                 case Output::PINGSTATE::PING_ALLFAILED:
-                    if (it->IsInactive()) {
-                        ListView_Ping->SetItemBackgroundColour(item, wxColour(255, 180, 180));
-                        ListView_Ping->SetItemTextColour(item, *wxBLACK);
-                    }
-                    else {
-                        ListView_Ping->SetItemBackgroundColour(item, *wxRED);
-                        ListView_Ping->SetItemTextColour(item, *wxWHITE);
-                    }
+                    SetPingColour(ListView_Ping, item, PING_FAILED, it->IsInactive());
                     break;
                 case Output::PINGSTATE::PING_UNAVAILABLE:
                     if (it->IsInactive()) {
@@ -4440,13 +4453,7 @@ void xScheduleFrame::UpdateUI(bool force)
                     ListView_Ping->SetItemBackgroundColour(item, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX));
                     break;
                 case Output::PINGSTATE::PING_UNKNOWN:
-                    if (it->IsInactive()) {
-                        ListView_Ping->SetItemBackgroundColour(item, wxColour(255, 180, 128));
-                    }
-                    else {
-                        ListView_Ping->SetItemBackgroundColour(item, wxColour(255, 128, 0));
-                    }
-                    ListView_Ping->SetItemTextColour(item, *wxBLACK);
+                    SetPingColour(ListView_Ping, item, PING_WAITING, it->IsInactive());
                     break;
                 }
             }
@@ -4480,8 +4487,7 @@ void xScheduleFrame::UpdateUI(bool force)
                     }
                     else if (SerialPing::IsOverNetwork(serial)) {
                         // active, but its port doesn't say which FPP it is on: it can't work, and there is nothing to ping
-                        ListView_Ping->SetItemBackgroundColour(item, *wxRED);
-                        ListView_Ping->SetItemTextColour(item, *wxWHITE);
+                        SetPingColour(ListView_Ping, item, PING_FAILED, false);
                     }
                     else {
                         // While output is on only ask whether the port is open. With it off Ping() opens the port, so
@@ -4499,22 +4505,18 @@ void xScheduleFrame::UpdateUI(bool force)
                         auto pr = check.state;
                         if (outputOn) {
                             if (pr == Output::PINGSTATE::PING_OPEN) {
-                                ListView_Ping->SetItemBackgroundColour(item, *wxGREEN);
-                                ListView_Ping->SetItemTextColour(item, *wxBLACK);
+                                SetPingColour(ListView_Ping, item, PING_ANSWERED, false);
                             }
                             else {
-                                ListView_Ping->SetItemBackgroundColour(item, *wxRED);
-                                ListView_Ping->SetItemTextColour(item, *wxWHITE);
+                                SetPingColour(ListView_Ping, item, PING_FAILED, false);
                             }
                         }
                         else {
                             if (pr == Output::PINGSTATE::PING_OPENED) {
-                                ListView_Ping->SetItemBackgroundColour(item, *wxGREEN);
-                                ListView_Ping->SetItemTextColour(item, *wxBLACK);
+                                SetPingColour(ListView_Ping, item, PING_ANSWERED, false);
                             }
                             else {
-                                ListView_Ping->SetItemBackgroundColour(item, *wxRED);
-                                ListView_Ping->SetItemTextColour(item, *wxWHITE);
+                                SetPingColour(ListView_Ping, item, PING_FAILED, false);
                             }
                         }
                     }
@@ -4804,7 +4806,7 @@ void xScheduleFrame::OnButton_CloneClick(wxCommandEvent& event)
         if (IsPlayList(treeitem)) {
             PlayList* playlist = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
             PlayList* newpl = new PlayList(*playlist, true);
-            wxTreeItemId newitem = TreeCtrl_PlayListsSchedules->AppendItem(TreeCtrl_PlayListsSchedules->GetRootItem(), newpl->GetName(), -1, -1, new MyTreeItemData(newpl));
+            wxTreeItemId newitem = TreeCtrl_PlayListsSchedules->AppendItem(TreeCtrl_PlayListsSchedules->GetRootItem(), PlayListLabel(newpl), -1, -1, new MyTreeItemData(newpl));
             TreeCtrl_PlayListsSchedules->Expand(newitem);
             TreeCtrl_PlayListsSchedules->EnsureVisible(newitem);
             __schedule->AddPlayList(newpl);
