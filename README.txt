@@ -52,6 +52,22 @@ XSCHEDULE RELEASE NOTES
                                before saving over it, instead of quietly opening an empty show (issue #102)
     -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of
                                listing them as steps of their own (issue #95)
+    -bug (ryanbuzzanca)        Repeating schedules no longer miss a firing when the one before started some seconds
+                               late, for example because its song was slow to open (issue #135)
+    -bug (ryanbuzzanca)        Changing only a schedule's days of the week is saved: xSchedule asks about it on exit,
+                               as for any other change (issue #136)
+    -bug (ryanbuzzanca)        A schedule for the whole of every year that runs past midnight no longer stops at
+                               midnight on New Year's Eve (issue #145)
+    -bug (ryanbuzzanca)        Schedules that start or end on 29 February keep their off time and dates in other years,
+                               where they start or end on 28 February (issue #146)
+    -bug (ryanbuzzanca)        Editing or deactivating a schedule while it plays now takes effect on the running show:
+                               past its new off time, or deactivated, the show ends as at its off time (issue #147)
+    -bug (ryanbuzzanca)        Repeating schedules that start at sunset or another sun time keep their interval after
+                               midnight instead of missing a firing (issue #148)
+    -bug (ryanbuzzanca)        Schedules on from 00:00 to 00:00 also run on their end date, so a one day schedule
+                               works. If you set the end date a day late to get that day, set it back (issue #149)
+    -bug (ryanbuzzanca)        Web calendar and Check Season no longer leave out the last night when the clocks go
+                               forward in the period shown (issue #166)
     -bug (derwin)              Schedules that fire every 90 minutes show the right next time after midnight (issue #93)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)

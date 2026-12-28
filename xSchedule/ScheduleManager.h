@@ -213,6 +213,8 @@ public:
     RunningSchedule* GetRunningSchedule() const;
     RunningSchedule* GetRunningSchedule(const std::string& schedulename) const;
     RunningSchedule* GetRunningSchedule(Schedule* schedule) const;
+    // activates or deactivates a schedule, ending its show if it is running
+    void SetScheduleEnabled(Schedule* schedule, bool enabled);
     ScheduleOptions* GetOptions() const {
         return _scheduleOptions;
     }

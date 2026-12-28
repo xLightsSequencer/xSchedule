@@ -1477,7 +1477,8 @@ int ScheduleManager::CheckSchedule() {
                 }
 
                 // some playlist are only allowed to start in specific minutes
-                if (!found && it2->ShouldFire()) {
+                const wxDateTime now = wxDateTime::Now();
+                if (!found && it2->ShouldFire(now)) {
                     // is hasnt been active before now
                     RunningSchedule* rs = new RunningSchedule(it, it2);
                     if (rs->GetSchedule() != nullptr && rs->GetSchedule()->GetPriority() > Schedule::GetMaxSchedulePriorityBelowQueued()) {
@@ -1485,8 +1486,8 @@ int ScheduleManager::CheckSchedule() {
                     }
                     _activeSchedules.push_back(rs);
                     rs->GetPlayList()->StartSuspended(rs->GetSchedule()->GetLoop(), rs->GetSchedule()->GetRandom(), rs->GetSchedule()->GetLoops());
-                    // the next firing is timed from now, even if the playlist has to wait for the lights
-                    rs->GetSchedule()->DidFire();
+                    // it fired now, even if the playlist took a while to open or has to wait for the lights
+                    rs->GetSchedule()->DidFire(now);
 
                     if (_scheduleOptions->IsLateStartingScheduleUsesTime()) {
                         long late = rs->GetSchedule()->GetTimeSinceDue().GetSeconds().ToLong();
@@ -1535,9 +1536,16 @@ int ScheduleManager::CheckSchedule() {
         }
     }
 
+    bool deactivated = false;
     for (const auto& it : todelete) {
+        if (!it->GetSchedule()->GetEnabled()) deactivated = true;
         _activeSchedules.remove(it);
         delete it;
+    }
+    if (deactivated) {
+        // it may have been activated again while it finished: start it now rather than at the next schedule check
+        wxCommandEvent event(EVT_DOCHECKSCHEDULE);
+        wxPostEvent(wxGetApp().GetTopWindow(), event);
     }
 
     if (todelete.size() > 0 && _activeSchedules.size() == 0) {
@@ -1558,7 +1566,8 @@ int ScheduleManager::CheckSchedule() {
             bool first = true;
             for (const auto& it : _activeSchedules) {
                 if (first) {
-                    if (!it->IsStopped() && (it->GetPlayList()->IsRunning() || (it->GetSchedule()->GetFireFrequency() != "Fire once" && it->GetSchedule()->ShouldFire()))) {
+                    const wxDateTime now = wxDateTime::Now();
+                    if (!it->IsStopped() && (it->GetPlayList()->IsRunning() || (it->GetSchedule()->GetFireFrequency() != "Fire once" && it->GetSchedule()->ShouldFire(now)))) {
                         first = false;
 
                         PlayList* actuallyRunningPlaylist = GetRunningPlayList();
@@ -1568,16 +1577,16 @@ int ScheduleManager::CheckSchedule() {
                             actuallyRunningPlaylist->SetSuspendAtEndOfCurrentStep();
                             if (!it->GetPlayList()->IsRunning() &&
                                 it->GetSchedule()->GetFireFrequency() != "Fire once" &&
-                                it->GetSchedule()->ShouldFire()) {
+                                it->GetSchedule()->ShouldFire(now)) {
                                 it->GetPlayList()->StartSuspended(it->GetSchedule()->GetLoop(), it->GetSchedule()->GetRandom(), it->GetSchedule()->GetLoops());
-                                it->GetSchedule()->DidFire(); // it fired now, though it plays when the step ends
+                                it->GetSchedule()->DidFire(now); // it fired now, though it plays when the step ends
                             }
                         } else {
                             if (!it->GetPlayList()->IsRunning() &&
                                 it->GetSchedule()->GetFireFrequency() != "Fire once" &&
-                                it->GetSchedule()->ShouldFire()) {
+                                it->GetSchedule()->ShouldFire(now)) {
                                 it->GetPlayList()->StartSuspended(it->GetSchedule()->GetLoop(), it->GetSchedule()->GetRandom(), it->GetSchedule()->GetLoops());
-                                it->GetSchedule()->DidFire();
+                                it->GetSchedule()->DidFire(now);
                                 toUnsuspend = it;
                             } else if (it->GetPlayList()->IsSuspended()) {
                                 toUnsuspend = it;
@@ -2802,7 +2811,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     for (const auto& it : _playLists) {
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
-                            it2->SetEnabled(false);
+                            SetScheduleEnabled(it2, false);
                         }
                     }
                     wxCommandEvent event(EVT_DOCHECKSCHEDULE);
@@ -2812,7 +2821,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     for (const auto& it : _playLists) {
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
-                            it2->SetEnabled(true);
+                            SetScheduleEnabled(it2, true);
                         }
                     }
                     wxCommandEvent event(EVT_DOCHECKSCHEDULE);
@@ -2826,7 +2835,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
                             if (it2->IsNamed(name)) {
-                                it2->SetEnabled(true);
+                                SetScheduleEnabled(it2, true);
                                 found = true;
                             }
                         }
@@ -2846,7 +2855,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         auto schedules = it->GetSchedules();
                         for (const auto& it2 : schedules) {
                             if (it2->IsNamed(name)) {
-                                it2->SetEnabled(false);
+                                SetScheduleEnabled(it2, false);
                                 found = true;
                             }
                         }
@@ -3601,13 +3610,13 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
         wxDateTime from;
         wxDateTime to;
         if (parts.size() < 2 || !from.ParseISODate(parts[0].Trim().Trim(false)) || !to.ParseISODate(parts[1].Trim().Trim(false)) ||
-            to < from || (to - from).GetDays() > 61) {
+            to < from || ScheduleCalendar::DaysBetween(from, to) > 61) {
             result = false;
             msg = "Expected the first and last night, YYYY-MM-DD,YYYY-MM-DD, at most 62 nights apart.";
         } else {
             const bool inactive = parts.size() > 2 && parts[2].Trim().Trim(false).Lower() == "inactive";
             const auto show = GetCalendarShow();
-            const auto nights = ScheduleCalendar::NightsFrom(show, from, (to - from).GetDays() + 1, inactive);
+            const auto nights = ScheduleCalendar::NightsFrom(show, from, ScheduleCalendar::DaysBetween(from, to) + 1, inactive);
             auto when = [](const wxDateTime& t) { return t.Format("%Y-%m-%d %H:%M").ToStdString(); };
             data = "{\"nights\":[";
             for (size_t i = 0; i < nights.size(); ++i) {
@@ -3922,6 +3931,17 @@ bool ScheduleManager::IsScheduleActive(Schedule* schedule) {
     }
 
     return false;
+}
+
+void ScheduleManager::SetScheduleEnabled(Schedule* schedule, bool enabled) {
+    schedule->SetEnabled(enabled);
+    // A running show has its own copy of the schedule: once that is off, the next schedule check ends the show as at
+    // its off time. Switched on again before that check, nothing changes for the show, also if it was stopped or has
+    // finished. After that check the copy stays off, so that it goes and the show starts afresh.
+    RunningSchedule* rs = GetRunningSchedule(schedule);
+    if (rs != nullptr && (!enabled || rs->GetSchedule()->IsActive())) {
+        rs->GetSchedule()->SetEnabled(enabled);
+    }
 }
 
 RunningSchedule* ScheduleManager::GetRunningSchedule(Schedule* schedule) const {
