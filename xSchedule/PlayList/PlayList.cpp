@@ -568,7 +568,9 @@ bool PlayList::Frame(uint8_t* buffer, size_t size, bool outputframe) {
             }
         }
 
-        if (_preloadedFor != _currentStep) {
+        bool didloop;
+        const bool changed = _upNext.Update(StepAfter(_currentStep, didloop, true), _forceNextStep);
+        if (changed || _preloadedFor != _currentStep) {
             _preloadedFor = _currentStep;
             PreloadNextStep();
         }
@@ -580,31 +582,25 @@ bool PlayList::Frame(uint8_t* buffer, size_t size, bool outputframe) {
 }
 
 // Decode the audio of the step most likely to play next while the current one plays, so the step change doesn't
-// stall output. This is only a hint: branches, step loops and shuffling aren't predicted, and a wrong guess just
-// means that step decodes its audio when it starts, as it always did.
+// stall output. This is only a hint: a shuffled choice isn't known before the step starts, and step loops or a branch
+// that changes its mind while the step plays aren't noticed. A wrong guess just means that the step decodes its audio
+// when it starts, as it always did.
 void PlayList::PreloadNextStep() {
-    if (_currentStep == nullptr || IsRandom()) {
+    if (_currentStep == nullptr) {
         return;
     }
 
     ReentrancyCounter rec(_reentrancyCounter);
     PlayListStep* next = nullptr;
+    bool didloop = false;
     if (_forceNextStep != "") {
         next = GetStep(_forceNextStep);
-    } else {
-        auto it = std::find(_steps.begin(), _steps.end(), _currentStep);
-        if (it != _steps.end()) {
-            ++it;
-            if (it != _steps.end()) {
-                next = *it;
-            } else if (_looping && !_lastLoop) {
-                next = _steps.front();
-            }
-        }
+    }
+    if (next == nullptr) {
+        next = StepAfter(_currentStep, didloop, true);
     }
 
     if (next != nullptr && next->GetBranch() != nullptr) {
-        bool didloop = false;
         next = FollowBranches(next, didloop, true);
     }
 
@@ -770,7 +766,7 @@ PlayListStep* PlayList::NextStepIgnoringBranches(bool& didloop, bool peek) {
 }
 
 // The step that follows `from` in the playlist's order (or a random one when shuffling), ignoring step loops, a forced
-// step and branches. Changes nothing when peek is set.
+// step and branches. Changes nothing when peek is set, and then it is called on every frame, so it has to stay cheap.
 PlayListStep* PlayList::StepAfter(PlayListStep* from, bool& didloop, bool peek) {
     didloop = false;
     if (from == nullptr || _steps.empty()) {
@@ -784,9 +780,6 @@ PlayListStep* PlayList::StepAfter(PlayListStep* from, bool& didloop, bool peek) 
             return nullptr;
         }
 
-        // get the last step in the playlist
-        PlayListStep* last = _steps.back();
-
         // too few steps to shuffle: carry on in order below, so the playlist still ends and counts its loops
         if (IsRandom() && !_lastLoop && SupportsRandom()) {
             if (peek) {
@@ -799,48 +792,12 @@ PlayListStep* PlayList::StepAfter(PlayListStep* from, bool& didloop, bool peek) 
             return ns;
         }
 
-        for (auto it = _steps.begin(); it != _steps.end(); ++it) {
-            if ((*it)->GetId() == from->GetId()) {
-                ++it;
-                if (_jumpToEndStepsAtEndOfCurrentStep) {
-                    spdlog::debug("Jumping to end because step finished.");
-                    if (_steps.size() == 1) {
-                        spdlog::debug("   but only one step so ending now.");
-                        return nullptr;
-                    }
-
-                    if (_lastOnlyOnce) {
-                        spdlog::debug("    But playing last step because play last only once is set.");
-                        return last;
-                    } else {
-                        return nullptr;
-                    }
-                }
-                // This handles looping
-                else if (IsLooping() && (it == _steps.end() || (_lastOnlyOnce && (*it)->GetId() == last->GetId())) && !_lastLoop) {
-                    didloop = true;
-                    if (_firstOnlyOnce) {
-                        if (_steps.size() == 1) {
-                            spdlog::debug("Looping is set but only one step that is meant to play only once so this makes no sense so we are done.");
-                            return nullptr;
-                        }
-                        auto it2 = _steps.begin();
-                        ++it2;
-                        return *it2;
-                    }
-
-                    return _steps.front();
-                } else if (it == _steps.end()) {
-                    // spdlog::debug("We reached the end and we are not looping.");
-                    return nullptr;
-                } else {
-                    return (*it);
-                }
-            }
+        if (_jumpToEndStepsAtEndOfCurrentStep && !peek) {
+            spdlog::debug("Jumping to end because step finished.");
         }
+        const Order order{ .loops = IsLooping() && !_lastLoop, .firstOnlyOnce = _firstOnlyOnce, .lastOnlyOnce = _lastOnlyOnce, .jumpToEndSteps = _jumpToEndStepsAtEndOfCurrentStep };
+        return NextInOrder(_steps, from, order, didloop);
     }
-    spdlog::debug("Get next step fell through to the end so returning nothing.");
-    return nullptr;
 }
 
 PlayListStep* PlayList::NextStep(bool& didloop, bool peek) {

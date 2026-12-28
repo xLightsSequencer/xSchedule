@@ -31,7 +31,23 @@ class PlayListItem;
 class ScheduleOptions;
 
 class PlayList {
+    friend struct PlayListTestAccess; // tests/unit
 protected:
+    // What decides which step plays after the current one, to work it out again when that changes while the step plays:
+    // a jump is asked for, a song is queued, looping or shuffle is switched
+    struct UpNext {
+        const void* inOrder = nullptr;
+        std::string forced;
+
+        // true if anything is different from the last time
+        bool Update(const void* nowInOrder, const std::string& nowForced) {
+            if (inOrder == nowInOrder && forced == nowForced) return false;
+            inOrder = nowInOrder;
+            forced = nowForced;
+            return true;
+        }
+    };
+
 #pragma region Member Variables
     int _reentrancyCounter;
     wxUint32 _id;
@@ -64,6 +80,7 @@ protected:
     std::string _forceNextStep;
     std::list<wxUint32> _played;
     PlayListStep* _preloadedFor = nullptr; // the step that was playing when the next step's audio was last preloaded (compared only)
+    UpNext _upNext;
 #pragma endregion Member Variables
 
     void PreloadNextStep();
@@ -323,6 +340,29 @@ public:
             ++index;
         }
         return -1;
+    }
+    // what decides the order when it isn't shuffled
+    struct Order {
+        bool loops = false;          // the playlist starts again after its last step
+        bool firstOnlyOnce = false;  // starting again passes over the first step
+        bool lastOnlyOnce = false;   // the last step only plays when the playlist ends
+        bool jumpToEndSteps = false; // the playlist ends now
+    };
+    // The step that follows from; null when there is none, or when from isn't one of steps. didloop is set when the
+    // playlist starts again.
+    template <typename Steps>
+    static typename Steps::value_type NextInOrder(const Steps& steps, const typename Steps::value_type from, const Order& order, bool& didloop) {
+        didloop = false;
+        auto it = std::find_if(steps.begin(), steps.end(), [&](const auto& step) { return step->GetId() == from->GetId(); });
+        if (it == steps.end()) return nullptr;
+        if (order.jumpToEndSteps) return order.lastOnlyOnce && steps.size() > 1 ? steps.back() : nullptr;
+        ++it;
+        if (order.loops && (it == steps.end() || (order.lastOnlyOnce && *it == steps.back()))) {
+            didloop = true;
+            if (!order.firstOnlyOnce) return steps.front();
+            return steps.size() > 1 ? *std::next(steps.begin()) : nullptr;
+        }
+        return it != steps.end() ? *it : nullptr;
     }
     // the start of the index-th step of steps, counting only the steps that are not "every step" steps: the total
     // length of the steps before it. Past the last step it is the length of them all.
