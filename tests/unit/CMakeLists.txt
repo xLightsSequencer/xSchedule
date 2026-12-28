@@ -112,4 +112,6 @@ if(WIN32)
 endif()
 
 include(Catch)
-catch_discover_tests(xschedule_unit_tests)
+catch_discover_tests(xschedule_unit_tests TEST_SPEC "~[port]")
+# These use the same fixed network port: at the same time (ctest -j) one of them would find it in use and skip.
+catch_discover_tests(xschedule_unit_tests TEST_SPEC "[port]" PROPERTIES RESOURCE_LOCK fixed_port)

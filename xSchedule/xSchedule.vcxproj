@@ -72,7 +72,11 @@
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
-  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Label="UserMacros">
+    <!-- instead of the project's own, as PortMidi has to be compiled without UNICODE -->
+    <PortMidiDefinitions>WIN32;_WINDOWS;_CRT_SECURE_NO_WARNINGS;NDEBUG</PortMidiDefinitions>
+    <PortMidiDefinitions Condition="'$(Configuration)'=='Debug'">WIN32;_WINDOWS;_CRT_SECURE_NO_WARNINGS;_DEBUG</PortMidiDefinitions>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>true</LinkIncremental>
     <IncludePath>..\..\wxWidgets\include;..\..\wxWidgets\include\msvc;$(IncludePath);..\xlights\include\ffmpeg-6\include;..\xlights\include;..\xlights\include\zlib;..\xlights\src-core;..\xlights\src-ui-wx;..\xlights\src-core\utils;..\xlights\src-ui-wx\shared\utils;..\xlights\common;..\dependencies;..\dependencies\pugixml\src;..\dependencies\spdlog\include;..\xlights\dependencies</IncludePath>
@@ -505,28 +509,22 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClCompile Include="JsonConfig.cpp" />
     <ClCompile Include="WindowGeometry.cpp" />
     <ClCompile Include="portmidi\pmutil.c">
-      <PreprocessorDefinitions>WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <UndefinePreprocessorDefinitions>UNICODE;_UNICODE</UndefinePreprocessorDefinitions>
+      <PreprocessorDefinitions>$(PortMidiDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="portmidi\pmwin.c">
-      <PreprocessorDefinitions>WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <UndefinePreprocessorDefinitions>UNICODE;_UNICODE</UndefinePreprocessorDefinitions>
+      <PreprocessorDefinitions>$(PortMidiDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="portmidi\pmwinmm.c">
-      <PreprocessorDefinitions>WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <UndefinePreprocessorDefinitions>UNICODE;_UNICODE</UndefinePreprocessorDefinitions>
+      <PreprocessorDefinitions>$(PortMidiDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="portmidi\portmidi.c">
-      <PreprocessorDefinitions>WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <UndefinePreprocessorDefinitions>UNICODE;_UNICODE</UndefinePreprocessorDefinitions>
+      <PreprocessorDefinitions>$(PortMidiDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="portmidi\porttime.c">
-      <PreprocessorDefinitions>WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <UndefinePreprocessorDefinitions>UNICODE;_UNICODE</UndefinePreprocessorDefinitions>
+      <PreprocessorDefinitions>$(PortMidiDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="portmidi\ptwinmm.c">
-      <PreprocessorDefinitions>WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <UndefinePreprocessorDefinitions>UNICODE;_UNICODE</UndefinePreprocessorDefinitions>
+      <PreprocessorDefinitions>$(PortMidiDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="libltc\decoder.c" />
     <ClCompile Include="libltc\encoder.c" />

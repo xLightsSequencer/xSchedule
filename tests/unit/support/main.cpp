@@ -12,6 +12,12 @@
 #include <log.h>
 
 int main(int argc, char* argv[]) {
+#ifdef __linux__
+    // Without a TZ variable glibc looks at /etc/localtime again for every local time it works out, which made the
+    // calendar tests take a minute instead of seconds. This is the same time zone, read once.
+    setenv("TZ", ":/etc/localtime", 0);
+#endif
+
     wxInitializer wx;
     if (!wx.IsOk()) {
         return 1;
