@@ -100,6 +100,8 @@ void CheckShown(SMSDaemonOptions& options, const std::vector<std::string>& messa
 #define NON_JOINER "\xE2\x80\x8C" // U+200C
 #define MAN "\xF0\x9F\x91\xA8"    // U+1F468
 #define WOMAN "\xF0\x9F\x91\xA9"  // U+1F469
+#define BOLD_H "\xF0\x9D\x90\xA1" // U+1D421
+#define BOLD_I "\xF0\x9D\x90\xA2" // U+1D422
 }
 
 TEST_CASE("Every entry of the SMS lists that come with xSchedule matches itself", "[sms][lists]") {
@@ -189,6 +191,12 @@ TEST_CASE("A comma between words in an SMS message becomes a space", "[sms][list
     CHECK(Shown(options, Escaped("caf" E_ACUTE ",5 euro")) == Escaped("caf" E_ACUTE " 5 euro"));
     CHECK(Shown(options, "wow" MAN ",nice") == "wow" MAN "nice");
     CHECK(Shown(options, Escaped("wow" MAN ",nice")) == Escaped("wow" MAN "nice"));
+    // a bold letter takes two codes, as an emoji does, but is a part of a word
+    CHECK(Shown(options, BOLD_H "," BOLD_I) == BOLD_H " " BOLD_I);
+    CHECK(Shown(options, Escaped(BOLD_H "," BOLD_I)) == Escaped(BOLD_H " " BOLD_I));
+    // a comma is not a part of a code that a visitor types
+    CHECK(Shown(options, "!!u!!00,62") == "!!u!!0062");
+    CHECK(Shown(options, "!!u!!1,23 there") == "!!u!!123 there");
 
     // what was refused before still is, also where the comma hid it
     ListFolder lists({ "badword" }, {});

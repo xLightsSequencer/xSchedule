@@ -428,14 +428,24 @@ void SMSMessage::LoadList(std::set<std::string>& set, const wxFileName& file)
 
 std::string SMSMessage::WithoutCommas(const std::string& text)
 {
-    // the character at pos as it will be shown, also one the service sent as \uXXXX
-    const auto next = [&text](size_t& pos) {
-        unsigned int value = 0;
-        if (text.compare(pos, 5, "!!u!!") == 0 && pos + 9 <= text.size() && sscanf(text.substr(pos + 5, 4).c_str(), "%x", &value) == 1) {
-            pos += 9;
-            return (char32_t)value;
+    // whether a character the service sent as \uXXXX is at pos; then value is its number, and pos moves past it
+    const auto isEscape = [&text](size_t& pos, char32_t& value) {
+        const std::string digits = text.compare(pos, 5, "!!u!!") == 0 ? text.substr(pos + 5, 4) : "";
+        if (digits.size() < 4 || digits.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) return false;
+        value = (char32_t)std::stoul(digits, nullptr, 16);
+        pos += 9;
+        return true;
+    };
+    // the character at pos as it will be shown; one above U+FFFF, such as an emoji, takes two \uXXXX
+    const auto next = [&text, &isEscape](size_t& pos) {
+        char32_t c = 0, second = 0;
+        if (!isEscape(pos, c)) return NextCharacter(text, pos);
+        size_t end = pos;
+        if (c >= 0xD800 && c < 0xDC00 && isEscape(end, second) && second >= 0xDC00 && second < 0xE000) {
+            c = 0x10000 + ((c - 0xD800) << 10) + (second - 0xDC00);
+            pos = end;
         }
-        return NextCharacter(text, pos);
+        return c;
     };
     const auto isDigit = [](char32_t c) { return c >= '0' && c <= '9'; };
     std::string res;
