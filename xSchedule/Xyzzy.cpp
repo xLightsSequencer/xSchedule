@@ -151,11 +151,11 @@ void XyzzyBase::DrawNode(int x, int y, wxColour c, uint8_t* buffer, size_t size)
     if (x < 0 || x >= _matrixMapper->GetWidth()) return;
     if (y < 0 || y >= _matrixMapper->GetHeight()) return;
 
-    size_t bl = _matrixMapper->Map(x, y) - 1;
+    size_t bl = _matrixMapper->Map(x, y, _startChannel) - 1;
 
     if (bl >= size || size - bl < 3) return; // outside bounds ... this would crash
 
-    if (bl >= _matrixMapper->GetChannels() + _matrixMapper->GetStartChannelAsNumber())
+    if (bl >= _matrixMapper->GetChannels() + _startChannel)
     {
         // off the top
     }
@@ -191,7 +191,10 @@ bool XyzzyBase::CheckMatrix()
     auto sm = xScheduleFrame::GetScheduleManager();
     if (sm != nullptr && sm->GetOptions() != nullptr) {
         for (const auto& it : *sm->GetOptions()->GetMatrices()) {
-            if (it == _matrixMapper) return true;
+            if (it == _matrixMapper) {
+                _startChannel = _matrixMapper->GetStartChannelAsNumber();
+                return true;
+            }
         }
     }
     _matrixMapper = nullptr;

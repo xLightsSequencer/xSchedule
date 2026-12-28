@@ -312,7 +312,7 @@ bool MatrixMapper::LoadModel() {
     return true;
 }
 
-size_t MatrixMapper::MapCustom(int x, int y) const {
+size_t MatrixMapper::MapCustom(int x, int y, long startChannel) const {
     if (x < 0 || x >= GetWidth() || y < 0 || y >= GetHeight())
         return NO_PIXEL;
 
@@ -321,7 +321,6 @@ size_t MatrixMapper::MapCustom(int x, int y) const {
     if (node < 1)
         return NO_PIXEL;
 
-    const long startChannel = GetStartChannelAsNumber();
     if (startChannel < 1)
         return NO_PIXEL;
 
@@ -330,14 +329,17 @@ size_t MatrixMapper::MapCustom(int x, int y) const {
 }
 
 size_t MatrixMapper::Map(int x, int y) const {
+    return Map(x, y, GetStartChannelAsNumber());
+}
+
+size_t MatrixMapper::Map(int x, int y, long startChannel) const {
     wxASSERT(x >= 0 && x < GetWidth());
     wxASSERT(y >= 0 && y < GetHeight());
 
     if (IsCustomModel()) {
-        return MapCustom(x, y);
+        return MapCustom(x, y, startChannel);
     }
 
-    long startChannel = GetStartChannelAsNumber();
     size_t loc = startChannel;
 
     if (_orientation == MMORIENTATION::VERTICAL) {

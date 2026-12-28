@@ -140,6 +140,8 @@ XSCHEDULE RELEASE NOTES
                                before saving over it, instead of quietly opening an empty show (issue #102)
     -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of
                                listing them as steps of their own (issue #95)
+    -enh (ryanbuzzanca)        Text and Screen Map items and the games use less processor time on a matrix whose start
+                               channel is given by controller or universe (issue #164)
     -bug (ryanbuzzanca)        Repeating schedules no longer miss a firing when the one before started some seconds
                                late, for example because its song was slow to open (issue #135)
     -bug (ryanbuzzanca)        Changing only a schedule's days of the week is saved: xSchedule asks about it on exit,
