@@ -24,6 +24,7 @@ class PlayList;
 class BackgroundPlaylistDialog: public wxDialog
 {
     int& _plid;
+    void Choose();
     void ValidateWindow();
 
 	public:
@@ -51,6 +52,7 @@ class BackgroundPlaylistDialog: public wxDialog
 		void OnButton_CancelClick(wxCommandEvent& event);
 		void OnButton_OkClick(wxCommandEvent& event);
 		void OnListView_PlaylistsItemSelect(wxListEvent& event);
+		void OnListView_PlaylistsItemActivated(wxListEvent& event);
 		//*)
 
 		DECLARE_EVENT_TABLE()

@@ -31,7 +31,11 @@ XSCHEDULE RELEASE NOTES
                                beyond the tenth, a light Nav Color gets dark text, and the menu, the settings and the
                                zoom of the browser work with the keyboard and on a phone (issue #257)
     -enh (dkulp)               Date and time fields follow Windows dark mode (issue #42)
+    -enh (ryanbuzzanca)        Small windows (output processing, matrices, buttons, OSC, MIDI timecode, IP lists and
+                               more): OK and Cancel at the bottom right, Esc and the close box cancel, columns fit
+                               their text, and buttons stay visible in a small window (issue #257)
     -bug (derwin)              Web interface: the playing step is highlighted as soon as Home opens (issue #40)
+    -bug (ryanbuzzanca)        Calendar: the first schedule of a show can be edited from a night's window (issue #257)
     -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command
                                items, and buttons and commands that take one name (issue #125)
     -bug (ryanbuzzanca)        Run command at end of current step keeps a comma written as \, and no longer drops

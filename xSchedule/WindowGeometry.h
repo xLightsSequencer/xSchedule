@@ -8,10 +8,14 @@
 
 #include <wx/gdicmn.h>
 
+class wxListCtrl;
 class wxSplitterWindow;
 class wxTopLevelWindow;
 class wxDialog;
 class wxScrolledWindow;
+
+// Makes the columns of a list wide enough for their headings and texts. The last one takes the room that is left.
+void FitListColumns(wxListCtrl* list);
 
 // Saving and restoring window positions and sizes in xSchedule's config (wxConfigBase::Get()).
 //

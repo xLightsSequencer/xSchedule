@@ -9,6 +9,7 @@
 #include <wx/config.h>
 #include <wx/dialog.h>
 #include <wx/display.h>
+#include <wx/listctrl.h>
 #include <wx/sizer.h>
 #include <wx/scrolwin.h>
 #include <wx/settings.h>
@@ -94,6 +95,16 @@ void LoadWindowGeometry(wxTopLevelWindow* win, const std::string& key, const std
 
     spdlog::debug("Window '{}' {},{} {}x{}{}.", key, win->GetPosition().x, win->GetPosition().y, size.x, size.y,
                   haveSaved ? (dip ? "" : " (from old settings)") : " (default)");
+}
+
+void FitListColumns(wxListCtrl* list)
+{
+    for (int c = 0; c < list->GetColumnCount(); ++c) {
+        list->SetColumnWidth(c, wxLIST_AUTOSIZE_USEHEADER);
+        const int header = list->GetColumnWidth(c);
+        list->SetColumnWidth(c, wxLIST_AUTOSIZE);
+        list->SetColumnWidth(c, std::max(header, list->GetColumnWidth(c) + list->FromDIP(8)));
+    }
 }
 
 void SaveWindowGeometry(wxTopLevelWindow* win, const std::string& key)

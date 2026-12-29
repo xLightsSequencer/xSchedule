@@ -16,6 +16,7 @@
 #include "SeasonCheckDialog.h"
 #include "Schedule.h"
 #include "ScheduleManager.h"
+#include "WindowGeometry.h"
 #include "xScheduleMain.h"
 
 #include <wx/dcclient.h>
@@ -112,7 +113,7 @@ SeasonCheckDialog::SeasonCheckDialog(wxWindow* parent, const wxDateTime& from, s
 	FlexGridSizer1->Add(BoxSizer1, 0, wxALL|wxEXPAND, 0);
 	StaticText_Summary = new wxStaticText(this, ID_STATICTEXT3, _("Nights without a show, same priority clashes, skipped nights and song timing, worked out from the schedules and the steps\' lengths. Double-click a row to open its night or edit its schedule."), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT3"));
 	FlexGridSizer1->Add(StaticText_Summary, 1, wxALL|wxEXPAND, 5);
-	ListView_Results = new SeasonResultsList(this, ID_LISTVIEW1, wxDefaultPosition, wxDLG_UNIT(this,wxSize(450,200)), wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_VIRTUAL, wxDefaultValidator, _T("ID_LISTVIEW1"));
+	ListView_Results = new SeasonResultsList(this, ID_LISTVIEW1, wxDefaultPosition, wxDLG_UNIT(this,wxSize(450,80)), wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_VIRTUAL, wxDefaultValidator, _T("ID_LISTVIEW1"));
 	FlexGridSizer1->Add(ListView_Results, 1, wxALL|wxEXPAND, 5);
 	BoxSizer2 = new wxBoxSizer(wxHORIZONTAL);
 	Button_Open = new wxButton(this, ID_BUTTON2, _("Open..."), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
@@ -120,7 +121,7 @@ SeasonCheckDialog::SeasonCheckDialog(wxWindow* parent, const wxDateTime& from, s
 	BoxSizer2->Add(-1,-1,1, wxALL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Close = new wxButton(this, wxID_CANCEL, _("Close"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("wxID_CANCEL"));
 	BoxSizer2->Add(Button_Close, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer1->Add(BoxSizer2, 0, wxALL|wxEXPAND, 5);
+	FlexGridSizer1->Add(BoxSizer2, 0, wxALL|wxEXPAND, 0);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);
 	FlexGridSizer1->SetSizeHints(this);
@@ -143,9 +144,9 @@ SeasonCheckDialog::SeasonCheckDialog(wxWindow* parent, const wxDateTime& from, s
     Bind(wxEVT_TIMER, [this](wxTimerEvent&) { ContinueCheck(); }, _checkTimer.GetId());
 
     Check();
-    StaticText_Summary->Wrap(ListView_Results->GetSize().GetWidth());
-    Layout();
-    Fit();
+    StaticText_Summary->Wrap(ListView_Results->GetMinSize().GetWidth());
+    GetSizer()->SetSizeHints(this);
+    OpenOnScreen(this, FromDIP(wxSize(815, 545)));
     ListView_Results->SetFocus();
     ValidateWindow();
 }
