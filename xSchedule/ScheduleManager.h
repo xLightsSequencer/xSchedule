@@ -352,6 +352,8 @@ public:
     bool ToggleCurrentPlayListLoop(wxString& msg);
     bool ToggleCurrentPlayListStepLoop(wxString& msg);
     bool IsOutputToLights() const;
+    // whether data should go out when nobody switched the lights by hand
+    bool NeedsOutputToLights() const;
     // false when nothing is playing, also while a schedule whose playlist has finished is still active
     bool IsCurrentPlayListScheduled() const {
         const PlayList* running = GetRunningPlayList();
