@@ -33,9 +33,10 @@ class SyncMIDI : public SyncBase
     std::string _timeCodeDevice = "";
     TIMECODEFORMAT _timeCodeFormat = TIMECODEFORMAT::F24;
     MIDITimecodeThread* _threadTimecode = nullptr;
-    mutable std::mutex _sendMutex; // one SendSync at a time; guards the two below
+    mutable std::mutex _sendMutex; // one SendSync at a time; guards the three below
     mutable size_t _lastmsec = 999999999;
     mutable MIDIQuarterFrames _quarterFrames;
+    mutable bool _warnedStep = false; // about a step number that MIDI timecode has no room for
     #ifdef USE_CLOCK_THREAD
     MIDIClockThread* _threadClock = nullptr;
     mutable std::mutex _mutex;

@@ -137,6 +137,9 @@ XSCHEDULE RELEASE NOTES
                                for a moment or stopping the next one (issue #153)
     -bug (ryanbuzzanca)        FPP remotes no longer stop the next song as it starts, which left the lights off for up
                                to 0.2 seconds when the master went from one song to the next (issue #206)
+    -bug (ryanbuzzanca)        FPP remotes are at the right place in the song when their copy of the sequence has
+                               another frame rate than the master's (issue #271)
+    -bug (ryanbuzzanca)        FPP CSV remotes play sequences with a comma in the name (issue #271)
     -bug (ryanbuzzanca)        OSC remotes follow the time or frame number an xSchedule master sends, at any frame
                                rate, instead of jumping to the start or stopping (issue #138)
     -bug (ryanbuzzanca)        OSC remotes no longer go back to the start of a song again and again when the name of
@@ -149,6 +152,8 @@ XSCHEDULE RELEASE NOTES
                                starts again (issue #173)
     -bug (ryanbuzzanca)        MIDI timecode master: the time is no longer a minute ahead for a moment when the minute
                                changes (issue #139)
+    -bug (ryanbuzzanca)        Song#:MM:SS timecode over MIDI has room for 32 steps. The Options say so, and the log
+                               and Check Schedule name the step from where remotes show the wrong one (issue #271)
     -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
                                instead of jumping into the first song or starting the first playlist (issue #108)
     -bug (ryanbuzzanca)        MQTT events stay connected when an MQTT playlist item plays or another computer uses

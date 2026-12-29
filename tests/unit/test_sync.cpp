@@ -6,6 +6,7 @@
 #include "OSCPacket.h"
 #include "RemoteSync.h"
 #include "ScheduleOptions.h"
+#include "StepTimecode.h"
 #include "events/ListenerARTNet.h"
 
 #include <cmath>
@@ -207,6 +208,30 @@ TEST_CASE("OSC timecode without a usable number is ignored", "[osc][sync]") {
     CHECK(RemoteSync::IsPause(Receive(OSCPacket("/Timecode/A", (int32_t)-2), options).GetMS()));
     CHECK(RemoteSync::IsResume(Receive(OSCPacket("/Timecode/A", (int32_t)-3), options).GetMS()));
     CHECK(Receive(OSCPacket("/Timecode/A", (int32_t)-1), options).IsSync());
+}
+
+TEST_CASE("An FPP remote goes to the master's time, whatever its own frame rate", "[fpp][sync]") {
+    // 44 s into a sequence with 25 ms frames, on a remote whose copy has 50 ms frames
+    CHECK(RemoteSync::PositionForFPPSync(44.0f, 1760, 50) == 44000);
+    CHECK(RemoteSync::PositionForFPPSync(44.0f, 1760, 25) == 44000);
+    CHECK(RemoteSync::PositionForFPPSync(3600.025f, 144001, 50) == 3600025);
+    CHECK(RemoteSync::PositionForFPPSync(0.0f, 0, 50) == 0);
+
+    // no usable seconds: the frame number is all there is
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    for (float none : { 0.0f, -1.0f, nan }) CHECK(RemoteSync::PositionForFPPSync(none, 800, 25) == 20000);
+
+    CHECK(RemoteSync::PositionForFPPSync(std::numeric_limits<float>::infinity(), 1, 50) == RemoteSync::MAX_POSITION_MS);
+    CHECK(RemoteSync::PositionForFPPSync(0.0f, 0xFFFFFFFF, 50) == RemoteSync::MAX_POSITION_MS);
+}
+
+TEST_CASE("MIDI timecode has room for 32 step numbers", "[midi][sync]") {
+    CHECK(StepTimecode::FitsMIDI(0, 0));
+    CHECK(StepTimecode::FitsMIDI(31, 0));
+    CHECK_FALSE(StepTimecode::FitsMIDI(32, 0));
+    // whole hours of the offset take room as well
+    CHECK(StepTimecode::FitsMIDI(29, 2 * StepTimecode::HOUR_MS));
+    CHECK_FALSE(StepTimecode::FitsMIDI(30, 2 * StepTimecode::HOUR_MS));
 }
 
 TEST_CASE("OSC timecode with more than one number uses the first", "[osc][sync]") {

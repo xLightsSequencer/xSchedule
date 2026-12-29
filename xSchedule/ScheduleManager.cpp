@@ -4578,6 +4578,30 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
     errcountsave = errcount;
     warncountsave = warncount;
 
+    // Song#:MM:SS timecode sends the number of the step as the hours
+    if (_syncManager->IsMaster(SYNCMODE::MIDIMASTER) && _scheduleOptions->IsUseStepMMSSTimecodeFormat()) {
+        LogAndWrite(f, "");
+        LogAndWrite(f, "Steps that Song#:MM:SS MIDI timecode has no room for");
+
+        for (const auto& it : _playLists) {
+            long number = 0;
+            for (const auto& s : it->GetSteps()) {
+                if (s->GetBaseTimeCodeTime() < 0 && !StepTimecode::FitsMIDI(number, _scheduleOptions->GetMIDITimecodeOffset())) {
+                    LogAndWrite(f, "    WARN: Playlist '" + it->GetNameNoTime() + "' step '" + s->GetNameNoTime() + "' (number " + std::to_string(number + 1) + "): MIDI timecode remotes show another step from here on. Use Art-Net timecode, or a playlist with fewer steps.");
+                    warncount++;
+                    break;
+                }
+                ++number;
+            }
+        }
+
+        if (errcount + warncount == errcountsave + warncountsave) {
+            LogAndWrite(f, "    No problems found");
+        }
+        errcountsave = errcount;
+        warncountsave = warncount;
+    }
+
     // Multiple FSEQ in one step
     LogAndWrite(f, "");
     LogAndWrite(f, "Steps with multiple FSEQs");
