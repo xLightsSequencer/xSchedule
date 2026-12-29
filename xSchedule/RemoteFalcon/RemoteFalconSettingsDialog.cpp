@@ -39,6 +39,7 @@ const long RemoteFalconSettingsDialog::ID_STATICTEXT3 = wxNewId();
 const long RemoteFalconSettingsDialog::ID_CHECKLISTBOX1 = wxNewId();
 const long RemoteFalconSettingsDialog::ID_STATICTEXT6 = wxNewId();
 const long RemoteFalconSettingsDialog::ID_CHOICE3 = wxNewId();
+const long RemoteFalconSettingsDialog::ID_STATICTEXT7 = wxNewId();
 const long RemoteFalconSettingsDialog::ID_BUTTON1 = wxNewId();
 const long RemoteFalconSettingsDialog::ID_BUTTON2 = wxNewId();
 //*)
@@ -62,7 +63,7 @@ RemoteFalconSettingsDialog::RemoteFalconSettingsDialog(wxWindow* parent, RemoteF
 	wxFlexGridSizer* FlexGridSizer2;
 	wxFlexGridSizer* FlexGridSizer3;
 
-	Create(parent, id, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
+	Create(parent, id, _("Remote Falcon Options"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
 	SetClientSize(wxDefaultSize);
 	Move(wxDefaultPosition);
 	FlexGridSizer1 = new wxFlexGridSizer(0, 1, 0, 0);
@@ -121,6 +122,8 @@ RemoteFalconSettingsDialog::RemoteFalconSettingsDialog(wxWindow* parent, RemoteF
 	Choice_MessageLevel->Append(_("Debug"));
 	FlexGridSizer3->Add(Choice_MessageLevel, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(FlexGridSizer3, 1, wxALL|wxEXPAND, 2);
+	StaticText_Hint = new wxStaticText(this, ID_STATICTEXT7, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT7"));
+	FlexGridSizer1->Add(StaticText_Hint, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer2 = new wxFlexGridSizer(0, 3, 0, 0);
 	Button_Ok = new wxButton(this, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
 	FlexGridSizer2->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
@@ -158,7 +161,7 @@ RemoteFalconSettingsDialog::RemoteFalconSettingsDialog(wxWindow* parent, RemoteF
 		}
 		Choice_Playlists->AppendString(it.first);
 		_plids.push_back(it.second);
-		if (it.second == options->GetPlaylist()) sel = Choice_Playlists->GetCount() - 1;
+		if (it.first == options->GetPlaylistName()) sel = Choice_Playlists->GetCount() - 1;
 	}
 
 	TextCtrl_Token->SetValue(options->GetToken());
@@ -216,7 +219,7 @@ void RemoteFalconSettingsDialog::OnPopupCommand(wxCommandEvent& event)
 void RemoteFalconSettingsDialog::OnButton_OkClick(wxCommandEvent& event)
 {
     _options->SetToken(TextCtrl_Token->GetValue().ToStdString());
-	_options->SetPlaylist(_plids[Choice_Playlists->GetSelection()]);
+	_options->SetPlaylist(Choice_Playlists->GetStringSelection().ToStdString(), _plids[Choice_Playlists->GetSelection()]);
 	_options->SetLeadTime(SpinCtrl_LeadTime->GetValue());
 	_options->SetImmediatelyInterrupt(CheckBox_ImmediatelyInterrupt->IsChecked());
 	_options->SetClearQueueOnStart(CheckBox_ClearQueue->IsChecked());
@@ -262,14 +265,26 @@ void RemoteFalconSettingsDialog::ValidateWindow()
 
 	wxArrayInt checked;
 	CheckListBox_Playlists->GetCheckedItems(checked);
-    if (TextCtrl_Token->GetValue() == "" || Choice_Playlists->GetStringSelection() == "" || checked.size() == 0)
-    {
-        Button_Ok->Disable();
+    if (TextCtrl_Token->GetValue() == "") {
+        SetHint(_("Enter the token."));
+    } else if (Choice_Playlists->GetStringSelection() == "") {
+        SetHint(_options->HasPlaylist() ? _("The chosen playlist is not there any more. Choose another one.") : _("Choose a playlist."));
+    } else if (checked.size() == 0) {
+        SetHint(_("Tick at least one playlist to play during."));
+    } else {
+        SetHint("");
     }
-    else
-    {
-        Button_Ok->Enable();
-    }
+}
+
+// why OK is grey
+void RemoteFalconSettingsDialog::SetHint(const wxString& hint)
+{
+    Button_Ok->Enable(hint.empty());
+    if (StaticText_Hint->GetLabelText() == hint) return;
+    StaticText_Hint->SetLabelText(hint);
+    Layout();
+    const int width = GetBestSize().x;
+    if (width > GetSize().x) SetSize(width, -1);
 }
 
 void RemoteFalconSettingsDialog::OnTextCtrl_TokenText(wxCommandEvent& event)
