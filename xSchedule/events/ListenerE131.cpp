@@ -83,7 +83,8 @@ void ListenerE131::StartProcess(const std::string& localIP)
     }
     localaddr.Service(E131_PORT);
 
-    _socket = new wxDatagramSocket(localaddr, wxSOCKET_BROADCAST);
+    // wxSOCKET_BLOCK: the socket belongs to this thread alone. Without it the main thread's event loop watches it too.
+    _socket = new wxDatagramSocket(localaddr, wxSOCKET_BLOCK | wxSOCKET_BROADCAST);
     if (_socket == nullptr)
     {
         spdlog::error("Error opening datagram for E131 reception. {}", localaddr.IPAddress().ToStdString());

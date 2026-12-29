@@ -50,9 +50,15 @@ set(XS_TEST_SOURCES
     # network packet parsing
     ${XS_SRC}/OSCPacket.cpp
 
-    # stopping a network listener (ListenerManager is stood in for by test_listener_stop.cpp)
+    # starting and stopping listeners (ListenerManager is stood in for by test_listener_stop.cpp)
+    ${XS_SRC}/events/ListenerARTNet.cpp
     ${XS_SRC}/events/ListenerBase.cpp
     ${XS_SRC}/events/ListenerCSVFPP.cpp
+    ${XS_SRC}/events/ListenerE131.cpp
+    ${XS_SRC}/events/ListenerFPP.cpp
+    ${XS_SRC}/events/ListenerMQTT.cpp
+    ${XS_SRC}/events/ListenerOSC.cpp
+    ${XS_SRC}/events/ListenerSerial.cpp
 
     # SMS plugin (xSMSDaemonApp::GetAction is provided by test_sms_plugin.cpp)
     ${XS_SRC}/xSMSDaemon/MagicWord.cpp

@@ -575,7 +575,7 @@ void ListenerManager::StartListeners(const std::string& localIP)
 
             if (!oscExists)
             {
-                _listeners.push_back(new ListenerOSC(this, localIP));
+                _listeners.push_back(new ListenerOSC(this, localIP, *_scheduleManager->GetOptions()->GetOSCOptions()));
                 _listeners.back()->Start();
             }
         }
@@ -633,7 +633,7 @@ void ListenerManager::StartListeners(const std::string& localIP)
 
         if (!oscExists)
         {
-            _listeners.push_back(new ListenerOSC(this, localIP));
+            _listeners.push_back(new ListenerOSC(this, localIP, *_scheduleManager->GetOptions()->GetOSCOptions()));
             _listeners.back()->Start();
         }
     }

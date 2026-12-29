@@ -1,10 +1,19 @@
-// Stopping an event listener: the main thread, which makes the light frames, waits for the listener's thread (issue #180).
+// Starting and stopping event listeners. The main thread, which makes the light frames, waits for the listener's thread
+// (issue #180) and must keep its hands off the listener's socket (issue #285).
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "Control.h"
+#include "MQTTPacket.h"
+#include "ScheduleOptions.h"
+#include "events/ListenerARTNet.h"
 #include "events/ListenerCSVFPP.h"
+#include "events/ListenerE131.h"
+#include "events/ListenerFPP.h"
+#include "events/ListenerMQTT.h"
 #include "events/ListenerManager.h"
+#include "events/ListenerOSC.h"
+#include "events/ListenerSerial.h"
 
 #include <wx/socket.h>
 #include <wx/utils.h>
@@ -13,10 +22,22 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <string>
+#include <vector>
+
+#ifndef __WXMSW__
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <stdlib.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 namespace {
 std::atomic<int> syncs{ 0 };
+std::atomic<int> packets{ 0 };
 
 long MsSince(std::chrono::steady_clock::time_point start) {
     return (long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
@@ -29,11 +50,18 @@ bool WaitFor(long ms, const std::function<bool()>& done) {
 }
 } // namespace
 
-// The listener only hands what it receives to the manager, which needs the whole application. This stands in for it.
+// The listeners only hand what they receive to the manager, which needs the whole application. These stand in for it.
 int ListenerManager::Sync(const std::string&, long, const std::string&, long) {
     ++syncs;
     return 50;
 }
+void ListenerManager::SyncOSCStep(const std::string&, const std::string&, long, int32_t, float, const std::string&) {}
+long ListenerManager::GetStepMMSSIndex(int&) const { return NO_STEP; }
+void ListenerManager::ProcessPacket(const std::string&, int, uint8_t*, long) {}
+void ListenerManager::ProcessPacket(const std::string&, const std::string&, uint8_t*, long, int) { ++packets; }
+void ListenerManager::ProcessPacket(const std::string&, const std::string&) {}
+void ListenerManager::ProcessPacket(const std::string&, const std::string&, const std::string&, const std::string&, const std::string&) {}
+void ListenerManager::ProcessPacket(const std::string&, const std::string&, const std::string&) {}
 
 TEST_CASE("An idle network listener stops without holding up the lights", "[listener][port]") {
     wxSocketBase::Initialize();
@@ -75,3 +103,55 @@ TEST_CASE("A network listener still receives what is sent to it", "[listener][po
     }
     wxSocketBase::Shutdown();
 }
+
+#ifndef __WXMSW__
+namespace {
+// The flags of this program's UDP socket on a port, -1 when there is none
+int UDPSocketFlags(int port) {
+    for (int fd = 0; fd < 1024; ++fd) {
+        int type = 0;
+        socklen_t size = sizeof(type);
+        if (getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &size) != 0 || type != SOCK_DGRAM) continue;
+        sockaddr_in address{};
+        size = sizeof(address);
+        if (getsockname(fd, (sockaddr*)&address, &size) == 0 && address.sin_family == AF_INET && ntohs(address.sin_port) == port) return fcntl(fd, F_GETFL);
+    }
+    return -1;
+}
+} // namespace
+
+// wxWidgets makes a socket non-blocking when it lets the main loop watch it. The main loop could then use a socket that the
+// listener's thread had just deleted, and the program crashed.
+TEST_CASE("The main loop doesn't watch the sockets of listeners", "[listener][port]") {
+    OSCOptions options;
+    options.SetClientPort(19002);
+    struct Case {
+        int port;
+        std::function<ListenerBase*()> make;
+    };
+    const std::vector<Case> cases = {
+        { 5568, [] { return new ListenerE131(nullptr, "127.0.0.1"); } },
+        { 6454, [] { return new ListenerARTNet(nullptr, "127.0.0.1"); } },
+        { FPP_CTRL_PORT, [] { return new ListenerFPP(nullptr, "127.0.0.1"); } },
+        { FPP_CTRL_CSV_PORT, [] { return new ListenerCSVFPP(nullptr, "127.0.0.1"); } },
+        { 19002, [&] { return new ListenerOSC(nullptr, "127.0.0.1", options); } },
+    };
+    wxSocketBase::Initialize();
+    int started = 0;
+    for (const auto& c : cases) {
+        std::unique_ptr<ListenerBase> listener(c.make());
+        CAPTURE(listener->GetType());
+        listener->Start();
+        if (WaitFor(5000, [&] { return listener->IsOk(); })) {
+            ++started;
+            const int flags = UDPSocketFlags(c.port);
+            CHECK(flags != -1);
+            CHECK((flags & O_NONBLOCK) == 0);
+        }
+        listener->Stop();
+    }
+    wxSocketBase::Shutdown();
+    if (started < (int)cases.size()) SKIP("a port is in use");
+}
+
+#endif

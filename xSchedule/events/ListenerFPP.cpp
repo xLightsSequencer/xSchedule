@@ -78,7 +78,8 @@ void ListenerFPP::StartProcess(const std::string& localIP) {
     }
     localaddr.Service(FPP_CTRL_PORT);
 
-    _socket = new wxDatagramSocket(localaddr, wxSOCKET_BROADCAST);
+    // wxSOCKET_BLOCK: the socket belongs to this thread alone. Without it the main thread's event loop watches it too.
+    _socket = new wxDatagramSocket(localaddr, wxSOCKET_BLOCK | wxSOCKET_BROADCAST);
     if (_socket == nullptr) {
         spdlog::error("Error opening datagram for FPP reception. {}", (const char*)localaddr.IPAddress().c_str());
     } else if (!_socket->IsOk()) {

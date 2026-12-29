@@ -14,15 +14,13 @@
 #include "../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "../xlights/src-core/outputs/IPOutput.h"
 #include "../OSCPacket.h"
-#include "../ScheduleManager.h"
-#include "../ScheduleOptions.h"
 
 #include <wx/socket.h>
 
 #include <log.h>
 
-ListenerOSC::ListenerOSC(ListenerManager* listenerManager, const std::string& localIP) :
-    ListenerBase(listenerManager, localIP) {
+ListenerOSC::ListenerOSC(ListenerManager* listenerManager, const std::string& localIP, const OSCOptions& options) :
+    ListenerBase(listenerManager, localIP), _options(options) {
     _frameMS = 50;
     _socket = nullptr;
 }
@@ -36,7 +34,7 @@ void ListenerOSC::Stop() {
     
     if (!_stop) {
         spdlog::debug("OSC listener stopping.");
-        // the socket belongs to the listener thread: its 1 second read timeout ends the wait
+        // the socket belongs to the listener thread, which checks for a stop every STOP_CHECK_MS
         if (_thread != nullptr) {
             _stop = true;
             _thread->Stop();
@@ -54,10 +52,11 @@ void ListenerOSC::StartProcess(const std::string& localIP) {
     } else {
         localaddr.Hostname(localIP);
     }
-    int port = _listenerManager->GetScheduleManager()->GetOptions()->GetOSCOptions()->GetClientPort();
+    int port = _options.GetClientPort();
     localaddr.Service(port);
 
-    _socket = new wxDatagramSocket(localaddr, wxSOCKET_NOWAIT | wxSOCKET_BROADCAST);
+    // wxSOCKET_BLOCK: the socket belongs to this thread alone. Without it the main thread's event loop watches it too.
+    _socket = new wxDatagramSocket(localaddr, wxSOCKET_BLOCK | wxSOCKET_BROADCAST);
     if (_socket == nullptr) {
         spdlog::error("Error opening datagram for OSC reception on port {}. {}", port, (const char*)localaddr.IPAddress().c_str());
     } else if (!_socket->IsOk()) {
@@ -94,6 +93,9 @@ void ListenerOSC::Poll() {
 
         // wxStopWatch sw;
         // logger_base.debug("Trying to read OSC packet.");
+        // Read() waits for a packet, so wait here instead, where a stop is noticed soon
+        if (!_socket->WaitForRead(0, STOP_CHECK_MS) || _stop)
+            return;
         _socket->Read(&buffer[0], sizeof(buffer));
         auto read = _socket->GetLastIOReadSize();
 
@@ -101,10 +103,8 @@ void ListenerOSC::Poll() {
             return;
         // logger_base.debug(" Read done. %ldms", sw.Time());
 
-        if (_socket->GetLastIOReadSize() == 0) {
-            _socket->WaitForRead(0, 50);
-        } else {
-            OSCPacket packet(buffer, (int)std::min((size_t)read, sizeof(buffer)), _listenerManager->GetScheduleManager()->GetOptions()->GetOSCOptions());
+        if (read != 0) {
+            OSCPacket packet(buffer, (int)std::min((size_t)read, sizeof(buffer)), &_options);
 
             if (packet.IsSync()) {
                 std::string stepname = packet.GetStepName();
