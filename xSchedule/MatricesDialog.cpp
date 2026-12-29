@@ -11,6 +11,7 @@
 #include "MatricesDialog.h"
 #include "MatrixDialog.h"
 #include "MatrixMapper.h"
+#include "WindowGeometry.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 
 //(*InternalHeaders(MatricesDialog)
@@ -40,15 +41,19 @@ MatricesDialog::MatricesDialog(wxWindow* parent, OutputManager* outputManager, s
     wxFlexGridSizer* FlexGridSizer2;
     wxBoxSizer* BoxSizer1;
     wxFlexGridSizer* FlexGridSizer1;
+    wxFlexGridSizer* FlexGridSizer3;
 
-    Create(parent, id, _("Matrices"), wxDefaultPosition, wxDefaultSize, wxCAPTION | wxRESIZE_BORDER | wxMAXIMIZE_BOX, _T("id"));
+    Create(parent, id, _("Matrices"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX, _T("id"));
     SetClientSize(wxDefaultSize);
     Move(wxDefaultPosition);
-    FlexGridSizer1 = new wxFlexGridSizer(0, 2, 0, 0);
+    FlexGridSizer1 = new wxFlexGridSizer(0, 1, 0, 0);
     FlexGridSizer1->AddGrowableCol(0);
     FlexGridSizer1->AddGrowableRow(0);
-    ListView1 = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL | wxHSCROLL, wxDefaultValidator, _T("ID_LISTVIEW1"));
-    FlexGridSizer1->Add(ListView1, 1, wxALL | wxEXPAND, 5);
+    FlexGridSizer3 = new wxFlexGridSizer(0, 2, 0, 0);
+    FlexGridSizer3->AddGrowableCol(0);
+    FlexGridSizer3->AddGrowableRow(0);
+    ListView1 = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDLG_UNIT(this, wxSize(250, 110)), wxLC_REPORT | wxLC_SINGLE_SEL | wxHSCROLL, wxDefaultValidator, _T("ID_LISTVIEW1"));
+    FlexGridSizer3->Add(ListView1, 1, wxALL | wxEXPAND, 5);
     FlexGridSizer2 = new wxFlexGridSizer(0, 1, 0, 0);
     Button_Add = new wxButton(this, ID_BUTTON1, _("Add"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
     FlexGridSizer2->Add(Button_Add, 1, wxALL | wxALIGN_CENTER_HORIZONTAL | wxALIGN_CENTER_VERTICAL, 5);
@@ -56,15 +61,15 @@ MatricesDialog::MatricesDialog(wxWindow* parent, OutputManager* outputManager, s
     FlexGridSizer2->Add(Button_Edit, 1, wxALL | wxALIGN_CENTER_HORIZONTAL | wxALIGN_CENTER_VERTICAL, 5);
     Button_Delete = new wxButton(this, ID_BUTTON3, _("Delete"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON3"));
     FlexGridSizer2->Add(Button_Delete, 1, wxALL | wxALIGN_CENTER_HORIZONTAL | wxALIGN_CENTER_VERTICAL, 5);
-    FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL | wxEXPAND, 5);
+    FlexGridSizer3->Add(FlexGridSizer2, 1, wxALL | wxEXPAND, 0);
+    FlexGridSizer1->Add(FlexGridSizer3, 1, wxALL | wxEXPAND, 0);
     BoxSizer1 = new wxBoxSizer(wxHORIZONTAL);
-    Button_Ok = new wxButton(this, ID_BUTTON4, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON4"));
+    Button_Ok = new wxButton(this, ID_BUTTON4, _("OK"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON4"));
     Button_Ok->SetDefault();
     BoxSizer1->Add(Button_Ok, 1, wxALL | wxALIGN_CENTER_HORIZONTAL | wxALIGN_CENTER_VERTICAL, 5);
     Button_Cancel = new wxButton(this, ID_BUTTON5, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON5"));
     BoxSizer1->Add(Button_Cancel, 1, wxALL | wxALIGN_CENTER_HORIZONTAL | wxALIGN_CENTER_VERTICAL, 5);
-    FlexGridSizer1->Add(BoxSizer1, 1, wxALL | wxALIGN_CENTER_HORIZONTAL | wxALIGN_CENTER_VERTICAL, 5);
-    FlexGridSizer1->Add(-1, -1, 1, wxALL | wxALIGN_CENTER_HORIZONTAL | wxALIGN_CENTER_VERTICAL, 5);
+    FlexGridSizer1->Add(BoxSizer1, 1, wxALL | wxALIGN_RIGHT | wxALIGN_CENTER_VERTICAL, 0);
     SetSizer(FlexGridSizer1);
     FlexGridSizer1->Fit(this);
     FlexGridSizer1->SetSizeHints(this);
@@ -80,6 +85,7 @@ MatricesDialog::MatricesDialog(wxWindow* parent, OutputManager* outputManager, s
     //*)
 
     SetEscapeId(Button_Cancel->GetId());
+    SetAffirmativeId(Button_Ok->GetId());
 
     ListView1->InsertColumn(0, "Name");
     ListView1->InsertColumn(1, "Orientation");
@@ -89,9 +95,10 @@ MatricesDialog::MatricesDialog(wxWindow* parent, OutputManager* outputManager, s
     ListView1->InsertColumn(5, "Start Location");
     ListView1->InsertColumn(6, "Start Channel");
 
-    SetSize(FromDIP(wxSize(800, 400)));
+    OpenOnScreen(this, FromDIP(wxSize(800, 400)));
 
     PopulateList();
+    FitListColumns(ListView1);
 
     ValidateWindow();
 }
@@ -204,6 +211,7 @@ void MatricesDialog::DoAdd() {
             ListView1->SetItem(row, 5, "");
             ListView1->SetItem(row, 6, "");
         }
+        FitListColumns(ListView1);
     }
 
     ValidateWindow();
@@ -264,6 +272,7 @@ void MatricesDialog::DoEdit() {
             ListView1->SetItem(item, 5, "");
             ListView1->SetItem(item, 6, "");
         }
+        FitListColumns(ListView1);
     }
 
     ValidateWindow();

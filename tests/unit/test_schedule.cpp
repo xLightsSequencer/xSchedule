@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "RunningSchedule.h"
 #include "Schedule.h"
 #include "City.h"
 
@@ -356,6 +357,20 @@ TEST_CASE("Adding minutes to the end time", "[schedule]") {
     }
 }
 
+TEST_CASE("Minutes added to a running show after its off time", "[schedule]") {
+    // issue #241: its playlist has been told to end by then, which has to be taken back when the show is on again
+    Schedule s;
+    A::Dates(s, D(1, 12, 2026), D(31, 12, 2026));
+    A::Times(s, 17, 22);
+    CHECK_FALSE(s.AddMinsToRunning(10, D(21, 12, 2026, 21, 0))); // on all the time
+    CHECK_FALSE(s.AddMinsToRunning(5, D(21, 12, 2026, 22, 20))); // not enough, off at 22:15
+    CHECK(s.AddMinsToRunning(30, D(21, 12, 2026, 22, 20)));
+    CHECK(A::ActiveAt(s, D(21, 12, 2026, 22, 40)));
+    CHECK_FALSE(s.AddMinsToRunning(-40, D(21, 12, 2026, 22, 20))); // off again
+    s.SetEnabled(false);
+    CHECK_FALSE(s.AddMinsToRunning(60, D(21, 12, 2026, 22, 20)));
+}
+
 TEST_CASE("Overnight window uses the night it started on", "[schedule]") {
     // Friday and Saturday 17:00 - 00:30. 4 Dec 2026 is a Friday.
     Schedule s;
@@ -384,6 +399,75 @@ TEST_CASE("Overnight window and every Nth day", "[schedule]") {
     CHECK(A::ActiveAt(s, D(5, 1, 2026, 0, 30)));        // the night of the 4th
     CHECK_FALSE(A::ActiveAt(s, D(4, 1, 2026, 0, 30)));  // the night of the 3rd
     CHECK_FALSE(A::ActiveAt(s, D(5, 1, 2026, 21, 0)));
+}
+
+TEST_CASE("The next time of a schedule begins", "[schedule]") {
+    // issue #238: a show that was paused at its off time was still there the next evening, and nothing started
+    Schedule s;
+    A::Dates(s, D(1, 12, 2026), D(31, 12, 2026));
+    const wxDateTime started = D(21, 12, 2026, 17, 0) + wxTimeSpan::Seconds(2);
+
+    SECTION("in the evening") {
+        A::Times(s, 17, 22);
+        CHECK_FALSE(s.HasBegunAgain(started, D(21, 12, 2026, 21, 59)));
+        CHECK_FALSE(s.HasBegunAgain(started, D(21, 12, 2026, 22, 10))); // resuming it is still possible
+        CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 16, 59)));
+        CHECK(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+        CHECK(s.HasBegunAgain(started, D(22, 12, 2026, 21, 0))); // the computer was asleep until then
+
+        // minutes added after the off time are still the same evening
+        s.AddMinsToEndTime(30);
+        CHECK_FALSE(s.HasBegunAgain(started, D(21, 12, 2026, 22, 10)));
+        CHECK(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+    }
+    SECTION("not on every day") {
+        A::Times(s, 17, 22);
+        A::DOW(s, "MonThu"); // the 21st is a Monday
+        CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+        CHECK(s.HasBegunAgain(started, D(24, 12, 2026, 17, 0)));
+    }
+    SECTION("past midnight") {
+        A::Times(s, 17, 2);
+        CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 1, 0)));
+        CHECK(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+    }
+    SECTION("all day: it is never off") {
+        A::Times(s, 17, 17);
+        CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+        CHECK_FALSE(s.HasBegunAgain(started, D(23, 12, 2026, 12, 0)));
+        A::DOW(s, "MonTueThu"); // but not on Wednesday
+        CHECK_FALSE(s.HasBegunAgain(started, D(22, 12, 2026, 17, 0)));
+        CHECK_FALSE(s.HasBegunAgain(started, D(23, 12, 2026, 17, 0)));
+        const wxDateTime thursday = D(24, 12, 2026); // the days of one that is on all day begin at midnight
+        CHECK(s.HasBegunAgain(started, thursday));
+        CHECK_FALSE(s.HasBegunAgain(thursday, D(24, 12, 2026, 17, 0)));
+    }
+}
+
+TEST_CASE("A show that is still there when its next time begins", "[schedule]") {
+    // issue #238. What it does at each check of the schedules, as { the next time begins, it plays, it is over }.
+    RunningSchedule::NextTime show;
+    CHECK_FALSE(show.Goes(false, true, false));
+    CHECK_FALSE(show.Goes(false, false, true)); // over long before its off time
+    CHECK_FALSE(show.Goes(false, false, false)); // paused
+
+    SECTION("paused or put aside: it goes at once") {
+        CHECK(show.Goes(true, false, false));
+    }
+    SECTION("over") {
+        CHECK(show.Goes(true, false, true));
+    }
+    SECTION("its last song still plays: it goes after that") {
+        CHECK_FALSE(show.Goes(true, true, false));
+        CHECK_FALSE(show.Goes(false, true, false));
+        CHECK_FALSE(show.Goes(false, false, false)); // paused in that song, or stopped by the user
+        CHECK(show.Goes(false, false, true));
+    }
+    SECTION("paused in that song until the evening after") {
+        CHECK_FALSE(show.Goes(true, true, false));
+        CHECK_FALSE(show.Goes(false, false, false));
+        CHECK(show.Goes(true, false, false));
+    }
 }
 
 TEST_CASE("Next start looks further than a week ahead", "[schedule]") {

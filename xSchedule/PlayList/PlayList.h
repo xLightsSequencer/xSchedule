@@ -39,14 +39,45 @@ protected:
     struct UpNext {
         const void* inOrder = nullptr;
         std::string forced;
+        bool ending = false; // a branch back is followed until the playlist has to end
 
         // true if anything is different from the last time
-        bool Update(const void* nowInOrder, const std::string& nowForced) {
-            if (inOrder == nowInOrder && forced == nowForced) return false;
+        bool Update(const void* nowInOrder, const std::string& nowForced, bool nowEnding) {
+            if (inOrder == nowInOrder && forced == nowForced && ending == nowEnding) return false;
             inOrder = nowInOrder;
             forced = nowForced;
+            ending = nowEnding;
             return true;
         }
+    };
+
+    // Whether the playlist was told to end, and when
+    struct Ending {
+        bool jumpToEndSteps = false; // after the current step, and then a last step that plays only once
+        bool lastLoop = false;       // at the end of this loop
+        // the step that plays only once at the end has started, but the playlist goes on after it all the same
+        bool goOnAfterLastStep = false;
+
+        void AfterThisStep() {
+            jumpToEndSteps = true;
+            lastLoop = true;
+            goOnAfterLastStep = false;
+        }
+        void AfterThisLoop() {
+            lastLoop = true;
+            goOnAfterLastStep = false;
+        }
+        void TakeBack() {
+            jumpToEndSteps = false;
+            lastLoop = false;
+            goOnAfterLastStep = true;
+        }
+        // someone jumped to another step: the loop goes on from there, but past its last step it still ends
+        void Jumped() {
+            lastLoop = false;
+            goOnAfterLastStep = false;
+        }
+        bool IsEnding() const { return jumpToEndSteps || lastLoop; }
     };
 
 #pragma region Member Variables
@@ -68,7 +99,6 @@ protected:
     wxDateTime _pauseTime;
     wxDateTime _suspendTime;
     bool _looping;
-    bool _lastLoop;
     bool _loopStep;
     int _loops;
     bool _random;
@@ -76,7 +106,7 @@ protected:
     bool _restartStepOnResume = false;
     int _loopNumber = 1; // the pass through the playlist, counting from 1
     std::optional<BranchTarget> _pendingBranchPlayList; // a playlist a branch asked to play before this one carries on
-    bool _jumpToEndStepsAtEndOfCurrentStep;
+    Ending _ending;
     std::string _forceNextStep;
     std::list<wxUint32> _played;
     PlayListStep* _preloadedFor = nullptr; // the step that was playing when the next step's audio was last preloaded (compared only)
@@ -97,8 +127,13 @@ protected:
     PlayListStep* NextStep(bool& didloop, bool peek);
     PlayListStep* NextStepIgnoringBranches(bool& didloop, bool peek);
     PlayListStep* StepAfter(PlayListStep* from, bool& didloop, bool peek);
-    PlayListStep* FollowBranches(PlayListStep* step, bool& didloop, bool peek);
+    PlayListStep* FollowBranches(PlayListStep* step, bool& didloop, bool peek, PlayListStep* playing);
     PlayListStep* FindBranchStep(const BranchTarget& target);
+    PlayListStep* GetForcedStep();
+    // whether the playlist ends after its last step because that plays only once
+    bool LastStepEnds() const {
+        return _lastOnlyOnce && !_ending.goOnAfterLastStep;
+    }
     // Let go of all audio that was loaded ahead: the playlist ends, or what plays next has to be worked out again
     // (on the next frame, if a step still plays)
     void DiscardPreloads();
@@ -135,7 +170,7 @@ public:
         return _id;
     }
     bool IsFinishingUp() const {
-        return _jumpToEndStepsAtEndOfCurrentStep;
+        return _ending.jumpToEndSteps;
     }
     void SetSuspendAtEndOfCurrentStep() {
         _suspendAtEndOfStep = true;
@@ -289,13 +324,17 @@ public:
         return _looping;
     }
     void StopAtEndOfThisLoop() {
-        _lastLoop = true;
+        _ending.AfterThisLoop();
     }
     bool IsStoppingAtEndOfThisLoop() const {
-        return _lastLoop;
+        return _ending.lastLoop;
     }
     void ClearStopAtEndOfThisLoop() {
-        _lastLoop = false;
+        _ending.lastLoop = false;
+    }
+    // the off time that made it end has been moved: carry on as before
+    void TakeBackEnding() {
+        _ending.TakeBack();
     }
     // the steps shuffling can choose: not the excluded or branch steps, nor a first or last step that plays only once
     template <typename Steps>
@@ -370,6 +409,15 @@ public:
         }
         return -1;
     }
+    // Whether something else than the playlist's order decides what plays after the step "from": the step asked for with
+    // "jump at the end of the current step", if any, or null to end after a last step that plays only once. No value: the
+    // order decides.
+    template <typename Steps>
+    static std::optional<typename Steps::value_type> JumpOrEnd(const Steps& steps, const typename Steps::value_type from, const typename Steps::value_type jump, bool lastStepEnds) {
+        if (jump != nullptr) return jump;
+        if (lastStepEnds && steps.back() == from) return nullptr;
+        return std::nullopt;
+    }
     // what decides the order when it isn't shuffled
     struct Order {
         bool loops = false;          // the playlist starts again after its last step
@@ -392,6 +440,40 @@ public:
             return steps.size() > 1 ? *std::next(steps.begin()) : nullptr;
         }
         return it != steps.end() ? *it : nullptr;
+    }
+    // Branch steps never play: step is replaced by the one pick gives for it (null: none), until that is one that plays.
+    // A chain is cut short to stop branches that point at each other hanging the show; tooLong is set then.
+    // With playing, the playlist finishes after that step: a branch that goes back to it or to an earlier step would start
+    // another pass, so it ends the playlist, after a last step that plays only once.
+    template <typename Steps, typename Pick>
+    static typename Steps::value_type ResolveBranches(const Steps& steps, typename Steps::value_type step, const typename Steps::value_type playing, bool lastOnlyOnce, Pick pick, bool& tooLong) {
+        static constexpr int MAX_BRANCH_HOPS = 16;
+        tooLong = false;
+        const auto goesBack = [&]() {
+            for (const auto& it : steps) {
+                if (it == step) return true; // also when it is playing itself
+                if (it == playing) return false;
+            }
+            return true;
+        };
+        bool ended = false;
+        for (int hops = 0; step != nullptr;) {
+            if (step->GetBranch() != nullptr) {
+                if (hops++ >= MAX_BRANCH_HOPS) {
+                    tooLong = true;
+                    return nullptr;
+                }
+                step = pick(step);
+            } else if (hops == 0 || playing == nullptr || !goesBack()) {
+                return step;
+            } else if (lastOnlyOnce && !ended && steps.back() != playing) {
+                ended = true;
+                step = steps.back();
+            } else {
+                return nullptr;
+            }
+        }
+        return nullptr;
     }
     // the start of the index-th step of steps, counting only the steps that are not "every step" steps: the total
     // length of the steps before it. Past the last step it is the length of them all.

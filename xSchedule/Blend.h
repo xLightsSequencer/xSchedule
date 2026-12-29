@@ -15,8 +15,7 @@
 #include <string>
 #include <wx/wx.h>
 
-class wxChoice;
-
+// the choice in the item panels lists them in this order
 typedef enum {
     METHOD_OVERWRITE,
     METHOD_OVERWRITEIFZERO,
@@ -32,7 +31,7 @@ typedef enum {
     METHOD_BRIGHTNESS
 } APPLYMETHOD;
 
-void PopulateBlendModes(wxChoice* choice);
+void PopulateBlendModes(wxItemContainer* choice);
 
 void Blend(uint8_t* buffer, size_t bufferSize, uint8_t* blendBuffer, size_t blendBufferSize, APPLYMETHOD applyMethod, size_t offset = 0);
 

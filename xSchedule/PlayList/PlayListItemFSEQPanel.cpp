@@ -15,6 +15,7 @@
 #include "../xlights/src-core/render/FSEQFile.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 #include "../ScheduleManager.h"
+#include "../SavedChoice.h"
 #include "../xScheduleMain.h"
 
 //(*InternalHeaders(PlayListItemFSEQPanel)
@@ -213,10 +214,7 @@ PlayListItemFSEQPanel::PlayListItemFSEQPanel(wxWindow* parent, OutputManager* ou
     for (const auto& it : audioDevices) {
         Choice_AudioDevice->Append(it);
     }
-    Choice_AudioDevice->SetStringSelection(fseq->GetAudioDevice());
-    if (Choice_AudioDevice->GetSelection() == -1) {
-        Choice_AudioDevice->SetStringSelection("(Default)");
-    }
+    SavedChoice::Select(*Choice_AudioDevice, fseq->GetAudioDevice());
 
     ValidateWindow();
 }
@@ -234,7 +232,7 @@ PlayListItemFSEQPanel::~PlayListItemFSEQPanel() {
     if (Choice_AudioDevice->GetStringSelection() == "(Default)") {
         _fseq->SetAudioDevice("");
     } else {
-        _fseq->SetAudioDevice(Choice_AudioDevice->GetStringSelection().ToStdString());
+        _fseq->SetAudioDevice(SavedChoice::Get(*Choice_AudioDevice));
     }
 
     if (CheckBox_OverrideVolume->GetValue()) {

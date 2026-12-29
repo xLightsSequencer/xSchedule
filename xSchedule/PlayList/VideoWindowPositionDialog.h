@@ -37,6 +37,7 @@ public:
 
 	//(*Declarations(VideoWindowPositionDialog)
 	wxButton* Button_ApplyDefault;
+	wxButton* Button_Cancel;
 	wxButton* Button_MakeDefault;
 	wxButton* Button_ok;
 	wxCheckBox* CheckBox_SetSizeBasedOnMatrix;

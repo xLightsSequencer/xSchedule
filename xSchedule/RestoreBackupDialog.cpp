@@ -14,12 +14,11 @@
 //*)
 
 #include "RestoreBackupDialog.h"
+#include "WindowGeometry.h"
 
 #include <wx/dir.h>
 #include <wx/filename.h>
 #include <wx/utils.h>
-
-#include <algorithm>
 
 //(*IdInit(RestoreBackupDialog)
 const wxWindowID RestoreBackupDialog::ID_STATICTEXT1 = wxNewId();
@@ -48,7 +47,7 @@ RestoreBackupDialog::RestoreBackupDialog(wxWindow* parent, const std::string& sh
 	FlexGridSizer1->AddGrowableRow(1);
 	StaticText_Intro = new wxStaticText(this, ID_STATICTEXT1, _("The show as it was before each save, newest first. Restoring a backup keeps a copy of the current show first."), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
 	FlexGridSizer1->Add(StaticText_Intro, 1, wxALL|wxEXPAND, 5);
-	ListView_Backups = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDLG_UNIT(this,wxSize(350,180)), wxLC_REPORT|wxLC_SINGLE_SEL, wxDefaultValidator, _T("ID_LISTVIEW1"));
+	ListView_Backups = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDLG_UNIT(this,wxSize(350,80)), wxLC_REPORT|wxLC_SINGLE_SEL, wxDefaultValidator, _T("ID_LISTVIEW1"));
 	FlexGridSizer1->Add(ListView_Backups, 1, wxALL|wxEXPAND, 5);
 	BoxSizer1 = new wxBoxSizer(wxHORIZONTAL);
 	Button_OpenFolder = new wxButton(this, ID_BUTTON1, _("Open Backup Folder"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
@@ -59,7 +58,7 @@ RestoreBackupDialog::RestoreBackupDialog(wxWindow* parent, const std::string& sh
 	BoxSizer1->Add(Button_Restore, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Close = new wxButton(this, wxID_CANCEL, _("Close"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("wxID_CANCEL"));
 	BoxSizer1->Add(Button_Close, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer1->Add(BoxSizer1, 0, wxALL|wxEXPAND, 5);
+	FlexGridSizer1->Add(BoxSizer1, 0, wxALL|wxEXPAND, 0);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);
 	FlexGridSizer1->SetSizeHints(this);
@@ -80,7 +79,7 @@ RestoreBackupDialog::RestoreBackupDialog(wxWindow* parent, const std::string& sh
     ListView_Backups->AppendColumn("Saved");
     ListView_Backups->AppendColumn("Playlists", wxLIST_FORMAT_RIGHT);
     ListView_Backups->AppendColumn("Schedules", wxLIST_FORMAT_RIGHT);
-    ListView_Backups->AppendColumn("Size", wxLIST_FORMAT_RIGHT);
+    ListView_Backups->AppendColumn("Size");
     for (const auto& b : _backups) {
         int playlists = 0;
         int schedules = 0;
@@ -91,17 +90,9 @@ RestoreBackupDialog::RestoreBackupDialog(wxWindow* parent, const std::string& sh
         ListView_Backups->SetItem(i, 2, ok ? wxString::Format("%d", schedules) : wxString("?"));
         ListView_Backups->SetItem(i, 3, wxFileName::GetHumanReadableSize(wxULongLong(b.size)));
     }
-    for (int c = 0; c < ListView_Backups->GetColumnCount(); ++c) {
-        ListView_Backups->SetColumnWidth(c, wxLIST_AUTOSIZE_USEHEADER);
-        if (!_backups.empty()) {
-            const int header = ListView_Backups->GetColumnWidth(c);
-            ListView_Backups->SetColumnWidth(c, wxLIST_AUTOSIZE);
-            ListView_Backups->SetColumnWidth(c, std::max(header, ListView_Backups->GetColumnWidth(c) + FromDIP(8)));
-        }
-    }
-
-    Layout();
-    Fit();
+    GetSizer()->SetSizeHints(this);
+    OpenOnScreen(this, FromDIP(wxSize(640, 455)));
+    FitListColumns(ListView_Backups);
     if (!_backups.empty()) ListView_Backups->SetFocus();
     ValidateWindow();
 }

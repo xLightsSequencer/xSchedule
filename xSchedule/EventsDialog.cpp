@@ -74,7 +74,9 @@ EventsDialog::EventsDialog(wxWindow* parent, OutputManager* outputManager, Sched
 
     LoadList();
 
-    LoadWindowGeometry(this, "xsEventsWindow");
+    LoadWindowGeometry(this, "xsEventsWindow", "", wxSize(640, 360));
+
+    SetEscapeId(Button_Close->GetId());
 
     ValidateWindow();
 }
@@ -211,11 +213,11 @@ void EventsDialog::ValidateWindow()
     }
 
     ListView_Events->SetColumnWidth(0, wxLIST_AUTOSIZE);
-    if (ListView_Events->GetColumnWidth(0) < 80)
-        ListView_Events->SetColumnWidth(0, 80);
+    if (ListView_Events->GetColumnWidth(0) < FromDIP(80))
+        ListView_Events->SetColumnWidth(0, FromDIP(80));
     ListView_Events->SetColumnWidth(1, wxLIST_AUTOSIZE);
-    if (ListView_Events->GetColumnWidth(1) < 80)
-        ListView_Events->SetColumnWidth(1, 80);
+    if (ListView_Events->GetColumnWidth(1) < FromDIP(80))
+        ListView_Events->SetColumnWidth(1, FromDIP(80));
 }
 void EventsDialog::OnListView_EventsItemSelect(wxListEvent& event)
 {

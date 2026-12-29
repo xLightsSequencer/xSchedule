@@ -18,6 +18,8 @@
 #include "xScheduleMain.h"
 #include "ScheduleManager.h"
 #include "events/ListenerManager.h"
+#include "MIDIDeviceName.h"
+#include "SavedChoice.h"
 #include "EventDialog.h"
 
 //(*IdInit(EventMIDIPanel)
@@ -114,10 +116,7 @@ EventMIDIPanel::EventMIDIPanel(wxWindow* parent,wxWindowID id,const wxPoint& pos
     {
         Choice_Devices->SetSelection(0);
     }
-    else
-    {
-        Button_Scan->Enable(false);
-    }
+    Choice_Devices->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) { ValidateWindow(); });
 
     Choice_Status->Append("0x8n - Note Off");
     Choice_Status->Append("0x9n - Note On");
@@ -165,13 +164,16 @@ bool EventMIDIPanel::ValidateWindow()
         SpinCtrl_Data2->Enable();
     }
 
-    return Choice_Devices->GetStringSelection() != "" && Button_Scan->IsEnabled();
+    const bool device = Choice_Devices->GetSelection() != wxNOT_FOUND;
+    Button_Scan->Enable(device && !_scanning && !SavedChoice::IsAbsent(*Choice_Devices));
+
+    return device && !_scanning;
 }
 
 void EventMIDIPanel::Save(EventBase* event)
 {
     EventMIDI* e = (EventMIDI*)event;
-    e->SetDevice(Choice_Devices->GetStringSelection().ToStdString());
+    e->SetDevice(SavedChoice::Get(*Choice_Devices));
     e->SetStatus(Choice_Status->GetStringSelection().ToStdString());
     e->SetChannel(Choice_Channel->GetStringSelection().ToStdString());
     e->SetTestData1(Choice_TestData1->GetStringSelection());
@@ -183,7 +185,7 @@ void EventMIDIPanel::Save(EventBase* event)
 void EventMIDIPanel::Load(EventBase* event)
 {
     EventMIDI* e = (EventMIDI*)event;
-    Choice_Devices->SetStringSelection(e->GetDevice());
+    SavedChoice::Select(*Choice_Devices, CurrentMIDIDeviceName(e->GetDevice(), EventMIDI::GetDevices()));
     Choice_Status->SetStringSelection(e->GetStatus());
     Choice_Channel->SetStringSelection(e->GetChannel());
     Choice_TestData1->SetStringSelection(e->GetTestData1());
@@ -195,17 +197,18 @@ void EventMIDIPanel::Load(EventBase* event)
 void EventMIDIPanel::OnButton_ScanClick(wxCommandEvent& event)
 {
     xScheduleFrame::GetScheduleManager()->GetListenerManager()->MidiRedirect(this, wxAtoi(Choice_Devices->GetStringSelection().AfterLast(' ')));
+    _scanning = true;
     Button_Scan->Enable(false);
 }
 
 void EventMIDIPanel::OnMIDIEvent(wxCommandEvent& event)
 {
-    if (Button_Scan->IsEnabled()) {
+    if (!_scanning) {
         event.Skip();
         return;
     }
 
-    Button_Scan->Enable();
+    _scanning = false;
 
     xScheduleFrame::GetScheduleManager()->GetListenerManager()->MidiRedirect(nullptr, -1);
 

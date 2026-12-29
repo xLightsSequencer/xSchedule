@@ -654,6 +654,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="SeasonCheckDialog.h" />
     <ClInclude Include="ScheduleCalendar.h" />
     <ClInclude Include="LocalIPOverride.h" />
+    <ClInclude Include="MainWindowRules.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />
     <ClInclude Include="MIDIDeviceName.h" />
@@ -766,10 +767,12 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="RemapDialog.h" />
     <ClInclude Include="RemoteModeConfigDialog.h" />
     <ClInclude Include="RemoteSync.h" />
+    <ClInclude Include="RemovedItems.h" />
     <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="ReportSecrets.h" />
     <ClInclude Include="RGBEffects.h" />
     <ClInclude Include="RunningSchedule.h" />
+    <ClInclude Include="SavedChoice.h" />
     <ClInclude Include="Schedule.h" />
     <ClInclude Include="ScheduleDialog.h" />
     <ClInclude Include="ScheduleManager.h" />
@@ -779,6 +782,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="ShowBackups.h" />
     <ClInclude Include="ShowFileStamp.h" />
     <ClInclude Include="StashKey.h" />
+    <ClInclude Include="PlayList\SelectionAfterDelete.h" />
     <ClInclude Include="PlayList\StepClock.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />

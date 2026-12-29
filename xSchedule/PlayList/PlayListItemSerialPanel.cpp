@@ -11,6 +11,7 @@
 #include "PlayListItemSerialPanel.h"
 #include "PlayListDialog.h"
 #include "PlayListItemSerial.h"
+#include "../SavedChoice.h"
 #include "../xlights/src-core/outputs/SerialOutput.h"
 
 //(*InternalHeaders(PlayListItemSerialPanel)
@@ -99,7 +100,7 @@ PlayListItemSerialPanel::PlayListItemSerialPanel(wxWindow* parent, PlayListItemS
     TextCtrl_Data->SetValue(serial->GetData());
     TextCtrl_Data->SetToolTip(PlayListItemSerial::GetTooltip());
     Choice_Speed->SetStringSelection(wxString::Format("%d", serial->GetSpeed()));
-    Choice_CommPort->SetStringSelection(serial->GetCommPort());
+    SavedChoice::Select(*Choice_CommPort, serial->GetCommPort());
     Choice_Configuration->SetStringSelection(serial->GetConfiguration());
     TextCtrl_Delay->SetValue(wxString::Format(wxT("%.3f"), (float)serial->GetDelay() / 1000.0));
 
@@ -110,7 +111,7 @@ PlayListItemSerialPanel::~PlayListItemSerialPanel() {
     //(*Destroy(PlayListItemSerialPanel)
     //*)
     _serial->SetName(TextCtrl_SerialName->GetValue().ToStdString());
-    _serial->SetCommPort(Choice_CommPort->GetStringSelection().ToStdString());
+    _serial->SetCommPort(SavedChoice::Get(*Choice_CommPort));
     _serial->SetConfiguration(Choice_Configuration->GetStringSelection().ToStdString());
     _serial->SetSpeed(wxAtoi(Choice_Speed->GetStringSelection()));
     _serial->SetData(TextCtrl_Data->GetValue().ToStdString());

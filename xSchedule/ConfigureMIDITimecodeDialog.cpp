@@ -16,6 +16,8 @@
 //*)
 
 #include "events/EventMIDI.h"
+#include "MIDIDeviceName.h"
+#include "SavedChoice.h"
 
 //(*IdInit(ConfigureMIDITimecodeDialog)
 const long ConfigureMIDITimecodeDialog::ID_STATICTEXT1 = wxNewId();
@@ -39,12 +41,13 @@ ConfigureMIDITimecodeDialog::ConfigureMIDITimecodeDialog(wxWindow* parent, std::
 	wxFlexGridSizer* FlexGridSizer1;
 	wxFlexGridSizer* FlexGridSizer2;
 
-	Create(parent, id, _("Configure MIDI Timecode"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER, _T("id"));
+	Create(parent, id, _("Configure MIDI Timecode"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER, _T("id"));
 	SetClientSize(wxDefaultSize);
 	Move(wxDefaultPosition);
 	FlexGridSizer1 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer1->AddGrowableCol(1);
-	StaticText1 = new wxStaticText(this, ID_STATICTEXT1, _("Midi Device:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
+	FlexGridSizer1->AddGrowableRow(3);
+	StaticText1 = new wxStaticText(this, ID_STATICTEXT1, _("MIDI Device:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
 	FlexGridSizer1->Add(StaticText1, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	Choice1 = new wxChoice(this, ID_CHOICE1, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE1"));
 	FlexGridSizer1->Add(Choice1, 1, wxALL|wxEXPAND, 5);
@@ -63,12 +66,12 @@ ConfigureMIDITimecodeDialog::ConfigureMIDITimecodeDialog(wxWindow* parent, std::
 	FlexGridSizer1->Add(SpinCtrl_TimeOffset, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer2 = new wxFlexGridSizer(0, 3, 0, 0);
-	Button_Ok = new wxButton(this, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
+	Button_Ok = new wxButton(this, ID_BUTTON1, _("OK"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
 	Button_Ok->SetDefault();
 	FlexGridSizer2->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	ButtonCancel = new wxButton(this, ID_BUTTON2, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
 	FlexGridSizer2->Add(ButtonCancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL|wxALIGN_RIGHT|wxALIGN_BOTTOM, 0);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);
 	FlexGridSizer1->SetSizeHints(this);
@@ -78,33 +81,21 @@ ConfigureMIDITimecodeDialog::ConfigureMIDITimecodeDialog(wxWindow* parent, std::
 	Connect(ID_BUTTON2,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&ConfigureMIDITimecodeDialog::OnButtonCancelClick);
 	//*)
 
-    for (auto device : EventMIDI::GetDevices())
+    SetEscapeId(ButtonCancel->GetId());
+    SetAffirmativeId(Button_Ok->GetId());
+
+    auto devices = EventMIDI::GetDevices();
+    devices.splice(devices.end(), EventMIDI::GetOutputDevices());
+    for (const auto& device : devices)
     {
         Choice1->Append(device);
     }
 
-    for (auto device : EventMIDI::GetOutputDevices())
+    if (Choice1->GetCount() > 0)
     {
-        Choice1->Append(device);
+        Choice1->SetSelection(0);
     }
-
-    if (midi == "")
-    {
-        if (Choice1->GetCount() > 0)
-        {
-            Choice1->SetSelection(0);
-        }
-    }
-    else
-    {
-        if (!Choice1->SetStringSelection(midi))
-        {
-            if (Choice1->GetCount() > 0)
-            {
-                Choice1->SetSelection(0);
-            }
-        }
-    }
+    SavedChoice::Select(*Choice1, CurrentMIDIDeviceName(midi, devices));
 
     switch(format)
     {
@@ -124,6 +115,9 @@ ConfigureMIDITimecodeDialog::ConfigureMIDITimecodeDialog(wxWindow* parent, std::
     }
 
     SpinCtrl_TimeOffset->SetValue((int)offset);
+
+    // the lists are filled now
+    GetSizer()->SetSizeHints(this);
 
 	ValidateWindow();
 }
@@ -163,7 +157,7 @@ void ConfigureMIDITimecodeDialog::ValidateWindow()
 
 std::string ConfigureMIDITimecodeDialog::GetMIDI() const
 {
-    return Choice1->GetStringSelection().ToStdString();
+    return SavedChoice::Get(*Choice1);
 }
 
 TIMECODEFORMAT ConfigureMIDITimecodeDialog::GetFormat() const

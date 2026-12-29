@@ -5,12 +5,12 @@ $(document).ready(function() {
 
         $('#webColorSetting').colorpicker();
 
-  $("#toggleMuteSetting").mouseup(function() {
-    if ($("#smartVolumeSetting").prop("checked") == true)
+  $("#toggleMuteSetting").change(function() {
+    if ($("#toggleMuteSetting").prop("checked") == true)
       $("#smartVolumeSetting").prop("checked", false);
   });
-  $("#smartVolumeSetting").mouseup(function() {
-    if ($("#toggleMuteSetting").prop("checked") == true)
+  $("#smartVolumeSetting").change(function() {
+    if ($("#smartVolumeSetting").prop("checked") == true)
       $("#toggleMuteSetting").prop("checked", false);
   });
 });

@@ -24,6 +24,7 @@ class CalendarMonthCtrl;
 #include <wx/menu.h>
 #include <wx/notebook.h>
 #include <wx/panel.h>
+#include <wx/scrolwin.h>
 #include <wx/srchctrl.h>
 #include <wx/sizer.h>
 #include <wx/splitter.h>
@@ -119,6 +120,9 @@ class xScheduleFrame : public xlFrame {
     void DeleteSelectedItem();
     void ValidateWindow();
     void CreateButtons();
+    void LayoutButtons();
+    // sizes and places the window and its panes as saved, or as on a first start when nothing is saved
+    void LoadWindowLayout();
     void UpdateStatus(bool force = false);
     void UpdateNowPlaying();
     void UpdateSchedule();
@@ -359,7 +363,7 @@ private:
     static const wxWindowID ID_NOTEBOOK1;
     static const wxWindowID ID_PANEL5;
     static const wxWindowID ID_SPLITTERWINDOW1;
-    static const wxWindowID ID_PANEL1;
+    static const wxWindowID ID_SCROLLEDWINDOW1;
     static const wxWindowID ID_STATICTEXT1;
     static const wxWindowID ID_STATICTEXT3;
     static const wxWindowID ID_STATICTEXT6;
@@ -515,7 +519,6 @@ private:
     wxMenuItem* MenuItem_WebInterface;
     wxMenuItem* Menu_OutputProcessing;
     wxNotebook* Notebook_Running;
-    wxPanel* Panel1;
     wxPanel* Panel2;
     wxPanel* Panel3;
     wxPanel* Panel4;
@@ -524,6 +527,7 @@ private:
     wxPanel* Panel7;
     wxPanel* Panel_Calendar;
     wxPanel* Panel_NowPlaying;
+    wxScrolledWindow* ScrolledWindow_Buttons;
     wxSearchCtrl* SearchCtrl_TreeFilter;
     wxSplitterWindow* SplitterWindow1;
     wxSplitterWindow* SplitterWindow2;

@@ -23,7 +23,9 @@ socket.addEventListener('message', function(event) {
 	  callRegisteredForStatus(response);
     }
 
-    if (response.result == 'failed') {
+    // a page can show the failure of its own question itself
+    var asked = window[response.reference];
+    if (response.result == 'failed' && !(asked && asked.showsFailure)) {
       notification('Failed: ' + response.message, 'danger', '0');
     }
   }

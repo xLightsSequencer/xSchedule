@@ -733,6 +733,26 @@ TEST_CASE("Play-by-play follows branch steps", "[calendar][branch]") {
             CHECK(StepsOf(PlayByPlay(t.show, night)) == Steps{ "19:00 Intro", "19:05 A", "19:15 B", "19:25 A", "19:35 Intro", "19:40 A" });
         }
     }
+    SECTION("back to the start, until the end time") {
+        // issue #237: the scheduler followed the branch all night, and so did this
+        for (const bool lastOnce : { false, true }) {
+            for (const char* finishLoop : { "FALSE", "TRUE" }) {
+                TestShow o;
+                INFO("last step once " << lastOnce << ", stop at end of loop " << finishLoop);
+                int pl = o.Playlist("Show", { { "A", 10 }, { "B", 10 }, { "Branch", 0 } }, false, lastOnce);
+                o.show.playlists[pl].steps[2].branch = LoopBranch(1, 1, 0);
+                o.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "19:25" }, { "Loop", "TRUE" }, { "StopAtEndOfLoop", finishLoop } });
+                Steps expected{ "19:00 A", "19:10 B", "19:20 A" };
+                if (std::string(finishLoop) == "TRUE") expected.push_back("19:30 B");
+                CHECK(StepsOf(PlayByPlay(o.show, night)) == expected);
+            }
+        }
+        // the end steps play
+        int pl = t.Playlist("Show", { { "A", 10 }, { "Branch", 0 }, { "B", 10 }, { "End", 5 } }, false, true);
+        steps(pl)[1].branch = LoopBranch(1, 1, 0);
+        t.Add(pl, { { "StartTime", "19:00" }, { "EndTime", "19:15" }, { "Loop", "TRUE" }, { "StopAtEndOfLoop", "TRUE" } });
+        CHECK(StepsOf(PlayByPlay(t.show, night)) == Steps{ "19:00 A", "19:10 A", "19:20 End" });
+    }
     SECTION("branches that only lead to each other end the playlist") {
         int pl = t.Playlist("Show", { { "One", 0 }, { "Two", 0 } });
         steps(pl)[0].branch = LoopBranch(1, 1, 1);

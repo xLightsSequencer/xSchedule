@@ -10,6 +10,7 @@
 
 #include "PlayListItemRDSPanel.h"
 #include "PlayListItemRDS.h"
+#include "../SavedChoice.h"
 #include "../xlights/src-core/outputs/SerialOutput.h"
 
 //(*InternalHeaders(PlayListItemRDSPanel)
@@ -38,7 +39,7 @@ PlayListItemRDSPanel::PlayListItemRDSPanel(wxWindow* parent, PlayListItemRDS* rd
     //(*Initialize(PlayListItemRDSPanel)
     wxFlexGridSizer* FlexGridSizer1;
 
-    Create(parent, id, wxDefaultPosition, wxSize(396, 287), wxTAB_TRAVERSAL, _T("id"));
+    Create(parent, id, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("id"));
     FlexGridSizer1 = new wxFlexGridSizer(0, 2, 0, 0);
     FlexGridSizer1->AddGrowableCol(1);
     StaticText1 = new wxStaticText(this, ID_STATICTEXT1, _("Serial Port:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
@@ -56,8 +57,8 @@ PlayListItemRDSPanel::PlayListItemRDSPanel(wxWindow* parent, PlayListItemRDS* rd
     TextCtrl_Text->SetMaxLength(64);
     FlexGridSizer1->Add(TextCtrl_Text, 1, wxALL | wxEXPAND, 5);
     SetSizer(FlexGridSizer1);
-    SetSizer(FlexGridSizer1);
-    Layout();
+    FlexGridSizer1->Fit(this);
+    FlexGridSizer1->SetSizeHints(this);
 
     Connect(ID_CHOICE1, wxEVT_COMMAND_CHOICE_SELECTED, (wxObjectEventFunction)&PlayListItemRDSPanel::OnChoice_ScrollModeSelect);
     //*)
@@ -72,7 +73,7 @@ PlayListItemRDSPanel::PlayListItemRDSPanel(wxWindow* parent, PlayListItemRDS* rd
     TextCtrl_StationName->SetValue(_rds->GetStationName());
     TextCtrl_Text->SetValue(_rds->GetText());
     TextCtrl_Text->SetToolTip(PlayListItemRDS::GetTooltip());
-    Choice_CommPort->SetStringSelection(_rds->GetCommPort());
+    SavedChoice::Select(*Choice_CommPort, _rds->GetCommPort());
 
     wxToolTip::SetAutoPop(10000);
 
@@ -84,7 +85,7 @@ PlayListItemRDSPanel::~PlayListItemRDSPanel() {
     //*)
     _rds->SetStationName(TextCtrl_StationName->GetValue().ToStdString());
     _rds->SetText(TextCtrl_Text->GetValue().ToStdString());
-    _rds->SetCommPort(Choice_CommPort->GetStringSelection().ToStdString());
+    _rds->SetCommPort(SavedChoice::Get(*Choice_CommPort));
 
     wxToolTip::SetAutoPop(-1);
 }

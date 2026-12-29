@@ -643,6 +643,7 @@
     <ClInclude Include="CommandManager.h" />
     <ClInclude Include="ESEQFile.h" />
     <ClInclude Include="LocalIPOverride.h" />
+    <ClInclude Include="MainWindowRules.h" />
     <ClInclude Include="MatricesDialog.h" />
     <ClInclude Include="MatrixMapper.h" />
     <ClInclude Include="MIDIDeviceName.h" />
@@ -653,6 +654,7 @@
     <ClInclude Include="OptionsDialog.h" />
     <ClInclude Include="PlayList\VideoWindowPositionDialog.h" />
     <ClInclude Include="RunningSchedule.h" />
+    <ClInclude Include="SavedChoice.h" />
     <ClInclude Include="Schedule.h" />
     <ClInclude Include="ScheduleDialog.h" />
     <ClInclude Include="ScheduleManager.h" />
@@ -1037,6 +1039,9 @@
     <ClInclude Include="PlayList\PlayListStepPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\SelectionAfterDelete.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="PlayList\StepClock.h">
       <Filter>PlayList</Filter>
     </ClInclude>
@@ -1132,6 +1137,7 @@
     <ClInclude Include="SyncArtNet.h" />
     <ClInclude Include="RemoteModeConfigDialog.h" />
     <ClInclude Include="RemoteSync.h" />
+    <ClInclude Include="RemovedItems.h" />
     <ClInclude Include="RestoreBackupDialog.h" />
     <ClInclude Include="ReportSecrets.h" />
     <ClInclude Include="ShowBackups.h" />

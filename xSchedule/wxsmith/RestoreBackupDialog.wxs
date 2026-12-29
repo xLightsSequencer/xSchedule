@@ -19,7 +19,7 @@
 			</object>
 			<object class="sizeritem">
 				<object class="wxListView" name="ID_LISTVIEW1" variable="ListView_Backups" member="yes">
-					<size>350,180d</size>
+					<size>350,80d</size>
 					<style>wxLC_REPORT|wxLC_SINGLE_SEL</style>
 					<handler function="OnListView_BackupsItemSelect" entry="EVT_LIST_ITEM_SELECTED" />
 					<handler function="OnListView_BackupsItemDeselect" entry="EVT_LIST_ITEM_DESELECTED" />
@@ -62,7 +62,6 @@
 					</object>
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
-				<border>5</border>
 			</object>
 		</object>
 	</object>

@@ -4,14 +4,17 @@
 		<title>Background Playlist</title>
 		<pos_arg>1</pos_arg>
 		<size_arg>1</size_arg>
+		<style>wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER</style>
 		<object class="wxFlexGridSizer" variable="FlexGridSizer1" member="no">
 			<cols>1</cols>
 			<growablecols>0</growablecols>
 			<growablerows>0</growablerows>
 			<object class="sizeritem">
 				<object class="wxListView" name="ID_LISTVIEW1" variable="ListView_Playlists" member="yes">
+					<size>180,90d</size>
 					<style>wxLC_REPORT|wxLC_SINGLE_SEL|wxLC_SORT_ASCENDING</style>
 					<handler function="OnListView_PlaylistsItemSelect" entry="EVT_LIST_ITEM_SELECTED" />
+					<handler function="OnListView_PlaylistsItemActivated" entry="EVT_LIST_ITEM_ACTIVATED" />
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
 				<border>5</border>
@@ -21,7 +24,7 @@
 				<object class="wxBoxSizer" variable="BoxSizer1" member="no">
 					<object class="sizeritem">
 						<object class="wxButton" name="ID_BUTTON1" variable="Button_Ok" member="yes">
-							<label>Ok</label>
+							<label>OK</label>
 							<default>1</default>
 							<handler function="OnButton_OkClick" entry="EVT_BUTTON" />
 						</object>
@@ -39,8 +42,7 @@
 						<option>1</option>
 					</object>
 				</object>
-				<flag>wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL</flag>
-				<border>5</border>
+				<flag>wxALL|wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL</flag>
 				<option>1</option>
 			</object>
 		</object>

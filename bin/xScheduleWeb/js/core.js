@@ -141,6 +141,7 @@ function getPage(settings, pageName) {
 function populateUI() {
   $('#headerName').text(uiSettings.webName);
   $('#nav, #tabBar').css("background-color", uiSettings.webColor);
+  $('#nav, #tabBar').toggleClass('nav-light', isLightColor($('#nav').css("background-color")));
   document.title = uiSettings.webName;
   $('#toggleButtonContainer').html("");
   //Nav Buttons
@@ -177,12 +178,29 @@ function populateUI() {
     $('#toggleButtonContainer').append(`<button onclick="runCommand('Toggle mute')" class="btn btn-danger glyphicon glyphicon-eye-open" id="toggleMute"  title="Toggle Mute " type="button"></button>`);
 
   //help button
-  $('#toggleButtonContainer').append(`<button class="btn btn-info glyphicon glyphicon-info-sign" type="button" title="Click for assistance" data-toggle="modal" data-target="#help"></button>`);
+  $('#toggleButtonContainer').append(`<button id="helpButton" class="btn btn-info glyphicon glyphicon-info-sign" type="button" title="Click for assistance" data-toggle="modal" data-target="#help"></button>`);
+  updateHelpButton();
   //Populate Button State
   updateNavStatus();
   populateSideBar();
 }
 
+
+// Not every page has a help window
+function updateHelpButton() {
+  $('#helpButton').toggle($('#help').length > 0);
+}
+
+// Whether white text would be hard to read (less than 3:1) on this colour, given as the browser's "rgb(r, g, b)"
+function isLightColor(rgb) {
+  var parts = String(rgb).match(/[\d.]+/g);
+  if (parts == null || parts.length < 3) return false;
+  var light = parts.slice(0, 3).map(function(part) {
+    var c = part / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * light[0] + 0.7152 * light[1] + 0.0722 * light[2] > 0.3;
+}
 
 function checkLogInStatus() {
   if (playingStatus.status == 'unknown') {
@@ -210,8 +228,8 @@ function navLoadPlaylists() {
     dataType: "json",
     success: function(response) {
       response.playlists.forEach(function(playlist) {
-        var link = $('<a>').text(playlist.name).on('click', function() {
-          updatePage('page', 'playlists', playlist.name);
+        var link = $('<a>').attr('href', pageUrl('page', 'playlists', playlist.name)).text(playlist.name).on('click', function(event) {
+          if (!followPageLink(event, 'page', 'playlists', playlist.name)) event.preventDefault();
         });
         $("#playlists ul").append($('<li>').append(link));
       });
@@ -225,8 +243,8 @@ function navLoadPlugins() {
     dataType: "json",
     success: function(response) {
       response.folders.forEach(function(folder) {
-        var link = $('<a>').text(folder).on('click', function() {
-          updatePage('plugin', folder);
+        var link = $('<a>').attr('href', pageUrl('plugin', folder)).text(folder).on('click', function(event) {
+          if (!followPageLink(event, 'plugin', folder)) event.preventDefault();
         });
         $("#plugins ul").append($('<li>').append(link));
       });
@@ -312,6 +330,16 @@ function findPercent(length, left) {
   if (secLength <= 0) return "0%";
   var percent = (secLength - timeToSeconds(left)) / secLength * 100;
   return Math.round(percent) + "%";
+}
+
+// When the running schedule ends, for the button pages. The server sends no end while nothing plays.
+function endTimeText(scheduleend) {
+  return scheduleend == undefined || scheduleend == 'N/A' ? 'Not Scheduled' : 'End Time: ' + scheduleend;
+}
+
+// The page of a table with this row (counted from 0). All rows on one page is a length of -1.
+function pageOfRow(row, rowsPerPage) {
+  return rowsPerPage > 0 ? Math.floor(row / rowsPerPage) : 0;
 }
 
 // Escapes text from the server (playlist, step, button names ...) for use in HTML, including quoted attribute values.

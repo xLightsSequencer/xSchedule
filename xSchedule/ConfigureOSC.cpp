@@ -12,9 +12,11 @@
 #include "ScheduleOptions.h"
 #include "../xlights/src-core/outputs/IPOutput.h"
 #include "OSCPacket.h"
+#include "WindowGeometry.h"
 #include "../xlights/src-core/utils/ip_utils.h"
 
 //(*InternalHeaders(ConfigureOSC)
+#include <wx/font.h>
 #include <wx/intl.h>
 #include <wx/string.h>
 //*)
@@ -58,12 +60,15 @@ ConfigureOSC::ConfigureOSC(wxWindow* parent, OSCOptions* oscOptions,wxWindowID i
 	wxFlexGridSizer* FlexGridSizer4;
 	wxFlexGridSizer* FlexGridSizer6;
 
-	Create(parent, id, _("Open Sound Control Configuration"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
+	Create(parent, id, _("Open Sound Control Configuration"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER, _T("id"));
 	SetClientSize(wxDefaultSize);
 	Move(wxDefaultPosition);
 	FlexGridSizer1 = new wxFlexGridSizer(0, 1, 0, 0);
 	FlexGridSizer1->AddGrowableCol(0);
+	FlexGridSizer1->AddGrowableRow(6);
 	StaticText4 = new wxStaticText(this, ID_STATICTEXT4, _("Message Content"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT4"));
+	wxFont StaticText4Font(wxDEFAULT,wxFONTFAMILY_DEFAULT,wxFONTSTYLE_NORMAL,wxFONTWEIGHT_BOLD,false,wxEmptyString,wxFONTENCODING_DEFAULT);
+	StaticText4->SetFont(StaticText4Font);
 	FlexGridSizer1->Add(StaticText4, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer4 = new wxFlexGridSizer(0, 1, 0, 0);
 	FlexGridSizer4->AddGrowableCol(0);
@@ -87,12 +92,14 @@ ConfigureOSC::ConfigureOSC(wxWindow* parent, OSCOptions* oscOptions,wxWindowID i
 	FlexGridSizer4->Add(Choice_Frames, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(FlexGridSizer4, 1, wxALL|wxEXPAND, 5);
 	StaticText1 = new wxStaticText(this, ID_STATICTEXT1, _("Master"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
+	wxFont StaticText1Font(wxDEFAULT,wxFONTFAMILY_DEFAULT,wxFONTSTYLE_NORMAL,wxFONTWEIGHT_BOLD,false,wxEmptyString,wxFONTENCODING_DEFAULT);
+	StaticText1->SetFont(StaticText1Font);
 	FlexGridSizer1->Add(StaticText1, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer2 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer2->AddGrowableCol(1);
 	StaticText5 = new wxStaticText(this, ID_STATICTEXT5, _("Path"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT5"));
 	FlexGridSizer2->Add(StaticText5, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	TextCtrl_MasterPath = new wxTextCtrl(this, ID_TEXTCTRL2, _("/Timecode/%STEPNAME%"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL2"));
+	TextCtrl_MasterPath = new wxTextCtrl(this, ID_TEXTCTRL2, _("/Timecode/%STEPNAME%"), wxDefaultPosition, wxDLG_UNIT(this,wxSize(110,-1)), 0, wxDefaultValidator, _T("ID_TEXTCTRL2"));
 	FlexGridSizer2->Add(TextCtrl_MasterPath, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer2->Add(-1,-1,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	CheckBox_ServerBroadcast = new wxCheckBox(this, ID_CHECKBOX1, _("Broadcast"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX1"));
@@ -109,6 +116,8 @@ ConfigureOSC::ConfigureOSC(wxWindow* parent, OSCOptions* oscOptions,wxWindowID i
 	FlexGridSizer2->Add(SpinCtrl_ServerPort, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL|wxEXPAND, 5);
 	StaticText2 = new wxStaticText(this, ID_STATICTEXT2, _("Remote"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT2"));
+	wxFont StaticText2Font(wxDEFAULT,wxFONTFAMILY_DEFAULT,wxFONTSTYLE_NORMAL,wxFONTWEIGHT_BOLD,false,wxEmptyString,wxFONTENCODING_DEFAULT);
+	StaticText2->SetFont(StaticText2Font);
 	FlexGridSizer1->Add(StaticText2, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer3 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer3->AddGrowableCol(1);
@@ -125,11 +134,12 @@ ConfigureOSC::ConfigureOSC(wxWindow* parent, OSCOptions* oscOptions,wxWindowID i
 	FlexGridSizer3->Add(SpinCtrl_RemotePort, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(FlexGridSizer3, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer6 = new wxFlexGridSizer(0, 2, 0, 0);
-	Button_ok = new wxButton(this, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
+	Button_ok = new wxButton(this, ID_BUTTON1, _("OK"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
+	Button_ok->SetDefault();
 	FlexGridSizer6->Add(Button_ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Cancel = new wxButton(this, ID_BUTTON2, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
 	FlexGridSizer6->Add(Button_Cancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer1->Add(FlexGridSizer6, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer1->Add(FlexGridSizer6, 1, wxALL|wxALIGN_RIGHT|wxALIGN_BOTTOM, 0);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);
 	FlexGridSizer1->SetSizeHints(this);
@@ -142,6 +152,9 @@ ConfigureOSC::ConfigureOSC(wxWindow* parent, OSCOptions* oscOptions,wxWindowID i
 	Connect(ID_BUTTON1,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&ConfigureOSC::OnButton_okClick);
 	Connect(ID_BUTTON2,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&ConfigureOSC::OnButton_CancelClick);
 	//*)
+
+    SetEscapeId(Button_Cancel->GetId());
+    SetAffirmativeId(Button_ok->GetId());
 
     CheckBox_ServerBroadcast->SetValue(_oscOptions->IsBroadcast());
     TextCtrl_MasterPath->SetValue(_oscOptions->GetMasterPath());
@@ -162,6 +175,7 @@ ConfigureOSC::ConfigureOSC(wxWindow* parent, OSCOptions* oscOptions,wxWindowID i
     Choice_Time->SetStringSelection(_oscOptions->GetTime());
     Choice_Frames->SetStringSelection(_oscOptions->GetFrame());
 
+    OpenOnScreen(this, GetSize());
     ValidateWindow();
 }
 

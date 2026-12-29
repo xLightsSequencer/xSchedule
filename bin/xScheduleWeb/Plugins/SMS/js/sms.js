@@ -22,13 +22,11 @@ function loadSMSData(){
     $.ajax({
       url: '/xSMSDaemon?Command=GetSMSQueue&Reference=populateSMS',
       success: function(response) {
-        if (response.result == 'ok')
-          populateSMS(response);
-        if (response.result == 'failed')
-          notification('Failed: ' + response.message, 'danger', '0');
+        populateSMS(response);
       },
-      error: function(response) {
-        notification(response.result + ': ' + response.message, 'danger', '1');
+      error: function(request) {
+        // the server doesn't know the address without the plugin
+        populateSMS({ result: 'failed', message: request.status == 404 ? 'plugin not running' : 'no answer from xSchedule' });
       }
     });
   }
@@ -83,36 +81,46 @@ function AllowMessage(message, allow, id)
   }
 }
 
+function smsProblemText(response) {
+  if (response.result != 'failed') return '';
+  if (/not running/.test(response.message)) return 'The SMS plugin is not running. Start it in the Plugins menu of xSchedule.';
+  return 'The messages could not be loaded: ' + response.message;
+}
+
+// The queue is asked for every 5 seconds, so a failure is one line on the page and not a new message each time
 function populateSMS(response){
   //console.log(response);
+  var problem = smsProblemText(response);
+  $('#smsproblem').toggle(problem != '').text(problem);
+  $('#smstable').toggle(problem == '');
   $("#smstable tr.smsrow").remove();
-  
+
   if (response.messages != undefined)
   {
 	  for (var i = 0; i < response.messages.length; i++) {
 		var disp = "";
 		if (response.messages[i].displayed == "true")
 		{
-			disp = "background-color: #FFFF80; color: #222;";
+			disp = " smsdisplayed";
 		}
-		var tr = "<tr class='smsrow' style='border-bottom: 1px solid black;"+disp+"'>'" +
-				 "<td style='width: 18%; padding-top: 1em; padding-bottom: 1em;'>" + escapeHtml(response.messages[i].timestamp) + "</td>" +
-				 "<td style='width: 25%;'>" + escapeHtml(response.messages[i].status) + "</td>";
+		var tr = "<tr class='smsrow" + disp + "'>" +
+				 "<td class='smstime'>" + escapeHtml(response.messages[i].timestamp) + "</td>" +
+				 "<td class='smsstatus'>" + escapeHtml(response.messages[i].status) + "</td>";
 		if (response.messages[i].moderatedok != "disabled")
 		{
 			if (response.messages[i].moderatedok == "true")
 			{
-				tr += '<td style="width: 20%;"><button id="mod'+i+'" class="btn-filled-red" onclick="AllowMessage(\''+response.messages[i].id+'\', false, '+i+')">Suppress</button></td>';
+				tr += '<td class="smsallow"><button id="mod'+i+'" class="btn-filled-red" onclick="AllowMessage(\''+response.messages[i].id+'\', false, '+i+')">Suppress</button></td>';
 			}
 			else
 			{
-				tr += '<td style="width: 20%;"><button id="mod'+i+'" class="btn-filled-green" onclick="AllowMessage(\''+response.messages[i].id+'\', true, '+i+')">Allow</button></td>';
+				tr += '<td class="smsallow"><button id="mod'+i+'" class="btn-filled-green" onclick="AllowMessage(\''+response.messages[i].id+'\', true, '+i+')">Allow</button></td>';
 			}
 		}
 		// the message is text sent in by anyone, never HTML
-		tr += "<td>" + escapeHtml(response.messages[i].message) + "</td>"  
+		tr += "<td class='smsmessage'>" + escapeHtml(response.messages[i].message) + "</td>";
 
-		tr += "</tr style='width: 37%;'>";
+		tr += "</tr>";
 		//console.log(tr);
 		$('#smstable').append(tr);
 	  }
@@ -123,6 +131,8 @@ function populateSMS(response){
 	  }
   }
 }
+
+populateSMS.showsFailure = true;
 
 function pauseSMS(pause)
 {

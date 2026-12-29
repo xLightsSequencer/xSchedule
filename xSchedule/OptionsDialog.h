@@ -16,6 +16,7 @@
  #include <wx/choice.h>
  #include <wx/dialog.h>
  #include <wx/listctrl.h>
+ #include <wx/scrolwin.h>
  #include <wx/sizer.h>
  #include <wx/spinctrl.h>
  #include <wx/stattext.h>
@@ -88,6 +89,7 @@ class OptionsDialog: public wxDialog
 		wxChoice* Choice_SMPTEDevice;
 		wxChoice* Choice_SMPTEFrameRate;
 		wxListView* ListView_Buttons;
+		wxScrolledWindow* ScrolledWindow_Fields;
 		wxSpinCtrl* SpinCtrl_PasswordTimeout;
 		wxSpinCtrl* SpinCtrl_WebServerPort;
 		wxStaticText* StaticText10;
@@ -185,6 +187,7 @@ class OptionsDialog: public wxDialog
 		static const long ID_STATICTEXT10;
 		static const long ID_CHOICE5;
 		static const long ID_BUTTONDEFAULTWINODOWLOC;
+		static const long ID_SCROLLEDWINDOW_FIELDS;
 		static const long ID_BUTTON1;
 		static const long ID_BUTTON2;
 		//*)

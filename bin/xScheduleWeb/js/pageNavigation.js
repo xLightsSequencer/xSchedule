@@ -49,6 +49,32 @@ function updateCurrentPage(fromHistory) {
 }
 
 
+// The address of a page or plugin, for links and the history
+function pageUrl(type, pageName, args) {
+  var url = 'index.html?' + type + '=' + encodeURIComponent(pageName);
+  if (args != undefined && args !== "") {
+    url += '&args=' + encodeURIComponent(args);
+  }
+  return url;
+}
+
+// For the onclick of a link to a page: the page is loaded here, unless the user asks for a new tab or window
+function followPageLink(event, type, pageName, args) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey) {
+    // Playlists also opens a menu, and Bootstrap's handler for that would cancel the new tab
+    event.stopPropagation();
+    return true;
+  }
+  updatePage(type, pageName, args);
+  return false;
+}
+
+// A window that is open in the page (help, a night of the calendar) belongs to it. Without the fade, Bootstrap also
+// takes its grey layer away at once, which would otherwise stay over the next page.
+function closePageWindows() {
+  $('#pageContent .modal').removeClass('fade').modal('hide');
+}
+
 // fromHistory: the URL already shows this page (first load, back/forward), so no new history entry is added
 function updatePage(type, pageName, args, fromHistory) {
   //defocus nav
@@ -63,28 +89,23 @@ function updatePage(type, pageName, args, fromHistory) {
   });
   currentPage = pageName;
   clearPageScope();
+  closePageWindows();
 
   if (/Android|webOS|iPhone|iPad|iPod|BlackBerry/i.test(navigator.userAgent)) {
     $('#navbar').collapse('hide');
   }
 
-  var url;
   if (type == "page") {
     //populate new page
-    $('#pageContent').load('pages/' + encodeURIComponent(pageName) + '.html');
+    $('#pageContent').load('pages/' + encodeURIComponent(pageName) + '.html', updateHelpButton);
     $('#' + $.escapeSelector(pageName)).attr('class', "active");
-    url = 'index.html?page=' + encodeURIComponent(pageName);
   } else if (type == "plugin") {
     var folder = encodeURIComponent(pageName);
-    $('#pageContent').load('Plugins/' + folder + '/' + folder + '.html');
+    $('#pageContent').load('Plugins/' + folder + '/' + folder + '.html', updateHelpButton);
     $('#plugins').attr('class', "dropdown active");
-    url = 'index.html?plugin=' + folder;
   }
-  if (args != undefined && args !== "") {
-    url += '&args=' + encodeURIComponent(args);
-  }
-  if (!fromHistory && url) {
-    window.history.pushState('page2', pageName, url);
+  if (!fromHistory) {
+    window.history.pushState('page2', pageName, pageUrl(type, pageName, args));
   }
 }
 

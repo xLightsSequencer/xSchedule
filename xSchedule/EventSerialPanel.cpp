@@ -10,6 +10,7 @@
 
 #include "EventSerialPanel.h"
 #include "events/EventSerial.h"
+#include "SavedChoice.h"
 #include "../xlights/src-core/outputs/SerialOutput.h"
 
 //(*InternalHeaders(EventSerialPanel)
@@ -116,7 +117,7 @@ void EventSerialPanel::Save(EventBase* event)
 {
     EventSerial* e = (EventSerial*)event;
     e->SetProtocol(Choice_Protocol->GetStringSelection().ToStdString());
-    e->SetCommPort(Choice_CommPort->GetStringSelection().ToStdString());
+    e->SetCommPort(SavedChoice::Get(*Choice_CommPort));
     e->SetCondition(Choice_Test->GetStringSelection().ToStdString());
     e->SetSpeed(wxAtoi(Choice_Speed->GetStringSelection()));
     e->SetChannel(SpinCtrl_Channel->GetValue());
@@ -127,7 +128,7 @@ void EventSerialPanel::Load(EventBase* event)
 {
     EventSerial* e = (EventSerial*)event;
     Choice_Protocol->SetStringSelection(e->GetProtocol());
-    Choice_CommPort->SetStringSelection(e->GetCommPort());
+    SavedChoice::Select(*Choice_CommPort, e->GetCommPort());
     Choice_Test->SetStringSelection(e->GetCondition());
     Choice_Speed->SetStringSelection(wxString::Format("%d", e->GetSpeed()));
     SpinCtrl_Channel->SetValue(e->GetChannel());

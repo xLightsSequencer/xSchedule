@@ -13,14 +13,29 @@ XSCHEDULE RELEASE NOTES
                                why it plays, and what comes next (issue #41)
     -enh (derwin)              Main window: brightness and volume are normal buttons, playlist lengths are shown as
                                m:ss, and the status line fits on one row (issue #41)
+    -enh (ryanbuzzanca)        Main window: the lists, their buttons and the month of the calendar no longer shrink
+                               away in a small window, and it opens a bit larger the first time. Your buttons use the
+                               whole width and scroll when there are many. Text on coloured rows can be read in dark
+                               mode, and the lights button says automatic, on or off (issue #257)
     -enh (derwin)              Main window: the controller list and warnings use colours that suit dark mode (issue #106)
+    -enh (ryanbuzzanca)        Options, Schedule Playlist, Event and the playlist editor fit small and scaled screens:
+                               they scroll, OK and Cancel stay in view, Esc and the close box cancel, and the title
+                               says which playlist you edit (issue #257)
     -enh (derwin)              Web interface: a Buttons page with your buttons, next to the controller status (issue #40)
     -enh (derwin)              Web interface: Home shows the elapsed and remaining time, and has labelled Shuffle, Loop
                                playlist and Loop step buttons. On a phone the player comes first (issue #40)
     -enh (derwin)              Web interface: a dark theme, used when your browser or phone is set to dark (issue #40)
     -enh (derwin)              Web interface: on a phone, tabs at the bottom switch between the pages (issue #40)
+    -bug (ryanbuzzanca)        Web interface: long names wrap instead of running over the buttons, a long list of
+                               playlists scrolls and can be searched, the list on Home follows the playing song
+                               beyond the tenth, a light Nav Color gets dark text, and the menu, the settings and the
+                               zoom of the browser work with the keyboard and on a phone (issue #257)
     -enh (dkulp)               Date and time fields follow Windows dark mode (issue #42)
+    -enh (ryanbuzzanca)        Small windows (output processing, matrices, buttons, OSC, MIDI timecode, IP lists and
+                               more): OK and Cancel at the bottom right, Esc and the close box cancel, columns fit
+                               their text, and buttons stay visible in a small window (issue #257)
     -bug (derwin)              Web interface: the playing step is highlighted as soon as Home opens (issue #40)
+    -bug (ryanbuzzanca)        Calendar: the first schedule of a show can be edited from a night's window (issue #257)
     -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command
                                items, and buttons and commands that take one name (issue #125)
     -bug (ryanbuzzanca)        Run command at end of current step keeps a comma written as \, and no longer drops
@@ -104,6 +119,14 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
     -bug (ryanbuzzanca)        Crash reports: passwords in the show file and the log are replaced by *** (issue #226)
+    -bug (ryanbuzzanca)        Main window: Delete, Ctrl+C and Ctrl+V only work on a playlist or schedule while the
+                               tree is in use, not while you are in another list. The question before deleting says
+                               what goes, and No is the default (issue #257)
+    -bug (ryanbuzzanca)        Deleting an IP to monitor is saved, and it is no longer pinged (issue #257)
+    -bug (ryanbuzzanca)        Reset Window Locations puts the main window and its lists back at once (issue #257)
+    -bug (ryanbuzzanca)        Main window: the playback buttons are greyed out when they do nothing, such as Stop
+                               during a queued song (issue #257)
+    -bug (ryanbuzzanca)        A & in the name of a button shows (issue #257)
     -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
     -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer
@@ -230,6 +253,17 @@ XSCHEDULE RELEASE NOTES
                                started. Check the offset of a schedule whose dates started in an earlier year (issue #92)
     -bug (ryanbuzzanca)        A schedule with a priority above 10 finishes its step or loop at its off time before a
                                requested song plays, instead of being cut off (issue #222)
+    -bug (ryanbuzzanca)        Play last step only once: a step you ask to jump to during the last step plays, instead
+                               of the playlist ending (issue #249)
+    -bug (ryanbuzzanca)        A playlist that loops with a Branch step ends at the schedule's off time, also with Play
+                               last step only once or Stop at the end of the playlist loop. A Branch that goes back
+                               counts as the end of the loop then (issue #237)
+    -bug (ryanbuzzanca)        A shuffled playlist ends after its off time also when you jump to one of its steps then
+    -bug (ryanbuzzanca)        Add to the current schedule n minutes during the last song: the show goes on, instead
+                               of ending after that song (issue #241)
+    -bug (ryanbuzzanca)        A scheduled show that was paused and still is when its next time comes starts again by
+                               itself, instead of staying dark. If its last song still plays then, it starts again
+                               after that song (issue #238)
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every
@@ -255,6 +289,16 @@ XSCHEDULE RELEASE NOTES
                                also excluded from random (issue #89)
     -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept
                                ready, except for items with Fast start audio (issue #162)
+    -bug (ryanbuzzanca)        A saved sound, MIDI or serial device, Local IP or matrix that isn't there now stays
+                               chosen when you open an item, event or the Options, and is shown as "(not connected)" or
+                               "(missing)" (issue #240)
+    -bug (ryanbuzzanca)        An item added to a playlist step goes behind the items with the same priority. The
+                               other items keep their order (issue #244)
+    -bug (ryanbuzzanca)        An ESEQ item keeps its blend mode when you look at it in the playlist editor, and can
+                               use all blend modes that an FSEQ item has (issue #245)
+    -bug (ryanbuzzanca)        A show that still has a PJLink item no longer waits at a message box when it loads. The
+                               status bar and the log say which playlist and step need a projector item instead
+                               (issue #246)
     -bug (derwin)              Editing a playlist with two or more "every step" steps no longer loses one of them
 
 2026.09  Dec 15, 2026
@@ -282,6 +326,7 @@ XSCHEDULE RELEASE NOTES
                                time, instead of quietly keeping the old time
     -bug (derwin)              Schedule dialog: typing a new On or Off time no longer shrinks the dialog and
                                scrolls the field out of reach (issue #69)
+    -bug (ryanbuzzanca)        Playlist editor: Delete keeps your place in the list, also when you answer No (issue #257)
 
 2026.08  Dec 8, 2026
     -change (jbd/derwin)       Settings are kept in settings.json in %APPDATA%\xSchedule (~/.config/xSchedule

@@ -28,6 +28,7 @@
 #include "ColourOrderDialog.h"
 #include "AddReverseDialog.h"
 #include "GammaDialog.h"
+#include "WindowGeometry.h"
 #include "OutputProcessGamma.h"
 #include "DeadChannelDialog.h"
 #include "SustainDialog.h"
@@ -88,7 +89,7 @@ OutputProcessingDialog::OutputProcessingDialog(wxWindow* parent, OutputManager* 
 	wxFlexGridSizer* FlexGridSizer3;
 	wxFlexGridSizer* FlexGridSizer4;
 
-	Create(parent, id, _("Output Processing"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
+	Create(parent, id, _("Output Processing"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
 	SetClientSize(wxDefaultSize);
 	Move(wxDefaultPosition);
 	FlexGridSizer1 = new wxFlexGridSizer(0, 1, 0, 0);
@@ -97,15 +98,15 @@ OutputProcessingDialog::OutputProcessingDialog(wxWindow* parent, OutputManager* 
 	FlexGridSizer2 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer2->AddGrowableCol(0);
 	FlexGridSizer2->AddGrowableRow(0);
-	ListView_Processes = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDefaultSize, wxLC_REPORT|wxLC_SINGLE_SEL|wxVSCROLL, wxDefaultValidator, _T("ID_LISTVIEW1"));
+	ListView_Processes = new wxListView(this, ID_LISTVIEW1, wxDefaultPosition, wxDLG_UNIT(this,wxSize(250,110)), wxLC_REPORT|wxLC_SINGLE_SEL|wxVSCROLL, wxDefaultValidator, _T("ID_LISTVIEW1"));
 	FlexGridSizer2->Add(ListView_Processes, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer3 = new wxFlexGridSizer(0, 1, 0, 0);
 	Button_Edit = new wxButton(this, ID_BUTTON1, _("Edit"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
 	FlexGridSizer3->Add(Button_Edit, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Delete = new wxButton(this, ID_BUTTON2, _("Delete"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
 	FlexGridSizer3->Add(Button_Delete, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer2->Add(FlexGridSizer3, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL|wxEXPAND, 5);
+	FlexGridSizer2->Add(FlexGridSizer3, 1, wxALL|wxEXPAND, 0);
+	FlexGridSizer1->Add(FlexGridSizer2, 1, wxALL|wxEXPAND, 0);
 	FlexGridSizer4 = new wxFlexGridSizer(0, 6, 0, 0);
 	Button_AddRemap = new wxButton(this, ID_BUTTON3, _("Add Remap"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON3"));
 	FlexGridSizer4->Add(Button_AddRemap, 1, wxALL|wxEXPAND, 5);
@@ -129,14 +130,14 @@ OutputProcessingDialog::OutputProcessingDialog(wxWindow* parent, OutputManager* 
 	FlexGridSizer4->Add(Button_3to4, 1, wxALL|wxEXPAND, 5);
 	Button_Sustain = new wxButton(this, ID_BUTTON14, _("Add Sustain"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON14"));
 	FlexGridSizer4->Add(Button_Sustain, 1, wxALL|wxEXPAND, 5);
-	FlexGridSizer1->Add(FlexGridSizer4, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer1->Add(FlexGridSizer4, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 0);
 	BoxSizer1 = new wxBoxSizer(wxHORIZONTAL);
-	Button_Ok = new wxButton(this, ID_BUTTON5, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON5"));
+	Button_Ok = new wxButton(this, ID_BUTTON5, _("OK"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON5"));
 	Button_Ok->SetDefault();
 	BoxSizer1->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Cancel = new wxButton(this, ID_BUTTON4, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON4"));
 	BoxSizer1->Add(Button_Cancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer1->Add(BoxSizer1, 1, wxALL|wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer1->Add(BoxSizer1, 1, wxALL|wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL, 0);
 	SetSizer(FlexGridSizer1);
 	FlexGridSizer1->Fit(this);
 	FlexGridSizer1->SetSizeHints(this);
@@ -163,14 +164,10 @@ OutputProcessingDialog::OutputProcessingDialog(wxWindow* parent, OutputManager* 
 	Connect(ID_BUTTON4,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&OutputProcessingDialog::OnButton_CancelClick);
 	//*)
 
-    int w, h;
-    GetSize(&w, &h);
-    SetSize(FromDIP(600), h);
-
     ListView_Processes->InsertColumn(0, "Type");
-    ListView_Processes->InsertColumn(1, "");
-    ListView_Processes->InsertColumn(2, "");
-    ListView_Processes->InsertColumn(3, "");
+    ListView_Processes->InsertColumn(1, "Start Channel");
+    ListView_Processes->InsertColumn(2, "Count / Target");
+    ListView_Processes->InsertColumn(3, "Value");
     ListView_Processes->InsertColumn(4, "Description");
 
     int i = 0;
@@ -199,6 +196,7 @@ OutputProcessingDialog::OutputProcessingDialog(wxWindow* parent, OutputManager* 
         SetRowEnabled(ListView_Processes, i, it->IsEnabled());
         i++;
     }
+    FitListColumns(ListView_Processes);
 
     SetEscapeId(Button_Cancel->GetId());
     SetAffirmativeId(Button_Ok->GetId());
@@ -555,6 +553,7 @@ bool OutputProcessingDialog::EditSelectedItem()
             }
             ListView_Processes->SetItem(row, 4, d);
             SetRowEnabled(ListView_Processes, row, e);
+            FitListColumns(ListView_Processes);
             result = true;
         }
     }

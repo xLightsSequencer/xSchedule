@@ -14,6 +14,7 @@
 #include "../xlights/src-core/media/AudioManager.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 #include "../ScheduleManager.h"
+#include "../SavedChoice.h"
 #include "../xScheduleMain.h"
 
 //(*InternalHeaders(PlayListItemColourOrganPanel)
@@ -163,10 +164,7 @@ PlayListItemColourOrganPanel::PlayListItemColourOrganPanel(wxWindow* parent, Out
     SpinCtrl_FadeFrames->SetValue(_ColourOrgan->GetFadeFrames());
     SpinCtrl_Priority->SetValue(_ColourOrgan->GetPriority());
     SpinCtrl_Threshold->SetValue(_ColourOrgan->GetThreshold());
-    Choice_InputDevice->SetStringSelection(_ColourOrgan->GetInputDevice());
-    if (_ColourOrgan->GetInputDevice() == "") {
-        Choice_InputDevice->SetSelection(0);
-    }
+    SavedChoice::Select(*Choice_InputDevice, _ColourOrgan->GetInputDevice());
 
     ValidateWindow();
 }
@@ -186,7 +184,7 @@ PlayListItemColourOrganPanel::~PlayListItemColourOrganPanel() {
     _ColourOrgan->SetFadeFrames(SpinCtrl_FadeFrames->GetValue());
     _ColourOrgan->SetPriority(SpinCtrl_Priority->GetValue());
     _ColourOrgan->SetThreshold(SpinCtrl_Threshold->GetValue());
-    _ColourOrgan->SetInputDevice(Choice_InputDevice->GetStringSelection());
+    _ColourOrgan->SetInputDevice(SavedChoice::Get(*Choice_InputDevice));
 }
 
 void PlayListItemColourOrganPanel::OnTextCtrl_NameText(wxCommandEvent& event) {

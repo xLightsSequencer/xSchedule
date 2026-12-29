@@ -286,3 +286,21 @@ TEST_CASE("A step stands still while it is paused or suspended", "[playlist][pau
         CHECK(clock.Position(5500) == 500);
     }
 }
+
+TEST_CASE("An item added to a step goes behind those of the same priority", "[position]") {
+    struct Item {
+        int priority;
+        int GetPriority() const { return priority; }
+    };
+    Item items[] = { { 5 }, { 5 }, { 5 }, { 5 }, { 9 }, { 1 }, { 5 } };
+    std::list<const Item*> step;
+
+    // from the last address to the first, so that the order can't come from the addresses
+    for (int i : { 3, 2, 1, 0 }) PlayListStep::InsertByPriority(step, &items[i]);
+    CHECK(step == std::list<const Item*>{ &items[3], &items[2], &items[1], &items[0] });
+
+    PlayListStep::InsertByPriority(step, &items[5]);
+    PlayListStep::InsertByPriority(step, &items[4]);
+    PlayListStep::InsertByPriority(step, &items[6]);
+    CHECK(step == std::list<const Item*>{ &items[4], &items[3], &items[2], &items[1], &items[0], &items[6], &items[5] });
+}

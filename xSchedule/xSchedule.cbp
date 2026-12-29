@@ -329,6 +329,7 @@
 		<Unit filename="MQTTClientId.h" />
 		<Unit filename="LocalIPOverride.cpp" />
 		<Unit filename="LocalIPOverride.h" />
+		<Unit filename="MainWindowRules.h" />
 		<Unit filename="MQTTPacket.h" />
 		<Unit filename="MatricesDialog.cpp" />
 		<Unit filename="MatricesDialog.h" />
@@ -514,6 +515,7 @@
 		<Unit filename="PlayList/PlayerFrame.h" />
 		<Unit filename="PlayList/PlayerWindow.cpp" />
 		<Unit filename="PlayList/PlayerWindow.h" />
+		<Unit filename="PlayList/SelectionAfterDelete.h" />
 		<Unit filename="PlayList/StepClock.h" />
 		<Unit filename="PlayList/VideoWindowPositionDialog.cpp" />
 		<Unit filename="PlayList/VideoWindowPositionDialog.h" />
@@ -526,6 +528,7 @@
 		<Unit filename="RemoteModeConfigDialog.cpp" />
 		<Unit filename="RemoteModeConfigDialog.h" />
 		<Unit filename="RemoteSync.h" />
+		<Unit filename="RemovedItems.h" />
 		<Unit filename="RestoreBackupDialog.cpp" />
 		<Unit filename="RestoreBackupDialog.h" />
 		<Unit filename="ReportSecrets.cpp" />
@@ -534,6 +537,7 @@
 		<Unit filename="RGBEffects.h" />
 		<Unit filename="RunningSchedule.cpp" />
 		<Unit filename="RunningSchedule.h" />
+		<Unit filename="SavedChoice.h" />
 		<Unit filename="Schedule.cpp" />
 		<Unit filename="Schedule.h" />
 		<Unit filename="ScheduleCalendar.cpp" />
