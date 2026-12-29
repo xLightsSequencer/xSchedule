@@ -15,8 +15,11 @@ var currentPage;
 var pageTimers = [];
 var pageStatusHandlers = [];
 
+// For asking xSchedule for news now and then. Not without a connection: the questions would only pile up.
 function pageSetInterval(fn, ms) {
-  var id = window.setInterval(fn, ms);
+  var id = window.setInterval(function() {
+    if (!connectionLost()) fn();
+  }, ms);
   pageTimers.push(id);
   return id;
 }

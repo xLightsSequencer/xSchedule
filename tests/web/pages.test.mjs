@@ -131,6 +131,123 @@ test('commands without an answer are named when the connection is lost', () => {
     assert.match(c.said[0], /"Set volume to" may not have arrived/);
 });
 
+// core.js with it, and requests that wait in c.asked for an answer
+function loadCommands() {
+    const c = loadConnection();
+    vm.runInContext(readFileSync(new URL('js/pageNavigation.js', web), 'utf8'), c);
+    vm.runInContext(readFileSync(new URL('js/core.js', web), 'utf8').replace(/^function notification\(/m, 'function realNotification('), c);
+    c.asked = [];
+    c.$ = Object.assign(() => new Proxy(function() {}, { get: () => () => c.$() }), { ajax: (request) => c.asked.push(request) });
+    c.updateNavStatus = () => {};
+    return c;
+}
+
+test('dragging a slider without a connection gives one message, not one for each step', () => {
+    const c = loadCommands();
+    c.now += 5000;
+    c.checkConnection();
+    for (let i = 0; i < 12; i++, c.now += 200) c.runCommand('Set volume to', i);
+    c.runCommand('Stop all now');
+    assert.equal(c.sent.length, 0);
+    assert.equal(c.said.length, 2);
+    assert.match(c.said[0], /"Set volume to" was not sent/);
+    c.now += 5000; // that message is gone, so the next press must say something again
+    c.runCommand('Stop all now');
+    assert.equal(c.said.length, 3);
+});
+
+test('a command right after the phone wakes up asks first, and goes out when xSchedule answers', () => {
+    const c = loadCommands();
+    c.now += 60000;
+    c.runCommand('Pause');
+    assert.equal(c.said.length, 0);
+    assert.match(c.asked[0].url, /GetPlayingStatus/);
+    c.asked[0].success({ status: 'playing' });
+    assert.match(c.asked[1].url, /^\/xScheduleCommand\?Command=Pause/);
+    c.now += 60000;
+    c.runCommand('Pause');
+    c.asked[2].error();
+    assert.equal(c.asked.length, 3);
+    assert.match(c.said[0], /"Pause" was not sent/);
+});
+
+test('an alert is not written again with the same text', () => {
+    const c = loadConnection();
+    const element = { textContent: '' };
+    let written = 0;
+    const text = (t) => { element.textContent = t; written++; };
+    c.$ = () => ({ toggle() {}, text, filter: (f) => ({ text: (t) => { if (f.call(element)) text(t); } }) });
+    c.now += 5000;
+    c.checkConnection();
+    c.now += 1000;
+    c.checkConnection();
+    assert.match(element.textContent, /^No connection to xSchedule/);
+    assert.equal(written, 1);
+});
+
+test('SMS page and games: nothing goes to a dead web socket', () => {
+    const c = loadCommands();
+    c.socket.addEventListener = () => {};
+    c.document.createElement = () => ({ setAttribute() {} });
+    for (const f of ['Plugins/SMS/js/sms.js', 'js/xyzzy.js', 'js/xyzzy2.js']) {
+        vm.runInContext(readFileSync(new URL(f, web), 'utf8'), c, { filename: f });
+    }
+    c.AllowMessage('100', true, 0);
+    assert.equal(c.sent[0].Command, 'ModerateSMS');
+    c.AMR({ result: 'ok', reference: 'AMR' });
+    c.AllowMessage('100', true, 0);
+    c.now += 5000;
+    c.checkConnection();
+    const before = c.sent.length;
+    assert.equal(c.said.length, 1);
+    assert.match(c.said[0], /"Allow" may not have arrived/);
+    c.AllowMessage('100', false, 0);
+    c.xyzzyCommand('l');
+    c.xyzzy2Command('l');
+    c.xyzzyCommand('close');
+    assert.equal(c.sent.length, before);
+    assert.match(c.said[1], /"Suppress" was not sent/);
+    assert.match(c.said[2], /the game has to wait/);
+    assert.equal(c.said.length, 3);
+});
+
+test('a page asks nothing now and then while the connection is lost', () => {
+    const c = loadConnection();
+    vm.runInContext(readFileSync(new URL('js/pageNavigation.js', web), 'utf8'), c);
+    let asked = 0, tick;
+    c.window.setInterval = (fn) => { tick = fn; };
+    c.pageSetInterval(() => asked++, 3000);
+    tick();
+    c.now += 5000;
+    tick();
+    assert.equal(asked, 1);
+});
+
+test('stored settings that cannot be read: the defaults, also when they cannot be saved', () => {
+    const c = loadCommands();
+    c.populateSideBar = c.window.scrollTo = () => {};
+    c.populateUI = () => { c.shown = c.uiSettings.webName; };
+    for (const stored of ['{broken', { result: 'failed', message: '' }]) {
+        c.asked = [];
+        c.shown = '';
+        c.loadUISettings();
+        c.asked[0].success(stored);
+        assert.match(c.asked[1].url, /Command=Store/);
+        c.asked[1].success({ result: 'failed', message: 'Unable to create file' });
+        assert.equal(c.shown, 'xLights Scheduler');
+    }
+    c.asked = [];
+    c.loadUISettings();
+    c.asked[0].success('{"webName":"Our Lights"}');
+    assert.equal(c.shown, 'Our Lights');
+    // but a reset that fails leaves everything as it was
+    c.asked = [];
+    c.loadUISettings(true);
+    c.asked[0].success('{"webName":"Our Lights"}');
+    c.asked[1].success({ result: 'failed', message: 'Unable to create file' });
+    assert.equal(c.uiSettings.webName, 'Our Lights');
+});
+
 test('the eye: off is normal while nothing plays, and the page says when it was switched off by hand', () => {
     const { lightsState } = load('js/toggleButtons.js');
     const state = (status, on, auto) => lightsState({ status, outputtolights: String(on), autooutputtolights: String(auto) });

@@ -85,7 +85,7 @@ function updateNavStatus() {
   if (playingStatus['outputtolights'] != undefined) {
     var lights = lightsState(playingStatus);
     $('#outputtolights').attr({ 'class': "btn glyphicon " + lights.classes, 'title': lights.title, 'aria-label': lights.title });
-    $('#lightsOffText').text(lights.warning);
+    setAlertText('#lightsOffText', lights.warning);
     $('#lightsOff').toggle(lights.warning != '');
   }
   $('#overlaysOn').toggle(playingStatus['overlays'] > 0 && currentPage == 'home');

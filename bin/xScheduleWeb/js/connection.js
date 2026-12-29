@@ -10,6 +10,8 @@ var lastNews = Date.now(); // when xSchedule was last heard, by web socket or by
 var lastSocketNews = 0; // the same for the web socket alone, which can be dead while it still counts as open
 var serverClock; // the time on xSchedule's computer, and when it was that here
 var unansweredCommands = []; // sent by web socket
+var lostShown = false; // whether the page says that there is no connection
+var saidAt = {}; // when a message was last shown
 
 function heardFromServer(response, bySocket) {
   lastNews = Date.now();
@@ -50,20 +52,34 @@ function sendSocketCommand(name, param, reference, pass) {
   unansweredCommands.push(name);
 }
 
-function notSentText(name) {
-  return 'No connection to xSchedule: "' + name + '" was not sent.';
+// Not again while the same message is still on the page: a slider sends 5 commands a second.
+function sayOnce(text) {
+  if (Date.now() - (saidAt[text] || 0) < 5000) return;
+  saidAt[text] = Date.now();
+  notification(text, 'danger', '0');
+}
+
+function sayNotSent(name) {
+  sayOnce('No connection to xSchedule: "' + name + '" was not sent.');
+}
+
+function sayNoAnswer(name) {
+  sayOnce('No answer from xSchedule: "' + name + '" may not have arrived.');
+}
+
+// Leaves an equal text alone: a screen reader may read an alert again each time it is written.
+function setAlertText(selector, text) {
+  $(selector).filter(function() {
+    return this.textContent != text;
+  }).text(text);
 }
 
 function checkConnection() {
-  var lost = connectionLost();
+  var lost = lostShown = connectionLost();
   $('#connectionLost').toggle(lost);
   if (lost) {
-    $('#connectionLost').text('No connection to xSchedule. Trying again... This page shows how it was at ' + new Date(lastNews).toLocaleTimeString() + '.');
-    unansweredCommands.filter(function(name, i, all) {
-      return all.indexOf(name) == i;
-    }).forEach(function(name) {
-      notification('No answer from xSchedule: "' + name + '" may not have arrived.', 'danger', '0');
-    });
+    setAlertText('#connectionLost', 'No connection to xSchedule. Trying again... This page shows how it was at ' + new Date(lastNews).toLocaleTimeString() + '.');
+    unansweredCommands.forEach(sayNoAnswer);
     unansweredCommands = [];
   }
   // it doesn't notice by itself that the network is gone, and a new one is needed anyway

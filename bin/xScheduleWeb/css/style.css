@@ -209,6 +209,16 @@ height: 95vh;
   top: 40px;
   z-index: 4;
 }
+@media (max-width: 767px) {
+  #connectionBar {
+    top: 57px;
+  }
+}
+@media (min-width: 768px) and (max-width: 991px) {
+  #connectionBar {
+    top: 73px;
+  }
+}
 
 /* Breadcrumb */
 .breadcrumb{

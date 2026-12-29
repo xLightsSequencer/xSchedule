@@ -38,7 +38,8 @@ $(document).ready(function() {
 //global status
 var playingStatus = `{status: "unknown"}`;
 
-function updateStatus() {
+// answered and failed are optional
+function updateStatus(answered, failed) {
   $.ajax({
     url: '/xScheduleQuery?Query=GetPlayingStatus',
     dataType: "json",
@@ -50,7 +51,9 @@ function updateStatus() {
       if (response.status != undefined) {
         callRegisteredForStatus(response);
       }
-    }
+      if (answered) answered();
+    },
+    error: failed
   });
 }
 
@@ -69,7 +72,13 @@ function loadUISettings(resetToDefault) {
       if (response.result == "not logged in") {
         window.location.href = "login.html";
       } else {
-        if (response.result == 'failed' && response.message == '' || resetToDefault == true) {
+        var stored;
+        try {
+          stored = (typeof response === "string") ? JSON.parse(response) : response;
+        } catch (e) {
+          // can't be read: the same as nothing stored
+        }
+        if (stored == undefined || response.result == 'failed' && response.message == '' || resetToDefault == true) {
           var defaultSettings = {
             "webName": "xLights Scheduler",
             "webColor": "#004800",
@@ -107,7 +116,7 @@ function loadUISettings(resetToDefault) {
             window.scrollTo(0, 0);
             return;
           }
-          // nothing is stored yet
+          // nothing is stored yet: the page works with the defaults, also when they can't be saved
           storeKey('uiSettings', JSON.stringify(defaultSettings), '10');
           notification("Loaded Default Settings", "info", "0");
           uiSettings = defaultSettings;
@@ -121,12 +130,7 @@ function loadUISettings(resetToDefault) {
           if (getQueryVariable("plugin") == false) {
             populateSideBar();
           }
-          try {
-            uiSettings = (typeof response === "string") ? JSON.parse(response) : response;
-          } catch (e) {
-            loadUISettings(true);
-            return;
-          }
+          uiSettings = stored;
         }
         populateUI();
       }
@@ -258,7 +262,9 @@ function navLoadPlugins() {
 }
 
 function logout() {
-  if (socket.readyState == 1) {
+  if (connectionLost()) {
+    sayNotSent('Logout');
+  } else if (socketAlive()) {
     socket.send('{"Type":"Login","Credential":"Log Out"}');
   } else {
 
@@ -305,11 +311,23 @@ function commandCarriedOut(name) {
 }
 
 function runCommand(name, param, reference) {
-
-  if (connectionLost()) {
-    notification(notSentText(name), 'danger', '0');
+  if (!connectionLost()) {
+    sendCommand(name, param, reference);
+  } else if (lostShown) {
+    sayNotSent(name);
     updateStatus();
-  } else if (socketAlive()) {
+  } else {
+    // a phone that just woke up has old news, but maybe a connection
+    updateStatus(function() {
+      sendCommand(name, param, reference);
+    }, function() {
+      sayNotSent(name);
+    });
+  }
+}
+
+function sendCommand(name, param, reference) {
+  if (socketAlive()) {
     sendSocketCommand(name, param, reference);
   } else {
     var command = encodeURIComponent(name);
@@ -328,7 +346,7 @@ function runCommand(name, param, reference) {
           notification('Failed: ' + response.message, 'danger', '0');
       },
       error: function() {
-        notification('No answer from xSchedule: "' + name + '" may not have arrived.', 'danger', '0');
+        sayNoAnswer(name);
       }
     });
   }
