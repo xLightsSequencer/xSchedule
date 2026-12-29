@@ -18,6 +18,7 @@
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include <log.h>
 
@@ -55,9 +56,9 @@ public:
         _wake.notify_one();
     }
 
-    // Waits for the reply that is being sent and drops the ones after it; returns how many those were. A reply added
-    // later starts the thread again.
-    size_t Stop()
+    // Waits for the reply that is being sent and drops the ones after it; returns how many those were, and in notSent
+    // which messages they were for. A reply added later starts the thread again.
+    size_t Stop(std::vector<SMSMessage>* notSent = nullptr)
     {
         RequestStop();
         if (_thread.joinable()) {
@@ -65,6 +66,11 @@ public:
         }
         std::lock_guard<std::mutex> lock(_lock);
         const size_t dropped = _replies.size();
+        if (notSent != nullptr) {
+            for (const auto& it : _replies) {
+                notSent->push_back(it.first);
+            }
+        }
         _replies.clear();
         _stopping = false;
         return dropped;

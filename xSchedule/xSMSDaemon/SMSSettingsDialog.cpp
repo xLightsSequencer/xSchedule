@@ -11,6 +11,10 @@
 #include "../../xlights/src-core/utils/UtilFunctions.h"
 #include "../../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 
+#include <algorithm>
+#include <utility>
+#include <vector>
+
 //(*IdInit(SMSSettingsDialog)
 const long SMSSettingsDialog::ID_STATICTEXT7 = wxNewId();
 const long SMSSettingsDialog::ID_TEXTCTRL4 = wxNewId();
@@ -60,6 +64,7 @@ const long SMSSettingsDialog::ID_TEXTCTRL8 = wxNewId();
 const long SMSSettingsDialog::ID_STATICTEXT14 = wxNewId();
 const long SMSSettingsDialog::ID_TEXTCTRL9 = wxNewId();
 const long SMSSettingsDialog::ID_BUTTON3 = wxNewId();
+const long SMSSettingsDialog::ID_STATICTEXT18 = wxNewId();
 const long SMSSettingsDialog::ID_BUTTON1 = wxNewId();
 const long SMSSettingsDialog::ID_BUTTON2 = wxNewId();
 //*)
@@ -78,7 +83,7 @@ SMSSettingsDialog::SMSSettingsDialog(wxWindow* parent, SMSDaemonOptions* options
 	wxFlexGridSizer* FlexGridSizer2;
 	wxFlexGridSizer* FlexGridSizer3;
 
-	Create(parent, id, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE, _T("id"));
+	Create(parent, id, _("SMS Options"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE, _T("id"));
 	SetClientSize(wxDefaultSize);
 	Move(wxDefaultPosition);
 	FlexGridSizer1 = new wxFlexGridSizer(0, 1, 0, 0);
@@ -204,6 +209,8 @@ SMSSettingsDialog::SMSSettingsDialog(wxWindow* parent, SMSDaemonOptions* options
 	Button_MagicWords = new wxButton(this, ID_BUTTON3, _("Setup Magic Words"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON3"));
 	FlexGridSizer3->Add(Button_MagicWords, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer1->Add(FlexGridSizer3, 1, wxALL|wxEXPAND, 2);
+	StaticText_Hint = new wxStaticText(this, ID_STATICTEXT18, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT18"));
+	FlexGridSizer1->Add(StaticText_Hint, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer2 = new wxFlexGridSizer(0, 3, 0, 0);
 	Button_Ok = new wxButton(this, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
 	FlexGridSizer2->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
@@ -341,18 +348,7 @@ void SMSSettingsDialog::ValidateWindow()
         StaticText_Token->SetLabel("API Secret:");
         TextCtrl_Token->Enable();
         TextCtrl_User->Enable();
-		StaticText_SID->Enable();
-		if (TextCtrl_TargetMatrix->GetValue() == "" ||
-            TextCtrl_User->GetValue() == "" ||
-            TextCtrl_SID->GetValue() == "" ||
-            TextCtrl_Token->GetValue() == "")
-        {
-            Button_Ok->Disable();
-        }
-        else
-        {
-            Button_Ok->Enable();
-        }
+		TextCtrl_SID->Enable();
     }
     else if (Choice_SMSService->GetStringSelection() == "Voip.ms")
     {
@@ -362,17 +358,7 @@ void SMSSettingsDialog::ValidateWindow()
 
         TextCtrl_Token->Disable();
         TextCtrl_User->Enable();
-		StaticText_SID->Enable();
-		if (TextCtrl_TargetMatrix->GetValue() == "" ||
-            TextCtrl_User->GetValue() == "" ||
-            TextCtrl_SID->GetValue() == "")
-        {
-            Button_Ok->Disable();
-        }
-        else
-        {
-            Button_Ok->Enable();
-        }
+		TextCtrl_SID->Enable();
     }
     else if (Choice_SMSService->GetStringSelection() == "Twilio")
     {
@@ -383,17 +369,6 @@ void SMSSettingsDialog::ValidateWindow()
 		TextCtrl_SID->Enable();
 		TextCtrl_User->Enable();
         TextCtrl_Token->Enable();
-        if (TextCtrl_TargetMatrix->GetValue() == "" ||
-            TextCtrl_Token->GetValue() == "" ||
-            TextCtrl_User->GetValue() == "" ||
-            TextCtrl_SID->GetValue() == "")
-        {
-            Button_Ok->Disable();
-        }
-        else
-        {
-            Button_Ok->Enable();
-        }
     }
     else if (Choice_SMSService->GetStringSelection() == "Test")
     {
@@ -404,8 +379,15 @@ void SMSSettingsDialog::ValidateWindow()
         TextCtrl_User->Disable();
         TextCtrl_Token->Disable();
         TextCtrl_SID->Disable();
-        Button_Ok->Enable();
     }
+
+    std::vector<std::pair<wxStaticText*, wxTextCtrl*>> needed;
+    if (Choice_SMSService->GetStringSelection() != "Test") {
+        needed = { { StaticText7, TextCtrl_TargetMatrix }, { StaticText_User, TextCtrl_User }, { StaticText_SID, TextCtrl_SID } };
+        if (Choice_SMSService->GetStringSelection() != "Voip.ms") needed.push_back({ StaticText_Token, TextCtrl_Token });
+    }
+    const auto missing = std::find_if(needed.begin(), needed.end(), [](const auto& it) { return it.second->GetValue().empty(); });
+    SetHint(missing == needed.end() ? wxString() : _("Fill in ") + missing->first->GetLabelText().BeforeLast(':') + ".");
 
     if (CheckBox_UsePurgoMalum->GetValue())
     {
@@ -415,6 +397,17 @@ void SMSSettingsDialog::ValidateWindow()
     {
         CheckBox_RejectProfanity->Disable();
     }
+}
+
+// why OK is grey
+void SMSSettingsDialog::SetHint(const wxString& hint)
+{
+    Button_Ok->Enable(hint.empty());
+    if (StaticText_Hint->GetLabelText() == hint) return;
+    StaticText_Hint->SetLabelText(hint);
+    Layout();
+    const int width = GetBestSize().x;
+    if (width > GetSize().x) SetSize(width, -1);
 }
 
 void SMSSettingsDialog::OnTextCtrl_TwilioPhoneText(wxCommandEvent& event)

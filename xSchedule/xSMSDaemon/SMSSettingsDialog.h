@@ -64,6 +64,7 @@ class SMSSettingsDialog: public wxDialog
 		wxStaticText* StaticText7;
 		wxStaticText* StaticText8;
 		wxStaticText* StaticText9;
+		wxStaticText* StaticText_Hint;
 		wxStaticText* StaticText_SID;
 		wxStaticText* StaticText_Token;
 		wxStaticText* StaticText_User;
@@ -128,6 +129,7 @@ class SMSSettingsDialog: public wxDialog
 		static const long ID_STATICTEXT14;
 		static const long ID_TEXTCTRL9;
 		static const long ID_BUTTON3;
+		static const long ID_STATICTEXT18;
 		static const long ID_BUTTON1;
 		static const long ID_BUTTON2;
 		//*)
@@ -151,6 +153,7 @@ class SMSSettingsDialog: public wxDialog
 		DECLARE_EVENT_TABLE()
 
         void ValidateWindow();
+        void SetHint(const wxString& hint);
 };
 
 #endif

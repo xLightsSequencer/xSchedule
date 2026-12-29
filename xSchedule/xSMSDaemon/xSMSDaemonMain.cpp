@@ -217,6 +217,13 @@ xSMSDaemonFrame::xSMSDaemonFrame(wxWindow* parent, const std::string& showDir, c
     // sizes are saved in DIPs (older versions saved physical pixels under the legacy keys)
     LoadWindowGeometry(this, "xsmsWindow", "xsmsWindowPos", wxSize(800, 600));
 
+    Grid1->SetColSize(1, FromDIP(150));
+    Grid1->SetColSize(2, FromDIP(400));
+    // a longer message takes more lines, or it would run over the Moderate tick box
+    auto* messageColumn = new wxGridCellAttr();
+    messageColumn->SetRenderer(new wxGridCellAutoWrapStringRenderer());
+    Grid1->SetColAttr(2, messageColumn);
+
     spdlog::debug("Loading show folder.");
     if (_showDir == "")
     {
@@ -227,9 +234,6 @@ xSMSDaemonFrame::xSMSDaemonFrame(wxWindow* parent, const std::string& showDir, c
         LoadOptions();
         Start();
     }
-
-    Grid1->SetColSize(1, 150);
-    Grid1->SetColSize(2, 400);
 
     ValidateWindow();
 }
@@ -402,6 +406,7 @@ void xSMSDaemonFrame::ValidateWindow()
     {
         Button_Pause->Disable();
     }
+    Button_Pause->SetLabel(_paused ? _("Start") : _("Pause"));
 
     if (_smsService == nullptr)
     {
@@ -447,16 +452,16 @@ void xSMSDaemonFrame::OnButton_CloseClick(wxCommandEvent& event)
 
 void xSMSDaemonFrame::OnButton_PauseClick(wxCommandEvent& event)
 {
-    if (Button_Pause->GetLabel() == "Pause")
+    _paused = !_paused;
+    if (_paused)
     {
         Stop();
-        Button_Pause->SetLabel("Start");
     }
     else
     {
         Start();
-        Button_Pause->SetLabel("Pause");
     }
+    ValidateWindow();
 }
 
 void xSMSDaemonFrame::OnMenuItem_ShowFolderSelected(wxCommandEvent& event)
@@ -646,7 +651,7 @@ bool xSMSDaemonFrame::SaveOptions()
 
 void xSMSDaemonFrame::Start()
 {
-    if (!_options.IsValid()) return;
+    if (_paused || !_options.IsValid()) return;
 
     wxTimerEvent e(SendTimer);
     OnSendTimerTrigger(e);
@@ -804,6 +809,7 @@ void xSMSDaemonFrame::RefreshList()
                 Grid1->SetReadOnly(row, 1);
                 Grid1->SetCellValue(row, 2, it.GetUIMessage());
                 Grid1->SetReadOnly(row, 2);
+                Grid1->AutoSizeRow(row, false);
 
                 if (_options.GetManualModeration())
                 {

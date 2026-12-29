@@ -16,7 +16,6 @@
 class Bandwidth : public SMSService
 {
 	const std::string BANDWIDTH_API_URL = "https://api.catapult.inetwork.com/v1/users/{user}";
-    const std::string body = "{\"from\":\"{phone}\",\"to\":\"{tophone}\",\"text\":\"{message}\"}"; // why does someone like to hand gerenate JSON, instead of using a JSON library??
 
     public:
 
@@ -35,28 +34,27 @@ class Bandwidth : public SMSService
             Replace(url, "{token}", token);
             url += "/messages";
 
-            std::string b = body;
-            Replace(b, "{phone}", GetPhone());
-            Replace(b, "{tophone}", number);
-            Replace(b, "{message}", message);
-
             spdlog::debug("Sending SMS tophone:'{}' phone:'{}' message:'{}'.",
                           number,
                           GetPhone(),
                           message);
             int code = 0;
-            std::string res = CurlManager::HTTPSPost(url, b, sid, token, "JSON", 10, {}, &code);
+            std::string res = CurlManager::HTTPSPost(url, GetBody(GetPhone(), number, message), sid, token, "JSON", 10, {}, &code);
 
             //logger_base.debug("%s", (const char*)url.c_str());
             spdlog::debug("{}", HideSecret(res, { BasicLogin(sid, token), token }));
             return code >= 200 && code < 300;
 		}
 
+        static std::string GetBody(const std::string& from, const std::string& to, const std::string& message)
+        {
+            const nlohmann::json body = { { "from", from }, { "to", to }, { "text", message } };
+            return body.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+        }
+
         virtual std::string GetServiceName() const override { return "Bandwidth"; }
         virtual bool RetrieveMessages() override
         {
-            bool added = false;
-
             std::string url = BANDWIDTH_API_URL;
             auto sid = GetSID();
             auto token = GetToken();
@@ -68,6 +66,13 @@ class Bandwidth : public SMSService
             std::string res = CurlManager::HTTPSGet(url, sid, token);
             const std::string logRes = HideSecret(res, { BasicLogin(sid, token), token });
             spdlog::debug("{}", logRes);
+            return AddAnswer(res, logRes);
+        }
+
+        // logRes: the answer without passwords, for the log
+        bool AddAnswer(std::string res, const std::string& logRes)
+        {
+            bool added = false;
 
             // keep \uXXXX escapes as text (see ProtectUnicodeEscapes)
             ProtectUnicodeEscapes(res);
@@ -78,30 +83,22 @@ class Bandwidth : public SMSService
                 Retrieved();
 
                 if (root.is_array()) {
-                    for (const auto& m : root) {
+                    added = AddMessages(root, [this](const nlohmann::json& m, SMSMessage& msg) {
                         // only add inbound messages
-                        if (m.contains("direction") && m["direction"].get<std::string>() == "in") {
-                            SMSMessage msg;
-                            
-                            if (m.contains("time")) {
-                                auto timestamp = wxString(m["time"].get<std::string>());
-                                msg._timestamp.ParseISOCombined(timestamp);
-                                msg.AdjustTime(_options->GetTimezoneAdjust());
-                            }
-                            
-                            if (m.contains("from")) {
-                                msg._from = m["from"].get<std::string>();
-                            }
-                            
-                            if (m.contains("text")) {
-                                msg._rawMessage = m["text"].get<std::string>();
-                            }
-
-                            if (AddMessage(msg)) {
-                                added = true;
-                            }
+                        if (!m.contains("direction") || m["direction"].get<std::string>() != "in") return false;
+                        if (m.contains("time")) {
+                            auto timestamp = wxString(m["time"].get<std::string>());
+                            msg._timestamp.ParseISOCombined(timestamp);
+                            msg.AdjustTime(_options->GetTimezoneAdjust());
                         }
-                    }
+                        if (m.contains("from")) {
+                            msg._from = m["from"].get<std::string>();
+                        }
+                        if (m.contains("text")) {
+                            msg._rawMessage = m["text"].get<std::string>();
+                        }
+                        return true;
+                    });
                 }
             }
             catch (const nlohmann::json::parse_error& e)

@@ -50,6 +50,7 @@ class xSMSDaemonFrame : public wxFrame
     std::unique_ptr<SMSService> _smsService;
     p_xSchedule_Action _action;
     bool _suppressGridUpdate = false;
+    bool _paused = false; // with the button; only that starts it again
     std::vector<int> _rowIds;
 
     void RefreshList();

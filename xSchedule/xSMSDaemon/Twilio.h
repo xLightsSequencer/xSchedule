@@ -60,8 +60,6 @@ class Twilio : public SMSService
         virtual std::string GetServiceName() const override { return "Twilio"; }
         virtual bool RetrieveMessages() override
         {
-            bool added = false;
-
             std::string url = TWILIO_API_URL;
             auto sid = GetSID();
             auto token = GetToken();
@@ -75,6 +73,13 @@ class Twilio : public SMSService
             //logger_base.debug("%s", (const char*)url.c_str());
             const std::string logRes = HideSecret(res, { BasicLogin(user, token), token });
             spdlog::debug("{}", logRes);
+            return AddAnswer(res, logRes);
+        }
+
+        // logRes: the answer without passwords, for the log
+        bool AddAnswer(std::string res, const std::string& logRes)
+        {
+            bool added = false;
 
             // now read the JSON text and store it in the 'root' structure
             // check for errors before retreiving values...
@@ -91,24 +96,17 @@ class Twilio : public SMSService
                 nlohmann::json const msgs = root.at("messages");
 
                 if (msgs.is_array()) {
-                    for (int i = 0; i < msgs.size(); i++) {
-                        nlohmann::json const& m = msgs[i];
-                        if (m.at("direction").get<std::string>() == "inbound") // received
-                        {
-                            SMSMessage msg;
-                            std::string timestamp = m.value("date_created", std::string());
-                            wxString::const_iterator end;
-                            //"Sat, 10 Jun 2017 14:03:59 +0000"
-                            msg._timestamp.ParseFormat(timestamp, "%a, %d %b %Y %H:%M:%S ", &end);
-                            msg.AdjustTime(_options->GetTimezoneAdjust());
-                            msg._from = m.value("from", std::string());
-                            msg._rawMessage = m.value("body", std::string());
-
-                            if (AddMessage(msg)) {
-                                added = true;
-                            }
-                        }
-                    }
+                    added = AddMessages(msgs, [this](const nlohmann::json& m, SMSMessage& msg) {
+                        if (m.at("direction").get<std::string>() != "inbound") return false; // not received
+                        std::string timestamp = m.value("date_created", std::string());
+                        wxString::const_iterator end;
+                        //"Sat, 10 Jun 2017 14:03:59 +0000"
+                        msg._timestamp.ParseFormat(timestamp, "%a, %d %b %Y %H:%M:%S ", &end);
+                        msg.AdjustTime(_options->GetTimezoneAdjust());
+                        msg._from = m.value("from", std::string());
+                        msg._rawMessage = m.value("body", std::string());
+                        return true;
+                    });
                 } else {
                     spdlog::error("No SMS messages found: {}", logRes);
                 }

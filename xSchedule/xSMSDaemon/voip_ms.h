@@ -73,8 +73,6 @@ public:
     }
     virtual bool RetrieveMessages() override
     {
-        bool added = false;
-
         std::vector<std::pair<std::string, std::string>> vars;
         vars.push_back({ "type", "1" });
         vars.push_back({ "limit", "100" });
@@ -87,6 +85,13 @@ public:
         std::string res = CurlManager::HTTPSGet(url, "", "", 10, {}, nullptr, true);
         const std::string logRes = HideSecret(res, { SMSUrlEncode(password), password });
         spdlog::debug("Result '{}'", logRes);
+        return AddAnswer(res, logRes);
+    }
+
+    // logRes: the answer without the password, for the log
+    bool AddAnswer(std::string res, const std::string& logRes)
+    {
+        bool added = false;
 
         // keep \uXXXX escapes as text (see ProtectUnicodeEscapes)
         ProtectUnicodeEscapes(res);
@@ -103,24 +108,17 @@ public:
                 nlohmann::json const msgs = root.value("sms", nlohmann::json::array());
 
                 if (msgs.is_array()) {
-                    for (int i = 0; i < msgs.size(); i++) {
-                        nlohmann::json const& m = msgs[i];
-
-                        if (m.value("type", std::string()) == "1") // received
-                        {
-                            SMSMessage msg;
-                            wxString timestamp = m.value("date", std::string());
-                            wxString::const_iterator end;
-                            msg._timestamp.ParseFormat(timestamp, "%Y-%m-%d %H:%M:%S", &end);
-                            msg.AdjustTime(_options->GetTimezoneAdjust());
-                            wxASSERT(end == timestamp.end());
-                            msg._from = m.value("contact", std::string());
-                            msg._rawMessage = m.value("message", std::string());
-                            if (AddMessage(msg)) {
-                                added = true;
-                            }
-                        }
-                    }
+                    added = AddMessages(msgs, [this](const nlohmann::json& m, SMSMessage& msg) {
+                        if (m.value("type", std::string()) != "1") return false; // not received
+                        wxString timestamp = m.value("date", std::string());
+                        wxString::const_iterator end;
+                        msg._timestamp.ParseFormat(timestamp, "%Y-%m-%d %H:%M:%S", &end);
+                        msg.AdjustTime(_options->GetTimezoneAdjust());
+                        wxASSERT(end == timestamp.end());
+                        msg._from = m.value("contact", std::string());
+                        msg._rawMessage = m.value("message", std::string());
+                        return true;
+                    });
                 } else {
                     spdlog::error("No SMS messages found: {}", logRes);
                 }

@@ -12,6 +12,7 @@
 #include "SMSMessage.h"
 #include "SMSDaemonOptions.h"
 #include "MagicWord.h"
+#include "SMSHandled.h"
 #include "SMSReplyQueue.h"
 #include "SMSText.h"
 
@@ -37,13 +38,16 @@ class SMSService
 {
     // _threadLock guards _messages, _earlierMessages and _lastRetrieved, which the UI and web handlers use; it is never
     // held across a network call. _addLock serialises AddMessage (which filters and censors over the network) and guards
-    // _rejectedMessages and _countedMessages, which only AddMessage uses. Order: _addLock first.
+    // _rejectedMessages, _countedMessages and _handled, which only AddMessage and SaveHandled use. Order: _addLock first.
     std::recursive_mutex _threadLock;
     std::recursive_mutex _addLock;
     RetrieveThread* _thread = nullptr;
     std::vector<SMSMessage> _messages;
     std::vector<SMSMessage> _earlierMessages; // taken off the list, but they can be retrieved again
     std::vector<SMSMessage> _rejectedMessages;
+    SMSHandled _handled; // also before a restart
+    bool _profanityServiceIsDown = false;
+    std::atomic_bool _stopping = { false };
     wxDateTime _lastRetrieved = wxInvalidDateTime;
     std::map<std::string, std::vector<SMSMessage>> _countedMessages; // by phone, for the maximum per phone
     SMSReplyQueue _replies{ [this](const SMSMessage& to, const std::string& reply) {
@@ -81,15 +85,10 @@ class SMSService
         _messages.erase(off, _messages.end());
     }
 
-    static bool IsSame(const SMSMessage& a, const SMSMessage& b)
-    {
-        return a == b && a._from == b._from;
-    }
-
     // what is remembered of a message that is retrieved again, if anything; _threadLock must be held
     std::vector<SMSMessage>::iterator FindEarlier(const SMSMessage& msg)
     {
-        return std::find_if(_earlierMessages.begin(), _earlierMessages.end(), [&msg](const SMSMessage& m) { return IsSame(m, msg); });
+        return std::find_if(_earlierMessages.begin(), _earlierMessages.end(), [&msg](const SMSMessage& m) { return m == msg; });
     }
 
     void SetAnswered(const SMSMessage& msg, bool answered)
@@ -99,7 +98,7 @@ class SMSService
         {
             for (auto& it : *messages)
             {
-                if (IsSame(it, msg)) it._answered = answered;
+                if (it == msg) it._answered = answered;
             }
         }
     }
@@ -132,7 +131,7 @@ class SMSService
 
         // The retrieve thread and the replies call virtual functions, so the thread is started by Start() once the
         // derived service is fully built, and each derived service stops both in its own destructor.
-        SMSService(SMSDaemonOptions* options) : _options(options)
+        SMSService(SMSDaemonOptions* options) : _handled(options->GetShowDir()), _options(options)
         {
         }
         virtual ~SMSService()
@@ -184,11 +183,13 @@ class SMSService
         void StartThread(uint32_t interval)
         {
             StopThread();
+            _stopping = false;
             _thread = new RetrieveThread(this, interval);
         }
         void StopThread()
         {
             _replies.RequestStop();
+            _stopping = true;
             if (_thread != nullptr)
             {
                 _thread->Stop();
@@ -196,11 +197,43 @@ class SMSService
                 delete _thread;
                 _thread = nullptr;
             }
-            const size_t dropped = _replies.Stop();
+            std::vector<SMSMessage> notSent;
+            const size_t dropped = _replies.Stop(&notSent);
             if (dropped > 0)
             {
                 spdlog::warn("Stopped with {} SMS replies still to be sent. They are not sent.", dropped);
             }
+            {
+                // so that they are after a restart
+                std::lock_guard<std::recursive_mutex> addLock(_addLock);
+                for (const auto& msg : notSent)
+                {
+                    SetAnswered(msg, false);
+                    std::erase(_rejectedMessages, msg);
+                    _handled.Set(msg, false);
+                }
+            }
+            SaveHandled();
+        }
+        // Remembers in the show folder what happened to the messages. Called on the retrieve thread, and once that has
+        // stopped.
+        void SaveHandled()
+        {
+            std::lock_guard<std::recursive_mutex> addLock(_addLock);
+            {
+                std::lock_guard<std::recursive_mutex> lock(_threadLock);
+                for (const auto* messages : { &_earlierMessages, &_messages })
+                {
+                    for (const auto& it : *messages) _handled.Set(it, false);
+                }
+            }
+            for (const auto& it : _rejectedMessages) _handled.Set(it, true);
+            // as long as AddMessage remembers them
+            if (const int maxAgeMins = _options->GetMaxMessageAge(); maxAgeMins != 0)
+            {
+                _handled.Prune(wxDateTime::Now().MakeGMT() - wxTimeSpan::Minutes(maxAgeMins + _options->GetTimezoneAdjust() + 2 * 780));
+            }
+            _handled.Save();
         }
         std::string GetUser()
         {
@@ -280,6 +313,26 @@ class SMSService
         virtual std::string GetServiceName() const = 0;
         virtual bool SendSMS(const std::string& number, const std::string& message) = 0;
         virtual bool RetrieveMessages() = 0;
+        virtual std::string AskProfanityService(const std::string& url) { return CurlManager::HTTPSGet(url); }
+        // Adds the messages in a service's answer. read(entry, msg) returns false for one that isn't from a visitor.
+        // Returns true if there was a new one.
+        template <typename F>
+        bool AddMessages(const nlohmann::json& entries, F read)
+        {
+            bool added = false;
+            for (const auto& entry : entries)
+            {
+                if (_stopping) break; // adding one can wait for the profanity service
+                // one that can't be read, for example with null as its text, doesn't hold up the others
+                try {
+                    SMSMessage msg;
+                    if (read(entry, msg) && AddMessage(msg)) added = true;
+                } catch (const std::exception& e) {
+                    spdlog::debug("A message can't be read: {}", e.what());
+                }
+            }
+            return added;
+        }
         void SendSuccessMessage(const SMSMessage& msg, const wxString& successMessage)
         {
             // one reply for each message, also when it is retrieved again
@@ -390,6 +443,12 @@ class SMSService
                         break;
                     }
                 }
+                const SMSHandled::State* const handled = _handled.Find(msg);
+                if (handled != nullptr && handled->done)
+                {
+                    found = true;
+                    IsWithinMaximumPerPhone(_options->GetMaximumMessagesPerPhone(), msg); // it still counts
+                }
                 if (!found)
                 {
                     {
@@ -398,6 +457,13 @@ class SMSService
                         if (earlier != _earlierMessages.end())
                         {
                             msg.ContinueFrom(*earlier);
+                        }
+                        else if (handled != nullptr) // before a restart
+                        {
+                            msg._displayCount = handled->displayCount;
+                            msg._moderatedOk = handled->moderatedOk;
+                            msg._moderatedOkCount = handled->moderatedOkCount;
+                            msg._answered = handled->answered;
                         }
                     }
 
@@ -412,7 +478,15 @@ class SMSService
                                 {
                                     if (_options->GetUsePurgoMalum())
                                     {
-                                        msg.Censor(_options->GetRejectProfanity());
+                                        const bool reject = _options->GetRejectProfanity();
+                                        const bool checked = msg.Censor(reject, AskProfanityService(msg.GetCensorURL(reject)));
+                                        if (_profanityServiceIsDown == checked)
+                                        {
+                                            _profanityServiceIsDown = !checked;
+                                            if (checked) spdlog::info("The profanity service answers again.");
+                                            else spdlog::warn("The profanity service gives no answer. New messages wait until it does.");
+                                        }
+                                        if (!checked) return false; // it is checked when it is retrieved again
                                     }
                                     else
                                     {
@@ -442,7 +516,7 @@ class SMSService
                                             {
                                                 if (_options->GetUpperCase())
                                                 {
-                                                    msg._message = wxString(msg._message).Upper().ToStdString();
+                                                    msg._message = SMSMessage::InCapitals(msg._message);
                                                 }
 
                                                 if (Contains(msg._message, "!!u!!") || Contains(msg._message, "!!U!!"))
@@ -664,6 +738,7 @@ inline void* RetrieveThread::Entry()
             } catch (...) {
                 spdlog::error("Retrieving SMS messages failed.");
             }
+            _service->SaveHandled();
         }
     }
 
