@@ -38,6 +38,7 @@
     <script src="js/assets/dataTables.bootstrap4.min.js"></script>
     <script src="js/assets/reconnecting-websocket.min.js"></script>
     <script src="js/toggleButtons.js"></script>
+    <script src="js/connection.js"></script>
 
 <script>
 
@@ -46,16 +47,22 @@
 	// Pass is replaced by a valid value when the page is served - assuming you are allowing authenticated pages
 	var pass = "!PASS!";
 	url = (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + location.hostname + (location.port ? ':' + location.port : '');
-	const socket = new ReconnectingWebSocket(url);
+	const socket = new ReconnectingWebSocket(url, null, { maxReconnectInterval: 2000 });
 
 	socket.addEventListener('message', function(event) {
 		var response = JSON.parse(event.data);
+		heardFromServer(response, true);
 
 		// Every refusal sent to this page has a reference, if only a blank one. Without it, the server is telling every open
 		// page that the password has changed, and with a token (pass) this page needs no login.
 		var isNotice = response.reference === undefined;
 		if (response.result == 'not logged in' && !(isNotice && pass != "")) {
-			window.location.href = "login.html";
+			// xSchedule makes a new token when it starts, which comes with the page. Not in a loop: that may not be why.
+			if (pass != "" && performance.now() > 10000) {
+				window.location.reload();
+			} else {
+				window.location.href = "login.html";
+			}
 		}
 		if (response.result == 'failed' && response.message == 'Login failed.') {
 			window.location.href = "login.html";
@@ -88,6 +95,10 @@
 		setTimeout(function(){
 			loadButtonsData();
 		},500);
+		socket.addEventListener('open', askStatus);
+		window.setInterval(function() {
+			if (socketAlive() && Date.now() - lastSocketNews > 1500) askStatus();
+		}, 1000);
 	})
 
 	function notification(message, color, priority) {
@@ -96,12 +107,17 @@
 		// 1 = debug   //
 		//console.log(uiSettings.notificationLevel);
 		$.notify({
-			// options
-			message: message
+			// options: the message is shown as HTML, and can hold names or text from the server
+			message: $('<div>').text(message).html()
 			}, {
 			// settings
 		  type: color
 		});
+	}
+
+	// With a password, xSchedule sends its status only to pages that are logged in: the others have to ask
+	function askStatus() {
+		if (pass != "") socket.send(JSON.stringify({ "Type": "Query", "Query": "GetPlayingStatus", "Pass": pass }));
 	}
 
 	function loadButtonsData(){
@@ -121,14 +137,11 @@
 
 	function runCommand(name, param, reference) {
 
-		if (socket.readyState == 1) {
-			var message = { "Type": "Command", "Command": name, "Pass": pass };
-			if (param != undefined) message.Parameters = String(param);
-			if (reference != undefined) message.Reference = reference;
-			socket.send(JSON.stringify(message));
+		if (socketAlive()) {
+			sendSocketCommand(name, param, reference, pass);
 		}
 		else {
-			console.log("Websocket not open!");
+			notification('No connection to xSchedule. Please try again in a moment.', 'danger', '0');
 		}
 	}
 
@@ -165,6 +178,7 @@
   </head>
   <body>
 	<div class="container">
+	  <div id="connectionLost" class="alert alert-danger" role="alert" style="display: none"></div>
 	  <div id='buttonContainer' class="bigbutton-container">
 	  </div>
 	</div>

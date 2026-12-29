@@ -26,7 +26,20 @@ function pageOnStatus(fn) {
   pageStatusHandlers.push(fn);
 }
 
+// Answers can overtake each other. Wraps the handler of an answer, so that it is dropped when the same thing was asked
+// again since, or when another page is shown.
+var lastAsked = {};
+var askedCount = 0;
+
+function onlyLatest(what, fn) {
+  var number = lastAsked[what] = ++askedCount;
+  return function() {
+    if (lastAsked[what] === number) fn.apply(this, arguments);
+  };
+}
+
 function clearPageScope() {
+  lastAsked = {};
   pageTimers.forEach(function(id) {
     window.clearInterval(id);
   });

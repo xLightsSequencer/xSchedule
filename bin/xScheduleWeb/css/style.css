@@ -195,6 +195,21 @@ height: 95vh;
   padding-top: 20px;
 }
 
+/* What every page says while the connection is lost or the lights are off by hand */
+#pageNotices .alert, #connectionLost {
+  margin-bottom: 15px;
+  padding: 10px 15px;
+}
+#pageNotices .btn {
+  margin-left: 10px;
+}
+/* stays in view below the menu */
+#connectionBar {
+  position: sticky;
+  top: 40px;
+  z-index: 4;
+}
+
 /* Breadcrumb */
 .breadcrumb{
   background:#cccccc;

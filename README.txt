@@ -30,6 +30,19 @@ XSCHEDULE RELEASE NOTES
                                playlists scrolls and can be searched, the list on Home follows the playing song
                                beyond the tenth, a light Nav Color gets dark text, and the menu, the settings and the
                                zoom of the browser work with the keyboard and on a phone (issue #257)
+    -bug (ryanbuzzanca)        Web interface: the eye button goes back to automatic, so lights switched on and off
+                               again while nothing plays no longer keep the next show dark. Every page says when the
+                               lights are switched off by hand. The same goes for the command Toggle output to lights
+                               (issue #259)
+    -bug (ryanbuzzanca)        Web interface: the pages, the guest buttons too, say when there is no connection to
+                               xSchedule, and a command that arrives late no longer stops a later show (issue #260)
+    -bug (ryanbuzzanca)        Web interface: the Test page shows which models are on and can switch all of them off,
+                               and Home says when a test color lies over the show (issue #265)
+    -bug (ryanbuzzanca)        Web interface: "Settings Saved" only appears when they were saved, and Reset to default
+                               asks first (issue #269)
+    -bug (ryanbuzzanca)        Web interface: volume and brightness are sliders on every device, Home follows a changed
+                               schedule, Playlists marks what plays, late answers no longer replace newer ones, and a
+                               quick login is not refused (issue #279)
     -enh (dkulp)               Date and time fields follow Windows dark mode (issue #42)
     -enh (ryanbuzzanca)        Small windows (output processing, matrices, buttons, OSC, MIDI timecode, IP lists and
                                more): OK and Cancel at the bottom right, Esc and the close box cancel, columns fit

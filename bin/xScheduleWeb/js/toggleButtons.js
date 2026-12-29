@@ -1,8 +1,3 @@
-var volumePOS;
-var volumelastY;
-var volumeinterval;
-var volumeArray = ["RESET"];
-
 function updateNavStatus() {
   checkLogInStatus();
 
@@ -87,13 +82,13 @@ function updateNavStatus() {
   showLevel('brightness', playingStatus['brightness']);
 
   //output to lights
-  if (playingStatus['outputtolights'] == 'false') {
-    $('#outputtolights').attr('class',
-      "btn btn-danger glyphicon glyphicon-eye-close");
-  } else if (playingStatus['outputtolights'] == 'true') {
-    $('#outputtolights').attr('class',
-      "btn btn-success glyphicon glyphicon-eye-open");
+  if (playingStatus['outputtolights'] != undefined) {
+    var lights = lightsState(playingStatus);
+    $('#outputtolights').attr({ 'class': "btn glyphicon " + lights.classes, 'title': lights.title, 'aria-label': lights.title });
+    $('#lightsOffText').text(lights.warning);
+    $('#lightsOff').toggle(lights.warning != '');
   }
+  $('#overlaysOn').toggle(playingStatus['overlays'] > 0 && currentPage == 'home');
 
   //update xlights version
   $("#version, #menuVersion").text(" " + playingStatus['version']);
@@ -103,99 +98,37 @@ function updateNavStatus() {
 
 }
 
-//SMART
-
-function smartVolume() {
-  $("#volumeMute").mousedown(function(evt) {
-    var e = $("#volumeMute").mousemove();
-    offset = $(this).offset();
-    volumelastY = Math.round(100 - ((evt.pageY - offset.top) * 100 / 33));
-    volumeinterval = window.setInterval(volumeDrag, 200, e, offset);
-  }).mouseup(function(evt) {
-    clearInterval(volumeinterval);
-  });
-
-  $("#volumeMute").mousemove(function handler(evt) {
-    var offset = $(this).offset();
-    volumePOS = Math.round(100 - ((evt.pageY - offset.top) * 100 / 33));
-  });
-
-  $("#volumeMute").mouseup(function handler(evt) {
-    var offset = $(this).offset();
-    var currentY = Math.round(100 - ((evt.pageY - offset.top) * 100 / 33));
-    if (volumelastY == currentY) {
-      //toggle mute
-      runCommand('Toggle mute');
-    }
-  });
-
-  function volumeDrag() {
-    volumeArray.push(volumePOS);
-    for (var i = volumeArray.length; i > 10; i--) {
-      volumeArray.shift();
-    }
-    if (volumeArray.every((val, i, arr) => val == arr[0]) == true) {
-      volumeArray = ["RESET"];
-      clearInterval(volumeinterval);
-    }
-    if (isNaN(volumePOS) == false && volumeArray.length > '1') {
-      runCommand('Set volume to', volumePOS)
-    }
-
+// How the eye button looks, and what a line on every page says while the lights are off by hand. Off is normal while
+// nothing plays, so that is not red.
+function lightsState(status) {
+  var idle = status.status == 'idle';
+  if (status.outputtolights == 'true') {
+    return {
+      classes: 'btn-success glyphicon-eye-open',
+      title: status.autooutputtolights == 'false' && idle ? 'Lights: switched on by hand. Click for automatic.' : 'Lights: on. Click to switch them off.',
+      warning: ''
+    };
   }
+  if (status.autooutputtolights == 'false') {
+    return {
+      classes: 'btn-danger glyphicon-eye-close',
+      title: 'Lights: switched off by hand. Click to switch them on.',
+      warning: 'The lights are switched off by hand. ' + (idle ? 'The next show will play dark.' : 'The show plays dark.')
+    };
+  }
+  return {
+    classes: (idle ? 'btn-default' : 'btn-danger') + ' glyphicon-eye-close',
+    title: idle ? 'Lights: automatic, off until a show plays. Click to switch them on.' : 'Lights: off. Click to switch them on.',
+    warning: ''
+  };
 }
 
-var brightnessPOS;
-var brightnesslastY;
-var brightnessinterval;
-var brightnessArray = ["RESET"];
-
-function smartBrightness() {
-  $("#brightnessLevel").mousedown(function(evt) {
-    var e = $("#brightnessLevel").mousemove();
-    offset = $(this).offset();
-    brightnesslastY = Math.round(100 - ((evt.pageY - offset.top) * 100 / 33));
-    brightnessinterval = window.setInterval(brightnessDrag, 100, e, offset);
-  }).mouseup(function(evt) {
-    clearInterval(brightnessinterval);
-  });
-
-  $("#brightnessLevel").mousemove(function handler(evt) {
-    var offset = $(this).offset();
-    brightnessPOS = Math.round(100 - ((evt.pageY - offset.top) * 100 / 33));
-  });
-
-  $("#brightnessLevel").mouseup(function handler(evt) {
-    var offset = $(this).offset();
-    var currentY = Math.round(100 - ((evt.pageY - offset.top) * 100 / 33));
-    if (brightnesslastY == currentY) {
-      //toggle mute
-      //runCommand('Toggle mute');
-    }
-  });
-
-  function brightnessDrag() {
-    brightnessArray.push(brightnessPOS);
-    for (var i = brightnessArray.length; i > 10; i--) {
-      brightnessArray.shift();
-    }
-    if (brightnessArray.every((val, i, arr) => val == arr[0]) == true) {
-      brightnessArray = ["RESET"];
-      clearInterval(brightnessinterval);
-    }
-    if (isNaN(brightnessPOS) == false && brightnessArray.length > '1') {
-      runCommand('Set brightness to n%', brightnessPOS)
-    }
-
-  }
-}
-
-// PHONES: the volume and brightness buttons open a slider
+// The volume and brightness buttons open a slider
 
 // a level being dragged is not moved back by status updates until a moment after it is let go
 var levelDragging = {};
 
-// the button (status colours as on a computer) and a drop-down holding a slider and anything extra
+// the button (it shows the level) and a drop-down holding a slider and anything extra
 function levelControl(id, title, icon, key, extra) {
   return `<div class="btn-group level-control">` +
     `<button id="${id}" title="${title}" type="button" class="btn btn-default glyphicon ${icon}" data-toggle="dropdown"></button>` +

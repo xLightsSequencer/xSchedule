@@ -75,3 +75,142 @@ test('SMS page: one plain line when the messages cannot be loaded', () => {
     assert.equal(smsProblemText({ result: 'failed', message: 'no answer from xSchedule' }), 'The messages could not be loaded: no answer from xSchedule');
     assert.equal(populateSMS.showsFailure, true); // so webSocket.js shows no message of its own
 });
+
+// connection.js with a socket and a clock of its own
+function loadConnection() {
+    const c = load('js/connection.js');
+    c.now = 1000000;
+    vm.runInContext('Date.now = () => now; lastNews = lastSocketNews = now;', c);
+    c.sent = [];
+    c.said = [];
+    c.refreshed = 0;
+    c.socket = { readyState: 1, send: (text) => c.sent.push(JSON.parse(text)), refresh: () => c.refreshed++ };
+    c.notification = (text) => c.said.push(text);
+    return c;
+}
+
+test('the connection counts as lost without news for 4 seconds, also when the web socket still looks open', () => {
+    const c = loadConnection();
+    c.now += 4000;
+    assert.equal(c.connectionLost(), false);
+    assert.equal(c.socketAlive(), true);
+    c.now += 1;
+    assert.equal(c.connectionLost(), true);
+    assert.equal(c.socketAlive(), false);
+    c.checkConnection();
+    assert.equal(c.refreshed, 1);
+
+    // answers by request: connected, but commands must not go to the silent socket
+    c.heardFromServer({ status: 'idle' }, false);
+    assert.equal(c.connectionLost(), false);
+    assert.equal(c.socketAlive(), false);
+    c.heardFromServer({ status: 'idle' }, true);
+    assert.equal(c.socketAlive(), true);
+});
+
+test('a command says until when it counts, on the clock of the xSchedule computer', () => {
+    const c = loadConnection();
+    c.sendSocketCommand('Stop all now');
+    assert.deepEqual(c.sent[0], { Type: 'Command', Command: 'Stop all now' }); // no status yet
+    c.heardFromServer({ status: 'idle', time: '2026-12-31 23:59:55' }, true);
+    c.now += 2000;
+    c.sendSocketCommand('PressButton', 'id:3', '', 'token');
+    assert.deepEqual(c.sent[1], { Type: 'Command', Command: 'PressButton', Pass: 'token', Parameters: 'id:3', Reference: '', NotAfter: '2027-01-01 00:00:07' });
+});
+
+test('commands without an answer are named when the connection is lost', () => {
+    const c = loadConnection();
+    c.sendSocketCommand('Pause');
+    c.sendSocketCommand('Set volume to', 50);
+    c.sendSocketCommand('Set volume to', 60);
+    c.heardFromServer({ result: 'ok', command: 'Pause' }, true);
+    c.now += 5000;
+    c.checkConnection();
+    c.checkConnection();
+    assert.equal(c.said.length, 1);
+    assert.match(c.said[0], /"Set volume to" may not have arrived/);
+});
+
+test('the eye: off is normal while nothing plays, and the page says when it was switched off by hand', () => {
+    const { lightsState } = load('js/toggleButtons.js');
+    const state = (status, on, auto) => lightsState({ status, outputtolights: String(on), autooutputtolights: String(auto) });
+    assert.match(state('playing', true, true).classes, /btn-success/);
+    assert.match(state('idle', false, true).classes, /btn-default/);
+    assert.equal(state('idle', false, true).warning, '');
+    assert.match(state('playing', false, true).classes, /btn-danger/);
+    assert.match(state('playing', false, false).classes, /btn-danger/);
+    assert.match(state('playing', false, false).warning, /The show plays dark/);
+    assert.match(state('idle', false, false).warning, /next show will play dark/);
+    assert.match(state('idle', true, false).title, /automatic/);
+});
+
+test('only the answer to the last question counts, and none after another page is shown', () => {
+    const { onlyLatest, clearPageScope } = load('js/pageNavigation.js');
+    const shown = [];
+    const january = onlyLatest('calendar', (x) => shown.push(x));
+    const february = onlyLatest('calendar', (x) => shown.push(x));
+    const other = onlyLatest('list', (x) => shown.push(x));
+    february('February');
+    january('January');
+    other('list');
+    assert.deepEqual(shown, ['February', 'list']);
+    const old = onlyLatest('calendar', (x) => shown.push(x));
+    clearPageScope();
+    onlyLatest('calendar', () => {});
+    old('old');
+    assert.equal(shown.length, 2);
+});
+
+test('settings are "saved" only when the server says so', () => {
+    const c = load('js/core.js');
+    const said = [];
+    let stored = 0;
+    let answer = { result: 'failed', message: 'Unable to create file' };
+    c.$ = { ajax: (request) => request.success(answer) };
+    c.notification = (text, color) => said.push(color + ' ' + text);
+    c.storeKey('uiSettings', '{}', '', () => stored++);
+    assert.deepEqual(said, ['danger Saving failed: Unable to create file']);
+    assert.equal(stored, 0);
+    answer = { result: 'ok' };
+    c.storeKey('uiSettings', '{}', '', () => stored++);
+    assert.equal(said[1], 'success Settings Saved');
+    assert.equal(stored, 1);
+});
+
+test('login waits for the address that goes into the hash', () => {
+    const c = load('js/login.js');
+    const asked = [];
+    c.$ = Object.assign(() => [{ value: 'secret' }], { ajax: (request) => asked.push(request) });
+    c.MD5 = (text) => 'hash of ' + text;
+    c.loginSubmit();
+    assert.equal(asked.length, 1);
+    assert.match(asked[0].url, /GetPlayingStatus/);
+    asked[0].success({ result: 'not logged in', ip: '192.0.2.7' });
+    assert.equal(asked[1].url, '/xScheduleLogin?Credential=hash of 192.0.2.7secret');
+    c.loginSubmit(); // known now
+    assert.equal(asked.length, 3);
+});
+
+test('Test page: what is on, and no list of models', () => {
+    const { rangeKeys, rangesText, modelsIn } = load('js/pageNavigation.js', 'Plugins/Test/js/test.js');
+    assert.equal(rangeKeys({ overlaychannels: [{ startchannel: '1', channels: '300' }] }).join(), '1,300');
+    assert.equal(rangeKeys({}).length, 0);
+    assert.equal(rangesText(0, 0), 'Nothing is switched on.');
+    assert.match(rangesText(1, 0), /^Switched on: 1 model\. This stays on during the show/);
+    assert.match(rangesText(2, 1), /^Switched on: 2 models and 1 other channel range\./);
+    assert.equal(modelsIn('{"models":[{"name":"Tree"}]}').length, 1);
+    assert.equal(modelsIn('{"result":"failed","message":"File does not exist"}').length, 0);
+    assert.equal(modelsIn('').length, 0);
+});
+
+test('guest page: a message from the server is shown as text', () => {
+    const html = readFileSync(new URL('guestbuttons.html', web), 'utf8');
+    const code = html.match(/function notification\([\s\S]*?\n\t}/)[0];
+    const shown = [];
+    const $ = () => ({ text: (t) => ({ html: () => t.replace(/&/g, '&amp;').replace(/</g, '&lt;') }) });
+    $.notify = (options) => shown.push(options.message);
+    const context = vm.createContext({ $ });
+    vm.runInContext(code, context);
+    context.notification('Failed: <img src=x>', 'danger', '0');
+    assert.deepEqual(shown, ['Failed: &lt;img src=x>']);
+});
