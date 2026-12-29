@@ -957,6 +957,11 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
         DoXyzzy("close", "", msg, "");
     }
 
+    if (GetRunningPlayList() == nullptr) {
+        // whatever ended the last playlist, such as a hard stop of a schedule, and in test mode too
+        _syncManager->StopRemotes();
+    }
+
     if (IsTest()) {
         long msec = OutputTimeMS(_startTime);
 
@@ -997,10 +1002,6 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                 _diagnosticsStep = step;
                 Diagnostics::SetPlaying(step != nullptr ? running->GetNameNoTime() + " / " + step->GetNameNoTime() : std::string());
             }
-        }
-        if (running == nullptr) {
-            // whatever ended it, such as a hard stop of a schedule
-            _syncManager->StopRemotes();
         }
         if (running != nullptr || _xyzzy != nullptr) {
             rate = 50;
@@ -3301,6 +3302,13 @@ void ScheduleManager::StopPlayList(PlayList* playlist, bool atendofcurrentstep, 
 }
 
 void ScheduleManager::StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
+    // the remotes only stop if this playlist was what they were following, not one that waits while another plays
+    auto stopRemotes = [this](const PlayList* playList) {
+        if (playList == GetRunningPlayList()) {
+            _syncManager->SendStop();
+        }
+    };
+
     if (_immediatePlay != nullptr && _immediatePlay->GetId() == id) {
         if (atendofcurrentstep) {
             _immediatePlay->StopAtEndOfCurrentStep();
@@ -3317,7 +3325,7 @@ void ScheduleManager::StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, 
             if (atendofcurrentstep) {
                 it->StopAtEndOfCurrentStep();
             } else {
-                _syncManager->SendStop();
+                stopRemotes(it);
                 it->Stop();
             }
         }
@@ -3330,7 +3338,7 @@ void ScheduleManager::StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, 
                 if (atendofcurrentstep) {
                     it->GetPlayList()->StopAtEndOfCurrentStep();
                 } else {
-                    _syncManager->SendStop();
+                    stopRemotes(it->GetPlayList());
                     it->Stop();
                 }
             }

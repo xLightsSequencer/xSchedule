@@ -399,7 +399,7 @@ void SyncMIDI::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS
 
     if (!_warnedStep && _useStepMMSSFormat && overridetimeSecs < 0 && !StepTimecode::FitsMIDI((long)stepno, _stepOffsetMS)) {
         _warnedStep = true;
-        spdlog::warn("MIDI timecode with the song number in the hours only has room for {} steps. Remotes show the wrong step from step {} of this playlist on.", StepTimecode::MIDI_HOURS, stepno + 1);
+        spdlog::warn("MIDI timecode with the song number in the hours only has room for {} steps. Step {} of this playlist is not one of them: remotes show another step.", StepTimecode::MIDI_HOURS, stepno + 1);
     }
 
     // send the packet

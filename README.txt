@@ -139,8 +139,8 @@ XSCHEDULE RELEASE NOTES
                                to 0.2 seconds when the master went from one song to the next (issue #206)
     -bug (ryanbuzzanca)        FPP remotes stop when a schedule with a hard stop ends in the middle of a song
                                (issue #261)
-    -bug (ryanbuzzanca)        Remotes stop when their master is switched off or closed in the middle of a song. They
-                               go on without a break when another mode of the master changes (issue #263)
+    -bug (ryanbuzzanca)        Remotes stop when their master is switched off or closed in the middle of a song
+                               (issue #263)
     -bug (ryanbuzzanca)        FPP remotes are at the right place in the song when their copy of the sequence has
                                another frame rate than the master's (issue #271)
     -bug (ryanbuzzanca)        FPP CSV remotes play sequences with a comma in the name (issue #271)
@@ -159,7 +159,7 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        MIDI timecode master: the time is no longer a minute ahead for a moment when the minute
                                changes (issue #139)
     -bug (ryanbuzzanca)        Song#:MM:SS timecode over MIDI has room for 32 steps. The Options say so, and the log
-                               and Check Schedule name the step from where remotes show the wrong one (issue #271)
+                               and Check Schedule warn about a step that has none (issue #271)
     -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
                                instead of jumping into the first song or starting the first playlist (issue #108)
     -bug (ryanbuzzanca)        MQTT events stay connected when an MQTT playlist item plays or another computer uses
