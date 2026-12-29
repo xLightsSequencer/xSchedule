@@ -1,4 +1,4 @@
-// Parsing of packets that arrive from the network or a serial port (OSC, MQTT, Art-Net, serial DMX): malformed or truncated input must never read
+// Parsing of packets that arrive from the network or a serial port (OSC, MQTT, E1.31, Art-Net, serial DMX): malformed or truncated input must never read
 // outside what was received.
 
 #include <catch2/catch_test_macros.hpp>
@@ -7,7 +7,9 @@
 #include "MQTTPacket.h"
 #include "OSCPacket.h"
 #include "events/EventPing.h"
+#include "ScheduleOptions.h"
 #include "events/ListenerARTNet.h"
+#include "events/ListenerE131.h"
 #include "events/ListenerMQTT.h"
 #include "events/ListenerSerial.h"
 
@@ -247,11 +249,14 @@ TEST_CASE("MQTT connect packets", "[mqtt]") {
 
     SECTION("without a login") {
         CHECK(MakeConnect("me", "", "", 60) == Bytes{ 0x10, 14, 0, 4, 'M', 'Q', 'T', 'T', 4, 0x00, 0, 60, 0, 2, 'm', 'e' });
-        // user name and password are only sent together
-        CHECK(MakeConnect("me", "u", "", 60) == MakeConnect("me", "", "", 60));
+        // MQTT doesn't allow a password without a user name
+        CHECK(MakeConnect("me", "", "pw", 60) == MakeConnect("me", "", "", 60));
     }
     SECTION("with a login") {
         CHECK(MakeConnect("me", "u", "pw", 300) == Bytes{ 0x10, 21, 0, 4, 'M', 'Q', 'T', 'T', 4, 0xC0, 0x01, 0x2C, 0, 2, 'm', 'e', 0, 1, 'u', 0, 2, 'p', 'w' });
+    }
+    SECTION("with a user name only, such as an access token") {
+        CHECK(MakeConnect("me", "u", "", 60) == Bytes{ 0x10, 17, 0, 4, 'M', 'Q', 'T', 'T', 4, 0x80, 0, 60, 0, 2, 'm', 'e', 0, 1, 'u' });
     }
     SECTION("with a clean session") {
         CHECK(MakeConnect("me", "", "", 60, true) == Bytes{ 0x10, 14, 0, 4, 'M', 'Q', 'T', 'T', 4, 0x02, 0, 60, 0, 2, 'm', 'e' });
@@ -283,6 +288,93 @@ TEST_CASE("MQTT subscribe packets", "[mqtt]") {
     MQTTPacket p;
     REQUIRE(ParseMQTTPacket(b.data(), b.size(), p) == MQTTParseResult::OK);
     CHECK(p.length == b.size());
+}
+
+TEST_CASE("MQTT unsubscribe packets", "[mqtt]") {
+    CHECK(MQTTPacketBuilder::MakeUnsubscribe(0x1234, "a/b") == Bytes{ 0xA2, 7, 0x12, 0x34, 0, 3, 'a', '/', 'b' });
+}
+
+TEST_CASE("MQTT topics with + and #", "[mqtt]") {
+    SECTION("messages") {
+        CHECK(MQTTTopicMatches("house/tree/dim", "house/tree/dim"));
+        CHECK_FALSE(MQTTTopicMatches("house/tree/dim", "house/tree"));
+        CHECK_FALSE(MQTTTopicMatches("house/tree", "house/tree/dim"));
+        CHECK_FALSE(MQTTTopicMatches("house/tree", "house/Tree"));
+        CHECK_FALSE(MQTTTopicMatches("house", ""));
+
+        CHECK(MQTTTopicMatches("house/+/dim", "house/tree/dim"));
+        CHECK(MQTTTopicMatches("house/+/dim", "house//dim"));
+        CHECK_FALSE(MQTTTopicMatches("house/+/dim", "house/tree/star/dim"));
+        CHECK_FALSE(MQTTTopicMatches("house/+/dim", "house/tree/on"));
+        CHECK_FALSE(MQTTTopicMatches("house/+", "house"));
+        CHECK(MQTTTopicMatches("+", "house"));
+        CHECK_FALSE(MQTTTopicMatches("+", "/house"));
+        CHECK(MQTTTopicMatches("+/+", "/house"));
+
+        CHECK(MQTTTopicMatches("#", "house/tree/dim"));
+        CHECK(MQTTTopicMatches("house/#", "house/tree/dim"));
+        CHECK(MQTTTopicMatches("house/#", "house"));
+        CHECK(MQTTTopicMatches("+/tree/#", "house/tree"));
+        CHECK_FALSE(MQTTTopicMatches("house/#", "houses/tree"));
+
+        // the broker's own topics
+        CHECK_FALSE(MQTTTopicMatches("#", "$SYS/uptime"));
+        CHECK_FALSE(MQTTTopicMatches("+/uptime", "$SYS/uptime"));
+        CHECK(MQTTTopicMatches("$SYS/#", "$SYS/uptime"));
+
+        // not a level of their own: ordinary characters
+        CHECK_FALSE(MQTTTopicMatches("house/tr+/dim", "house/tree/dim"));
+        CHECK_FALSE(MQTTTopicMatches("house/#/dim", "house/tree/dim"));
+    }
+    SECTION("whether one topic covers another") {
+        CHECK(MQTTTopicMatches("house/+/dim", "house/+/dim"));
+        CHECK(MQTTTopicMatches("house/#", "house/+/dim"));
+        CHECK(MQTTTopicMatches("house/#", "house/tree/#"));
+        CHECK(MQTTTopicMatches("house/#", "house/#"));
+        CHECK_FALSE(MQTTTopicMatches("house/+/dim", "house/#"));
+        CHECK_FALSE(MQTTTopicMatches("house/+", "house/#"));
+        CHECK_FALSE(MQTTTopicMatches("house/+/#", "house/#"));
+        CHECK_FALSE(MQTTTopicMatches("house/tree/dim", "house/+/dim"));
+    }
+}
+
+TEST_CASE("E1.31 packets with light levels", "[e131]") {
+    auto packet = [](size_t channels) {
+        Bytes b(126 + channels, 0);
+        b[1] = 0x10;
+        memcpy(&b[4], "ASC-E1.17", 9);
+        const size_t length = channels + 110;
+        b[16] = 0x70 | (uint8_t)(length >> 8);
+        b[17] = (uint8_t)length;
+        b[21] = 4;
+        b[43] = 2;
+        b[114] = 1;
+        b[117] = 2;
+        return b;
+    };
+    CHECK(E131LightLevels(packet(512).data(), 638) == 512);
+    CHECK(E131LightLevels(packet(3).data(), 129) == 3);
+
+    auto b = packet(512);
+    SECTION("priorities for every address") { b[125] = 0xDD; }
+    SECTION("text") { b[125] = 0x17; }
+    SECTION("preview data") { b[112] = 0x80; }
+    SECTION("the end of a stream") { b[112] = 0x40; }
+    SECTION("a list of universes") { b[21] = 8; }
+    SECTION("another protocol") { b[4] = 'X'; }
+    SECTION("a length below the header's") { b[16] = 0x70; b[17] = 50; }
+    CHECK(E131LightLevels(b.data(), (long)b.size()) == 0);
+
+    // never more than what arrived; these options don't matter
+    b = packet(512);
+    b[112] = 0x20;
+    CHECK(E131LightLevels(b.data(), 226) == 100);
+    CHECK(E131LightLevels(b.data(), 126) == 0);
+    CHECK(E131LightLevels(b.data(), 0) == 0);
+    b.resize(1024);
+    b[16] = 0x73;
+    b[17] = 0xFF;
+    CHECK(E131LightLevels(b.data(), (long)b.size()) == 512);
 }
 
 TEST_CASE("MQTT answers to the connect packet", "[mqtt]") {

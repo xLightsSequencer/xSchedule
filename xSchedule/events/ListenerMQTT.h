@@ -155,14 +155,16 @@ class ListenerMQTT : public ListenerBase {
     std::string _username = "";
     std::string _password = "";
     std::string _clientId = "xSchedule";
+    std::string _chosenClientId; // as it is in the event
     bool _cleanSession = false; // the broker forgets the client when it disconnects
     int _port = 1883;
     // A new one for every connection: a wxSocketClient that has seen the other end close keeps reporting that. Made
     // and used on the listener thread only.
     std::unique_ptr<wxSocketClient> _client;
-    // topics still to send a subscribe for; filled on the main thread, sent by the listener thread, which is the
-    // only thread that uses the socket
+    // topics still to send a subscribe or unsubscribe for; filled on the main thread, sent by the listener thread, which
+    // is the only thread that uses the socket
     std::list<std::string> _toSubscribe;
+    std::list<std::string> _toUnsubscribe;
     // every topic asked for, to subscribe again after reconnecting
     std::list<std::string> _subscribed;
     std::mutex _topicLock;
@@ -199,5 +201,9 @@ public:
     int GetBrokerPort() const {
         return _port;
     }
-    void Subscribe(const std::string& topic);
+    bool HasLogin(const std::string& username, const std::string& password, const std::string& clientId) const {
+        return _username == username && _password == password && _chosenClientId == clientId;
+    }
+    // all the topics the events want
+    void Subscribe(const std::list<std::string>& topics);
 };

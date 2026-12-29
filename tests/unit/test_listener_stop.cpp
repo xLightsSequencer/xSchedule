@@ -104,6 +104,65 @@ TEST_CASE("A network listener still receives what is sent to it", "[listener][po
     wxSocketBase::Shutdown();
 }
 
+TEST_CASE("A listener for MQTT asks for each message once and lets go of topics that have gone", "[listener][mqtt]") {
+    wxSocketBase::Initialize();
+    {
+        // a broker that answers the connect packet and keeps the rest
+        wxIPV4address any;
+        any.Hostname("127.0.0.1");
+        any.Service(0);
+        wxSocketServer server(any, wxSOCKET_BLOCK);
+        REQUIRE(server.IsOk());
+        wxIPV4address at;
+        server.GetLocal(at);
+
+        ListenerMQTT listener(nullptr, "127.0.0.1", at.Service(), "token", "", "me");
+        CHECK(listener.HasLogin("token", "", "me"));
+        CHECK_FALSE(listener.HasLogin("token", "secret", "me"));
+        CHECK_FALSE(listener.HasLogin("other", "", "me"));
+        CHECK_FALSE(listener.HasLogin("token", "", "you"));
+        listener.Subscribe({ "house/tree/dim", "house/+/dim", "show", "house/+/dim" });
+        listener.Start();
+
+        std::unique_ptr<wxSocketBase> client;
+        std::vector<uint8_t> received;
+        auto next = [&] { // the next whole packet
+            MQTTPacket packet;
+            while (ParseMQTTPacket(received.data(), received.size(), packet) == MQTTParseResult::INCOMPLETE) {
+                if (!client->WaitForRead(10)) return std::vector<uint8_t>();
+                uint8_t byte = 0;
+                client->Read(&byte, 1);
+                if (client->LastReadCount() == 0) return std::vector<uint8_t>();
+                received.push_back(byte);
+            }
+            std::vector<uint8_t> whole;
+            whole.swap(received);
+            return whole;
+        };
+        using namespace MQTTPacketBuilder;
+        // outside Windows it first tries whether the broker answers, with a connection of its own
+        std::vector<uint8_t> connect;
+        for (int i = 0; i < 2 && connect.empty(); ++i) {
+            REQUIRE(server.WaitForAccept(10));
+            client.reset(server.Accept(false));
+            REQUIRE(client != nullptr);
+            connect = next();
+        }
+        CHECK(connect == MakeConnect("me", "token", "", 60));
+        const uint8_t accepted[] = { 0x20, 2, 0, 0 };
+        client->Write(accepted, sizeof(accepted));
+        CHECK(next() == MakeSubscribe(1, "house/+/dim"));
+        CHECK(next() == MakeSubscribe(2, "show"));
+
+        listener.Subscribe({ "show", "house/#" });
+        CHECK(next() == MakeUnsubscribe(3, "house/+/dim"));
+        CHECK(next() == MakeSubscribe(4, "show"));
+        CHECK(next() == MakeSubscribe(5, "house/#"));
+        listener.Stop();
+    }
+    wxSocketBase::Shutdown();
+}
+
 #ifndef __WXMSW__
 namespace {
 // The flags of this program's UDP socket on a port, -1 when there is none

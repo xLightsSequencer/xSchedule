@@ -548,7 +548,6 @@ void ListenerManager::StartListeners(const std::string& localIP)
             {
                 if (it2->GetType() == "MQTT" && ((ListenerMQTT*)it2)->GetBrokerIP() == e->GetBrokerIP() && ((ListenerMQTT*)it2)->GetBrokerPort() == e->GetBrokerPort())
                 {
-                    ((ListenerMQTT*)it2)->Subscribe(e->GetTopic());
                     portExists = true;
                     break;
                 }
@@ -558,7 +557,6 @@ void ListenerManager::StartListeners(const std::string& localIP)
             {
                 _listeners.push_back(new ListenerMQTT(this, e->GetBrokerIP(), e->GetBrokerPort(), e->GetUsername(), e->GetPassword(), e->GetClientId()));
                 _listeners.back()->Start();
-                ((ListenerMQTT*)_listeners.back())->Subscribe(e->GetTopic());
             }
         }
         else if (it3->GetType() == "OSC")
@@ -647,6 +645,25 @@ void ListenerManager::StartListeners(const std::string& localIP)
                 artnetExists = true;
                 break;
             }
+    // all the topics of a broker at once, so that a listener knows which ones have gone
+    for (auto& it2 : _listeners)
+    {
+        if (it2->GetType() == "MQTT")
+        {
+            auto* l = (ListenerMQTT*)it2;
+            std::list<std::string> topics;
+            for (auto it3 : *_scheduleManager->GetOptions()->GetEvents())
+            {
+                auto* e = dynamic_cast<EventMQTT*>(it3);
+                if (e != nullptr && e->GetBrokerIP() == l->GetBrokerIP() && e->GetBrokerPort() == l->GetBrokerPort())
+                {
+                    topics.push_back(e->GetTopic());
+                }
+            }
+            l->Subscribe(topics);
+        }
+    }
+
         }
 
         if (!artnetExists)

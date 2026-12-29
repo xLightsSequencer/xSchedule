@@ -11,6 +11,7 @@
 #include "EventMQTT.h"
 #include <wx/xml/xml.h>
 #include <log.h>
+#include "../MQTTPacket.h"
 #include "../ScheduleManager.h"
 #include "../Diagnostics.h"
 
@@ -49,7 +50,7 @@ wxXmlNode* EventMQTT::Save()
 
 void EventMQTT::Process(const std::string& topic, const std::string& data, ScheduleManager* scheduleManager)
 {
-    if (_topic != topic) return;
+    if (!MQTTTopicMatches(_topic, topic)) return;
 
     wxString p1 = _parm1;
     wxString p2 = _parm2;

@@ -26,22 +26,6 @@
 #include <arpa/inet.h>
 #endif
 
-bool ListenerE131::IsValidHeader(uint8_t* buffer)
-{
-    return
-        buffer[0] == 0x00 &&
-        buffer[1] == 0x10 &&
-        buffer[4] == 'A' &&
-        buffer[5] == 'S' &&
-        buffer[6] == 'C' &&
-        buffer[7] == '-' &&
-        buffer[8] == 'E' &&
-        buffer[9] == '1' &&
-        buffer[10] == '.' &&
-        buffer[11] == '1' &&
-        buffer[12] == '7';
-}
-
 ListenerE131::ListenerE131(ListenerManager* listenerManager, const std::string& localIP) : ListenerBase(listenerManager, localIP)
 {
     _socket = nullptr;
@@ -254,19 +238,10 @@ void ListenerE131::Poll()
 
         if (_socket->GetLastIOReadSize() != 0)
         {
-            // The DMX values start at offset 126 (after the 0x00 start code at 125). The root layer length counts
-            // from offset 16 to the end of the packet, so the number of values is length - 110. Never trust it
-            // beyond what was actually received.
-            long readSize = (long)_socket->GetLastIOReadSize();
-            if (readSize > 126 && IsValidHeader(buffer))
-            {
-                long size = (((buffer[16] << 8) + buffer[17]) & 0x0FFF) - 110;
-                size = std::min(size, readSize - 126);
-                size = std::min(size, 512L);
-                int universe = (buffer[113] << 8) + buffer[114];
-                if (size > 0) {
-                    _listenerManager->ProcessPacket(GetType(), universe, &buffer[126], size);
-                }
+            const long size = E131LightLevels(buffer, (long)_socket->GetLastIOReadSize());
+            if (size > 0) {
+                const int universe = (buffer[113] << 8) + buffer[114];
+                _listenerManager->ProcessPacket(GetType(), universe, &buffer[E131_LEVELS_AT], size);
             }
         }
     }
