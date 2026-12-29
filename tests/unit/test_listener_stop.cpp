@@ -154,6 +154,10 @@ TEST_CASE("A listener for MQTT asks for each message once and lets go of topics 
         CHECK(next() == MakeSubscribe(1, "house/+/dim"));
         CHECK(next() == MakeSubscribe(2, "show"));
 
+        // the same topics again send nothing, or the broker would send its retained messages again: the packets that come
+        // next belong to the change after it
+        listener.Subscribe({ "house/tree/dim", "house/+/dim", "show", "house/+/dim" });
+        CHECK_FALSE(client->WaitForRead(0, 300));
         listener.Subscribe({ "show", "house/#" });
         CHECK(next() == MakeUnsubscribe(3, "house/+/dim"));
         CHECK(next() == MakeSubscribe(4, "show"));
@@ -213,4 +217,29 @@ TEST_CASE("The main loop doesn't watch the sockets of listeners", "[listener][po
     if (started < (int)cases.size()) SKIP("a port is in use");
 }
 
+TEST_CASE("A serial listener notices that its port has gone", "[listener][serial]") {
+    const int adapter = posix_openpt(O_RDWR | O_NOCTTY);
+    REQUIRE(adapter >= 0);
+    REQUIRE(grantpt(adapter) == 0);
+    REQUIRE(unlockpt(adapter) == 0);
+
+    ListenerSerial listener(nullptr, ptsname(adapter), "8N1", 57600, "DMX");
+    listener.StartProcess("");
+    REQUIRE(listener.IsOk());
+
+    // nothing to read is no reason to give up the port
+    for (int i = 0; i < 20; ++i) listener.Poll();
+    CHECK(listener.IsOk());
+
+    packets = 0;
+    const uint8_t dmx[] = { 0x7E, 6, 2, 0, 0, 255, 0xE7 };
+    REQUIRE(write(adapter, dmx, sizeof(dmx)) == (ssize_t)sizeof(dmx));
+    CHECK(WaitFor(5000, [&] { listener.Poll(); return packets == 1; }));
+    CHECK(listener.IsOk());
+
+    close(adapter); // unplugged
+    WaitFor(5000, [&] { listener.Poll(); return !listener.IsOk(); });
+    CHECK_FALSE(listener.IsOk()); // so its thread opens the port again when it is back
+    listener.StopProcess();
+}
 #endif

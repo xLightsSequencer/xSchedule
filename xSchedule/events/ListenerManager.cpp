@@ -82,6 +82,44 @@ ListenerBase* ListenerManager::GetSyncListener() const
     return nullptr;
 }
 
+// -1 when none is chosen
+int ListenerManager::GetTimecodeMIDIDeviceId() const
+{
+    const wxString device = _scheduleManager->GetOptions()->GetMIDITimecodeDevice();
+    return device == "" ? -1 : wxAtoi(device.AfterLast(' '));
+}
+
+// Whether the settings a listener was started with have changed since, so that it has to make way for a new one
+bool ListenerManager::HasNewSettings(ListenerBase* listener, const std::string& localIP) const
+{
+    auto* options = _scheduleManager->GetOptions();
+    const std::string type = listener->GetType();
+
+    if ((type == "E131" || type == "ARTNet" || type == "FPP CSV" || type == "OSC") && listener->GetLocalIP() != localIP) {
+        return true;
+    }
+    if (type == "OSC") {
+        return !((ListenerOSC*)listener)->GetOptions().IsSameForRemote(*options->GetOSCOptions());
+    }
+#if !defined(SKIP_SMPTE)
+    if (type == "SMPTE") {
+        auto* l = (ListenerSMPTE*)listener;
+        return l->GetMode() != options->GetSMPTEMode() || l->GetDevice() != options->GetSMPTEDevice();
+    }
+#endif
+    if (type == "MQTT") {
+        // events with the same broker share a connection, which has the login of the first one
+        auto* l = (ListenerMQTT*)listener;
+        for (auto it : *options->GetEvents()) {
+            auto* e = dynamic_cast<EventMQTT*>(it);
+            if (e != nullptr && e->GetBrokerIP() == l->GetBrokerIP() && e->GetBrokerPort() == l->GetBrokerPort()) {
+                return !l->HasLogin(e->GetUsername(), e->GetPassword(), e->GetClientId());
+            }
+        }
+    }
+    return false;
+}
+
 void ListenerManager::StartListeners(const std::string& localIP)
 {
     UpdateEventFilter();
@@ -89,7 +127,15 @@ void ListenerManager::StartListeners(const std::string& localIP)
     auto it = _listeners.begin();
     while (it != _listeners.end())
     {
-        if ((*it)->GetType() == "E131")
+        if (HasNewSettings(*it, localIP))
+        {
+            ListenerBase* l = *it;
+            spdlog::info("{} listener starts again with changed settings.", l->GetType());
+            l->Stop();
+            _listeners.erase(it++);
+            delete l;
+        }
+        else if ((*it)->GetType() == "E131")
         {
             ListenerE131* l = (ListenerE131*)(*it);
             bool found = false;
@@ -165,7 +211,7 @@ void ListenerManager::StartListeners(const std::string& localIP)
         }
         else if ((*it)->GetType() == "MIDI")
         {
-            if (_sync == 5)
+            if (_notifyScan != nullptr || (_sync == 5 && ((ListenerMIDI*)(*it))->GetDeviceId() == GetTimecodeMIDIDeviceId()))
             {
                 ++it;
             }
@@ -599,6 +645,25 @@ void ListenerManager::StartListeners(const std::string& localIP)
         }
     }
 
+    // all the topics of a broker at once, so that a listener knows which ones have gone
+    for (auto& it2 : _listeners)
+    {
+        if (it2->GetType() == "MQTT")
+        {
+            auto* l = (ListenerMQTT*)it2;
+            std::list<std::string> topics;
+            for (auto it3 : *_scheduleManager->GetOptions()->GetEvents())
+            {
+                auto* e = dynamic_cast<EventMQTT*>(it3);
+                if (e != nullptr && e->GetBrokerIP() == l->GetBrokerIP() && e->GetBrokerPort() == l->GetBrokerPort())
+                {
+                    topics.push_back(e->GetTopic());
+                }
+            }
+            l->Subscribe(topics);
+        }
+    }
+
     if (_sync == 1)
     {
         bool fppExists = false;
@@ -645,25 +710,6 @@ void ListenerManager::StartListeners(const std::string& localIP)
                 artnetExists = true;
                 break;
             }
-    // all the topics of a broker at once, so that a listener knows which ones have gone
-    for (auto& it2 : _listeners)
-    {
-        if (it2->GetType() == "MQTT")
-        {
-            auto* l = (ListenerMQTT*)it2;
-            std::list<std::string> topics;
-            for (auto it3 : *_scheduleManager->GetOptions()->GetEvents())
-            {
-                auto* e = dynamic_cast<EventMQTT*>(it3);
-                if (e != nullptr && e->GetBrokerIP() == l->GetBrokerIP() && e->GetBrokerPort() == l->GetBrokerPort())
-                {
-                    topics.push_back(e->GetTopic());
-                }
-            }
-            l->Subscribe(topics);
-        }
-    }
-
         }
 
         if (!artnetExists)
@@ -674,7 +720,7 @@ void ListenerManager::StartListeners(const std::string& localIP)
     }
     else if (_sync == 5)
     {
-        int devid = wxAtoi(wxString(_scheduleManager->GetOptions()->GetMIDITimecodeDevice()).AfterLast(' '));
+        const int devid = GetTimecodeMIDIDeviceId();
         bool midiExists = false;
         for (auto it2 : _listeners)
         {
@@ -687,7 +733,7 @@ void ListenerManager::StartListeners(const std::string& localIP)
 
         if (!midiExists)
         {
-            if (_scheduleManager->GetOptions()->GetMIDITimecodeDevice() != "")
+            if (devid >= 0)
             {
                 _listeners.push_back(new ListenerMIDI(devid, this));
                 _listeners.back()->Start();

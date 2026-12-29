@@ -14,6 +14,28 @@
 #include "../xlights/src-core/outputs/SerialOutput.h"
 #include "ListenerManager.h"
 
+namespace {
+#ifndef __WXMSW__
+// xLights' SerialPort keeps its file to itself and its subclasses
+struct PortFile : public SerialPort {
+    static int Get(const SerialPort& port) {
+        return port.*(&PortFile::_fd);
+    }
+};
+#endif
+
+// Tells a port that has gone from one where nothing has arrived: on Linux both read as 0 bytes
+bool IsGone([[maybe_unused]] const SerialPort& port)
+{
+#ifdef __WXMSW__
+    return false; // reading fails
+#else
+    termios settings;
+    return tcgetattr(PortFile::Get(port), &settings) != 0;
+#endif
+}
+}
+
 ListenerSerial::ListenerSerial(ListenerManager* listenerManager, const std::string& commPort, const std::string& serialConfig, int baudRate, const std::string& protocol) : ListenerBase(listenerManager, "")
 {
     _serial = nullptr;
@@ -123,7 +145,7 @@ void ListenerSerial::Poll()
 
     int read = _serial->Read((char*)(_buffer + _valid), sizeof(_buffer) - _valid);
     if (_stop) return;
-    if (read < 0) {
+    if (read < 0 || (read == 0 && IsGone(*_serial))) {
         // adding -1 to _valid used to walk it backwards past the start of the buffer
         PortLost();
         return;

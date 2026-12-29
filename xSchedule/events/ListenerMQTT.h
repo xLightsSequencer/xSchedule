@@ -161,6 +161,7 @@ class ListenerMQTT : public ListenerBase {
     // A new one for every connection: a wxSocketClient that has seen the other end close keeps reporting that. Made
     // and used on the listener thread only.
     std::unique_ptr<wxSocketClient> _client;
+    std::list<std::string> _topics; // what the events want; only used on the main thread
     // topics still to send a subscribe or unsubscribe for; filled on the main thread, sent by the listener thread, which
     // is the only thread that uses the socket
     std::list<std::string> _toSubscribe;

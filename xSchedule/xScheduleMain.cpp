@@ -2339,6 +2339,7 @@ void xScheduleFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
         ApplyLogLevel(__schedule->GetOptions()->GetLogLevel());
 
         __schedule->OptionsChanged();
+        __schedule->StartListeners(); // the SMPTE input or the local IP may have changed
 
         CreateButtons();
     }

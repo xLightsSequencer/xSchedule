@@ -36,4 +36,7 @@ public:
     virtual void StartProcess(const std::string& localIP) override;
     virtual void StopProcess() override;
     virtual void Poll() override;
+    const OSCOptions& GetOptions() const {
+        return _options;
+    }
 };

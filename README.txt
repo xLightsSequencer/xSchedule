@@ -120,6 +120,11 @@ XSCHEDULE RELEASE NOTES
                                sent to the broker (issue #275)
     -bug (ryanbuzzanca)        E1.31 events only look at light levels: priorities for every address and preview
                                data no longer fire them (issue #275)
+    -bug (ryanbuzzanca)        Changed settings of events and remotes work at once instead of after a restart: MQTT
+                               login, OSC port, SMPTE frame rate and input, MIDI timecode device, and Local IP
+                               (issue #274)
+    -bug (ryanbuzzanca)        Linux: serial events work again within half a minute after a USB adapter that was
+                               unplugged is back (issue #274)
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
     -bug (ryanbuzzanca)        Crash reports: passwords in the show file and the log are replaced by *** (issue #226)

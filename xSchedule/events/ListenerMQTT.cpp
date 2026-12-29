@@ -228,6 +228,11 @@ void ListenerMQTT::Lost(const std::string& why)
 
 void ListenerMQTT::Subscribe(const std::list<std::string>& topics)
 {
+    // To subscribe again makes the broker send its retained messages again, and the events would run. This is also called
+    // when only something else has changed, such as the mode.
+    if (topics == _topics) return;
+    _topics = topics;
+
     // Many brokers send a message once for each subscription that covers it, and every time the events would run. So
     // leave out what another topic covers already ("house/tree/dim" when there is "house/+/dim").
     std::list<std::string> wanted;

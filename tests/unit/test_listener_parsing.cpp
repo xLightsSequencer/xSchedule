@@ -338,6 +338,22 @@ TEST_CASE("MQTT topics with + and #", "[mqtt]") {
     }
 }
 
+TEST_CASE("OSC remotes start again for settings that they use", "[osc]") {
+    const OSCOptions before;
+    OSCOptions now = before;
+    now.SetIPAddress("127.0.0.1"); // these are for a master
+    now.SetServerPort(9001);
+    now.SetMasterPath("/x");
+    CHECK(now.IsSameForRemote(before));
+
+    SECTION("port") { now.SetClientPort(9002); }
+    SECTION("path") { now.SetRemotePath("/Timecode/%TIMINGITEM%"); }
+    SECTION("frames") { now.SetFrames(); }
+    SECTION("kind of time") { now.SetTime(std::to_string((int)OSCTIME::TIME_MILLISECONDS)); }
+    SECTION("kind of frame") { now.SetFrame(std::to_string((int)OSCFRAME::FRAME_PROGRESS)); }
+    CHECK_FALSE(now.IsSameForRemote(before));
+}
+
 TEST_CASE("E1.31 packets with light levels", "[e131]") {
     auto packet = [](size_t channels) {
         Bytes b(126 + channels, 0);
