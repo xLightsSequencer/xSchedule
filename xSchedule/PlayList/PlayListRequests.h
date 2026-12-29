@@ -43,6 +43,7 @@ struct PlayListRequests {
     bool stopAtEndOfLoop = false;
     bool loopStep = false;
     bool suspendAtEndOfStep = false;
+    bool goOnAfterLastStep = false;
     std::string nextStep;
     StepEndCommands commands;
 
@@ -54,6 +55,7 @@ struct PlayListRequests {
                  .stopAtEndOfLoop = playlist.IsStoppingAtEndOfThisLoop(),
                  .loopStep = playlist.IsStepLooping(),
                  .suspendAtEndOfStep = playlist.IsSuspendingAtEndOfCurrentStep(),
+                 .goOnAfterLastStep = playlist.IsGoingOnAfterLastStep(),
                  .nextStep = playlist.GetStepAtEndOfCurrentStep(),
                  .commands = playlist.GetCommandsAtEndOfCurrentStep() };
     }
@@ -66,6 +68,7 @@ struct PlayListRequests {
         if (stopAtEndOfLoop) playlist.StopAtEndOfThisLoop();
         if (loopStep && sameStep) playlist.SetStepLooping(true);
         if (suspendAtEndOfStep) playlist.SetSuspendAtEndOfCurrentStep();
+        if (goOnAfterLastStep && sameStep) playlist.GoOnAfterLastStep();
         playlist.JumpToStepAtEndOfCurrentStep(nextStep);
         playlist.SetCommandsAtEndOfCurrentStep(commands);
     }

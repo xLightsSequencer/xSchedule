@@ -57,7 +57,7 @@ TEST_CASE("A song requested for the end of a step is noticed among other command
 namespace {
 // keeps what it is told, with the same side effect as PlayList
 struct FakePlayList {
-    bool stop = false, ending = false, lastLoop = false, loopStep = false, suspend = false;
+    bool stop = false, ending = false, lastLoop = false, loopStep = false, suspend = false, goOn = false;
     std::string next;
     StepEndCommands commands;
 
@@ -66,6 +66,7 @@ struct FakePlayList {
     bool IsStoppingAtEndOfThisLoop() const { return lastLoop; }
     bool IsStepLooping() const { return loopStep; }
     bool IsSuspendingAtEndOfCurrentStep() const { return suspend; }
+    bool IsGoingOnAfterLastStep() const { return goOn; }
     const std::string& GetStepAtEndOfCurrentStep() const { return next; }
     const StepEndCommands& GetCommandsAtEndOfCurrentStep() const { return commands; }
 
@@ -78,6 +79,7 @@ struct FakePlayList {
     void StopAtEndOfThisLoop() { lastLoop = true; }
     void SetStepLooping(bool loop) { loopStep = loop; }
     void SetSuspendAtEndOfCurrentStep() { suspend = true; }
+    void GoOnAfterLastStep() { goOn = true; }
     void JumpToStepAtEndOfCurrentStep(const std::string& step) { next = step; }
     void SetCommandsAtEndOfCurrentStep(const StepEndCommands& c) { commands = c; }
 };
@@ -104,6 +106,11 @@ TEST_CASE("A playlist that is loaded again carries on with what was asked of it"
     CHECK(is(refresh({ .suspend = true, .next = "Finale" }), false, false, false, false, true, "Finale"));
     // a jump and a looping step asked for after the playlist was told to finish
     CHECK(is(refresh({ .ending = true, .lastLoop = true, .loopStep = true, .next = "Finale" }), false, true, true, true, false, "Finale"));
+
+    // the schedule came on again during the step that plays once at the end: the show still goes on after it
+    CHECK(refresh({ .goOn = true }).goOn);
+    CHECK_FALSE(refresh({ .goOn = true }, false).goOn);
+    CHECK_FALSE(refresh({}).goOn);
 
     FakePlayList before;
     before.commands.Add("Set volume to", "33");

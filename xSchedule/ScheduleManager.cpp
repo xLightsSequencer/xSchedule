@@ -2947,6 +2947,7 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         auto rs = GetRunningSchedule();
                         auto plid = rs->GetPlayList()->GetId();
                         auto sid = rs->GetSchedule()->GetId();
+                        Schedule schedule(*rs->GetSchedule()); // knows the minutes added to the running show
 
                         bool loop = rs->GetPlayList()->IsLooping();
                         std::string step = "";
@@ -2983,7 +2984,8 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                             }
 
                             if (sc != nullptr) {
-                                rs = new RunningSchedule(pl, sc); // plays its own copies
+                                schedule.UpdateFrom(*sc);
+                                rs = new RunningSchedule(pl, &schedule); // plays its own copies
                                 _activeSchedules.push_back(rs);
                                 rs->GetPlayList()->StartSuspended(loop, random, loopsLeft, step);
                                 requests.ApplyTo(*rs->GetPlayList(), rs->GetPlayList()->GetStep(step) != nullptr);

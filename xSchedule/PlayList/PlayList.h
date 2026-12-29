@@ -533,6 +533,13 @@ public:
     void ClearStopAtEndOfCurrentStep() {
         _stopAtEndOfCurrentStep = false;
     }
+    // the last step plays only once and has started, but the playlist was told to go on after it
+    bool IsGoingOnAfterLastStep() const {
+        return _ending.goOnAfterLastStep;
+    }
+    void GoOnAfterLastStep() {
+        _ending.goOnAfterLastStep = true;
+    }
     void TogglePause();
     void RemoveAllSteps();
     bool IsPaused() const;
