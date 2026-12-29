@@ -12,6 +12,7 @@
 #include "PlayListItemVideo.h"
 #include "VideoWindowPositionDialog.h"
 #include "PlayListDialog.h"
+#include "../SavedChoice.h"
 
 //(*InternalHeaders(PlayListItemVideoPanel)
 #include <wx/intl.h>
@@ -131,8 +132,8 @@ PlayListItemVideoPanel::PlayListItemVideoPanel(wxWindow* parent, PlayListItemVid
     CheckBox_CacheVideo->SetValue(video->GetCacheVideo());
     CheckBox_LoopVideo->SetValue(video->GetLoopVideo());
     CheckBox_SuppressVirtualMatrix->SetValue(video->GetSuppressVirtualMatrix());
-    SpinCtrl_FadeIn->SetValue(video->GetFadeInMS());
-    SpinCtrl_FadeOut->SetValue(video->GetFadeOutMS());
+    SavedChoice::SetValue(*SpinCtrl_FadeIn, video->GetFadeInMS());
+    SavedChoice::SetValue(*SpinCtrl_FadeOut, video->GetFadeOutMS());
 	CheckBox_UseMediaPlayer->SetValue(video->GetUseMediaPlayer());
 
     SetWindowPositionText();

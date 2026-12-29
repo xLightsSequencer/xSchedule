@@ -14,6 +14,7 @@
 #include "../xlights/src-core/media/AudioManager.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 #include "../ScheduleManager.h"
+#include "../SavedChoice.h"
 #include "../xScheduleMain.h"
 
 //(*InternalHeaders(PlayListItemMicrophonePanel)
@@ -132,10 +133,7 @@ PlayListItemMicrophonePanel::PlayListItemMicrophonePanel(wxWindow* parent, Outpu
     TextCtrl_Duration->SetValue(wxString::Format(wxT("%.3f"), (float)_microphone->GetDurationMS() / 1000));
     Choice_BlendMode->SetSelection(_microphone->GetBlendMode());
     SpinCtrl_Priority->SetValue(_microphone->GetPriority());
-    Choice_InputDevice->SetStringSelection(_microphone->GetInputDevice());
-    if (_microphone->GetInputDevice() == "") {
-        Choice_InputDevice->SetSelection(0);
-    }
+    SavedChoice::Select(*Choice_InputDevice, _microphone->GetInputDevice());
 
     ValidateWindow();
 }
@@ -151,7 +149,7 @@ PlayListItemMicrophonePanel::~PlayListItemMicrophonePanel() {
     _microphone->SetDuration(wxAtof(TextCtrl_Duration->GetValue()) * 1000);
     _microphone->SetBlendMode(Choice_BlendMode->GetStringSelection().ToStdString());
     _microphone->SetPriority(SpinCtrl_Priority->GetValue());
-    _microphone->SetInputDevice(Choice_InputDevice->GetStringSelection());
+    _microphone->SetInputDevice(SavedChoice::Get(*Choice_InputDevice));
 }
 
 void PlayListItemMicrophonePanel::OnTextCtrl_NameText(wxCommandEvent& event) {

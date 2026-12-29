@@ -11,6 +11,8 @@
 class wxListCtrl;
 class wxSplitterWindow;
 class wxTopLevelWindow;
+class wxDialog;
+class wxScrolledWindow;
 
 // Makes the columns of a list wide enough for their headings and texts. The last one takes the room that is left.
 void FitListColumns(wxListCtrl* list);
@@ -28,6 +30,12 @@ void FitListColumns(wxListCtrl* list);
 // defaultSize (in DIPs) when given, and is centred.
 void LoadWindowGeometry(wxTopLevelWindow* win, const std::string& key, const std::string& legacyKey = "", const wxSize& defaultSize = wxDefaultSize);
 void SaveWindowGeometry(wxTopLevelWindow* win, const std::string& key);
+// What is saved under key, or else under legacyKey. dip is false for the physical pixels of an older version.
+bool ReadWindowGeometry(const std::string& key, const std::string& legacyKey, wxRect& saved, bool& dip);
+// The size a window opens with: at least what its layout needs, at most the screen (wxDefaultSize when unknown).
+wxSize FitWindowSize(wxSize size, const wxSize& need, const wxSize& screen);
+// The room on the screen a window is on, without the taskbar. wxDefaultSize when unknown.
+wxSize GetScreenSize(const wxTopLevelWindow* win);
 void DeleteWindowGeometry(const std::string& key, const std::string& legacyKey = "");
 
 // The part of a window that wants to be at r which fits in area: no larger than area, and wholly inside it.
@@ -41,3 +49,11 @@ void OpenOnScreen(wxTopLevelWindow* win, const wxSize& size);
 // Returns false when nothing is saved under key or legacyKey.
 bool LoadSashPosition(wxSplitterWindow* splitter, const std::string& key, const std::string& legacyKey = "", bool fromEnd = false);
 void SaveSashPosition(wxSplitterWindow* splitter, const std::string& key, bool fromEnd = false);
+
+// For a dialog whose fields are in a scrolled window with the buttons below it. It opens large enough to show all
+// fields if the screen is, and may be made as small as minFields (in DIPs). The fields scroll when there is less
+// room than they need; the buttons always show.
+void SizeToFields(wxDialog* dialog, wxScrolledWindow* fields, const wxSize& minFields);
+
+// A window title that says what is edited: "Playlist - Christmas", or "Playlist" while it has no name
+std::string EditTitle(const std::string& task, const std::string& name);

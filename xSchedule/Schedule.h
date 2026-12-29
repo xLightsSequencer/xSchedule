@@ -195,13 +195,15 @@ class Schedule
         virtual ~Schedule() {}
 		void Load(wxXmlNode* node);
 		wxXmlNode* Save();
-		Schedule* Configure(wxWindow* parent);
+		Schedule* Configure(wxWindow* parent, const std::string& playListName);
         bool IsActive() const { return _active; }
         bool CheckActive();
         // whether the schedule would be active at now; changes nothing
         bool IsActiveAt(const wxDateTime& now) const;
         // the first start time after from, looking up to maxDays ahead; the epoch if there is none
         wxDateTime GetNextStartAfter(const wxDateTime& from, int maxDays = 400) const;
+        // whether the schedule is on at now, and has been off since from: that window began after it
+        bool HasBegunAgain(const wxDateTime& from, const wxDateTime& now) const;
         // the window (start, end) that starts on the given night, if there is one, worked out by IsActiveAt. An
         // inactive schedule or a skip date still gets its window (skipped is set for a skip date) so a calendar can
         // show it; check GetEnabled() and skipped before treating it as one that runs.
@@ -209,6 +211,8 @@ class Schedule
         std::string GetNextTriggerTime();
         std::string GetNextEndTime(const wxDateTime& now = wxDateTime::Now()) const;
         void AddMinsToEndTime(int mins);
+        // the same for a show that runs at now; true if its off time had passed and it is on again
+        bool AddMinsToRunning(int mins, const wxDateTime& now = wxDateTime::Now());
         // for the copy a running show keeps: take over the settings of the schedule it was made from, edited since
         void UpdateFrom(const Schedule& edited);
         wxDateTime GetNextTriggerDateTime();

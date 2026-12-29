@@ -30,7 +30,6 @@
     <link href="css/style.css" rel="stylesheet">
     <link href="css/dark.css" rel="stylesheet" media="(prefers-color-scheme: dark)">
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   </head>
   <body>
 
@@ -47,27 +46,27 @@
         </div>
         <div id="navbar" class="collapse navbar-collapse">
           <ul class="nav navbar-nav">
-            <li id="home"><a onclick="updatePage('page','home')">Home</a></li>
+            <li id="home"><a href="index.html?page=home" onclick="return followPageLink(event, 'page', 'home')">Home</a></li>
             <!-- <li id="home" class="active"><a onclick="updatePage('page','test')">Test Lights</a></li> -->
             <li id="playlists" class="dropdown">
-              <a class="dropdown-toggle" data-toggle="dropdown" onclick="updatePage('page','playlists')" >Playlists
+              <a class="dropdown-toggle" data-toggle="dropdown" href="index.html?page=playlists" onclick="return followPageLink(event, 'page', 'playlists')">Playlists
               <span class="caret"></span></a>
               <ul class="dropdown-menu"></ul>
             </li>
-            <li id="calendar"><a onclick="updatePage('page','calendar')">Calendar</a></li>
-            <li id="buttons"><a onclick="updatePage('page','buttons')">Buttons</a></li>
+            <li id="calendar"><a href="index.html?page=calendar" onclick="return followPageLink(event, 'page', 'calendar')">Calendar</a></li>
+            <li id="buttons"><a href="index.html?page=buttons" onclick="return followPageLink(event, 'page', 'buttons')">Buttons</a></li>
             <li id="plugins" class="dropdown">
               <a class="dropdown-toggle" data-toggle="dropdown" href="#">Plugins
               <span class="caret"></span></a>
               <ul class="dropdown-menu">
               </ul>
             </li>
-            <li id="settings"><a onclick="updatePage('page','settings')">Settings</a></li>
+            <li id="settings"><a href="index.html?page=settings" onclick="return followPageLink(event, 'page', 'settings')">Settings</a></li>
           </ul>
 
           <ul class="nav navbar-nav navbar-right">
-            <li><a onclick="runCommand('Bring to foreground')">Open xSchedule</a></li>
-            <li><a onclick="logout()">Logout</a></li>
+            <li><a href="#" onclick="runCommand('Bring to foreground'); return false;">Open xSchedule</a></li>
+            <li><a href="#" onclick="logout(); return false;">Logout</a></li>
             <!-- phones have the tabs where the footer is -->
             <li class="visible-xs"><a onclick="openXyzzy()">xSchedule<span id="menuVersion"></span></a></li>
           </ul>
@@ -92,11 +91,11 @@
     <footer class="footer-box" id="footer">
       <!-- phones; in the footer so that pages that hide it (args=noheader) hide the tabs too -->
       <nav id="tabBar" class="visible-xs">
-        <a data-tab="home" onclick="updatePage('page','home')"><span class="glyphicon glyphicon-play-circle" aria-hidden="true"></span>Home</a>
-        <a data-tab="playlists" onclick="updatePage('page','playlists')"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>Playlists</a>
-        <a data-tab="calendar" onclick="updatePage('page','calendar')"><span class="glyphicon glyphicon-calendar" aria-hidden="true"></span>Calendar</a>
-        <a data-tab="buttons" onclick="updatePage('page','buttons')"><span class="glyphicon glyphicon-th-large" aria-hidden="true"></span>Buttons</a>
-        <a data-tab="settings" onclick="updatePage('page','settings')"><span class="glyphicon glyphicon-cog" aria-hidden="true"></span>Settings</a>
+        <a data-tab="home" href="index.html?page=home" onclick="return followPageLink(event, 'page', 'home')"><span class="glyphicon glyphicon-play-circle" aria-hidden="true"></span>Home</a>
+        <a data-tab="playlists" href="index.html?page=playlists" onclick="return followPageLink(event, 'page', 'playlists')"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>Playlists</a>
+        <a data-tab="calendar" href="index.html?page=calendar" onclick="return followPageLink(event, 'page', 'calendar')"><span class="glyphicon glyphicon-calendar" aria-hidden="true"></span>Calendar</a>
+        <a data-tab="buttons" href="index.html?page=buttons" onclick="return followPageLink(event, 'page', 'buttons')"><span class="glyphicon glyphicon-th-large" aria-hidden="true"></span>Buttons</a>
+        <a data-tab="settings" href="index.html?page=settings" onclick="return followPageLink(event, 'page', 'settings')"><span class="glyphicon glyphicon-cog" aria-hidden="true"></span>Settings</a>
       </nav>
       <p class="hidden-xs"><a onclick='openXyzzy()'>xSchedule</a><a id="version" onclick='openXyzzy2()'></a></p>
     </footer>

@@ -62,11 +62,6 @@ function onNSBBStatus(response) {
   else {
 	$('#plstatusplstep').text(response.playlist + ' : ' + response.step + ' : ' + response.left.substr(0, response.left.indexOf('.')));
   }
-  if (response.scheduleend == "N/A") {
-	$('#plstatusendtime').html('Not Scheduled');
-  }
-  else {
-	$('#plstatusendtime').text('End Time: ' + response.scheduleend);
-  }
+  $('#plstatusendtime').text(endTimeText(response.scheduleend));
 }
 

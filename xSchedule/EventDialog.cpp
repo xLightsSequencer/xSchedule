@@ -25,6 +25,7 @@
 #include "EventStatePanel.h"
 #include "xScheduleMain.h"
 #include "ScheduleManager.h"
+#include "WindowGeometry.h"
 #include "CommandManager.h"
 #include "events/EventARTNet.h"
 #include "events/EventARTNetTrigger.h"
@@ -47,11 +48,11 @@
 #include <wx/tooltip.h>
 
 //(*IdInit(EventDialog)
+const long EventDialog::ID_STATICTEXT5 = wxNewId();
+const long EventDialog::ID_TEXTCTRL4 = wxNewId();
 const long EventDialog::ID_STATICTEXT6 = wxNewId();
 const long EventDialog::ID_CHOICEBOOK1 = wxNewId();
 const long EventDialog::ID_PANEL3 = wxNewId();
-const long EventDialog::ID_STATICTEXT5 = wxNewId();
-const long EventDialog::ID_TEXTCTRL4 = wxNewId();
 const long EventDialog::ID_STATICTEXT7 = wxNewId();
 const long EventDialog::ID_STATICTEXT1 = wxNewId();
 const long EventDialog::ID_CHOICE1 = wxNewId();
@@ -77,17 +78,25 @@ EventDialog::EventDialog(wxWindow* parent, OutputManager* outputManager, EventBa
     _eventBase = eventBase;
 
 	//(*Initialize(EventDialog)
+	wxFlexGridSizer* FlexGridSizer5;
 	wxFlexGridSizer* FlexGridSizer4;
 	wxFlexGridSizer* FlexGridSizer3;
 	wxFlexGridSizer* FlexGridSizer2;
 	wxFlexGridSizer* FlexGridSizer1;
 
-	Create(parent, id, _("Event"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
+	Create(parent, id, _("Event"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxCLOSE_BOX|wxMAXIMIZE_BOX, _T("id"));
 	SetClientSize(wxDefaultSize);
 	Move(wxDefaultPosition);
 	FlexGridSizer1 = new wxFlexGridSizer(0, 1, 0, 0);
 	FlexGridSizer1->AddGrowableCol(0);
-	FlexGridSizer1->AddGrowableRow(0);
+	FlexGridSizer1->AddGrowableRow(1);
+	FlexGridSizer5 = new wxFlexGridSizer(0, 2, 0, 0);
+	FlexGridSizer5->AddGrowableCol(1);
+	StaticText5 = new wxStaticText(this, ID_STATICTEXT5, _("Name:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT5"));
+	FlexGridSizer5->Add(StaticText5, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
+	TextCtrl_Name = new wxTextCtrl(this, ID_TEXTCTRL4, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL4"));
+	FlexGridSizer5->Add(TextCtrl_Name, 1, wxALL|wxEXPAND, 5);
+	FlexGridSizer1->Add(FlexGridSizer5, 1, wxTOP|wxLEFT|wxRIGHT|wxEXPAND, 5);
 	SplitterWindow1 = new wxSplitterWindow(this, ID_SPLITTERWINDOW1, wxDefaultPosition, wxSize(20,20), wxSP_3D, _T("ID_SPLITTERWINDOW1"));
 	SplitterWindow1->SetMinSize(wxSize(10,10));
 	SplitterWindow1->SetMinimumPaneSize(10);
@@ -108,10 +117,6 @@ EventDialog::EventDialog(wxWindow* parent, OutputManager* outputManager, EventBa
 	Panel2 = new wxPanel(SplitterWindow1, ID_PANEL2, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("ID_PANEL2"));
 	FlexGridSizer2 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer2->AddGrowableCol(1);
-	StaticText5 = new wxStaticText(Panel2, ID_STATICTEXT5, _("Name:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT5"));
-	FlexGridSizer2->Add(StaticText5, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
-	TextCtrl_Name = new wxTextCtrl(Panel2, ID_TEXTCTRL4, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL4"));
-	FlexGridSizer2->Add(TextCtrl_Name, 1, wxALL|wxEXPAND, 5);
 	StaticText_Action = new wxStaticText(Panel2, ID_STATICTEXT7, _("Action"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT7"));
 	wxFont StaticText_ActionFont(wxDEFAULT,wxFONTFAMILY_DEFAULT,wxFONTSTYLE_NORMAL,wxFONTWEIGHT_BOLD,false,wxEmptyString,wxFONTENCODING_DEFAULT);
 	StaticText_Action->SetFont(StaticText_ActionFont);
@@ -120,7 +125,7 @@ EventDialog::EventDialog(wxWindow* parent, OutputManager* outputManager, EventBa
 	StaticText1 = new wxStaticText(Panel2, ID_STATICTEXT1, _("Command:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
 	FlexGridSizer2->Add(StaticText1, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	Choice_Command = new wxChoice(Panel2, ID_CHOICE1, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE1"));
-	Choice_Command->SetMinSize(wxSize(300,-1));
+	Choice_Command->SetMinSize(wxDLG_UNIT(Panel2,wxSize(150,-1)));
 	FlexGridSizer2->Add(Choice_Command, 1, wxALL|wxEXPAND, 5);
 	StaticText4 = new wxStaticText(Panel2, ID_STATICTEXT4, _("Parameter 1:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT4"));
 	FlexGridSizer2->Add(StaticText4, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
@@ -140,7 +145,8 @@ EventDialog::EventDialog(wxWindow* parent, OutputManager* outputManager, EventBa
 	SplitterWindow1->SplitVertically(Panel3, Panel2);
 	FlexGridSizer1->Add(SplitterWindow1, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer4 = new wxFlexGridSizer(0, 3, 0, 0);
-	Button_Ok = new wxButton(this, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
+	Button_Ok = new wxButton(this, ID_BUTTON1, _("OK"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
+	Button_Ok->SetDefault();
 	FlexGridSizer4->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Cancel = new wxButton(this, ID_BUTTON2, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
 	FlexGridSizer4->Add(Button_Cancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
@@ -149,8 +155,8 @@ EventDialog::EventDialog(wxWindow* parent, OutputManager* outputManager, EventBa
 	FlexGridSizer1->Fit(this);
 	FlexGridSizer1->SetSizeHints(this);
 
-	Connect(ID_CHOICEBOOK1,wxEVT_COMMAND_CHOICEBOOK_PAGE_CHANGED,(wxObjectEventFunction)&EventDialog::OnChoicebook_EventTypePageChanged);
 	Connect(ID_TEXTCTRL4,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&EventDialog::OnTextCtrl_NameText);
+	Connect(ID_CHOICEBOOK1,wxEVT_COMMAND_CHOICEBOOK_PAGE_CHANGED,(wxObjectEventFunction)&EventDialog::OnChoicebook_EventTypePageChanged);
 	Connect(ID_CHOICE1,wxEVT_COMMAND_CHOICE_SELECTED,(wxObjectEventFunction)&EventDialog::OnChoice_CommandSelect);
 	Connect(ID_TEXTCTRL1,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&EventDialog::OnTextCtrl_P1Text);
 	Connect(ID_TEXTCTRL2,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&EventDialog::OnTextCtrl_P2Text);
@@ -248,8 +254,18 @@ EventDialog::EventDialog(wxWindow* parent, OutputManager* outputManager, EventBa
         TextCtrl_Name->SetValue(_eventBase->GetName());
     }
 
-    SetMinSize(FromDIP(wxSize(800, 600)));
-    SetSize(FromDIP(wxSize(800, 600)));
+    // room for the tallest trigger page: the pages were added after the layout was measured
+    Panel3->SetMinSize(Panel3->GetSizer()->CalcMin());
+    SplitterWindow1->SetMinSize(SplitterWindow1->GetBestSize());
+    SetMinClientSize(GetSizer()->ComputeFittingClientSize(this));
+    OpenOnScreen(this, wxSize(FromDIP(900), GetMinSize().y));
+    Layout();
+    // and wide enough for the longest command
+    const int action = Panel2->GetSizer()->CalcMin().x - Choice_Command->GetMinSize().x + Choice_Command->GetBestSize().x;
+    SplitterWindow1->SetSashPosition(-(action + SplitterWindow1->GetSashSize()));
+
+    SetAffirmativeId(Button_Ok->GetId());
+    SetEscapeId(Button_Cancel->GetId());
 
 	wxToolTip::SetAutoPop(10000);
 

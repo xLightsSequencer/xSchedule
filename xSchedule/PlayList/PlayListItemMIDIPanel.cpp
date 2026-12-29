@@ -11,6 +11,8 @@
 #include "PlayListItemMIDIPanel.h"
 #include "PlayListDialog.h"
 #include "PlayListItemMIDI.h"
+#include "../MIDIDeviceName.h"
+#include "../SavedChoice.h"
 
 //(*InternalHeaders(PlayListItemMIDIPanel)
 #include <wx/intl.h>
@@ -85,7 +87,8 @@ PlayListItemMIDIPanel::PlayListItemMIDIPanel(wxWindow* parent, PlayListItemMIDI*
 	Connect(ID_TEXTCTRL2,wxEVT_COMMAND_TEXT_UPDATED,(wxObjectEventFunction)&PlayListItemMIDIPanel::OnTextCtrl_DelayText);
 	//*)
 
-    for (auto device : PlayListItemMIDI::GetDevices())
+    const auto devices = PlayListItemMIDI::GetDevices();
+    for (const auto& device : devices)
     {
         Choice_Devices->Append(device);
     }
@@ -117,7 +120,7 @@ PlayListItemMIDIPanel::PlayListItemMIDIPanel(wxWindow* parent, PlayListItemMIDI*
     Choice_Data2->SetSelection(0);
 
     TextCtrl_MIDIName->SetValue(MIDI->GetRawName());
-    Choice_Devices->SetStringSelection(MIDI->GetDevice());
+    SavedChoice::Select(*Choice_Devices, CurrentMIDIDeviceName(MIDI->GetDevice(), devices));
     Choice_Status->SetStringSelection(MIDI->GetStatus());
     Choice_Data1->SetStringSelection(MIDI->GetData1());
     Choice_Data2->SetStringSelection(MIDI->GetData2());
@@ -130,7 +133,7 @@ PlayListItemMIDIPanel::~PlayListItemMIDIPanel()
 	//(*Destroy(PlayListItemMIDIPanel)
 	//*)
     _MIDI->SetName(TextCtrl_MIDIName->GetValue().ToStdString());
-    _MIDI->SetDevice(Choice_Devices->GetStringSelection().ToStdString());
+    _MIDI->SetDevice(SavedChoice::Get(*Choice_Devices));
     _MIDI->SetStatus(Choice_Status->GetStringSelection().ToStdString());
     _MIDI->SetData1(Choice_Data1->GetStringSelection().ToStdString());
     _MIDI->SetData2(Choice_Data2->GetStringSelection().ToStdString());

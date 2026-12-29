@@ -13,6 +13,7 @@
 #include "PlayListItemAudio.h"
 #include "PlayListSimpleDialog.h"
 #include "../xlights/src-core/media/AudioManager.h"
+#include "../SavedChoice.h"
 
 //(*InternalHeaders(PlayListItemAudioPanel)
 #include <wx/intl.h>
@@ -117,10 +118,7 @@ PlayListItemAudioPanel::PlayListItemAudioPanel(wxWindow* parent, PlayListItemAud
     for (const auto& it : audioDevices) {
         Choice_AudioDevice->Append(it);
     }
-    Choice_AudioDevice->SetStringSelection(audio->GetAudioDevice());
-    if (Choice_AudioDevice->GetSelection() == -1) {
-        Choice_AudioDevice->SetStringSelection("(Default)");
-    }
+    SavedChoice::Select(*Choice_AudioDevice, audio->GetAudioDevice());
 
     ValidateWindow();
 }
@@ -139,7 +137,7 @@ PlayListItemAudioPanel::~PlayListItemAudioPanel() {
     if (Choice_AudioDevice->GetStringSelection() == "(Default)") {
         _audio->SetAudioDevice("");
     } else {
-        _audio->SetAudioDevice(Choice_AudioDevice->GetStringSelection().ToStdString());
+        _audio->SetAudioDevice(SavedChoice::Get(*Choice_AudioDevice));
     }
 }
 

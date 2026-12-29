@@ -57,14 +57,14 @@ function calendarLoad() {
           html += ' <span class="glyphicon glyphicon-exclamation-sign text-danger" title="Schedules of the same priority overlap: the one that starts first plays"></span>';
         }
         if (n.holidays != '') {
-          html += ' <small class="text-info">' + calendarEscape(n.holidays) + '</small>';
+          html += ' <small class="text-info calendar-holiday">' + calendarEscape(n.holidays) + '</small>';
         }
         for (var s = 0; s < n.schedules.length; s++) {
           var sc = n.schedules[s];
           var runs = sc.enabled && !sc.skipped;
           var tip = sc.name + ' (' + sc.playlist + ', priority ' + sc.priority + ')\n' + sc.start.substr(11) + ' - ' + sc.end.substr(11) +
                     (sc.skipped ? '\nSkipped this night' : '') + (!sc.enabled ? '\nInactive' : '');
-          var label = calendarEscape(sc.start.substr(11) + ' ' + sc.name);
+          var label = calendarEscape(sc.start.substr(11)) + '<span class="calendar-name"> ' + calendarEscape(sc.name) + '</span>';
           html += '<div class="calendar-schedule' + (runs ? '' : ' text-muted') + '" title="' + calendarEscape(tip) + '">' +
                   (sc.skipped ? '<s>' + label + '</s>' : label) + '</div>';
         }

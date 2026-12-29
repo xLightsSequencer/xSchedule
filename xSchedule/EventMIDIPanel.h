@@ -75,6 +75,8 @@ class EventMIDIPanel: public EventPanel
 
         void OnMIDIEvent(wxCommandEvent& event);
 
+        bool _scanning = false; // waits for a MIDI message
+
 		DECLARE_EVENT_TABLE()
 };
 

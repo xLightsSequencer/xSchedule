@@ -11,12 +11,12 @@
 #include "ScheduleDialog.h"
 #include "Schedule.h"
 #include "Holidays.h"
+#include "WindowGeometry.h"
 
 #include <algorithm>
 #include <vector>
 
 //(*InternalHeaders(ScheduleDialog)
-#include <wx/display.h>
 #include <wx/intl.h>
 #include <wx/settings.h>
 #include <wx/string.h>
@@ -95,7 +95,7 @@ BEGIN_EVENT_TABLE(ScheduleDialog,wxDialog)
 	//*)
 END_EVENT_TABLE()
 
-ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID id,const wxPoint& pos,const wxSize& size)
+ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, const std::string& playListName, wxWindowID id,const wxPoint& pos,const wxSize& size)
 {
     _schedule = schedule;
 
@@ -112,7 +112,7 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	wxFlexGridSizer* FlexGridSizer8;
 	wxFlexGridSizer* FlexGridSizer9;
 
-	Create(parent, id, _("Schedule Playlist"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("id"));
+	Create(parent, id, _("Schedule Playlist"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxCLOSE_BOX|wxMAXIMIZE_BOX, _T("id"));
 	SetClientSize(wxDefaultSize);
 	Move(wxDefaultPosition);
 	BoxSizer_Main = new wxBoxSizer(wxVERTICAL);
@@ -313,12 +313,12 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 	FlexGridSizer1->SetSizeHints(ScrolledWindow_Fields);
 	BoxSizer_Main->Add(ScrolledWindow_Fields, 1, wxEXPAND, 0);
 	FlexGridSizer3 = new wxFlexGridSizer(0, 2, 0, 0);
-	Button_Ok = new wxButton(this, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
+	Button_Ok = new wxButton(this, ID_BUTTON1, _("OK"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
 	Button_Ok->SetDefault();
 	FlexGridSizer3->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Cancel = new wxButton(this, ID_BUTTON2, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
 	FlexGridSizer3->Add(Button_Cancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	BoxSizer_Main->Add(FlexGridSizer3, 0, wxALL|wxALIGN_CENTER_HORIZONTAL, 5);
+	BoxSizer_Main->Add(FlexGridSizer3, 0, wxALL|wxALIGN_RIGHT, 5);
 	SetSizer(BoxSizer_Main);
 	BoxSizer_Main->Fit(this);
 	BoxSizer_Main->SetSizeHints(this);
@@ -364,6 +364,7 @@ ScheduleDialog::ScheduleDialog(wxWindow* parent, Schedule* schedule, wxWindowID 
 #endif
 
 
+    SetTitle(EditTitle("Schedule Playlist", playListName));
     TextCtrl_Name->SetValue(schedule->GetName());
     TextCtrl_OnTime->SetValue(schedule->GetStartTimeAsString());
     TextCtrl_OffTime->SetValue(schedule->GetEndTimeAsString());
@@ -444,17 +445,7 @@ void ScheduleDialog::SizeToScreen()
     wxSize want = ClientToWindowSize(GetSizer()->GetMinSize());
     want.y += ScrolledWindow_Fields->GetSizer()->GetMinSize().y - ScrolledWindow_Fields->GetMinSize().y;
 
-    int display = wxDisplay::GetFromWindow(GetParent() != nullptr ? GetParent() : this);
-    if (display == wxNOT_FOUND) display = 0;
-    const wxRect area = wxDisplay(display).GetClientArea();
-    SetSize(std::min(want.x, area.width), std::min(want.y, area.height));
-
-    // centred on xSchedule, but kept on the screen
-    CentreOnParent();
-    wxRect r = GetRect();
-    r.x = std::max(area.x, std::min(r.x, area.GetRight() - r.width + 1));
-    r.y = std::max(area.y, std::min(r.y, area.GetBottom() - r.height + 1));
-    Move(r.GetPosition());
+    OpenOnScreen(this, want);
 }
 
 void ScheduleDialog::LayoutFields()

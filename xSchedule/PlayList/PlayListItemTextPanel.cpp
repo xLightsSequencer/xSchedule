@@ -11,15 +11,19 @@
 #include "PlayListItemTextPanel.h"
 #include "PlayListItemText.h"
 
+#include <cmath>
+
 //(*InternalHeaders(PlayListItemTextPanel)
 #include <wx/intl.h>
 #include <wx/string.h>
 //*)
+#include <wx/settings.h>
 #include <wx/tooltip.h>
 
 #include <wx/colordlg.h>
 #include "../xScheduleMain.h"
 #include "../ScheduleOptions.h"
+#include "../SavedChoice.h"
 #include "../ScheduleManager.h"
 #include "../MatrixMapper.h"
 #include "PlayListDialog.h"
@@ -182,17 +186,19 @@ PlayListItemTextPanel::PlayListItemTextPanel(wxWindow* parent, PlayListItemText*
     TextCtrl_Text->SetValue(text->GetText());
     TextCtrl_Format->SetValue(text->GetFormat());
     TextCtrl_Parameter1->SetValue(text->GetParameter1());
-    SpinCtrl_Speed->SetValue(text->GetSpeed());
+    SavedChoice::SetValue(*SpinCtrl_Speed, text->GetSpeed());
     FontPickerCtrl1->SetSelectedFont(*text->GetFont());
     FontPickerCtrl1->SetSelectedColour(text->GetColour());
+    ShowFontName();
+    FontPickerCtrl1->Bind(wxEVT_FONTPICKER_CHANGED, [this](wxFontPickerEvent&) { ShowFontName(); });
     Choice_Orientation->SetStringSelection(text->GetOrientation());
     Choice_Movement->SetStringSelection(text->GetMovement());
     Choice_Type->SetStringSelection(text->GetTextType());
     TextCtrl_Duration->SetValue(wxString::Format(wxT("%.3f"), (float)text->GetDuration() / 1000.0));
     Choice_BlendMode->SetSelection(text->GetBlendMode());
-    Choice_Matrices->SetStringSelection(text->GetMatrix());
-    SpinCtrl_X->SetValue(_text->GetX());
-    SpinCtrl_Y->SetValue(_text->GetY());
+    SavedChoice::Select(*Choice_Matrices, text->GetMatrix(), "missing");
+    SavedChoice::SetValue(*SpinCtrl_X, _text->GetX());
+    SavedChoice::SetValue(*SpinCtrl_Y, _text->GetY());
     SpinCtrl_Priority->SetValue(_text->GetPriority());
     CheckBox_RenderWhenBlank->SetValue(_text->GetRenderWhenBlank());
     TextCtrl_Delay->SetValue(wxString::Format(wxT("%.3f"), (float)text->GetDelay() / 1000.0));
@@ -218,7 +224,7 @@ PlayListItemTextPanel::~PlayListItemTextPanel()
     _text->SetTextType(Choice_Type->GetStringSelection().ToStdString());
     _text->SetDuration(wxAtof(TextCtrl_Duration->GetValue()) * 1000);
     _text->SetBlendMode(Choice_BlendMode->GetStringSelection().ToStdString());
-    _text->SetMatrix(Choice_Matrices->GetStringSelection().ToStdString());
+    _text->SetMatrix(SavedChoice::Get(*Choice_Matrices));
     _text->SetX(SpinCtrl_X->GetValue());
     _text->SetY(SpinCtrl_Y->GetValue());
     _text->SetName(TextCtrl_Name->GetValue().ToStdString());
@@ -227,6 +233,18 @@ PlayListItemTextPanel::~PlayListItemTextPanel()
     _text->SetDelay(wxAtof(TextCtrl_Delay->GetValue()) * 1000);
 
 	wxToolTip::SetAutoPop(-1);
+}
+
+// The font button shows the font's name in the colour of the text, which can't be read when that is close to the
+// colour of the button: white, the default, in light mode.
+void PlayListItemTextPanel::ShowFontName()
+{
+    const double text = FontPickerCtrl1->GetSelectedColour().GetLuminance();
+    const double button = wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE).GetLuminance();
+    if (std::abs(text - button) < 0.3) {
+        FontPickerCtrl1->GetPickerCtrl()->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNTEXT));
+        FontPickerCtrl1->GetPickerCtrl()->Refresh();
+    }
 }
 
 void PlayListItemTextPanel::OnChoice_TypeSelect(wxCommandEvent& event)

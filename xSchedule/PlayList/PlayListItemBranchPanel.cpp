@@ -59,7 +59,7 @@ PlayListItemBranchPanel::PlayListItemBranchPanel(wxWindow* parent, PlayListItemB
 	Create(parent, id, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, _T("id"));
 	FlexGridSizer1 = new wxFlexGridSizer(0, 1, 0, 0);
 	FlexGridSizer1->AddGrowableCol(0);
-	StaticText_Help = new wxStaticText(this, ID_STATICTEXT_HELP, _("A step holding a branch doesn\'t play. It picks the step that plays next."), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_HELP"));
+	StaticText_Help = new wxStaticText(this, ID_STATICTEXT_HELP, _("A step holding a branch doesn\'t play.\nIt picks the step that plays next."), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT_HELP"));
 	FlexGridSizer1->Add(StaticText_Help, 1, wxALL|wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer2 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer2->AddGrowableCol(1);

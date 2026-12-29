@@ -19,6 +19,7 @@
 #include <wx/colordlg.h>
 #include "../xScheduleMain.h"
 #include "../ScheduleOptions.h"
+#include "../SavedChoice.h"
 #include "../ScheduleManager.h"
 #include "../MatrixMapper.h"
 #include "PlayListDialog.h"
@@ -372,12 +373,12 @@ PlayListItemScreenMapPanel::PlayListItemScreenMapPanel(wxWindow* parent, PlayLis
     TextCtrl_Name->SetValue(screenMap->GetRawName());
     TextCtrl_Duration->SetValue(wxString::Format(wxT("%.3f"), (float)screenMap->GetDuration() / 1000.0));
     Choice_BlendMode->SetSelection(screenMap->GetBlendMode());
-    Choice_Matrices->SetStringSelection(screenMap->GetMatrix());
+    SavedChoice::Select(*Choice_Matrices, screenMap->GetMatrix(), "missing");
     Choice_Quality->SetStringSelection(screenMap->GetQuality());
-    SpinCtrl_X->SetValue(_screenMap->GetX());
-    SpinCtrl_Y->SetValue(_screenMap->GetY());
-    SpinCtrl_Width->SetValue(_screenMap->GetWidth());
-    SpinCtrl_Height->SetValue(_screenMap->GetHeight());
+    SavedChoice::SetValue(*SpinCtrl_X, _screenMap->GetX());
+    SavedChoice::SetValue(*SpinCtrl_Y, _screenMap->GetY());
+    SavedChoice::SetValue(*SpinCtrl_Width, _screenMap->GetWidth());
+    SavedChoice::SetValue(*SpinCtrl_Height, _screenMap->GetHeight());
     SpinCtrl_Priority->SetValue(_screenMap->GetPriority());
     CheckBox_Rescale->SetValue(_screenMap->GetRescale());
     TextCtrl_Delay->SetValue(wxString::Format(wxT("%.3f"), (float)_screenMap->GetDelay() / 1000.0));
@@ -401,7 +402,7 @@ PlayListItemScreenMapPanel::~PlayListItemScreenMapPanel()
 
     _screenMap->SetDuration(wxAtof(TextCtrl_Duration->GetValue()) * 1000);
     _screenMap->SetBlendMode(Choice_BlendMode->GetStringSelection().ToStdString());
-    _screenMap->SetMatrix(Choice_Matrices->GetStringSelection().ToStdString());
+    _screenMap->SetMatrix(SavedChoice::Get(*Choice_Matrices));
     _screenMap->SetX(SpinCtrl_X->GetValue());
     _screenMap->SetY(SpinCtrl_Y->GetValue());
     _screenMap->SetWidth(SpinCtrl_Width->GetValue());

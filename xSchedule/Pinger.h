@@ -69,6 +69,7 @@ class Pinger
 {
     ListenerManager* _listenerManager = nullptr;
     std::list<APinger*> _pingers;
+    std::list<APinger*> _removed; // told to stop; their last ping may still be on its way
     bool _stopping = false;
 	
 	public:
@@ -77,6 +78,8 @@ class Pinger
         std::list<APinger*> GetPingers() const { if (_stopping) return std::list<APinger*>(); return _pingers; }
         void AddIP(const std::string ip, const std::string why);
         void RemoveNonOutputIPs();
+        // stops pinging an address added with AddIP
+        void RemoveIP(const std::string& ip);
         APinger* GetPinger(const std::string& ip) const;
         APinger* GetPingerByIndex(int index) const;
 };

@@ -7,9 +7,12 @@
 #include <algorithm>
 
 #include <wx/config.h>
+#include <wx/dialog.h>
 #include <wx/display.h>
 #include <wx/listctrl.h>
 #include <wx/sizer.h>
+#include <wx/scrolwin.h>
+#include <wx/settings.h>
 #include <wx/splitter.h>
 #include <wx/toplevel.h>
 
@@ -31,23 +34,40 @@ bool ReadRect(wxConfigBase* config, const std::string& key, wxRect& r)
 }
 }
 
+bool ReadWindowGeometry(const std::string& key, const std::string& legacyKey, wxRect& saved, bool& dip)
+{
+    wxConfigBase* config = wxConfigBase::Get();
+    if (config == nullptr) return false;
+
+    dip = true;
+    if (ReadRect(config, key, saved)) return true;
+
+    // older versions saved physical pixels
+    dip = false;
+    return !legacyKey.empty() && ReadRect(config, legacyKey, saved);
+}
+
+wxSize FitWindowSize(wxSize size, const wxSize& need, const wxSize& screen)
+{
+    size.IncTo(need);
+    size.DecToIfSpecified(screen);
+    return size;
+}
+
+wxSize GetScreenSize(const wxTopLevelWindow* win)
+{
+    int d = wxDisplay::GetFromWindow(win);
+    if (d == wxNOT_FOUND) d = 0;
+    return d < (int)wxDisplay::GetCount() ? wxDisplay(d).GetClientArea().GetSize() : wxDefaultSize;
+}
+
 void LoadWindowGeometry(wxTopLevelWindow* win, const std::string& key, const std::string& legacyKey, const wxSize& defaultSize)
 {
     if (win == nullptr) return;
 
-    wxConfigBase* config = wxConfigBase::Get();
     wxRect saved;
-    bool haveSaved = false;
     bool dip = true;
-    if (config != nullptr) {
-        if (ReadRect(config, key, saved)) {
-            haveSaved = true;
-        } else if (!legacyKey.empty() && ReadRect(config, legacyKey, saved)) {
-            // older versions saved physical pixels
-            haveSaved = true;
-            dip = false;
-        }
-    }
+    const bool haveSaved = ReadWindowGeometry(key, legacyKey, saved, dip);
 
     wxSize size = win->GetSize();
     if (haveSaved) {
@@ -63,14 +83,9 @@ void LoadWindowGeometry(wxTopLevelWindow* win, const std::string& key, const std
     if (win->GetSizer() != nullptr) {
         need.IncTo(win->GetSizer()->ComputeFittingWindowSize(win));
     }
-    size.IncTo(need);
 
     // ... nor bigger than the screen it opens on
-    int d = wxDisplay::GetFromWindow(win);
-    if (d == wxNOT_FOUND) d = 0;
-    if (d < (int)wxDisplay::GetCount()) {
-        size.DecToIfSpecified(wxDisplay(d).GetClientArea().GetSize());
-    }
+    size = FitWindowSize(size, need, GetScreenSize(win));
 
     win->SetSize(size);
     if (!haveSaved) {
@@ -175,4 +190,24 @@ void SaveSashPosition(wxSplitterWindow* splitter, const std::string& key, bool f
     if (pos > 0) {
         config->Write(key, (long)splitter->ToDIP(pos));
     }
+}
+
+void SizeToFields(wxDialog* dialog, wxScrolledWindow* fields, const wxSize& minFields)
+{
+    fields->SetScrollRate(dialog->FromDIP(10), dialog->FromDIP(10));
+
+    // with room for the scroll bar, so that a dialog which is only too short doesn't scroll sideways as well
+    wxSize all = fields->GetSizer()->GetMinSize();
+    all.x += std::max(0, wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, dialog));
+    wxSize smallest = dialog->FromDIP(minFields);
+    smallest.DecTo(all);
+
+    fields->SetMinSize(smallest);
+    dialog->SetMinClientSize(dialog->GetSizer()->ComputeFittingClientSize(dialog));
+    OpenOnScreen(dialog, dialog->ClientToWindowSize(dialog->GetSizer()->GetMinSize()) + all - smallest);
+}
+
+std::string EditTitle(const std::string& task, const std::string& name)
+{
+    return name.empty() ? task : task + " - " + name;
 }

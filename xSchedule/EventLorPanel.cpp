@@ -10,6 +10,7 @@
 
 #include "EventLorPanel.h"
 #include "events/EventLor.h"
+#include "SavedChoice.h"
 #include "../xlights/src-core/outputs/SerialOutput.h"
 
 //(*InternalHeaders(EventLorPanel)
@@ -349,7 +350,7 @@ void EventLorPanel::Save(EventBase* event)
 {
     EventLor* e = (EventLor*)event;
     e->SetUnitId(Choice_UnitId->GetStringSelection().ToStdString());
-    e->SetCommPort(Choice_CommPort->GetStringSelection().ToStdString());
+    e->SetCommPort(SavedChoice::Get(*Choice_CommPort));
     e->SetCondition(Choice_Test->GetStringSelection().ToStdString());
     e->SetSpeed(wxAtoi(Choice_Speed->GetStringSelection()));
     e->SetChannel(SpinCtrl_Channel->GetValue());
@@ -360,7 +361,7 @@ void EventLorPanel::Load(EventBase* event)
 {
     EventLor* e = (EventLor*)event;
     Choice_UnitId->SetStringSelection(e->GetUnitIdString());
-    Choice_CommPort->SetStringSelection(e->GetCommPort());
+    SavedChoice::Select(*Choice_CommPort, e->GetCommPort());
     Choice_Test->SetStringSelection(e->GetCondition());
     Choice_Speed->SetStringSelection(wxString::Format("%d", e->GetSpeed()));
     SpinCtrl_Channel->SetValue(e->GetChannel());

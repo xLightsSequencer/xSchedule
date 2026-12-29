@@ -87,11 +87,7 @@ PlayListItemESEQPanel::PlayListItemESEQPanel(wxWindow* parent, PlayListItemESEQ*
 	Connect(ID_FILEPICKERCTRL1,wxEVT_COMMAND_FILEPICKER_CHANGED,(wxObjectEventFunction)&PlayListItemESEQPanel::OnFilePickerCtrl1FileChanged);
 	//*)
 
-    auto bms = ESEQFile::GetBlendModes();
-    for (auto it = bms.begin(); it != bms.end(); ++it)
-    {
-        Choice_BlendMode->AppendString(*it);
-    }
+    PopulateBlendModes(Choice_BlendMode);
 
     FilePickerCtrl_ESEQFile->SetFileName(wxFileName(ESEQ->GetESEQFileName()));
     TextCtrl_Delay->SetValue(wxString::Format(wxT("%.3f"), (float)ESEQ->GetDelay() / 1000.0));

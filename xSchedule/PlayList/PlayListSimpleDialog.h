@@ -16,6 +16,7 @@
 #include <wx/filedlg.h>
 #include <wx/notebook.h>
 #include <wx/panel.h>
+#include <wx/scrolwin.h>
 #include <wx/sizer.h>
 #include <wx/splitter.h>
 #include <wx/treectrl.h>
@@ -42,6 +43,8 @@ class PlayListSimpleDialog: public wxDialog
     void HighlightDropItem(wxTreeItemId* id);
     void DeleteSelectedItem();
     void SwapPage(wxNotebookPage* newpage, const std::string& text = "");
+    void FitPage(); // a page that needs more room than there is scrolls
+    void UpdateTitle();
     wxTreeItemId FindStepTreeItem(PlayListStep* step);
     void AddItem(PlayList* playlist, PlayListStep* step, PlayListItem* newitem);
     void Clone();
@@ -66,7 +69,7 @@ class PlayListSimpleDialog: public wxDialog
 		wxFileDialog* FileDialog1;
 		wxNotebook* Notebook1;
 		wxPanel* Panel1;
-		wxPanel* Panel2;
+		wxScrolledWindow* ScrolledWindow_Page;
 		wxSplitterWindow* SplitterWindow1;
 		wxTreeCtrl* TreeCtrl_PlayList;
 		//*)
@@ -80,12 +83,12 @@ class PlayListSimpleDialog: public wxDialog
 		static const long ID_BUTTON5;
 		static const long ID_BUTTON7;
 		static const long ID_BUTTON6;
-		static const long ID_BUTTON1;
-		static const long ID_BUTTON2;
 		static const long ID_PANEL1;
 		static const long ID_NOTEBOOK1;
-		static const long ID_PANEL2;
+		static const long ID_SCROLLEDWINDOW_PAGE;
 		static const long ID_SPLITTERWINDOW1;
+		static const long ID_BUTTON1;
+		static const long ID_BUTTON2;
 		//*)
 
         bool IsPlayList(wxTreeItemId id);

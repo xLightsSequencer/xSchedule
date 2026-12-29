@@ -27,6 +27,7 @@ class PlayListItemTextPanel: public wxPanel
 {
     PlayListItemText* _text;
     void ValidateWindow();
+    void ShowFontName();
 
     public:
 

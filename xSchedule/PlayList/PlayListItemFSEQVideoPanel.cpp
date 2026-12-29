@@ -16,6 +16,7 @@
 #include "../xlights/src-core/render/FSEQFile.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 #include "../ScheduleManager.h"
+#include "../SavedChoice.h"
 #include "../xScheduleMain.h"
 
 //(*InternalHeaders(PlayListItemFSEQVideoPanel)
@@ -266,8 +267,8 @@ PlayListItemFSEQVideoPanel::PlayListItemFSEQVideoPanel(wxWindow* parent, OutputM
     FilePickerCtrl_VideoFile->SetFileName(wxFileName(fseq->GetVideoFile()));
     CheckBox_Topmost->SetValue(fseq->GetTopMost());
     CheckBox_SuppressVirtualMatrix->SetValue(fseq->GetSuppressVirtualMatrix());
-    SpinCtrl_FadeIn->SetValue(fseq->GetFadeInMS());
-    SpinCtrl_FadeOut->SetValue(fseq->GetFadeOutMS());
+    SavedChoice::SetValue(*SpinCtrl_FadeIn, fseq->GetFadeInMS());
+    SavedChoice::SetValue(*SpinCtrl_FadeOut, fseq->GetFadeOutMS());
     CheckBox_UseMediaPlayer->SetValue(fseq->GetUseMediaPlayer());
 
     long channels = xScheduleFrame::GetScheduleManager()->GetTotalChannels();
@@ -300,10 +301,7 @@ PlayListItemFSEQVideoPanel::PlayListItemFSEQVideoPanel(wxWindow* parent, OutputM
     for (const auto& it : audioDevices) {
         Choice_AudioDevice->Append(it);
     }
-    Choice_AudioDevice->SetStringSelection(fseq->GetAudioDevice());
-    if (Choice_AudioDevice->GetSelection() == -1) {
-        Choice_AudioDevice->SetStringSelection("(Default)");
-    }
+    SavedChoice::Select(*Choice_AudioDevice, fseq->GetAudioDevice());
 
     SetWindowPositionText();
 
@@ -337,7 +335,7 @@ PlayListItemFSEQVideoPanel::~PlayListItemFSEQVideoPanel() {
     if (Choice_AudioDevice->GetStringSelection() == "(Default)") {
         _fseq->SetAudioDevice("");
     } else {
-        _fseq->SetAudioDevice(Choice_AudioDevice->GetStringSelection().ToStdString());
+        _fseq->SetAudioDevice(SavedChoice::Get(*Choice_AudioDevice));
     }
 
     if (CheckBox_LimitChannels->GetValue()) {
