@@ -115,6 +115,11 @@ public:
             auto wake = std::min(next, std::chrono::steady_clock::now() + std::chrono::milliseconds(20));
             std::this_thread::sleep_until(wake);
         }
+        if (_toSendStop) {
+            // the master is switched off or closed while a song plays
+            std::lock_guard<std::mutex> lock(_lock);
+            _syncMidi->SendStop();
+        }
         spdlog::info("MIDI Timecode thread stopped.");
         return nullptr;
     }

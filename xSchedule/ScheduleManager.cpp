@@ -998,6 +998,10 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                 Diagnostics::SetPlaying(step != nullptr ? running->GetNameNoTime() + " / " + step->GetNameNoTime() : std::string());
             }
         }
+        if (running == nullptr) {
+            // whatever ended it, such as a hard stop of a schedule
+            _syncManager->StopRemotes();
+        }
         if (running != nullptr || _xyzzy != nullptr) {
             rate = 50;
             std::string fseq = "";
