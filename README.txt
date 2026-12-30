@@ -294,6 +294,8 @@ XSCHEDULE RELEASE NOTES
                                midnight (issue #91)
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every
                                minute while xSchedule works out when they next start (issue #157)
+    -bug (ryanbuzzanca)        With hundreds of schedules, the lights are held up for less time every minute and when a
+                               playlist ends: only the rows of the playlist tree that change are updated (issue #293)
     -bug (derwin)              Late starting scheduled sequence uses time: repeating schedules that fire on time start
                                at the beginning, and every 90 minutes keeps to its times if xSchedule starts late (issue #90)
     -bug (ryanbuzzanca)        A queued song, or one chosen to play at the end of the current step, is loaded in the
