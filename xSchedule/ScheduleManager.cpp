@@ -34,6 +34,7 @@
 #include "StashKey.h"
 #include "CommandLimits.h"
 #include "CommandParameters.h"
+#include "MainWindowRules.h"
 #include "ShowBackups.h"
 #include "UserButton.h"
 #include "XmlText.h"
@@ -3578,6 +3579,8 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
         PlayList* p = GetRunningPlayList();
         if (p == nullptr || p->GetRunningStep() == nullptr) {
             data = "{\"status\":\"idle\",\"outputtolights\":\"" + std::string(_outputManager->IsOutputting() ? "true" : "false") +
+                   "\",\"autooutputtolights\":\"" + (_manualOTL == -1 ? "true" : "false") +
+                   "\",\"overlays\":\"" + std::to_string(_overlayData.size()) +
                    "\",\"volume\":\"" + wxString::Format(wxT("%i"), GetVolume()) +
                    "\",\"brightness\":\"" + wxString::Format(wxT("%i"), GetBrightness()) +
                    "\",\"ip\":\"" + ip +
@@ -3641,6 +3644,7 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
                    "\",\"ip\":\"" + ip +
                    "\",\"reference\":\"" + reference +
                    "\",\"autooutputtolights\":\"" + (_manualOTL == -1 ? "true" : "false") +
+                   "\",\"overlays\":\"" + std::to_string(_overlayData.size()) +
                    "\",\"passwordset\":\"" + (_scheduleOptions->GetPassword() == "" ? "false" : "true") +
                    "\",\"outputtolights\":\"" + std::string(_outputManager->IsOutputting() ? "true" : "false") +
                    "\"," + GetPingStatus() + "}";
@@ -3939,6 +3943,10 @@ bool ScheduleManager::IsOutputToLights() const {
     return _outputManager != nullptr && _outputManager->IsOutputting();
 }
 
+bool ScheduleManager::NeedsOutputToLights() const {
+    return GetRunningPlayList() != nullptr || IsXyzzy() || IsTest();
+}
+
 int ScheduleManager::GetNonStoppedCount() const {
     int count = 0;
     for (auto it = _activeSchedules.begin(); it != _activeSchedules.end(); ++it) {
@@ -4090,13 +4098,9 @@ void ScheduleManager::ManualOutputToLightsClick(xScheduleFrame* frame) {
 }
 
 bool ScheduleManager::ToggleOutputToLights(xScheduleFrame* frame, wxString& msg, bool interactive) {
-    if (_outputManager->IsOutputting()) {
-        _manualOTL = 0;
-        SetOutputToLights(frame, false, interactive);
-    } else {
-        _manualOTL = 1;
-        SetOutputToLights(frame, true, interactive);
-    }
+    const bool on = _outputManager->IsOutputting();
+    _manualOTL = MainWindowRules::LightsAfterToggle(on, _scheduleOptions->IsSendOffWhenNotRunning() || NeedsOutputToLights());
+    SetOutputToLights(frame, !on, interactive);
 
     return true;
 }

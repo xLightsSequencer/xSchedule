@@ -45,6 +45,10 @@ Replies:
 	when names contain quotes or backslashes. Most values are returned as JSON strings, including numbers and flags (eg
 	"true"/"false" or "TRUE"/"FALSE"); GetCalendar uses real JSON numbers and booleans.
 
+	A command can carry NotAfter=YYYY-MM-DD HH:MM:SS, on the clock of the xSchedule computer ("time" in GetPlayingStatus). If
+	it arrives later than that, it fails and does nothing. The web pages use it, so that a command that a phone kept while it
+	had no connection doesn't act on a later show.
+
 	A failure looks like:
 		{"result":"failed","command":"<command>","reference":"<reference>","message":"<why>"}
 	("query", "stash" or "xyzzy" in place of "command" for those requests.)
@@ -175,7 +179,7 @@ http://<host:port>/xScheduleQuery?Query=<query>&Parameters=<parameters>
 			- This API tells you all about what the scheduler is playing right now.
 			  When nothing is playing the data is:
 				- status - idle
-				- outputtolights, volume, brightness, ip, version, passwordset, time and pingstatus as below
+				- outputtolights, autooutputtolights, overlays, volume, brightness, ip, version, passwordset, time and pingstatus as below
 			  When something is playing the data includes:
 				- status - paused or playing
 				- playlist and playlistid - the name and unique id of the playlist that is active. (valid for this session only)
@@ -200,7 +204,8 @@ http://<host:port>/xScheduleQuery?Query=<query>&Parameters=<parameters>
 				- brightness - the current brightness setting
 				- time - the time on the server (YYYY-MM-DD HH:MM:SS)
 				- ip - the ip of the client as seen by the server
-				- autooutputtolights - true if output to lights is being managed automatically
+				- autooutputtolights - true if output to lights is being managed automatically, false if somebody switched it on or off by hand
+				- overlays - how many channel ranges are set over the show (see GetRangesSet)
 				- passwordset - true if the web interface has a password
 				- outputtolights - an indicator of whether data is being sent to the lights
 				- pingstatus - a list of the pinged controllers: controller, ip, result, failcount
@@ -333,7 +338,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This saves the current state of the scheduler. It really only makes sense in the User Interface.
 
 		Toggle output to lights
-			This toggles whether the scheduler is actually sending data out to the lights.
+			This toggles whether the scheduler is actually sending data out to the lights. Off or on stays that way, also for the next show, until it is toggled again. When automatic would give the same (on while a show plays, off while nothing plays), it goes back to automatic instead.
 
 		Toggle current playlist random
 			This toggles whether the current playing playlist is in random mode. Random mode requires at least 4 steps which are not flagged as being start of show or end of show.
@@ -591,7 +596,7 @@ Websockets:
 
 	APIs can also be called over web sockets by sending messages of the form
 
-		{"Type":"Command","Command":"","Parameters":"","Data":"","Reference":"","Pass":""}
+		{"Type":"Command","Command":"","Parameters":"","Data":"","Reference":"","Pass":"","NotAfter":""}
 		{"Type":"Query","Query":"","Parameters":"","Reference":"","Pass":""}
 		{"Type":"Stash","Command":"","Key":"","Data":"","Reference":"","Pass":""}
 		{"Type":"Login","Credential":"","Reference":""}

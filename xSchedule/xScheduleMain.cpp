@@ -4402,7 +4402,7 @@ void xScheduleFrame::UpdateUI(bool force)
 
     if (!_suspendOTL) {
         if (!__schedule->GetOptions()->IsSendOffWhenNotRunning() && __schedule->GetManualOutputToLights() == -1) {
-            if (__schedule->GetRunningPlayList() == nullptr && !__schedule->IsXyzzy() && !__schedule->IsTest()) {
+            if (!__schedule->NeedsOutputToLights()) {
                 if (__schedule->IsOutputToLights())
                     __schedule->SetOutputToLights(this, false, false);
             }
