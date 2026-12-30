@@ -80,6 +80,8 @@ inline void ShowPluginDialog(wxDialog* dlg, int okButtonId, std::function<void(b
         // Windows also sends this when the owner is minimised; Hide() has already cleared IsShown() when it is closed
         if (event.IsShown() || dlg->IsShown() || *closed) return;
         *closed = true;
+        // the plugin is being stopped and its window takes this dialog with it: nothing is left for onClose to work with
+        if (parent != nullptr && parent->IsBeingDeleted()) return;
 
         if (parent != nullptr) {
             parent->Enable();

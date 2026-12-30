@@ -65,6 +65,8 @@ XSCHEDULE RELEASE NOTES
                                message, not 2. Ok in Options doesn't count messages again (issue #188)
     -bug (ryanbuzzanca)        SMS plugin: Ok in Options no longer doubles the magic words or keeps deleted ones, and
                                options that can't be saved are used all the same, with a message (issue #189)
+    -bug (ryanbuzzanca)        SMS plugin: a crash or a full disk while Options is saved no longer costs you the
+                               logins and the other options
     -bug (ryanbuzzanca)        SMS plugin: messages older than an hour count as old as they are, instead of twice that,
                                so they stay up to Maximum Message Age (issue #190)
     -bug (ryanbuzzanca)        The SMS web page shows all messages when about 25 or more are waiting (issue #191)
@@ -194,6 +196,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Remote Falcon: after the token is changed, the new account also gets the playlist
     -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
                                Messages no longer stops the show while the window is open (issue #98)
+    -bug (ryanbuzzanca)        Remote Falcon and SMS plugins: turning the plugin off or closing xSchedule while the
+                               plugin's Options window is open no longer crashes
     -bug (ryanbuzzanca)        Set current text: moving text starts at the right place again when the step plays again,
                                and no longer slows down the show (issue #160)
     -bug (ryanbuzzanca)        Text item: %HOUR12% and %AMPM% show 12 PM at noon and 12 AM at midnight instead of 00 AM

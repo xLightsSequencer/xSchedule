@@ -3,6 +3,7 @@
 #include <wx/xml/xml.h>
 #include <wx/file.h>
 #include <wx/filename.h>
+#include <wx/wfstream.h>
 #include "../../xlights/src-core/utils/UtilFunctions.h"
 #include "../../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 #include "MagicWord.h"
@@ -169,8 +170,11 @@ bool SMSDaemonOptions::Save(const std::string& showDir)
     doc.SetRoot(node);
     {
         wxLogNull quiet; // or wxWidgets shows a message box
-        if (!doc.Save(options))
+        // a temporary file that replaces the old one only once it is complete, so a crash or a full disk can't cost the logins
+        wxTempFileOutputStream out(options);
+        if (!out.IsOk() || !doc.Save(out) || !out.Commit())
         {
+            out.Discard();
             spdlog::error("The SMS options could not be saved to {}.", options.ToStdString());
             return false;
         }
