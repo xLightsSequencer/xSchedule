@@ -19,7 +19,6 @@
 
 PlayListItemRunCommand::PlayListItemRunCommand(wxXmlNode* node) : PlayListItem(node)
 {
-    _started = false;
     _command = "";
     _parm1 = "";
     _parm2 = "";
@@ -39,7 +38,6 @@ void PlayListItemRunCommand::Load(wxXmlNode* node)
 PlayListItemRunCommand::PlayListItemRunCommand() : PlayListItem()
 {
     _type = "PLICommand";
-    _started = false;
     _command = "";
     _parm1 = "";
     _parm2 = "";
@@ -53,7 +51,6 @@ PlayListItem* PlayListItemRunCommand::Copy(const bool isClone) const
     res->_parm1 = _parm1;
     res->_parm2 = _parm2;
     res->_parm3 = _parm3;
-    res->_started = false;
     PlayListItem::Copy(res, isClone);
 
     return res;
@@ -92,14 +89,14 @@ std::string PlayListItemRunCommand::GetNameNoTime() const
 
 void PlayListItemRunCommand::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe)
 {
-    if (ms >= _delay && !_started)
+    if (_trigger.IsDue(ms, _delay))
     {
-        _started = true;
         spdlog::info("Launching command {} {},{},{}.", (const char*)_command.c_str(), (const char*)_parm1.c_str(), (const char*)_parm2.c_str(), (const char*)_parm3.c_str());
 
         const std::string parms = xScheduleFrame::GetScheduleManager()->GetCommandManager()->JoinParameters(_command, _parm1, _parm2, _parm3);
 
         ActionMessageData* amd = new ActionMessageData(_command, parms, "");
+        amd->_fromRunCommandItem = true;
         wxCommandEvent event(EVT_DOACTION);
         event.SetClientData(amd);
         wxPostEvent(wxGetApp().GetTopWindow(), event);
@@ -124,5 +121,10 @@ void PlayListItemRunCommand::Start(long stepLengthMS)
 {
     PlayListItem::Start(stepLengthMS);
 
-    _started = false;
+    _trigger.Start();
+}
+
+void PlayListItemRunCommand::Restart()
+{
+    _trigger.Restart();
 }

@@ -189,6 +189,7 @@ public:
     }
     virtual void Stop() {
     }
+    // the step starts again from its beginning while it plays: an item that does something once does it again
     virtual void Restart() {
     }
     virtual void Pause(bool pause) {

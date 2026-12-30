@@ -290,7 +290,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This immediately jumps to the next step in the currently playing playlist. When playing queued steps the current one is removed from the queue.
 
 		Restart step in current playlist
-			This jumps back the the beginning of the current step in the currently playing playlist
+			This jumps back to the beginning of the current step in the currently playing playlist. All its items run again, such as Run Command, Run Process, CURL or MQTT. Only when a Run Command item restarts the step, the Run Command items do not run again, as that would never end. The same goes for a jump to the step that is playing.
 
 		Prior step in current playlist
 			This jumps back to the step that played prior to the current step in the currently playing playlist.

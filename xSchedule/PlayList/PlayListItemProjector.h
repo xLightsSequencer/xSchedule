@@ -101,6 +101,7 @@ public:
     #pragma region Playing
     virtual void Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) override;
     virtual void Start(long stepLengthMS) override;
+    virtual void Restart() override { _started = false; }
     #pragma endregion Playing
 
 #pragma region UI

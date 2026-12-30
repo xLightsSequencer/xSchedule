@@ -11,6 +11,7 @@
  **************************************************************/
 
 #include "PlayListItem.h"
+#include "RunCommandTrigger.h"
 #include <string>
 #include <list>
 
@@ -26,7 +27,7 @@ protected:
     std::string _parm1;
     std::string _parm2;
     std::string _parm3;
-    bool _started;
+    RunCommandTrigger _trigger;
     #pragma endregion Member Variables
 
 public:
@@ -67,6 +68,7 @@ public:
     #pragma region Playing
     virtual void Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) override;
     virtual void Start(long stepLengthMS) override;
+    virtual void Restart() override;
     #pragma endregion Playing
 
     #pragma region UI

@@ -32,6 +32,7 @@
 
 #include "xScheduleMain.h"
 #include "CommandParameters.h"
+#include "PlayList/RunCommandTrigger.h"
 #include "Diagnostics.h"
 
 #include <wx/dcmemory.h>
@@ -4413,6 +4414,7 @@ void xScheduleFrame::DoAction(wxCommandEvent& event)
     wxString msg = "";
 
     Diagnostics::CommandSource source(amd->_source);
+    RunCommandTrigger::CommandScope scope(amd->_fromRunCommandItem);
     __schedule->Action(amd->_command, amd->_parameters, amd->_data, playlist, step, schedule, rate, msg);
 
     delete amd;
