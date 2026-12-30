@@ -513,15 +513,19 @@ void VirtualMatrix::Start() {
                     _startLocation = MMSTARTLOCATION::TOP_RIGHT;
                 }
             }
-            _startChannel = _modelNode->GetAttribute("StartChannel", "1");
+            _startChannel = effects.GetStartChannel(model);
         } else {
             _width = 0;
             _height = 0;
         }
     }
 
+    if (GetStartChannelAsNumber() < 1) {
+        spdlog::warn("Virtual matrix {}: start channel '{}' can't be worked out, so it stays dark.", _name, _startChannel);
+    }
+
     if (_useMatrixSize) {
-        _size = wxSize(_width * _matrixMultiplier, _height * _matrixMultiplier);
+        _size = GetWindowSize(_width, _height, _matrixMultiplier, _rotation);
     }
 
     // create the window

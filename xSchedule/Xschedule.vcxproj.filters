@@ -26,6 +26,7 @@
     <ClCompile Include="MatricesDialog.cpp" />
     <ClCompile Include="MatrixMapper.cpp" />
     <ClCompile Include="md5.cpp" />
+    <ClCompile Include="ModelStartChannel.cpp" />
     <ClCompile Include="OptionsDialog.cpp" />
     <ClCompile Include="PlayList\VideoWindowPositionDialog.cpp" />
     <ClCompile Include="RunningSchedule.cpp" />
@@ -649,6 +650,7 @@
     <ClInclude Include="MIDIDeviceName.h" />
     <ClInclude Include="MIDIQuarterFrames.h" />
     <ClInclude Include="md5.h" />
+    <ClInclude Include="ModelStartChannel.h" />
     <ClInclude Include="MQTTClientId.h" />
     <ClInclude Include="MyTreeItemData.h" />
     <ClInclude Include="OptionsDialog.h" />

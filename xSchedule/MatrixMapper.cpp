@@ -289,7 +289,7 @@ bool MatrixMapper::LoadModel() {
                 _customModelNodes = std::max(_customModelNodes, n);
             }
         }
-        _startChannel = node->GetAttribute("StartChannel", "1");
+        _startChannel = effects.GetStartChannel(node);
     } else {
         _strings = (int)RGBEffects::GetStrings(node);
         _strandsPerString = (int)RGBEffects::GetStrandsPerString(node);
@@ -306,7 +306,7 @@ bool MatrixMapper::LoadModel() {
         } else {
             _startLocation = MMSTARTLOCATION::TOP_RIGHT;
         }
-        _startChannel = node->GetAttribute("StartChannel", "1");
+        _startChannel = effects.GetStartChannel(node);
     }
 
     return true;
@@ -339,6 +339,10 @@ size_t MatrixMapper::Map(int x, int y, long startChannel) const {
     if (IsCustomModel()) {
         return MapCustom(x, y, startChannel);
     }
+
+    // without a start channel, e.g. because its controller was renamed, a matrix has no lights. Other props would light up.
+    if (startChannel < 1)
+        return NO_PIXEL;
 
     size_t loc = startChannel;
 

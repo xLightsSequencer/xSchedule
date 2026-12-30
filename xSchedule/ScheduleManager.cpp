@@ -24,6 +24,7 @@
 #include "OutputProcess.h"
 #include "OutputProcessExcludeDim.h"
 #include "Pinger.h"
+#include "RGBEffects.h"
 #include "RemovedItems.h"
 #include "RemoteSync.h"
 #include "RunningSchedule.h"
@@ -4789,6 +4790,35 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
             wxString msg = wxString::Format("    ERR: Matrix '%s' is meant to finish at channel %ld but last available channel is %ld.", (*n)->GetName().c_str(), lastChannel, (long)_outputManager->GetTotalChannels());
             LogAndWrite(f, msg.ToStdString());
             errcount++;
+        }
+    }
+
+    if (errcount + warncount == errcountsave + warncountsave) {
+        LogAndWrite(f, "    No problems found");
+    }
+    errcountsave = errcount;
+    warncountsave = warncount;
+
+    // Matrices whose start channel can't be worked out
+    LogAndWrite(f, "");
+    LogAndWrite(f, "Matrices without a start channel");
+
+    for (const auto& it : *GetOptions()->GetMatrices()) {
+        if (it->GetStartChannelAsNumber() < 1) {
+            LogAndWrite(f, "    ERR: Matrix '" + it->GetName() + "' starts at '" + it->GetStartChannel() + "', which isn't on any controller. Nothing is shown on it.");
+            errcount++;
+        }
+    }
+    {
+        RGBEffects effects;
+        for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
+            // one made from a model takes the model's start channel each time it starts
+            const wxXmlNode* model = it->GetFromModel() == "" ? nullptr : effects.GetModel(it->GetFromModel());
+            const std::string start = model == nullptr ? it->GetStartChannel() : effects.GetStartChannel(model);
+            if (_outputManager->DecodeStartChannel(start) < 1) {
+                LogAndWrite(f, "    ERR: Virtual Matrix '" + it->GetName() + "' starts at '" + start + "', which isn't on any controller. Nothing is shown in it.");
+                errcount++;
+            }
         }
     }
 

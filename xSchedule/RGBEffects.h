@@ -6,6 +6,8 @@
 
 #include <wx/xml/xml.h>
 
+#include "ModelStartChannel.h"
+
 class RGBEffects {
     wxXmlDocument* _rgbEffects = nullptr;
 
@@ -19,6 +21,10 @@ public:
     std::list<std::string> GetModels(const std::string& ofType);
     // nullptr when there is no such model (e.g. renamed or deleted in xLights) or no layout could be loaded
     wxXmlNode* GetModel(const std::string& model);
+    // of one of the models above, in a form OutputManager::DecodeStartChannel() understands
+    std::string GetStartChannel(const wxXmlNode* model) const {
+        return GetModelStartChannel(_rgbEffects->GetRoot(), model);
+    }
 
     // xLights 2026 replaced the generic parm1/2/3 model attributes with named ones: NumStrings, NodesPerString and
     // StrandsPerString on matrix, tree and sphere models, CustomWidth/CustomHeight on custom models. Layouts saved by

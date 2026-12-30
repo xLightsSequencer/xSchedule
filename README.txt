@@ -178,6 +178,11 @@ XSCHEDULE RELEASE NOTES
                                (issue #167)
     -bug (ryanbuzzanca)        Text and Screen Map items work on a matrix made from a custom model, which stayed dark
                                (issue #161)
+    -bug (ryanbuzzanca)        Matrices work with a model that starts at or after another model (@Tree:1, >Tree:1). One
+                               whose start channel can't be found lights nothing, instead of the props on the first
+                               channels, and Check Schedule reports it (issue #266)
+    -bug (ryanbuzzanca)        A virtual matrix turned a quarter (90 CW or 90 CCW) gets a window of the right shape
+                               (issue #266)
     -bug (ryanbuzzanca)        Virtual matrices no longer flicker while nothing is playing or in test mode, when output
                                processing is used (issue #163)
     -bug (ryanbuzzanca)        The lights stay on while the Virtual Matrices window is open (issue #262)
