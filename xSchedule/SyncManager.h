@@ -61,6 +61,7 @@ protected:
     bool _useStepMMSSFormat = false;
     long _stepOffsetMS = 0; // the timecode offset, for the step number in the hours
     ScheduleManager* _scheduleManager = nullptr;
+    std::string _settings; // what SyncManager::MasterSettings gave when this master was created
 
     uint32_t GetHours(uint32_t ms, uint32_t step, int overrideBaseTime) const {
         if (overrideBaseTime < 0 && _useStepMMSSFormat && _supportsStepMMSSFormat) {
@@ -81,7 +82,14 @@ public:
     }
     virtual void SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS, uint32_t playlistMS, const std::string& fseq, const std::string& media, const std::string& step, const std::string& timeItem, uint32_t stepno, int overridetimeSecs) const = 0;
     virtual std::string GetType() const = 0;
+    // A reactive master only sends this when its remotes were following something, so it can be called again and again
     virtual void SendStop() const = 0;
+    void SetSettings(const std::string& settings) {
+        _settings = settings;
+    }
+    const std::string& GetSettings() const {
+        return _settings;
+    }
     uint32_t GetMS() const {
         return _ms;
     }
@@ -94,6 +102,7 @@ public:
     bool IsRemoteMode(REMOTEMODE mode) const {
         return _remoteMode == mode;
     }
+    // false: a thread of its own sends the time, and the stop when nothing plays any more or the master goes
     virtual bool IsReactive() const {
         return true;
     }
@@ -106,6 +115,7 @@ class SyncManager {
     ScheduleManager* _scheduleManager = nullptr;
 
     std::unique_ptr<SyncBase> CreateSync(SYNCMODE sm, REMOTEMODE rm) const;
+    std::string MasterSettings(SYNCMODE sm) const;
 
 public:
     SyncManager(ScheduleManager* scheduleManager);
@@ -129,5 +139,6 @@ public:
     bool IsFPPRemoteOrMaster() const;
     bool IsMaster(SYNCMODE mode) const;
     void SendStop() const;
+    void StopRemotes() const; // when nothing plays any more: only sends a stop to remotes that don't have it yet
     void ReloadOptions() const;
 };

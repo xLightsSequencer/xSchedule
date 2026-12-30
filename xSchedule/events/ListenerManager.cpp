@@ -823,7 +823,7 @@ void ListenerManager::SyncOSCStep(const std::string& stepName, const std::string
                 if (step.empty()) {
                     step = _scheduleManager->FindStepForTiming(timingName);
                     // Not a timing item here: go on with the name as it is. It may be a step's name. If not, what plays
-                    // stops, as for an unknown step name: OSC has no stop, so the old song would play on.
+                    // stops, as for an unknown step name: the old song would play on.
                     if (step.empty()) step = timingName;
                 }
                 if (progress >= 0 || frame >= 0) {

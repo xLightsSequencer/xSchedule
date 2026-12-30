@@ -6,6 +6,7 @@
 #include "OSCPacket.h"
 #include "RemoteSync.h"
 #include "ScheduleOptions.h"
+#include "StepTimecode.h"
 #include "events/ListenerARTNet.h"
 
 #include <cmath>
@@ -104,7 +105,6 @@ TEST_CASE("OSC remote reads the numbers its master sends", "[osc][sync]") {
         }
         CHECK(RemoteSync::PositionForFrame(800, 25) == 20000);
         CHECK(RemoteSync::PositionForFrame(0, 25) == 0);
-        CHECK_FALSE(Receive(OSCPacket("/Timecode/A", (int32_t)-1), options).IsSync());
     }
     SECTION("the timing item path") {
         options.SetRemotePath("/Timecode/%TIMINGITEM%");
@@ -178,7 +178,7 @@ TEST_CASE("OSC timecode without a usable number is ignored", "[osc][sync]") {
     };
     auto belowZero = [&](bool isFloat) {
         if (isFloat) {
-            for (float f : { -0.001f, -1.0f, -1000.0f }) CHECK_FALSE(Receive(OSCPacket("/Timecode/A", f), options).IsSync());
+            for (float f : { -0.001f, -0.999f, -1.001f, -2.0f, -3.0f, -1000.0f }) CHECK_FALSE(Receive(OSCPacket("/Timecode/A", f), options).IsSync());
             OSCPacket nan("/Timecode/A", 0.0f);
             nan.GetBuffer()[nan.GetBuffSize() - 4] = 0x7F;
             nan.GetBuffer()[nan.GetBuffSize() - 3] = 0xC0;
@@ -198,15 +198,62 @@ TEST_CASE("OSC timecode without a usable number is ignored", "[osc][sync]") {
         Use(options, frame);
         ignored(frame == OSCFRAME::FRAME_PROGRESS);
         belowZero(frame == OSCFRAME::FRAME_PROGRESS);
-        CHECK_FALSE(Receive(OSCPacket("/Timecode/A", (int32_t)-1), options).IsSync());
+        CHECK_FALSE(Receive(OSCPacket("/Timecode/A", (int32_t)-2), options).IsSync());
+        CHECK_FALSE(Receive(OSCPacket("/Timecode/A", (int32_t)-3), options).IsSync());
     }
 
-    // only in milliseconds: stop, pause and resume
+    // only in milliseconds: pause and resume
     Use(options, OSCTIME::TIME_MILLISECONDS);
-    CHECK(RemoteSync::IsStop(Receive(OSCPacket("/Timecode/A", (int32_t)-1), options).GetMS()));
     CHECK(RemoteSync::IsPause(Receive(OSCPacket("/Timecode/A", (int32_t)-2), options).GetMS()));
     CHECK(RemoteSync::IsResume(Receive(OSCPacket("/Timecode/A", (int32_t)-3), options).GetMS()));
-    CHECK(Receive(OSCPacket("/Timecode/A", (int32_t)-1), options).IsSync());
+}
+
+TEST_CASE("An OSC remote stops at -1 in every format", "[osc][sync]") {
+    OSCOptions options;
+    auto stops = [&](bool isTime, OSCTIME time, OSCFRAME frame) {
+        CAPTURE(isTime, (int)time, (int)frame);
+        // the kind of number the master chooses
+        auto p = OSCPacket::IsDecimal(isTime, time, frame) ? Receive(OSCPacket("/Timecode/Song 1", -1.0f), options)
+                                                           : Receive(OSCPacket("/Timecode/Song 1", (int32_t)-1), options);
+        REQUIRE(p.IsSync());
+        CHECK(p.GetStepName() == "Song 1");
+        CHECK(RemoteSync::IsStop(p.GetMS()));
+        // these would be used instead
+        CHECK(p.GetFrame() < 0);
+        CHECK(p.GetProgress() < 0);
+    };
+    for (OSCTIME time : { OSCTIME::TIME_SECONDS, OSCTIME::TIME_MILLISECONDS }) {
+        Use(options, time);
+        stops(true, time, OSCFRAME::FRAME_DEFAULT);
+    }
+    for (OSCFRAME frame : { OSCFRAME::FRAME_DEFAULT, OSCFRAME::FRAME_24, OSCFRAME::FRAME_25, OSCFRAME::FRAME_2997, OSCFRAME::FRAME_30, OSCFRAME::FRAME_60, OSCFRAME::FRAME_PROGRESS }) {
+        Use(options, frame);
+        stops(false, OSCTIME::TIME_SECONDS, frame);
+    }
+}
+
+TEST_CASE("An FPP remote goes to the master's time, whatever its own frame rate", "[fpp][sync]") {
+    // 44 s into a sequence with 25 ms frames, on a remote whose copy has 50 ms frames
+    CHECK(RemoteSync::PositionForFPPSync(44.0f, 1760, 50) == 44000);
+    CHECK(RemoteSync::PositionForFPPSync(44.0f, 1760, 25) == 44000);
+    CHECK(RemoteSync::PositionForFPPSync(3600.025f, 144001, 50) == 3600025);
+    CHECK(RemoteSync::PositionForFPPSync(0.0f, 0, 50) == 0);
+
+    // no usable seconds: the frame number is all there is
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    for (float none : { 0.0f, -1.0f, nan }) CHECK(RemoteSync::PositionForFPPSync(none, 800, 25) == 20000);
+
+    CHECK(RemoteSync::PositionForFPPSync(std::numeric_limits<float>::infinity(), 1, 50) == RemoteSync::MAX_POSITION_MS);
+    CHECK(RemoteSync::PositionForFPPSync(0.0f, 0xFFFFFFFF, 50) == RemoteSync::MAX_POSITION_MS);
+}
+
+TEST_CASE("MIDI timecode has room for 32 step numbers", "[midi][sync]") {
+    CHECK(StepTimecode::FitsMIDI(0, 0));
+    CHECK(StepTimecode::FitsMIDI(31, 0));
+    CHECK_FALSE(StepTimecode::FitsMIDI(32, 0));
+    // whole hours of the offset take room as well
+    CHECK(StepTimecode::FitsMIDI(29, 2 * StepTimecode::HOUR_MS));
+    CHECK_FALSE(StepTimecode::FitsMIDI(30, 2 * StepTimecode::HOUR_MS));
 }
 
 TEST_CASE("OSC timecode with more than one number uses the first", "[osc][sync]") {

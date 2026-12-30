@@ -14,6 +14,8 @@
 #include <string>
 
 class OSCOptions;
+enum class OSCTIME;
+enum class OSCFRAME;
 
 typedef enum {
     OSCNONE,
@@ -84,6 +86,8 @@ public:
         return _path;
     }
     static bool IsPathValid(const std::string& path);
+    // whether timecode in this format is a decimal number, rather than a whole one
+    static bool IsDecimal(bool isTime, OSCTIME time, OSCFRAME frame);
     std::string GetP1() const;
     std::string GetP2() const;
     std::string GetP3() const;

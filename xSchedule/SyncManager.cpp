@@ -62,14 +62,64 @@ SyncManager::SyncManager(ScheduleManager* scheduleManager) :
     }
 }
 
+// Everything a master reads from the options when it is created. A master whose settings change is created again.
+std::string SyncManager::MasterSettings(SYNCMODE sm) const {
+    const ScheduleOptions* options = _scheduleManager->GetOptions();
+    std::string res = _scheduleManager->GetForceLocalIP();
+    auto add = [&res](const std::string& setting) { res += "\n" + setting; };
+
+    switch (sm) {
+    case SYNCMODE::FPPUNICASTMASTER:
+    case SYNCMODE::FPPUNICASTCSVMASTER:
+        for (const auto& it : options->GetFPPRemotes()) {
+            add(it);
+        }
+        break;
+    case SYNCMODE::OSCMASTER: {
+        const OSCOptions* osc = options->GetOSCOptions();
+        add(osc->GetIPAddress());
+        add(std::to_string(osc->GetServerPort()));
+        add(osc->GetMasterPath());
+        add(std::to_string(osc->IsTime()));
+        add(std::to_string(static_cast<int>(osc->GetTimeCode())));
+        add(std::to_string(static_cast<int>(osc->GetFrameCode())));
+    } break;
+    case SYNCMODE::MIDIMASTER:
+        add(options->GetMIDITimecodeDevice());
+        add(std::to_string(static_cast<int>(options->GetMIDITimecodeFormat())));
+        add(std::to_string(options->GetMIDITimecodeOffset()));
+        break;
+    case SYNCMODE::ARTNETMASTER:
+        add(std::to_string(static_cast<int>(options->GetARTNetTimeCodeFormat())));
+        break;
+    default:
+        break;
+    }
+    return res;
+}
+
 void SyncManager::AddMaster(SYNCMODE sm) {
+    const std::string settings = MasterSettings(sm);
+    for (const auto& it : _masters) {
+        if (it->IsMode(sm) && it->GetSettings() == settings) {
+            // another mode was changed: this master's remotes go on with the song
+            it->ReloadOptions();
+            return;
+        }
+    }
+
     RemoveMaster(sm);
-    _masters.emplace_back(std::move(CreateSync(sm, REMOTEMODE::DISABLED)));
+    _masters.emplace_back(CreateSync(sm, REMOTEMODE::DISABLED));
+    _masters.back()->SetSettings(settings);
 }
 
 void SyncManager::RemoveMaster(SYNCMODE sm) {
     for (auto it = begin(_masters); it != end(_masters); ++it) {
         if ((*it)->IsMode(sm)) {
+            // nothing would tell its remotes any more that the song ends
+            if ((*it)->IsReactive()) {
+                (*it)->SendStop();
+            }
             _masters.erase(it);
             return;
         }
@@ -88,9 +138,8 @@ void SyncManager::ClearRemote() {
 }
 
 void SyncManager::ClearMasters() {
-    while (_masters.size() > 0) {
-        _masters.remove(_masters.front());
-    }
+    StopRemotes();
+    _masters.clear();
 }
 
 void SyncManager::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS, uint32_t playlistMS, const std::string& fseq, const std::string& media, const std::string& step, const std::string& timeItem, uint32_t stepno, int overridetimeSecs) const {
@@ -202,6 +251,14 @@ bool SyncManager::IsMaster(SYNCMODE mode) const {
 void SyncManager::SendStop() const {
     for (auto& it : _masters) {
         it->SendStop();
+    }
+}
+
+void SyncManager::StopRemotes() const {
+    for (auto& it : _masters) {
+        if (it->IsReactive()) {
+            it->SendStop();
+        }
     }
 }
 

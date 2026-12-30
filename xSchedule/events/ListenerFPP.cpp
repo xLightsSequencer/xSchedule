@@ -15,6 +15,7 @@
 #include "../xlights/src-core/outputs/IPOutput.h"
 #include "../xScheduleVersion.h"
 #include "../Control.h"
+#include "../RemoteSync.h"
 #include "../xlights/src-core/utils/ip_utils.h"
 #include <log.h>
 #include <wx/socket.h>
@@ -234,7 +235,7 @@ void ListenerFPP::Poll() {
                             size_t readSize = std::min((size_t)_socket->GetLastIOReadSize(), sizeof(buffer));
                             std::string fileName = readSize > nameOffset ? std::string(sp->filename, strnlen(sp->filename, readSize - nameOffset)) : std::string();
                             uint32_t frameNumber = sp->frameNumber;
-                            long ms = frameNumber * _frameMS;
+                            long ms = RemoteSync::PositionForFPPSync(sp->secondsElapsed, frameNumber, _frameMS);
 
                             spdlog::debug("FPP Sync type {} frame {} ms {} {}.", (int)packetType, frameNumber, ms, (const char*)fileName.c_str());
 

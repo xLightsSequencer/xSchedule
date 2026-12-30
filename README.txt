@@ -137,6 +137,13 @@ XSCHEDULE RELEASE NOTES
                                for a moment or stopping the next one (issue #153)
     -bug (ryanbuzzanca)        FPP remotes no longer stop the next song as it starts, which left the lights off for up
                                to 0.2 seconds when the master went from one song to the next (issue #206)
+    -bug (ryanbuzzanca)        FPP remotes stop when a schedule with a hard stop ends in the middle of a song
+                               (issue #261)
+    -bug (ryanbuzzanca)        Remotes stop when their master is switched off or closed in the middle of a song
+                               (issue #263)
+    -bug (ryanbuzzanca)        FPP remotes are at the right place in the song when their copy of the sequence has
+                               another frame rate than the master's (issue #271)
+    -bug (ryanbuzzanca)        FPP CSV remotes play sequences with a comma in the name (issue #271)
     -bug (ryanbuzzanca)        OSC remotes follow the time or frame number an xSchedule master sends, at any frame
                                rate, instead of jumping to the start or stopping (issue #138)
     -bug (ryanbuzzanca)        OSC remotes no longer go back to the start of a song again and again when the name of
@@ -144,11 +151,15 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        OSC remotes follow a master that sends Progress (issue #172)
     -bug (ryanbuzzanca)        OSC remotes with the /Timecode/%TIMINGITEM% path find the step by its timing item, also
                                when the step has a name of its own (issue #174)
+    -bug (ryanbuzzanca)        OSC remotes stop when their master stops: an OSC master now sends -1. Remotes that get
+                               seconds, frames or progress need this version as well (issue #263)
     -bug (ryanbuzzanca)        Choosing another sequence for an FSEQ step with Fast start audio updates its length
     -bug (ryanbuzzanca)        Art-Net timecode master: a looping playlist no longer tells remotes to stop each time it
                                starts again (issue #173)
     -bug (ryanbuzzanca)        MIDI timecode master: the time is no longer a minute ahead for a moment when the minute
                                changes (issue #139)
+    -bug (ryanbuzzanca)        Song#:MM:SS timecode over MIDI has room for 32 steps. The Options say so, and the log
+                               and Check Schedule warn about a step that has none (issue #271)
     -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
                                instead of jumping into the first song or starting the first playlist (issue #108)
     -bug (ryanbuzzanca)        MQTT events stay connected when an MQTT playlist item plays or another computer uses

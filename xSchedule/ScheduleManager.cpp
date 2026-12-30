@@ -949,6 +949,11 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
         DoXyzzy("close", "", msg, "");
     }
 
+    if (GetRunningPlayList() == nullptr) {
+        // whatever ended the last playlist, such as a hard stop of a schedule, and in test mode too
+        _syncManager->StopRemotes();
+    }
+
     if (IsTest()) {
         long msec = OutputTimeMS(_startTime);
 
@@ -3248,6 +3253,13 @@ void ScheduleManager::StopPlayList(PlayList* playlist, bool atendofcurrentstep, 
 }
 
 void ScheduleManager::StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, bool sustain, bool stopSchedules) {
+    // the remotes only stop if this playlist was what they were following, not one that waits while another plays
+    auto stopRemotes = [this](const PlayList* playList) {
+        if (playList == GetRunningPlayList()) {
+            _syncManager->SendStop();
+        }
+    };
+
     if (_immediatePlay != nullptr && _immediatePlay->GetId() == id) {
         if (atendofcurrentstep) {
             _immediatePlay->StopAtEndOfCurrentStep();
@@ -3264,7 +3276,7 @@ void ScheduleManager::StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, 
             if (atendofcurrentstep) {
                 it->StopAtEndOfCurrentStep();
             } else {
-                _syncManager->SendStop();
+                stopRemotes(it);
                 it->Stop();
             }
         }
@@ -3277,7 +3289,7 @@ void ScheduleManager::StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, 
                 if (atendofcurrentstep) {
                     it->GetPlayList()->StopAtEndOfCurrentStep();
                 } else {
-                    _syncManager->SendStop();
+                    stopRemotes(it->GetPlayList());
                     it->Stop();
                 }
             }
@@ -4528,6 +4540,30 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
     }
     errcountsave = errcount;
     warncountsave = warncount;
+
+    // Song#:MM:SS timecode sends the number of the step as the hours
+    if (_syncManager->IsMaster(SYNCMODE::MIDIMASTER) && _scheduleOptions->IsUseStepMMSSTimecodeFormat()) {
+        LogAndWrite(f, "");
+        LogAndWrite(f, "Steps that Song#:MM:SS MIDI timecode has no room for");
+
+        for (const auto& it : _playLists) {
+            long number = 0;
+            for (const auto& s : it->GetSteps()) {
+                if (s->GetBaseTimeCodeTime() < 0 && !StepTimecode::FitsMIDI(number, _scheduleOptions->GetMIDITimecodeOffset())) {
+                    LogAndWrite(f, "    WARN: Playlist '" + it->GetNameNoTime() + "' step '" + s->GetNameNoTime() + "' (number " + std::to_string(number + 1) + "): MIDI timecode remotes show another step from here on. Use Art-Net timecode, or a playlist with fewer steps.");
+                    warncount++;
+                    break;
+                }
+                ++number;
+            }
+        }
+
+        if (errcount + warncount == errcountsave + warncountsave) {
+            LogAndWrite(f, "    No problems found");
+        }
+        errcountsave = errcount;
+        warncountsave = warncount;
+    }
 
     // Multiple FSEQ in one step
     LogAndWrite(f, "");

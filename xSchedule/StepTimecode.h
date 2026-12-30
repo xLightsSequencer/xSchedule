@@ -23,6 +23,14 @@ inline long HoursForStep(long step, long offsetMS) {
     return step + offsetMS / HOUR_MS;
 }
 
+// MIDI timecode has 5 bits for the hours: a remote takes the 33rd step for the first one
+constexpr long MIDI_HOURS = 32;
+
+inline bool FitsMIDI(long step, long offsetMS) {
+    const long hours = HoursForStep(step, offsetMS);
+    return hours >= 0 && hours < MIDI_HOURS;
+}
+
 // the step the hours a remote receives stand for; negative before the first step
 inline long StepForHours(long hours, long offsetMS) {
     return hours - offsetMS / HOUR_MS;
