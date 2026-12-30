@@ -37,6 +37,8 @@ class ListenerSMPTE : public ListenerBase
         virtual void StartProcess(const std::string& localIP) override;
         virtual void StopProcess() override;
         virtual void Poll() override;
+        int GetMode() const { return _mode; }
+        std::string GetDevice() const { return _device; }
         virtual std::string FormatTime(size_t timems) const override {
             return ListenerBase::FormatTime(_mode, timems);
         }

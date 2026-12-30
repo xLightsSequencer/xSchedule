@@ -44,7 +44,7 @@ public:
     OSCPacket(const std::string& path);
     OSCPacket(const std::string& path, int32_t value);
     OSCPacket(const std::string& path, float value);
-    OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options);
+    OSCPacket(uint8_t* buffer, int buffsize, const OSCOptions* options);
     void AddParameter(OSCTYPE type, const std::string value);
     bool IsSync() const {
         return _isSync;

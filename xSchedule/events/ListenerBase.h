@@ -42,6 +42,7 @@ class ListenerBase
         virtual void StartProcess(const std::string& localIP) = 0;
         virtual void StopProcess() = 0;
         bool IsOk() const { return _isOk; }
+        std::string GetLocalIP() const { return _localIP; }
         // A listener that reconnects by itself (MQTT) is polled even while it is not ok. Any other listener that is
         // not ok is restarted by its thread every 30 seconds.
         virtual bool PollsWhenNotOk() const { return false; }

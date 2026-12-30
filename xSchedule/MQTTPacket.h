@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-// Building the MQTT packets xSchedule sends, for the MQTT playlist item and the MQTT events.
+// Building the MQTT packets xSchedule sends, for the MQTT playlist item and the MQTT events, and comparing topics.
 
 namespace MQTTPacketBuilder {
 
@@ -57,16 +57,15 @@ inline std::vector<uint8_t> MakeConnect(const std::string& clientId, const std::
     std::vector<uint8_t> body;
     AppendString(body, "MQTT");
     body.push_back(0x04); // protocol version
-    // I only think I need to handle where user and password are present
-    const bool login = username != "" && password != "";
-    body.push_back((login ? 0xC0 : 0x00) | (cleanSession ? 0x02 : 0x00)); // flags
+    // a user name may come without a password, such as an access token; MQTT doesn't allow the other way round
+    const bool sendUsername = username != "";
+    const bool sendPassword = sendUsername && password != "";
+    body.push_back((sendUsername ? 0x80 : 0x00) | (sendPassword ? 0x40 : 0x00) | (cleanSession ? 0x02 : 0x00)); // flags
     body.push_back(keepAlive >> 8);
     body.push_back(keepAlive & 0xFF);
     AppendString(body, clientId);
-    if (login) {
-        AppendString(body, username);
-        AppendString(body, password);
-    }
+    if (sendUsername) AppendString(body, username);
+    if (sendPassword) AppendString(body, password);
     return MakePacket(0x10, body);
 }
 
@@ -79,9 +78,42 @@ inline std::vector<uint8_t> MakeSubscribe(int packetId, const std::string& topic
     return MakePacket(0x82, body);
 }
 
+inline std::vector<uint8_t> MakeUnsubscribe(int packetId, const std::string& topic) {
+    std::vector<uint8_t> body;
+    body.push_back((packetId & 0xFF00) >> 8);
+    body.push_back(packetId & 0xFF);
+    AppendString(body, topic);
+    return MakePacket(0xA2, body);
+}
+
 // asks the broker whether it is still there
 inline std::vector<uint8_t> MakePing() {
     return MakePacket(0xC0, {});
 }
 
 } // namespace MQTTPacketBuilder
+
+// Whether a topic to subscribe to covers the topic of a message: + stands for one level, # at the end for any number of
+// levels, also none. topic may have + and # itself: then it says whether filter covers all that topic covers.
+inline bool MQTTTopicMatches(const std::string& filter, const std::string& topic) {
+    // topics that start with $ are the broker's own, and a + or # at the start leaves them out
+    if (!topic.empty() && topic[0] == '$' && !filter.empty() && (filter[0] == '+' || filter[0] == '#')) return false;
+
+    size_t f = 0;
+    size_t t = 0;
+    for (;;) {
+        const size_t filterEnd = std::min(filter.find('/', f), filter.size());
+        const std::string level = filter.substr(f, filterEnd - f);
+        if (level == "#" && filterEnd == filter.size()) return true;
+
+        const size_t topicEnd = std::min(topic.find('/', t), topic.size());
+        const std::string topicLevel = topic.substr(t, topicEnd - t);
+        if (level != topicLevel && (level != "+" || topicLevel == "#")) return false;
+
+        const bool lastLevel = filterEnd == filter.size();
+        if (topicEnd == topic.size()) return lastLevel || filter.compare(filterEnd, std::string::npos, "/#") == 0;
+        if (lastLevel) return false;
+        f = filterEnd + 1;
+        t = topicEnd + 1;
+    }
+}

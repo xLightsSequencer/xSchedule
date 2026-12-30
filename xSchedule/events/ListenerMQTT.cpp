@@ -86,6 +86,7 @@ ListenerMQTT::ListenerMQTT(ListenerManager* listenerManager, const std::string& 
     _port = port;
     _username = username;
     _password = password;
+    _chosenClientId = clientId;
     _clientId = MQTTConnectionClientId(clientId); // kept when connecting again, so that the broker ends a dead connection
     _cleanSession = _clientId != clientId;
 }
@@ -135,12 +136,20 @@ void ListenerMQTT::StartProcess(const std::string& localIP)
 
 bool ListenerMQTT::Connect()
 {
-    wxIPV4address addr;
-    if (!addr.Hostname(_ip)) {
+    struct Lookup {
+        wxIPV4address addr;
+        bool found = false;
+    };
+    auto lookup = std::make_shared<Lookup>(); // shared, because an abandoned lookup still uses it
+    if (!DoneBeforeStop([lookup, ip = _ip] { lookup->found = lookup->addr.Hostname(ip); }, _stop)) {
+        return false;
+    }
+    if (!lookup->found) {
         // the address would stay 0.0.0.0, which is this computer on Linux
         spdlog::warn("MQTT broker {} was not found.", _ip);
         return false;
     }
+    wxIPV4address& addr = lookup->addr;
     addr.Service(_port);
 
 #ifndef __WXMSW__
@@ -225,27 +234,53 @@ void ListenerMQTT::Lost(const std::string& why)
     _timer.Lost(std::chrono::steady_clock::now());
 }
 
-void ListenerMQTT::Subscribe(const std::string& topic)
+void ListenerMQTT::Subscribe(const std::list<std::string>& topics)
 {
+    // To subscribe again makes the broker send its retained messages again, and the events would run. This is also called
+    // when only something else has changed, such as the mode.
+    if (topics == _topics) return;
+    _topics = topics;
+
+    // Many brokers send a message once for each subscription that covers it, and every time the events would run. So
+    // leave out what another topic covers already ("house/tree/dim" when there is "house/+/dim"), and unsubscribe from it
+    // too: with a client id of the user's own the broker may still have it from an earlier run.
+    std::list<std::string> wanted;
+    for (const auto& topic : topics) {
+        if (std::any_of(begin(wanted), end(wanted), [&](const std::string& it) { return MQTTTopicMatches(it, topic); })) continue;
+        wanted.remove_if([&](const std::string& it) { return MQTTTopicMatches(topic, it); });
+        wanted.push_back(topic);
+    }
+
     // Only queued here: this runs on the main thread and the listener thread owns the socket. Poll sends it.
     std::unique_lock<std::mutex> lock(_topicLock);
 
-    if (std::find(begin(_subscribed), end(_subscribed), topic) == end(_subscribed)) {
-        _subscribed.push_back(topic);
+    for (const auto& topic : _subscribed) {
+        if (std::find(begin(wanted), end(wanted), topic) == end(wanted)) _toUnsubscribe.push_back(topic);
     }
-    if (std::find(begin(_toSubscribe), end(_toSubscribe), topic) == end(_toSubscribe)) {
-        _toSubscribe.push_back(topic);
-    }
+    _toUnsubscribe.insert(end(_toUnsubscribe), begin(topics), end(topics));
+    _toUnsubscribe.remove_if([&](const std::string& it) { return std::find(begin(wanted), end(wanted), it) != end(wanted); });
+    _toSubscribe = wanted;
+    _subscribed = wanted;
 }
 
 bool ListenerMQTT::SendPendingSubscribes()
 {
     std::list<std::string> pending;
+    std::list<std::string> gone;
     {
         std::unique_lock<std::mutex> lock(_topicLock);
         pending.swap(_toSubscribe);
+        gone.swap(_toUnsubscribe);
     }
 
+    for (const auto& topic : gone) {
+        if (topic.empty() || topic.length() > MQTTPacketBuilder::MAX_STRING) continue; // was never subscribed to
+        spdlog::info("MQTT unsubscribing from topic {}.", topic);
+        if (!Send(MQTTPacketBuilder::MakeUnsubscribe(_msgId, topic))) {
+            return false;
+        }
+        _msgId = (_msgId % 0xFFFF) + 1;
+    }
     for (const auto& topic : pending) {
         if (topic.length() > MQTTPacketBuilder::MAX_STRING) {
             spdlog::error("MQTT topic too long to subscribe to: {}.", topic);
@@ -310,7 +345,7 @@ void ListenerMQTT::Poll()
         if (packet.type == 3) {
             spdlog::debug("MQTT Topic: {}.", packet.topic);
             _listenerManager->ProcessPacket(GetType(), packet.topic, packet.payload);
-        } else if (packet.type != 9 && packet.type != 13) { // SUBACK, PINGRESP
+        } else if (packet.type != 9 && packet.type != 11 && packet.type != 13) { // SUBACK, UNSUBACK, PINGRESP
             spdlog::debug("Unexpected MQTT Packet: {}.", packet.type);
         }
         _rx.erase(_rx.begin(), _rx.begin() + packet.length);

@@ -195,6 +195,10 @@ public:
     void ClearDirty() {
         _lastSavedChangeCount = _changeCount;
     }
+    // whether a remote with these options listens to the same port and understands the packets in the same way
+    bool IsSameForRemote(const OSCOptions& other) const {
+        return _clientport == other._clientport && _remotePath == other._remotePath && _time_not_frames == other._time_not_frames && _frame == other._frame && _time == other._time;
+    }
     wxXmlNode* Save();
     bool IsBroadcast() const {
         return _ipAddress == "255.255.255.255";

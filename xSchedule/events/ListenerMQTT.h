@@ -12,11 +12,15 @@
 
 #include "ListenerBase.h"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <functional>
+#include <future>
 #include <list>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <wx/sckipc.h>
@@ -150,19 +154,36 @@ private:
     std::chrono::seconds _retryDelay = MIN_RETRY;
 };
 
+// Runs work on a thread of its own and waits for it, but no longer than until stop is set. To look up a name can take many
+// seconds when the name server doesn't answer, and Stop() on the main thread waits for the listener thread. After false
+// the work is still going on, so it may only use what it owns.
+inline bool DoneBeforeStop(std::function<void()> work, const std::atomic<bool>& stop)
+{
+    std::packaged_task<void()> task(std::move(work));
+    const auto done = task.get_future();
+    std::thread(std::move(task)).detach();
+    while (done.wait_for(std::chrono::milliseconds(20)) != std::future_status::ready) {
+        if (stop) return false;
+    }
+    return true;
+}
+
 class ListenerMQTT : public ListenerBase {
     std::string _ip = "127.0.0.1";
     std::string _username = "";
     std::string _password = "";
     std::string _clientId = "xSchedule";
+    std::string _chosenClientId; // as it is in the event
     bool _cleanSession = false; // the broker forgets the client when it disconnects
     int _port = 1883;
     // A new one for every connection: a wxSocketClient that has seen the other end close keeps reporting that. Made
     // and used on the listener thread only.
     std::unique_ptr<wxSocketClient> _client;
-    // topics still to send a subscribe for; filled on the main thread, sent by the listener thread, which is the
-    // only thread that uses the socket
+    std::list<std::string> _topics; // what the events want; only used on the main thread
+    // topics still to send a subscribe or unsubscribe for; filled on the main thread, sent by the listener thread, which
+    // is the only thread that uses the socket
     std::list<std::string> _toSubscribe;
+    std::list<std::string> _toUnsubscribe;
     // every topic asked for, to subscribe again after reconnecting
     std::list<std::string> _subscribed;
     std::mutex _topicLock;
@@ -199,5 +220,9 @@ public:
     int GetBrokerPort() const {
         return _port;
     }
-    void Subscribe(const std::string& topic);
+    bool HasLogin(const std::string& username, const std::string& password, const std::string& clientId) const {
+        return _username == username && _password == password && _chosenClientId == clientId;
+    }
+    // all the topics the events want
+    void Subscribe(const std::list<std::string>& topics);
 };

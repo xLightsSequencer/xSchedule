@@ -148,7 +148,7 @@ OSCPacket::OSCPacket(const std::string& path, float value) {
     _isSync = false;
 }
 
-OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options) {
+OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, const OSCOptions* options) {
     _isOk = false;
     _isSync = false;
     _stepName = "";

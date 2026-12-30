@@ -61,7 +61,8 @@ void ListenerCSVFPP::StartProcess(const std::string& localIP) {
     }
     localaddr.Service(FPP_CTRL_CSV_PORT);
 
-    _socket = new wxDatagramSocket(localaddr, wxSOCKET_NONE);
+    // wxSOCKET_BLOCK: the socket belongs to this thread alone. Without it the main thread's event loop watches it too.
+    _socket = new wxDatagramSocket(localaddr, wxSOCKET_BLOCK);
     if (_socket == nullptr) {
         spdlog::error("Error opening datagram for FPP CSV reception. {}", (const char*)localaddr.IPAddress().c_str());
     } else if (!_socket->IsOk()) {

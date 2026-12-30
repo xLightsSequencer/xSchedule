@@ -49,6 +49,8 @@ protected:
     std::set<std::string> _eventSources;
     std::map<std::string, std::set<int>> _eventUniverses; // only for events that check a universe
     void UpdateEventFilter();
+    int GetTimecodeMIDIDeviceId() const;
+    bool HasNewSettings(ListenerBase* listener, const std::string& localIP) const;
     bool IsWanted(const std::string& source) const;
     bool IsWanted(const std::string& source, int universe) const;
 

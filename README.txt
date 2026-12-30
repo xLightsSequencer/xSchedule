@@ -131,6 +131,15 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        MQTT events notice within a minute that the broker or the network has gone, and
                                reconnect when it is back (issue #178)
     -bug (ryanbuzzanca)        MQTT events connect with a long password, such as an access token (issue #179)
+    -bug (ryanbuzzanca)        MQTT events with a + or # in the topic fire, and a user name without a password is
+                               sent to the broker (issue #275)
+    -bug (ryanbuzzanca)        E1.31 events only look at light levels: priorities for every address and preview
+                               data no longer fire them (issue #275)
+    -bug (ryanbuzzanca)        Changed settings of events and remotes work at once instead of after a restart: MQTT
+                               login, OSC port, SMPTE frame rate and input, MIDI timecode device, and Local IP
+                               (issue #274)
+    -bug (ryanbuzzanca)        Linux: serial events work again within half a minute after a USB adapter that was
+                               unplugged is back (issue #274)
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
     -bug (ryanbuzzanca)        Crash reports: passwords in the show file and the log are replaced by *** (issue #226)
@@ -258,6 +267,9 @@ XSCHEDULE RELEASE NOTES
                                missing the show starts without a message box and tries it again (issue #140)
     -bug (ryanbuzzanca)        Changing the mode or closing the Events dialog no longer stops the lights for up to a
                                second when there are FPP or FPP CSV events (issue #180)
+    -bug (ryanbuzzanca)        Linux: xSchedule no longer crashes when the mode or the events are changed while OSC,
+                               E1.31, Art-Net or FPP packets arrive, or by FPP event items that send to all
+                               FPPs (issue #285)
     -bug (ryanbuzzanca)        A serial controller on an FPP that stops answering no longer freezes the lights. It is
                                now pinged once a minute like network controllers, also for Ping events (issue #183)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
