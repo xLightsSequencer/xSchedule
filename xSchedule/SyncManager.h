@@ -102,7 +102,7 @@ public:
     bool IsRemoteMode(REMOTEMODE mode) const {
         return _remoteMode == mode;
     }
-    // false: a thread of its own sends the time, and the stop when nothing plays any more or the master goes
+    // false: a thread of its own sends the time, and the stop when nothing plays any more, the playlist is paused, or the master goes
     virtual bool IsReactive() const {
         return true;
     }
@@ -139,6 +139,6 @@ public:
     bool IsFPPRemoteOrMaster() const;
     bool IsMaster(SYNCMODE mode) const;
     void SendStop() const;
-    void StopRemotes() const; // when nothing plays any more: only sends a stop to remotes that don't have it yet
+    void StopRemotes() const; // when nothing plays any more or the playlist is paused: only sends a stop to remotes that don't have it yet
     void ReloadOptions() const;
 };

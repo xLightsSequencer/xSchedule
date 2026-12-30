@@ -28,6 +28,7 @@ class SyncArtNet : public SyncBase
     TIMECODEFORMAT _timeCodeFormat = TIMECODEFORMAT::F24;
     ArtNetTimecodeThread* _threadTimecode = nullptr;
     mutable std::mutex _sendLock;
+    mutable bool _sentTime = false; // since the last stop
 
     public:
 

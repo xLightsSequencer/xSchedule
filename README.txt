@@ -154,6 +154,8 @@ XSCHEDULE RELEASE NOTES
                                (issue #261)
     -bug (ryanbuzzanca)        Remotes stop when their master is switched off or closed in the middle of a song
                                (issue #263)
+    -bug (ryanbuzzanca)        Remotes stop while their master is paused, and start again where it carries on
+                               (issue #263)
     -bug (ryanbuzzanca)        FPP remotes are at the right place in the song when their copy of the sequence has
                                another frame rate than the master's (issue #271)
     -bug (ryanbuzzanca)        FPP CSV remotes play sequences with a comma in the name (issue #271)

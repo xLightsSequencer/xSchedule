@@ -503,28 +503,25 @@ int ScheduleManager::DoSync(const std::string& filename, long ms) {
 
 void ScheduleManager::UpdatePlaybackSnapshot() {
     PlaybackState state;
-    bool advancing = false;
     PlayList* pl = GetRunningPlayList();
-    if (pl != nullptr) {
+    if (pl != nullptr && !pl->IsStandingStill()) {
         PlayListStep* step = pl->GetRunningStep();
         state.playing = true;
         state.playlistMS = pl->GetPosition();
         state.stepNo = pl->GetRunningStepIndex();
         state.stepMS = step == nullptr ? 0 : step->GetPosition();
         state.baseTimeCodeSecs = step == nullptr ? -1 : step->GetBaseTimeCodeTime();
-        advancing = !pl->IsPaused() && !pl->IsSuspended();
     }
 
     std::lock_guard<std::mutex> lock(_playbackSnapshotLock);
     _playbackSnapshot = state;
-    _playbackSnapshotAdvancing = advancing;
     _playbackSnapshotTaken = std::chrono::steady_clock::now();
 }
 
 PlaybackState ScheduleManager::GetPlaybackSnapshot() const {
     std::lock_guard<std::mutex> lock(_playbackSnapshotLock);
     PlaybackState state = _playbackSnapshot;
-    if (state.playing && _playbackSnapshotAdvancing) {
+    if (state.playing) {
         auto since = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - _playbackSnapshotTaken).count();
         if (since > 0) {
             state.playlistMS += since;
@@ -950,8 +947,8 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
         DoXyzzy("close", "", msg, "");
     }
 
-    if (GetRunningPlayList() == nullptr) {
-        // whatever ended the last playlist, such as a hard stop of a schedule, and in test mode too
+    if (const PlayList* playing = GetRunningPlayList(); playing == nullptr || playing->IsStandingStill()) {
+        // whatever ended or paused the last playlist, such as a hard stop of a schedule, and in test mode too
         _syncManager->StopRemotes();
     }
 
@@ -1025,7 +1022,8 @@ int ScheduleManager::Frame(bool outputframe, xScheduleFrame* frame) {
                     PlayBranchPlayList(running, *call, done);
                 }
 
-                if (running->GetRunningStep() != nullptr) {
+                // while it stands still its remotes are stopped. The first sync after that starts them again where it is.
+                if (running->GetRunningStep() != nullptr && !running->IsStandingStill()) {
                     size_t fms;
                     std::string tsn = "";
                     auto ts = running->GetRunningStep()->GetTimeSource(fms);

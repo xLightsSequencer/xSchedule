@@ -156,6 +156,10 @@ SyncArtNet::SyncArtNet(SyncArtNet&& from) noexcept :
     from._artnetSocket = nullptr; // this is a transfer of ownership
     _remoteAddr = from._remoteAddr;
     _timeCodeFormat = from._timeCodeFormat;
+    {
+        std::lock_guard<std::mutex> lock(from._sendLock);
+        _sentTime = from._sentTime;
+    }
 
     // the socket is in place before the thread is pointed at this object
     _threadTimecode = from._threadTimecode;
@@ -223,6 +227,10 @@ void SyncArtNet::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t step
     }
 
     const bool stop = playlistMS == 0xFFFFFFFF; // sent as all zeros
+    if (stop && !_sentTime) {
+        return; // the remotes have it already
+    }
+    _sentTime = !stop;
     if (stop) {
         ms = 0;
     }
