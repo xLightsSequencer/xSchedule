@@ -138,7 +138,7 @@ void PlayListItemRunProcess::Frame(uint8_t* buffer, size_t size, size_t ms, size
         if (cmd != "")
         {
             // never wxEXEC_BLOCK: waiting is done by reporting the item busy until the process ends. Set _process
-            // first: if the process ends right away, wxExecute on Linux calls ProcessEnded before it returns
+            // first: if the process ends right away, wxExecute on Linux and macOS calls ProcessEnded before it returns
             _process = _waitForCompletion ? new RunProcessWatcher(this) : nullptr;
             long pid = wxExecute(cmd, wxEXEC_ASYNC, _process, &execEnv);
             if (pid == 0)
