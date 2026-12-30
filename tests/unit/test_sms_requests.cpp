@@ -125,6 +125,31 @@ TEST_CASE("After a restart an SMS is not handled again", "[sms]") {
         CHECK_FALSE(service.Receive(Text("+1002", "hello")));
         CHECK(service.Receive(Text("+1001", "hello")));
     }
+    SECTION("one that was over the maximum per phone still doesn't count") {
+        options.SetAcceptOneWordOnly(false);
+        options.SetSuccessMessage("");
+        options.SetMaximumMessagesPerPhone(2);
+        const auto one = Text("+1001", "one", 5), two = Text("+1001", "two", 4), three = Text("+1001", "three", 3);
+        const auto newestFirst = { three, two, one }; // as the services give them
+        {
+            QuietService service(&options);
+            CHECK(service.Receive(one));
+            CHECK(service.Receive(two));
+            CHECK_FALSE(service.Receive(three));
+        }
+        {
+            QuietService service(&options);
+            for (const auto& m : newestFirst) service.Receive(m);
+            CHECK(service.Shown() == std::vector<std::string>{ "two", "one" });
+        }
+        // nor when the maximum is raised
+        QuietService service(&options);
+        for (const auto& m : newestFirst) service.Receive(m);
+        options.SetMaximumMessagesPerPhone(3);
+        for (const auto& m : newestFirst) service.Receive(m);
+        CHECK(service.Receive(Text("+1001", "four", 2)));
+        CHECK_FALSE(service.Receive(Text("+1001", "five", 1)));
+    }
     SECTION("what was allowed stays allowed") {
         {
             QuietService service(&options);
@@ -386,4 +411,39 @@ TEST_CASE("An SMS waits while the profanity service gives no answer", "[sms]") {
         CHECK_FALSE(service.Receive(msg));
         CHECK(service.asked.size() == 7);
     }
+}
+
+TEST_CASE("The profanity service is not asked about an SMS without text", "[sms]") {
+    SMSDaemonOptions options;
+    options.SetUsePurgoMalum(true);
+    QuietService service(&options);
+    service.profanityAnswer = "<PurgoMalum><error>No Input</error></PurgoMalum>";
+    for (const bool reject : { true, false }) {
+        CAPTURE(reject);
+        options.SetRejectProfanity(reject);
+        for (int i = 0; i < 3; ++i) CHECK_FALSE(service.Receive(Text("+1001", "", reject ? 1 : 2)));
+    }
+    CHECK(service.asked.empty());
+}
+
+TEST_CASE("While the profanity service can't be reached it is asked once in each retrieval", "[sms]") {
+    SMSDaemonOptions options;
+    options.SetUsePurgoMalum(true);
+    options.SetRejectProfanity(true);
+    QuietService service(&options);
+    const auto retrieve = [&service] {
+        return service.AddMessages(nlohmann::json{ "one", "two", "three" }, [](const nlohmann::json& text, SMSMessage& msg) {
+            msg = Text("+1001", text.get<std::string>());
+            return true;
+        });
+    };
+    service.profanityAnswer = "";
+    CHECK_FALSE(retrieve());
+    CHECK(service.asked.size() == 1);
+    CHECK_FALSE(retrieve());
+    CHECK(service.asked.size() == 2);
+
+    service.profanityAnswer = CLEAN;
+    CHECK(retrieve());
+    CHECK(service.GetMessages().size() == 3);
 }

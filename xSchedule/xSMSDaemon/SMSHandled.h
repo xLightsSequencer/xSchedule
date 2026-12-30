@@ -37,6 +37,7 @@ public:
     struct State {
         std::string sent; // as the service gave it
         bool done = false; // rejected, or a magic word
+        bool counted = false; // for the maximum per phone; only kept for one that is done
         bool answered = false;
         bool moderatedOk = false;
         int moderatedOkCount = 0;
@@ -60,6 +61,7 @@ public:
                 State state;
                 state.sent = m.at("sent").get<std::string>();
                 state.done = m.value("done", false);
+                state.counted = m.value("counted", false);
                 state.answered = m.value("answered", false);
                 state.moderatedOk = m.value("moderatedok", false);
                 state.moderatedOkCount = m.value("moderatedokcount", 0);
@@ -77,11 +79,11 @@ public:
         return it == _states.end() ? nullptr : &it->second;
     }
 
-    void Set(const SMSMessage& msg, bool done)
+    void Set(const SMSMessage& msg, bool done, bool counted = false)
     {
         // test messages are never retrieved again
         if (_file.empty() || msg._from == "TEST" || !msg._timestamp.IsValid()) return;
-        State state{ GetSent(msg), done, msg._answered, msg._moderatedOk, msg._moderatedOkCount, msg._displayCount };
+        State state{ GetSent(msg), done, counted, msg._answered, msg._moderatedOk, msg._moderatedOkCount, msg._displayCount };
         if (state.done || state.answered || state.moderatedOkCount != 0 || state.displayCount != 0) {
             _states[GetKey(msg)] = state;
         } else {
@@ -116,6 +118,7 @@ public:
             auto& m = messages[key];
             m["sent"] = state.sent;
             if (state.done) m["done"] = true;
+            if (state.counted) m["counted"] = true;
             if (state.answered) m["answered"] = true;
             if (state.moderatedOk) m["moderatedok"] = true;
             if (state.moderatedOkCount != 0) m["moderatedokcount"] = state.moderatedOkCount;

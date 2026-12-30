@@ -178,9 +178,9 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Remote Falcon keeps the chosen playlist when another one is deleted, the show is loaded
                                again or it is renamed. If it is gone, the window says so and no requests are fetched
                                (issue #268)
-    -bug (ryanbuzzanca)        Remote Falcon and SMS plugins: once stopped with their button they stay off when Options
-                               is closed, the button always says what they do, and Options says why Ok is grey. The
-                               link to the visitor page and long messages can be read (issue #278)
+    -bug (ryanbuzzanca)        Remote Falcon and SMS plugins: after Stop or Pause they no longer start again when
+                               Options is closed, the button always says what they do, and Options says why Ok is
+                               grey. The link to the visitor page and long messages can be read (issue #278)
     -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
                                Messages no longer stops the show while the window is open (issue #98)
     -bug (ryanbuzzanca)        Set current text: moving text starts at the right place again when the step plays again,

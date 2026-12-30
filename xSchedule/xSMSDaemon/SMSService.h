@@ -227,7 +227,7 @@ class SMSService
                     for (const auto& it : *messages) _handled.Set(it, false);
                 }
             }
-            for (const auto& it : _rejectedMessages) _handled.Set(it, true);
+            for (const auto& it : _rejectedMessages) _handled.Set(it, true, IsCounted(it));
             // as long as AddMessage remembers them
             if (const int maxAgeMins = _options->GetMaxMessageAge(); maxAgeMins != 0)
             {
@@ -320,13 +320,14 @@ class SMSService
         bool AddMessages(const nlohmann::json& entries, F read)
         {
             bool added = false;
+            bool noAnswer = false; // from the profanity service
             for (const auto& entry : entries)
             {
                 if (_stopping) break; // adding one can wait for the profanity service
                 // one that can't be read, for example with null as its text, doesn't hold up the others
                 try {
                     SMSMessage msg;
-                    if (read(entry, msg) && AddMessage(msg)) added = true;
+                    if (read(entry, msg) && AddMessage(msg, &noAnswer)) added = true;
                 } catch (const std::exception& e) {
                     spdlog::debug("A message can't be read: {}", e.what());
                 }
@@ -385,7 +386,9 @@ class SMSService
                 _replies.Add(msg, rejectMessage);
             }
         }
-        bool AddMessage(SMSMessage& msg)
+        // noAnswer: whether the profanity service couldn't be reached for one of the messages before this one. Then it isn't
+        // asked again, as each time can take 10 seconds.
+        bool AddMessage(SMSMessage& msg, bool* noAnswer = nullptr)
         {
             std::lock_guard<std::recursive_mutex> addLock(_addLock);
             bool added = false;
@@ -447,7 +450,8 @@ class SMSService
                 if (handled != nullptr && handled->done)
                 {
                     found = true;
-                    IsWithinMaximumPerPhone(_options->GetMaximumMessagesPerPhone(), msg); // it still counts
+                    // it goes on counting after a restart, but not if it was over the maximum or from a blacklisted phone
+                    if (handled->counted) IsWithinMaximumPerPhone(_options->GetMaximumMessagesPerPhone(), msg);
                 }
                 if (!found)
                 {
@@ -476,10 +480,14 @@ class SMSService
                             {
                                 if (!_options->GetUseLocalWhitelist() || msg.PassesWhitelist())
                                 {
-                                    if (_options->GetUsePurgoMalum())
+                                    // a picture without text has nothing to check
+                                    if (_options->GetUsePurgoMalum() && msg._rawMessage.find_first_not_of(" \t\r\n") != std::string::npos)
                                     {
+                                        if (noAnswer != nullptr && *noAnswer) return false; // as below
                                         const bool reject = _options->GetRejectProfanity();
-                                        const bool checked = msg.Censor(reject, AskProfanityService(msg.GetCensorURL(reject)));
+                                        const std::string answer = AskProfanityService(msg.GetCensorURL(reject));
+                                        if (noAnswer != nullptr) *noAnswer = answer.empty();
+                                        const bool checked = msg.Censor(reject, answer);
                                         if (_profanityServiceIsDown == checked)
                                         {
                                             _profanityServiceIsDown = !checked;
@@ -618,6 +626,7 @@ class SMSService
                                             SendRejectMessage(msg, _options->GetRejectMessage());
                                         } else {
                                             spdlog::warn("Rejected Msg: Blank : '{}'", msg.GetLog().ToStdString());
+                                            _rejectedMessages.push_back(msg);
                                         }
                                     }
                                 }
