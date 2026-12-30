@@ -900,7 +900,7 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
         NextTriggers nextTriggers;
         RefreshTreeStates(nextTriggers);
         TreeCtrl_PlayListsSchedules->Thaw();
-        UpdateUI(true);
+        UpdateUI(true, &nextTriggers);
     }, _treeFilterTimer.GetId());
 
     ListView_Ping->AppendColumn("Controller");
