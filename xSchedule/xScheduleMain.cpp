@@ -170,6 +170,21 @@ static void SetLabelIfChanged(wxStaticText* label, const wxString& text)
     }
 }
 
+// Changes a row of the tree only where it shows something else. With hundreds of schedules, setting the text of every
+// row takes 10 ms or more, and so does a Freeze and Thaw of the tree. No light frames go out meanwhile.
+static void SetTreeRowIfChanged(wxTreeCtrl* tree, const wxTreeItemId& row, const wxString& text, const wxColour& back, const wxColour& fore)
+{
+    if (tree->GetItemText(row) != text) {
+        tree->SetItemText(row, text);
+    }
+    if (tree->GetItemBackgroundColour(row) != back) {
+        tree->SetItemBackgroundColour(row, back);
+    }
+    if (tree->GetItemTextColour(row) != fore) {
+        tree->SetItemTextColour(row, fore);
+    }
+}
+
 static wxColour StatusFill(const wxColour& light)
 {
     return MainWindowRules::RowFill(light, IsDarkMode());
@@ -2172,34 +2187,32 @@ void xScheduleFrame::RefreshTreeStates()
             for (auto it2 = TreeCtrl_PlayListsSchedules->GetFirstChild(it, tid2); it2 != nullptr; it2 = TreeCtrl_PlayListsSchedules->GetNextChild(it, tid2)) {
                 Schedule* schedule = (Schedule*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(it2))->GetData();
 
-                TreeCtrl_PlayListsSchedules->SetItemText(it2, GetScheduleName(schedule, __schedule->GetRunningSchedules()));
-
+                wxColour back = wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX);
                 const bool active = __schedule->IsScheduleActive(schedule);
                 if (active) {
                     RunningSchedule* rs = __schedule->GetRunningSchedule();
                     if (rs != nullptr && rs->GetPlayList()->IsRunning() && rs->GetSchedule()->GetId() == schedule->GetId()) {
-                        TreeCtrl_PlayListsSchedules->SetItemBackgroundColour(it2, StatusFill(ROW_PLAYING));
+                        back = StatusFill(ROW_PLAYING);
                     }
                     else {
                         RunningSchedule* r = __schedule->GetRunningSchedule(schedule);
                         wxASSERT(r != nullptr);
                         if (r == nullptr || r->IsStopped()) {
                             // stopped
-                            TreeCtrl_PlayListsSchedules->SetItemBackgroundColour(it2, StatusFill(ROW_STOPPED));
+                            back = StatusFill(ROW_STOPPED);
                         }
                         else {
                             // waiting
-                            TreeCtrl_PlayListsSchedules->SetItemBackgroundColour(it2, StatusFill(ROW_WAITING));
+                            back = StatusFill(ROW_WAITING);
                         }
                     }
-                }
-                else {
-                    TreeCtrl_PlayListsSchedules->SetItemBackgroundColour(it2, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX));
                 }
 
                 // the next schedule is blue, but not on a coloured row: blue can't be read there
                 const bool next = !active && nextsch != nullptr && schedule->GetId() == nextsch->GetId();
-                TreeCtrl_PlayListsSchedules->SetItemTextColour(it2, next ? CyanOrBlue() : wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOXTEXT));
+                const wxColour fore = next ? CyanOrBlue() : wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOXTEXT);
+
+                SetTreeRowIfChanged(TreeCtrl_PlayListsSchedules, it2, GetScheduleName(schedule, __schedule->GetRunningSchedules()), back, fore);
             }
         }
     }
@@ -2215,8 +2228,6 @@ void xScheduleFrame::UpdateSchedule()
 
     wxStopWatch sw;
     logger_frame->debug("Updating the schedule.");
-
-    TreeCtrl_PlayListsSchedules->Freeze();
 
     int rate = __schedule->CheckSchedule();
 
@@ -2246,9 +2257,6 @@ void xScheduleFrame::UpdateSchedule()
     UpdateUI();
 
     logger_frame->debug("    UI updated {}ms", sw.Time());
-
-    TreeCtrl_PlayListsSchedules->Thaw();
-    TreeCtrl_PlayListsSchedules->Refresh();
 
     logger_frame->debug("    Schedule updated {}ms", sw.Time());
 }
