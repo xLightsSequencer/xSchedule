@@ -334,7 +334,19 @@ bool HttpConnection::HandlePending()
 bool HttpConnection::HandleHttpRequest(const wxString &content)
 {
 	HttpRequest request(*this, content);
+	_closeAfterAnswer = request.WantsClose();
+	const bool result = AnswerHttpRequest(request);
+	if (_closeAfterAnswer && !_isWebSocket)
+	{
+		// anything after this request is not answered
+		_pending.clear();
+		_closing = true;
+	}
+	return result;
+}
 
+bool HttpConnection::AnswerHttpRequest(HttpRequest &request)
+{
 	if (request.Method() == "GET")
 	{
 		if (request["Upgrade"].CmpNoCase("websocket") == 0)
@@ -391,6 +403,12 @@ bool HttpConnection::SendResponse(HttpResponse &response)
     int code = response.Status().Code();
     if (response["Content-Length"].IsEmpty() && code >= 200 && code != HttpStatus::NoContent && code != HttpStatus::NotModified) {
         out += wxString::Format("Content-Length: %zu\r\n", response._content.GetDataLen()).ToStdString();
+    }
+    if (code != HttpStatus::SwitchingProtocols && response["Connection"].IsEmpty()) {
+        if (_closeAfterAnswer)
+            out += "Connection: close\r\n";
+        else if (response._request.Version().CmpNoCase("HTTP/1.0") == 0)
+            out += "Connection: keep-alive\r\n";
     }
     out.append("\r\n");
     if (!response._content.IsEmpty())

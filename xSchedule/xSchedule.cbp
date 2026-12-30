@@ -756,6 +756,7 @@
 		<Unit filename="xScheduleConfig.cpp" />
 		<Unit filename="JsonConfig.cpp" />
 		<Unit filename="xScheduleConfig.h" />
+		<Unit filename="JSONEscape.h" />
 		<Unit filename="JsonConfig.h" />
 		<Unit filename="WindowGeometry.cpp" />
 		<Unit filename="OpenTextFile.h" />

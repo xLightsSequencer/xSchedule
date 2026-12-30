@@ -31,6 +31,7 @@
 #include "xScheduleConfig.h"
 #include "ScheduleOptions.h"
 #include "Holidays.h"
+#include "JSONEscape.h"
 #include "StashKey.h"
 #include "CommandLimits.h"
 #include "CommandModes.h"
@@ -3388,7 +3389,7 @@ void ScheduleManager::GetNextScheduledPlayList(PlayList** p, Schedule** s) {
 // 127.0.0.1/xScheduleQuery?Query=GetButtons&Parameters=
 
 bool ScheduleManager::Query(const wxString& command, const wxString& parameters, wxString& data, wxString& msg, const wxString& ip, const wxString& referenceIn) {
-    const std::string reference = JSONSafe(referenceIn.ToStdString());
+    const std::string reference = JSONEscape(referenceIn.ToStdString());
     wxASSERT(IsQuery(command));
 
     bool result = true;
@@ -5061,7 +5062,7 @@ void ScheduleManager::ImportxLightsSchedule(const std::string& filename) {
 bool ScheduleManager::DoXyzzy(const wxString& command, const wxString& parameters, wxString& result, const wxString& referenceIn) {
     _lastXyzzyCommand = wxDateTime::Now();
     // the reference comes from the request and is returned in the JSON results
-    const wxString reference = wxString::FromUTF8(JSONSafe(referenceIn.ToStdString(wxConvUTF8)));
+    const wxString reference = wxString::FromUTF8(JSONEscape(referenceIn.ToStdString(wxConvUTF8)));
 
     if (command == "highscore") {
         Xyzzy::GetHighScoreJSON(result, reference);

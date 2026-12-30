@@ -21,6 +21,7 @@
 #include "ScheduleManager.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 #include "Diagnostics.h"
+#include "JSONEscape.h"
 #include <log.h>
 
 #include <algorithm>
@@ -496,7 +497,7 @@ static bool DoPluginAction(const std::string& c, const std::wstring& p, const st
 {
     ScheduleManager* sm = xScheduleFrame::GetScheduleManager();
     if (sm == nullptr) {
-        response = "{\"result\":\"failed\",\"command\":\"" + JSONSafe(c) + "\",\"message\":\"xSchedule is not ready.\"}";
+        response = "{\"result\":\"failed\",\"command\":\"" + JSONEscape(c) + "\",\"message\":\"xSchedule is not ready.\"}";
         return false;
     }
 
@@ -512,8 +513,8 @@ static bool DoPluginAction(const std::string& c, const std::wstring& p, const st
             msg = dd;
         } else {
             msg = "{\"result\":\"failed\",\"command\":\"" +
-                  JSONSafe(c) + "\",\"message\":\"" +
-                  JSONSafe(msg.ToStdString()) + "\"}";
+                  JSONEscape(c) + "\",\"message\":\"" +
+                  JSONEscape(msg.ToStdString()) + "\"}";
         }
     } else {
         Diagnostics::CommandSource source("a plugin");
@@ -522,8 +523,8 @@ static bool DoPluginAction(const std::string& c, const std::wstring& p, const st
             msg = "{\"result\":\"ok\"}";
         } else {
             msg = "{\"result\":\"failed\",\"command\":\"" +
-                  JSONSafe(c) + "\",\"message\":\"" +
-                  JSONSafe(msg.ToStdString()) + "\"}";
+                  JSONEscape(c) + "\",\"message\":\"" +
+                  JSONEscape(msg.ToStdString()) + "\"}";
         }
     }
     response = msg.ToStdString();
@@ -576,7 +577,7 @@ bool Action(const char* command, const wchar_t* parameters, const char* data, ch
         if (outcome != PluginThreadCall::OUTCOME::DONE) {
             const std::string message = PluginThreadCall::GetMessageFor(outcome);
             spdlog::warn("Plugin request '{}' from a plugin thread got no result: {}", c, message);
-            response = "{\"result\":\"failed\",\"command\":\"" + JSONSafe(c) + "\",\"message\":\"" + message + "\"}";
+            response = "{\"result\":\"failed\",\"command\":\"" + JSONEscape(c) + "\",\"message\":\"" + message + "\"}";
         }
     }
 

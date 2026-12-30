@@ -18,6 +18,7 @@
 #include <wx/xml/xml.h>
 
 #include "CommandManager.h"
+#include "JSONEscape.h"
 #include "UserButton.h"
 #include "../xlights/src-core/media/AudioManager.h"
 #include "events/EventARTNet.h"
@@ -445,7 +446,7 @@ std::string ScheduleOptions::GetButtonsJSON(const CommandManager& cmdMgr, const 
             }
         }
     }
-    res += "],\"reference\":\"" + JSONSafe(reference) + "\"}";
+    res += "],\"reference\":\"" + JSONEscape(reference) + "\"}";
 
     return res;
 }

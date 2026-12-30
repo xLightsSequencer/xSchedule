@@ -15,6 +15,7 @@
 
 #include "WebServer.h"
 #include "CommandParameters.h"
+#include "JSONEscape.h"
 #include "xScheduleMain.h"
 #include "ScheduleManager.h"
 #include "xScheduleApp.h"
@@ -131,7 +132,7 @@ std::map<wxString, wxString> ParseURI(const wxString& uri)
 // JSON string
 static wxString JSONText(const wxString& s)
 {
-    return wxString::FromUTF8(JSONSafe(s.ToStdString(wxConvUTF8)));
+    return wxString::FromUTF8(JSONEscape(s.ToStdString(wxConvUTF8)));
 }
 
 wxString ProcessCommand(HttpConnection& connection, const wxString& command, const wxString& parameters, const wxString& data, const wxString& reference, const std::string& pass)

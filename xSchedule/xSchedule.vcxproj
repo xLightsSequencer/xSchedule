@@ -826,6 +826,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="..\xlights\src-core\utils\xlCrashCapture.h" />
     <ClInclude Include="..\xlights\src-core\utils\xlExceptionDescribe.h" />
     <ClInclude Include="xScheduleConfig.h" />
+    <ClInclude Include="JSONEscape.h" />
     <ClInclude Include="JsonConfig.h" />
     <ClInclude Include="OpenTextFile.h" />
     <ClInclude Include="WindowGeometry.h" />
