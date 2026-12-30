@@ -29,6 +29,10 @@ bool IsSecretName(const std::string& name);
 // text (an address, a command line, a message, a line of the log) without its secrets. hidden collects them.
 std::string HideInText(const std::string& text, std::set<std::string>* hidden = nullptr);
 
+// One line of the log with an address, such as those CurlManager writes. The part after the ? goes completely, as a key
+// there can have any name. It ends where CurlManager writes something after an address, or with the line.
+std::string HideAddresses(const std::string& line);
+
 // Puts copies of showFiles without secrets into reportDir, and hides the secrets in logFile, which is there already.
 // Secrets found in showFiles are hidden in the log wherever they are. Returns the files that may go into the report:
 // one for which this fails is in leftOut instead, and no longer in reportDir. The files in showDir are only read.

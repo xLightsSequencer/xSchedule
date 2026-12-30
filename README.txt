@@ -126,6 +126,8 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
     -bug (ryanbuzzanca)        Crash reports: passwords in the show file and the log are replaced by *** (issue #226)
+    -bug (ryanbuzzanca)        URL items: the log no longer shows logins, what comes after the ? in the address, or the
+                               whole answer. If you shared an older log, change that password or key (issue #281)
     -bug (ryanbuzzanca)        Main window: Delete, Ctrl+C and Ctrl+V only work on a playlist or schedule while the
                                tree is in use, not while you are in another list. The question before deleting says
                                what goes, and No is the default (issue #257)

@@ -18,6 +18,7 @@
 #include "PlayListItemCURLPanel.h"
 #include "utils/CurlManager.h"
 #include "../Diagnostics.h"
+#include "../ReportSecrets.h"
 
 #include <log.h>
 
@@ -37,17 +38,18 @@ public:
         Diagnostics::ThreadName threadName("CURL item");
         spdlog::debug("PlayListCurl in thread.");
 
-        spdlog::info("Calling URL {}.", (const char*)_url.c_str());
+        // no logins and keys in the log, which gets attached to questions
+        spdlog::info("Calling URL {}.", ReportSecrets::HideAddresses(_url));
 
         if (_curlType == "POST")
         {
             auto res = CurlManager::HTTPSPost(_url, _body, "", "", _contenttype);
-            spdlog::info("CURL POST : {}", (const char*)res.c_str());
+            spdlog::info("CURL POST: the answer has {} bytes.", res.size());
         }
         else
         {
             auto res = CurlManager::HTTPSGet(_url);
-            spdlog::info("CURL GET: {}", (const char*)res.c_str());
+            spdlog::info("CURL GET: the answer has {} bytes.", res.size());
         }
 
         spdlog::debug("PlayListCurl thread done.");

@@ -20,7 +20,8 @@ namespace spdlog {
 // What the log needs to explain a problem after the fact: thread names on each line, a watchdog that reports when the
 // main thread stops running frames and what it was busy with, and the numbers for the periodic health line.
 namespace Diagnostics {
-    // a pattern formatter that also understands %N, the name of the thread that logged the line
+    // a pattern formatter that also understands %N, the name of the thread that logged the line, and leaves the logins
+    // and keys out of the addresses that CurlManager from xLights logs
     std::unique_ptr<spdlog::formatter> MakeFormatter(const std::string& pattern);
 
     void NameThread(const std::string& name);

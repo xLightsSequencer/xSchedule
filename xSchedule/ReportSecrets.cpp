@@ -642,6 +642,16 @@ std::string HideInText(const std::string& text, std::set<std::string>* hidden) {
     return Replace(text, parts, hidden);
 }
 
+std::string HideAddresses(const std::string& line) {
+    std::string res = HideInText(line);
+    for (size_t at = 0; (at = res.find('?', at)) != NONE; ++at) {
+        const size_t from = at + 1;
+        const size_t to = std::min({ res.size(), res.find("    Method: ", from), res.find("    Response Code: ", from), res.find('\n', from) });
+        if (to > from) res.replace(from, to - from, HIDDEN);
+    }
+    return res;
+}
+
 std::vector<std::string> PrepareFiles(const std::string& showDir, const std::vector<std::string>& showFiles, const std::string& reportDir,
                                       const std::string& logFile, std::vector<std::string>& leftOut) noexcept {
     std::vector<std::string> res;

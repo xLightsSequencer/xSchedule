@@ -299,3 +299,12 @@ TEST_CASE("Text without a secret stays as it is", "[crash][report_secrets]") {
     CHECK(ReportSecrets::HideInText(text, &hidden) == text);
     CHECK(hidden.empty());
 }
+
+// issue #281
+TEST_CASE("An address in the log keeps its host and path only", "[secrets]") {
+    CHECK(ReportSecrets::HideAddresses("http://user:secret@127.0.0.1:81/on.php?api_key=123&b=2") == "http://user:***@127.0.0.1:81/on.php?***");
+    // whatever the parameter is called, and with a space in it
+    CHECK(ReportSecrets::HideAddresses("https://host/say?code=12 34") == "https://host/say?***");
+    CHECK(ReportSecrets::HideAddresses("https://host/say?") == "https://host/say?");
+    CHECK(ReportSecrets::HideAddresses("http://host/on") == "http://host/on");
+}
