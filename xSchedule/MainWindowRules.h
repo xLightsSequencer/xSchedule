@@ -59,13 +59,14 @@ inline wxColour RowFill(const wxColour& light, bool dark)
 
 // ---- words
 
-inline std::string DeleteQuestion(bool isPlayList, const std::string& name, size_t schedules)
+inline std::string DeleteQuestion(bool isPlayList, const std::string& name, size_t schedules, bool playing = false)
 {
-    if (!isPlayList) return "Delete the schedule '" + name + "'?";
+    const std::string end = playing ? "?\n\nIt is playing now, and will be stopped." : "?";
+    if (!isPlayList) return "Delete the schedule '" + name + "'" + end;
     std::string res = "Delete the playlist '" + name + "'";
     if (schedules == 1) res += " and its schedule";
     if (schedules > 1) res += " and its " + std::to_string(schedules) + " schedules";
-    return res + "?";
+    return res + end;
 }
 
 // manual: -1 automatic, 0 switched off, 1 switched on. Says what a click does: it goes from automatic to off, on and back.

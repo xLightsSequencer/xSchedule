@@ -266,6 +266,9 @@ public:
     // every frame and moved on by the time since.
     PlaybackState GetPlaybackSnapshot() const;
     PlayList* GetRunningPlayList(int id) const;
+    bool HasSchedule(wxUint32 id) const;
+    // true while a copy of it plays, or is paused or put aside: started by hand or by a schedule
+    bool IsPlaying(const PlayList* playlist) const;
     std::list<PlayList*> GetPlayLists();
     // a snapshot of the playlists and schedules for ScheduleCalendar; main thread
     ScheduleCalendar::Show GetCalendarShow();

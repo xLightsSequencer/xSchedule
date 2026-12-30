@@ -123,6 +123,8 @@ XSCHEDULE RELEASE NOTES
                                tree is in use, not while you are in another list. The question before deleting says
                                what goes, and No is the default (issue #257)
     -bug (ryanbuzzanca)        Deleting an IP to monitor is saved, and it is no longer pinged (issue #257)
+    -bug (ryanbuzzanca)        A playlist or schedule that is deleted while it plays stops, instead of playing on until
+                               its off time or forever. The question before deleting says so (issue #264)
     -bug (ryanbuzzanca)        Reset Window Locations puts the main window and its lists back at once (issue #257)
     -bug (ryanbuzzanca)        Main window: the playback buttons are greyed out when they do nothing, such as Stop
                                during a queued song (issue #257)
@@ -265,6 +267,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        A scheduled show that was paused and still is when its next time comes starts again by
                                itself, instead of staying dark. If its last song still plays then, it starts again
                                after that song (issue #238)
+    -bug (ryanbuzzanca)        A paused show whose schedule is deactivated ends, so it starts again when you activate
+                               it the same evening
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every

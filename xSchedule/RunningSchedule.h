@@ -34,6 +34,13 @@ public:
         }
     };
 
+    // Does a show whose time is over end at once, rather than after its song or loop? A paused one whose schedule was
+    // switched off or deleted does: it would never get to the end of its song.
+    static bool EndsAtOnce(bool hardStop, bool enabled, bool paused, bool finishing)
+    {
+        return (hardStop && !finishing) || (!enabled && paused);
+    }
+
 private:
     PlayList* _playlist = nullptr;
     Schedule* _schedule = nullptr;

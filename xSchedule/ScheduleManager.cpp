@@ -64,6 +64,7 @@
 #include "Diagnostics.h"
 #include <wx/stdpaths.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <memory>
@@ -769,9 +770,20 @@ void ScheduleManager::ClearDirty() {
 }
 
 void ScheduleManager::RemovePlayList(PlayList* playlist) {
+    // One started by hand, also when another one interrupted it, plays its own copy. It ends after its step, or now
+    // when it is paused and would never get there. CheckSchedule() ends the one of a schedule.
+    const wxUint32 id = playlist->GetId();
+    const bool byHand = _immediatePlay != nullptr && _immediatePlay->GetId() == id;
+    if (byHand || std::any_of(_interruptedPlays.begin(), _interruptedPlays.end(), [id](const PlayList* it) { return it->GetId() == id; })) {
+        StopPlayList(playlist, !(byHand && _immediatePlay->IsPaused()));
+    }
+
     spdlog::info("Deleting playlist {}.", playlist->GetNameNoTime());
     if (_playNext == playlist->GetId()) {
         CancelPlayNext();
+    }
+    if (_backgroundPlayList != nullptr && _backgroundPlayList->GetId() == playlist->GetId()) {
+        SetBackgroundPlayList(nullptr);
     }
     _playLists.remove(playlist);
     _changeCount++;
@@ -787,6 +799,22 @@ PlayList* ScheduleManager::GetRunningPlayList(int id) const {
         }
     }
     return nullptr;
+}
+
+bool ScheduleManager::HasSchedule(wxUint32 id) const {
+    for (const auto& it : _playLists) {
+        for (const auto& it2 : it->GetSchedules()) {
+            if (it2->GetId() == id) return true;
+        }
+    }
+    return false;
+}
+
+bool ScheduleManager::IsPlaying(const PlayList* playlist) const {
+    if (_immediatePlay != nullptr && _immediatePlay->GetId() == playlist->GetId() && _immediatePlay->IsRunning()) return true;
+    return std::any_of(_activeSchedules.begin(), _activeSchedules.end(), [playlist](const RunningSchedule* it) {
+        return it->GetPlayList()->GetId() == playlist->GetId() && it->GetPlayList()->IsRunning();
+    });
 }
 
 PlayList* ScheduleManager::GetRunningPlayList() const {
@@ -1570,6 +1598,15 @@ int ScheduleManager::CheckSchedule() {
         }
     }
 
+    // a show plays its own copy of the playlist and the schedule: one whose schedule was deleted, alone or with its
+    // playlist, ends as if the schedule was switched off
+    for (const auto& it : _activeSchedules) {
+        if (it->GetSchedule()->GetEnabled() && !HasSchedule(it->GetSchedule()->GetId())) {
+            spdlog::info("   Schedule {} of playlist {} was deleted.", it->GetSchedule()->GetName(), it->GetPlayList()->GetNameNoTime());
+            it->GetSchedule()->SetEnabled(false);
+        }
+    }
+
     std::list<RunningSchedule*> todelete;
     for (const auto& it : _activeSchedules) {
         if (!it->GetSchedule()->CheckActive()) {
@@ -1578,15 +1615,16 @@ int ScheduleManager::CheckSchedule() {
                 // this shouldnt be in the list any longer
                 todelete.push_back(it);
             } else {
-                if (!it->GetPlayList()->IsFinishingUp()) {
-                    if (it->GetSchedule()->IsHardStop()) {
-                        spdlog::info("   Scheduler telling playlist {} due to schedule {} it is time to hard stop.", it->GetPlayList()->GetNameNoTime(), it->GetSchedule()->GetName());
-                        // only the schedule's own copy ends: anything else playing, even the same playlist started by
-                        // hand, carries on without a black frame
-                        it->Stop();
-                        cutShort = true;
-                        todelete.push_back(it);
-                    } else if (it->GetSchedule()->IsStopAtEndOfLoop()) {
+                const bool finishing = it->GetPlayList()->IsFinishingUp();
+                if (RunningSchedule::EndsAtOnce(it->GetSchedule()->IsHardStop(), it->GetSchedule()->GetEnabled(), it->GetPlayList()->IsPaused(), finishing)) {
+                    spdlog::info("   Scheduler telling playlist {} due to schedule {} it is time to hard stop.", it->GetPlayList()->GetNameNoTime(), it->GetSchedule()->GetName());
+                    // only the schedule's own copy ends: anything else playing, even the same playlist started by
+                    // hand, carries on without a black frame
+                    it->Stop();
+                    cutShort = true;
+                    todelete.push_back(it);
+                } else if (!finishing) {
+                    if (it->GetSchedule()->IsStopAtEndOfLoop()) {
                         // finish the current pass through the playlist (and its end steps) then stop
                         if (!it->GetPlayList()->IsStoppingAtEndOfThisLoop()) {
                             spdlog::info("   Scheduler telling playlist {} due to schedule {} to stop at the end of this loop.", it->GetPlayList()->GetNameNoTime(), it->GetSchedule()->GetName());

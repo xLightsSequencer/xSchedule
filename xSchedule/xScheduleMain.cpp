@@ -1599,8 +1599,10 @@ void xScheduleFrame::DeleteSelectedItem()
     {
         void* data = ((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
         const bool isPlayList = IsPlayList(treeitem);
-        const std::string question = isPlayList ? DeleteQuestion(true, ((PlayList*)data)->GetNameNoTime(), ((PlayList*)data)->GetSchedules().size())
-                                                : DeleteQuestion(false, ((Schedule*)data)->GetName(), 0);
+        const RunningSchedule* running = isPlayList ? nullptr : __schedule->GetRunningSchedule((Schedule*)data);
+        const bool playing = isPlayList ? __schedule->IsPlaying((PlayList*)data) : running != nullptr && running->GetPlayList()->IsRunning();
+        const std::string question = isPlayList ? DeleteQuestion(true, ((PlayList*)data)->GetNameNoTime(), ((PlayList*)data)->GetSchedules().size(), playing)
+                                                : DeleteQuestion(false, ((Schedule*)data)->GetName(), 0, playing);
         if (wxMessageBox(question, isPlayList ? "Delete Playlist" : "Delete Schedule", wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION, this) == wxYES)
         {
             wxTreeItemId parent = TreeCtrl_PlayListsSchedules->GetItemParent(treeitem);
@@ -1621,6 +1623,7 @@ void xScheduleFrame::DeleteSelectedItem()
                 TreeCtrl_PlayListsSchedules->Delete(treeitem);
             }
             TreeCtrl_PlayListsSchedules->SelectItem(parent);
+            UpdateSchedule(); // ends it if it was playing
         }
     }
 }

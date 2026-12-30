@@ -91,6 +91,10 @@ TEST_CASE("Deleting asks what exactly is deleted", "[mainwindow]") {
     CHECK(DeleteQuestion(true, "Main Show", 1) == "Delete the playlist 'Main Show' and its schedule?");
     CHECK(DeleteQuestion(true, "Main Show", 3) == "Delete the playlist 'Main Show' and its 3 schedules?");
     CHECK(DeleteQuestion(false, "Every evening", 0) == "Delete the schedule 'Every evening'?");
+
+    // and that it is playing (issue #264)
+    CHECK(DeleteQuestion(true, "Main Show", 1, true) == "Delete the playlist 'Main Show' and its schedule?\n\nIt is playing now, and will be stopped.");
+    CHECK(DeleteQuestion(false, "Every evening", 0, true) == "Delete the schedule 'Every evening'?\n\nIt is playing now, and will be stopped.");
 }
 
 TEST_CASE("The lights tooltip tells automatic from switched by hand", "[mainwindow]") {
