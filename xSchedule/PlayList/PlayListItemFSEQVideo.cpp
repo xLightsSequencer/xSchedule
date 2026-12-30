@@ -514,6 +514,10 @@ size_t PlayListItemFSEQVideo::GetPositionMS() const {
 // Maximum milliseconds a media player file can be out of sync with the sequence
 #define MAXMEDIAJITTER (3 * framems)
 
+bool PlayListItemFSEQVideo::Done() const {
+    return PlayListStep::IsSequenceOver(GetPositionMS(), GetDurationMS(), GetFrameMS(), ControlsTiming() && _audioManager != nullptr);
+}
+
 void PlayListItemFSEQVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) {
     size_t adjustedMS = ms - _delay;
 

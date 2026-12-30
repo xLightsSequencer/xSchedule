@@ -56,6 +56,23 @@ TEST_CASE("A step shorter than a frame still ends", "[playlist][step]") {
     CHECK(PlayListStep::IsLastFrame(0, 0, 50));
 }
 
+TEST_CASE("A sequence without sound ends after its last frame", "[playlist][step]") {
+    // as the FSEQ items do it: draw the frame at the position, count it, then see whether it is over
+    for (const int frames : { 1, 2, 40 }) {
+        size_t position = 0;
+        int drawn = 0;
+        do {
+            ++drawn;
+            position += 50;
+        } while (!PlayListStep::IsSequenceOver(position, frames * 50, 50, false) && drawn < 1000);
+        CHECK(drawn == frames);
+    }
+    // the position in the sound goes on by itself, so there the last frame is the end
+    CHECK(PlayListStep::IsSequenceOver(1950, 2000, 50, true));
+    CHECK_FALSE(PlayListStep::IsSequenceOver(1949, 2000, 50, true));
+    CHECK(PlayListStep::IsSequenceOver(0, 0, 50, false));
+}
+
 TEST_CASE("Sun based windows in polar day and night", "[schedule][location]") {
     // Tromso: polar night in December, midnight sun in June
     ShowLocation tromso;

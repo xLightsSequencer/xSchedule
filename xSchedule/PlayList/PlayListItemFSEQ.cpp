@@ -412,7 +412,7 @@ size_t PlayListItemFSEQ::GetPositionMS() const {
 }
 
 bool PlayListItemFSEQ::Done() const {
-    return GetPositionMS() >= GetDurationMS() - _msPerFrame;
+    return PlayListStep::IsSequenceOver(GetPositionMS(), GetDurationMS(), _msPerFrame, ControlsTiming() && _audioManager != nullptr);
 }
 
 void PlayListItemFSEQ::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) {

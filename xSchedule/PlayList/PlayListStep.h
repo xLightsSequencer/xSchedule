@@ -184,6 +184,11 @@ public:
     static bool IsLastFrame(size_t frameMS, size_t lengthMS, size_t frameLenMS) {
         return lengthMS <= frameLenMS || frameMS >= lengthMS - frameLenMS;
     }
+    // Is a sequence over, seen after a frame was drawn? Without sound the position counts the frames that were drawn, so
+    // it is already that of the next one, and the last frame has been drawn once it reaches the end.
+    static bool IsSequenceOver(size_t positionMS, size_t lengthMS, size_t frameLenMS, bool hasSound) {
+        return hasSound ? IsLastFrame(positionMS, lengthMS, frameLenMS) : positionMS >= lengthMS;
+    }
     // where the last frame of a step or item lengthMS long starts. Moving to lengthMS itself would put out an empty frame.
     static size_t LastFrameMS(size_t lengthMS, size_t frameLenMS) {
         if (lengthMS == 0 || frameLenMS == 0) return lengthMS;

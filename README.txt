@@ -262,6 +262,7 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Every step items pause and wait together with their playlist (issue #152)
     -bug (ryanbuzzanca)        A step with a rest of step Fade gets shorter when its longest item does, and no longer
                                loads with a random length (issue #156)
+    -bug (ryanbuzzanca)        An FSEQ without sound plays its last two frames too
     -bug (derwin)              Set step position and the frame interval commands keep negative or too large values within
                                their limits, and buttons that press each other no longer crash xSchedule (issue #112)
     -bug (derwin)              Every nth day keeps its pattern through New Year, by counting from the year the season
