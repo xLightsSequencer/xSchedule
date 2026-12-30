@@ -171,3 +171,12 @@ TEST_CASE("Saved window positions are read, and gone after a reset", "[mainwindo
     delete wxConfigBase::Set(old.release());
     wxRemoveFile(file);
 }
+
+TEST_CASE("The copy of a playlist gets a name of its own", "[mainwindow]") {
+    CHECK(CopyName("Main", { "Main" }) == "Main (copy)");
+    CHECK(CopyName("Main", { "Main", "main (COPY)" }) == "Main (copy 2)"); // names are found whatever the case
+    CHECK(CopyName("Main (copy)", { "Main", "Main (copy)" }) == "Main (copy 2)");
+    CHECK(CopyName("Main (copy 2)", { "Main", "Main (copy)", "Main (copy 2)" }) == "Main (copy 3)");
+    CHECK(CopyName("Main (copyright)", { "Main (copyright)" }) == "Main (copyright) (copy)");
+    CHECK(CopyName("(copy)", { "(copy)" }) == "(copy) (copy)");
+}

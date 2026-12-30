@@ -129,6 +129,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Main window: the playback buttons are greyed out when they do nothing, such as Stop
                                during a queued song (issue #257)
     -bug (ryanbuzzanca)        A & in the name of a button shows (issue #257)
+    -bug (ryanbuzzanca)        Options: a button with & < or " in it can be exported and imported again, and Cancel
+                               also undoes a new default video window location (issue #282)
     -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
     -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer
@@ -188,6 +190,9 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        The lights stay on while the Virtual Matrices window is open (issue #262)
     -bug (ryanbuzzanca)        Playlist editor: Add FSEQ, Add FSEQ + Video and Add Audio Only put the songs after the
                                current step also when an item in it is selected (issue #168)
+    -bug (ryanbuzzanca)        The copy of a playlist gets a name of its own, such as "Main (copy)", so buttons and
+                               commands find the right one. The status bar says when it had schedules, which aren't
+                               copied (issue #282)
     -bug (ryanbuzzanca)        Check Schedule no longer reports a matrix that ends exactly at the last channel as too
                                long (issue #161)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of

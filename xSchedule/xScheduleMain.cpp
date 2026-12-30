@@ -1582,14 +1582,29 @@ void xScheduleFrame::OnTreeCtrlMenu(wxCommandEvent &event)
     {
         PlayList* playlist = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
 
-        PlayList* newpl = new PlayList(*playlist, true);
+        PlayList* newpl = CopyPlayList(playlist);
 
-        wxTreeItemId  newitem = TreeCtrl_PlayListsSchedules->AppendItem(TreeCtrl_PlayListsSchedules->GetRootItem(), PlayListLabel(playlist), -1, -1, new MyTreeItemData(newpl));
+        wxTreeItemId  newitem = TreeCtrl_PlayListsSchedules->AppendItem(TreeCtrl_PlayListsSchedules->GetRootItem(), PlayListLabel(newpl), -1, -1, new MyTreeItemData(newpl));
         TreeCtrl_PlayListsSchedules->Expand(newitem);
         TreeCtrl_PlayListsSchedules->EnsureVisible(newitem);
-        __schedule->AddPlayList(newpl);
     }
     UpdateUI(true);
+}
+
+// Adds a copy of a playlist to the show, under a name of its own. Its schedules aren't copied: both would play.
+PlayList* xScheduleFrame::CopyPlayList(PlayList* playlist)
+{
+    PlayList* newpl = new PlayList(*playlist, true);
+    if (playlist->GetRawName() != "") {
+        std::vector<std::string> taken;
+        for (const auto& it : __schedule->GetPlayLists()) taken.push_back(it->GetNameNoTime());
+        newpl->SetName(CopyName(playlist->GetRawName(), taken));
+    }
+    __schedule->AddPlayList(newpl);
+    if (!playlist->GetSchedules().empty()) {
+        SetTempMessage("'" + newpl->GetNameNoTime() + "' is a copy without the schedules.");
+    }
+    return newpl;
 }
 
 void xScheduleFrame::DeleteSelectedItem()
@@ -1654,8 +1669,7 @@ void xScheduleFrame::DoPaste()
                 PlayList* playlist = __schedule->GetPlayList(wxAtoi(copy[1]));
                 if (playlist != nullptr)
                 {
-                    PlayList* newpl = new PlayList(*playlist, true);
-                    __schedule->AddPlayList(newpl);
+                    CopyPlayList(playlist);
                     UpdateTree();
                 }
             }

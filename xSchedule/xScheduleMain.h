@@ -117,6 +117,7 @@ class xScheduleFrame : public xlFrame {
     void SaveScheduleUnattended();
     void GetActionSelection(PlayList*& playlist, PlayListStep*& step, Schedule*& schedule);
     void DeleteSelectedItem();
+    PlayList* CopyPlayList(PlayList* playlist);
     void ValidateWindow();
     void CreateButtons();
     void LayoutButtons();
