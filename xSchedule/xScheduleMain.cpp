@@ -901,9 +901,10 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
         TreeCtrl_PlayListsSchedules->Freeze();
         UpdateTree();
-        RefreshTreeStates();
+        NextTriggers nextTriggers;
+        RefreshTreeStates(nextTriggers);
         TreeCtrl_PlayListsSchedules->Thaw();
-        UpdateUI(true);
+        UpdateUI(true, &nextTriggers);
     }, _treeFilterTimer.GetId());
 
     ListView_Ping->AppendColumn("Controller");
@@ -2089,7 +2090,7 @@ void xScheduleFrame::UpdateTree() const
     TreeCtrl_PlayListsSchedules->Refresh();
 }
 
-std::string xScheduleFrame::GetScheduleName(Schedule* schedule, const std::list<RunningSchedule*>& active) const
+std::string xScheduleFrame::GetScheduleName(Schedule* schedule, const std::list<RunningSchedule*>& active, NextTriggers* nextTriggers) const
 {
     for (const auto& it : active)
     {
@@ -2102,7 +2103,7 @@ std::string xScheduleFrame::GetScheduleName(Schedule* schedule, const std::list<
         }
     }
 
-    const std::string next = schedule->GetNextTriggerTime();
+    const std::string next = nextTriggers != nullptr ? schedule->GetNextTriggerTime(nextTriggers->Get(schedule)) : schedule->GetNextTriggerTime();
     if (next == "NOW!")
     {
         for (const auto& it : active)
@@ -2248,12 +2249,12 @@ void xScheduleFrame::On_timerTrigger(wxTimerEvent& event)
     logger_frame->trace("Timer: End Frame: Time {}", ms);
 }
 
-void xScheduleFrame::RefreshTreeStates()
+void xScheduleFrame::RefreshTreeStates(NextTriggers& nextTriggers)
 {
     Diagnostics::Activity activity("updating the playlist tree");
     PlayList* nextpl = nullptr;
     Schedule* nextsch = nullptr;
-    __schedule->GetNextScheduledPlayList(&nextpl, &nextsch);
+    __schedule->GetNextScheduledPlayList(&nextpl, &nextsch, nextTriggers);
 
     // highlight the state of all schedule items in the tree
     wxTreeItemIdValue tid;
@@ -2289,7 +2290,7 @@ void xScheduleFrame::RefreshTreeStates()
                 const bool next = !active && nextsch != nullptr && schedule->GetId() == nextsch->GetId();
                 const wxColour fore = next ? CyanOrBlue() : wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOXTEXT);
 
-                SetTreeRowIfChanged(TreeCtrl_PlayListsSchedules, it2, GetScheduleName(schedule, __schedule->GetRunningSchedules()), back, fore);
+                SetTreeRowIfChanged(TreeCtrl_PlayListsSchedules, it2, GetScheduleName(schedule, __schedule->GetRunningSchedules(), &nextTriggers), back, fore);
             }
         }
     }
@@ -2312,11 +2313,12 @@ void xScheduleFrame::UpdateSchedule()
 
     // no Freeze and Thaw of the tree here: with hundreds of schedules they take longer than a frame, and a row that
     // changes is redrawn by itself
-    RefreshTreeStates();
+    NextTriggers nextTriggers;
+    RefreshTreeStates(nextTriggers);
 
     logger_frame->debug("    Tree updated {}ms", sw.Time());
 
-    UpdateUpcoming();
+    UpdateUpcoming(nextTriggers);
     UpdateCalendar();
 
     CorrectTimer(rate);
@@ -2333,7 +2335,7 @@ void xScheduleFrame::UpdateSchedule()
 
     logger_frame->debug("    Timers sorted {}ms", sw.Time());
 
-    UpdateUI();
+    UpdateUI(false, &nextTriggers);
 
     logger_frame->debug("    Schedule updated {}ms", sw.Time());
 }
@@ -2564,7 +2566,7 @@ void xScheduleFrame::OnSearchCtrl_TreeFilterCancel(wxCommandEvent& event)
     SearchCtrl_TreeFilter->Clear();
 }
 
-void xScheduleFrame::UpdateUpcoming()
+void xScheduleFrame::UpdateUpcoming(NextTriggers& nextTriggers)
 {
     if (__schedule == nullptr) return;
 
@@ -2587,7 +2589,7 @@ void xScheduleFrame::UpdateUpcoming()
 
     PlayList* nextpl = nullptr;
     Schedule* nextsch = nullptr;
-    __schedule->GetNextScheduledPlayList(&nextpl, &nextsch);
+    __schedule->GetNextScheduledPlayList(&nextpl, &nextsch, nextTriggers);
     RunningSchedule* current = __schedule->GetRunningSchedule();
 
     std::vector<Row> rows;
@@ -2618,7 +2620,7 @@ void xScheduleFrame::UpdateUpcoming()
                 }
             }
             else {
-                r.when = sc->GetNextTriggerDateTime();
+                r.when = nextTriggers.Get(sc);
                 if (r.when.IsValid() && r.when != wxDateTime((time_t)0)) { // the epoch means "no upcoming run"
                     r.kind = Later;
                     r.whenText = FormatWhen(r.when);
@@ -3144,7 +3146,7 @@ void xScheduleFrame::OnListView_RunningItemActivated(wxListEvent& event)
     }
 }
 
-void xScheduleFrame::UpdateStatus(bool force)
+void xScheduleFrame::UpdateStatus(bool force, NextTriggers* nextTriggers)
 {
     wxASSERT(wxThread::IsMain());
 
@@ -3542,7 +3544,7 @@ void xScheduleFrame::UpdateStatus(bool force)
     logger_frame->debug("            Updated buttons {}ms", sw.Time());
 
     SetPercentIfChanged(Button_Volume, __schedule->GetVolume());
-    UpdateNowPlaying();
+    UpdateNowPlaying(nextTriggers);
 
     SetLabelIfChanged(StaticText_Time, wxDateTime::Now().FormatTime());
 
@@ -3552,7 +3554,7 @@ void xScheduleFrame::UpdateStatus(bool force)
 }
 
 // The strip under the toolbar: what is playing, how far it is, why it plays and what comes next. This runs every second.
-void xScheduleFrame::UpdateNowPlaying()
+void xScheduleFrame::UpdateNowPlaying(NextTriggers* nextTriggers)
 {
     wxString title = "Nothing playing";
     wxString time;
@@ -3597,10 +3599,12 @@ void xScheduleFrame::UpdateNowPlaying()
     } else {
         PlayList* nextPlayList = nullptr;
         Schedule* nextSchedule = nullptr;
-        __schedule->GetNextScheduledPlayList(&nextPlayList, &nextSchedule);
+        NextTriggers own;
+        NextTriggers& next = nextTriggers != nullptr ? *nextTriggers : own;
+        __schedule->GetNextScheduledPlayList(&nextPlayList, &nextSchedule, next);
         if (nextPlayList != nullptr && nextSchedule != nullptr) {
             // not one that is on now but was stopped
-            const wxDateTime when = nextSchedule->GetNextTriggerDateTime();
+            const wxDateTime when = next.Get(nextSchedule);
             if (when.IsValid() && when > wxDateTime::Now()) {
                 detail = "Next: " + nextPlayList->GetNameNoTime() + "  -  schedule " + nextSchedule->GetName() + "  -  " + FormatWhen(when);
             }
@@ -4433,7 +4437,7 @@ static void SetPingColour(wxListView* list, int item, const wxColour& state, boo
     list->SetItemTextColour(item, wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOXTEXT));
 }
 
-void xScheduleFrame::UpdateUI(bool force)
+void xScheduleFrame::UpdateUI(bool force, NextTriggers* nextTriggers)
 {
     wxASSERT(wxThread::IsMain());
     Diagnostics::Activity activity("updating the window");
@@ -4444,7 +4448,7 @@ void xScheduleFrame::UpdateUI(bool force)
 
     bool minimiseUIUpdates = __schedule->GetOptions()->IsMinimiseUIUpdates();
 
-    UpdateStatus(force);
+    UpdateStatus(force, nextTriggers);
 
     logger_frame->debug("        Status updated {}ms", sw.Time());
 
