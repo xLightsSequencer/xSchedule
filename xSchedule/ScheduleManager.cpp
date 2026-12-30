@@ -2789,30 +2789,27 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     }
                     scheduleChanged = true;
                 } else if (command == "Run command at end of current step") {
+                    const auto [stepCommand, stepParameters] = CommandParameters::SplitCommand(parameters);
+
                     // a mistake in it is told now, not when it runs
-                    const auto [checkCommand, checkParameters] = CommandParameters::SplitCommand(parameters);
-                    if (const Command* check = _commandManager.GetCommand(checkCommand.ToStdString()); check == nullptr) {
+                    if (const Command* check = _commandManager.GetCommand(stepCommand.ToStdString()); check == nullptr) {
                         result = false;
-                        msg = "Unknown command '" + checkCommand + "'.";
+                        msg = "Unknown command '" + stepCommand + "'.";
                     } else {
-                        result = check->AreParametersValid(checkParameters, this, msg);
+                        result = check->AreParametersValid(stepParameters, this, msg);
                     }
 
                     PlayList* p = result ? GetRunningPlayList() : nullptr;
 
                     if (p != nullptr) {
-                        const auto [stepCommand, stepParameters] = CommandParameters::SplitCommand(parameters);
+                        p->AddCommandAtEndOfCurrentStep(stepCommand.ToStdString(), stepParameters.ToStdString());
 
-                        if (!stepCommand.empty()) {
-                            p->AddCommandAtEndOfCurrentStep(stepCommand.ToStdString(), stepParameters.ToStdString());
-
-                            // A song queued at the end of a scheduled playlist's step (Remote Falcon's graceful
-                            // interrupt) plays straight after that step: the command only runs once the playlist
-                            // has moved on, so pause there, as "play next" does, rather than let the next step
-                            // start and then be cut off. That step restarts from its beginning after the queue.
-                            if (stepCommand == "Enqueue playlist step" && p != _immediatePlay && p != _queuedSongs) {
-                                p->SetSuspendAtEndOfCurrentStep();
-                            }
+                        // A song queued at the end of a scheduled playlist's step (Remote Falcon's graceful
+                        // interrupt) plays straight after that step: the command only runs once the playlist
+                        // has moved on, so pause there, as "play next" does, rather than let the next step
+                        // start and then be cut off. That step restarts from its beginning after the queue.
+                        if (stepCommand == "Enqueue playlist step" && p != _immediatePlay && p != _queuedSongs) {
+                            p->SetSuspendAtEndOfCurrentStep();
                         }
                     }
                 } else if (command == "Restart selected schedule") {

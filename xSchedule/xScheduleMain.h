@@ -132,7 +132,8 @@ class xScheduleFrame : public xlFrame {
     std::string GetScheduleName(Schedule* schedule, const std::list<RunningSchedule*>& active) const;
     void LoadSchedule();
     void RebuildPluginsMenu();
-    void ReloadShow();
+    // unattended: unsaved changes are saved without asking
+    void ReloadShow(bool unattended = false);
     bool HandleHotkeys(wxKeyEvent& event);
     bool HandleSpecialKeys(wxKeyEvent& event);
     void AddPlayList(bool forceadvanced = false);

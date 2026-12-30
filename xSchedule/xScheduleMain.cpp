@@ -1864,7 +1864,7 @@ void xScheduleFrame::OnMenuItem_ShowFolderSelected(wxCommandEvent& event)
 }
 
 // loads the show folder again: stops the plugins and timers, reloads the schedule and starts them again
-void xScheduleFrame::ReloadShow()
+void xScheduleFrame::ReloadShow(bool unattended)
 {
     // also those a command or playlist item started, which the settings don't know about
     std::vector<std::string> running;
@@ -1879,6 +1879,8 @@ void xScheduleFrame::ReloadShow()
     _timerSchedule.Stop();
     _timer.Stop();
     spdlog::debug("ReloadShow: timers stopped. Loading schedule.");
+    // only now, as a plugin may still have changed the show while it stopped; it goes to the folder it was loaded from
+    if (unattended) SaveScheduleUnattended("a command changes the show folder");
     LoadSchedule();
     spdlog::debug("ReloadShow: schedule loaded. Restarting timers.");
     wxASSERT(__schedule != nullptr);
@@ -2516,10 +2518,9 @@ void xScheduleFrame::ChangeShowFolder(wxCommandEvent& event)
         newShowFolder = __schedule->GetShowDir();
     }
     spdlog::debug("Changing show folder to {}.", newShowFolder.ToStdString());
-    SaveScheduleUnattended("a command changes the show folder");
     _showDir = newShowFolder.ToStdString();
     SaveShowDir();
-    ReloadShow();
+    ReloadShow(true);
     ValidateWindow();
 }
 

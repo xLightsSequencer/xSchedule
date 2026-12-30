@@ -398,7 +398,7 @@ bool HttpConnection::SendResponse(HttpResponse &response)
         wxString header = response[i];
         out.append(header.ToAscii(), header.Length());
     }
-    // Without a length the client can only find the end of the body when the connection closes, which we don't do.
+    // Without a length the client can only find the end of the body when the connection closes, which we only do when asked.
     // 1xx, 204 and 304 responses must not have one.
     int code = response.Status().Code();
     if (response["Content-Length"].IsEmpty() && code >= 200 && code != HttpStatus::NoContent && code != HttpStatus::NotModified) {
