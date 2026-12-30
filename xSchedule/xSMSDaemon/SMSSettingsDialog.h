@@ -6,6 +6,7 @@
 #include <wx/checkbox.h>
 #include <wx/choice.h>
 #include <wx/dialog.h>
+#include <wx/scrolwin.h>
 #include <wx/sizer.h>
 #include <wx/spinctrl.h>
 #include <wx/statline.h>
@@ -38,6 +39,7 @@ class SMSSettingsDialog: public wxDialog
 		wxCheckBox* CheckBox_UsePhoneBlacklist;
 		wxCheckBox* CheckBox_UsePurgoMalum;
 		wxChoice* Choice_SMSService;
+		wxScrolledWindow* ScrolledWindow_Fields;
 		wxSpinCtrl* SpinCtrl_DisplayDuration;
 		wxSpinCtrl* SpinCtrl_MaxMessageAge;
 		wxSpinCtrl* SpinCtrl_MaxMsgAgeMinsForResponse;
@@ -81,6 +83,7 @@ class SMSSettingsDialog: public wxDialog
 	protected:
 
 		//(*Identifiers(SMSSettingsDialog)
+		static const long ID_SCROLLEDWINDOW_FIELDS;
 		static const long ID_STATICTEXT7;
 		static const long ID_TEXTCTRL4;
 		static const long ID_STATICTEXT15;
