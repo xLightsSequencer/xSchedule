@@ -1,6 +1,7 @@
 name: Unit Tests
 
-# Catch2 tests in tests/unit (see tests/unit/CMakeLists.txt). Runs on changes to the
+# Catch2 tests in tests/unit, and on Linux of the whole program in tests/app (see the
+# CMakeLists.txt in there). Runs on changes to the
 # code under test and every night, so a new build container, runner image or xlights
 # submodule bump that breaks something shows up even on days nothing was pushed. Nightly
 # and manual runs compile everything; pushes and pull requests reuse compiler output with
@@ -64,11 +65,11 @@ jobs:
 
     - name: Tools
       run: |
-        for t in cmake ninja; do
+        for t in cmake ninja xvfb-run; do
           command -v $t >/dev/null || NEED="$NEED $t"
         done
         if [ -n "$NEED" ]; then
-          apt-get update -qq && apt-get install -y -qq $(echo $NEED | sed 's/ninja/ninja-build/')
+          apt-get update -qq && apt-get install -y -qq $(echo $NEED | sed 's/ninja/ninja-build/; s/xvfb-run/xvfb/')
         fi
         cmake --version | head -1
         wx-config --version
@@ -81,10 +82,14 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        cmake -S tests/app -B build-app-tests -G Ninja \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
     - name: Build
       run: |
         cmake --build build-tests -j $(nproc)
+        cmake --build build-app-tests -j $(nproc)
         ccache --show-stats
 
     - name: Save ccache
@@ -102,6 +107,13 @@ jobs:
       run: |
         mkdir -p results
         ctest --test-dir build-tests --output-on-failure -j $(nproc) --output-junit "$PWD/results/unit-linux-x64.xml"
+
+    # It needs a display: Xvfb is one that nobody sees
+    - name: Test the whole program
+      if: success() || failure()
+      run: |
+        mkdir -p results
+        xvfb-run -a ctest --test-dir build-app-tests --output-on-failure -j $(nproc) --output-junit "$PWD/results/app-linux-x64.xml"
 
     - name: Upload results
       if: always()
