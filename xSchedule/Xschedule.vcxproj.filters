@@ -1017,6 +1017,9 @@
     <ClInclude Include="PlayList\PolledFileText.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\RunCommandTrigger.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="PlayList\TextItemMath.h">
       <Filter>PlayList</Filter>
     </ClInclude>
@@ -1150,6 +1153,7 @@
     <ClInclude Include="StashKey.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />
+    <ClInclude Include="CommandModes.h" />
     <ClInclude Include="CommandParameters.h" />
     <ClInclude Include="PlayList\PlayListItemMIDIPanel.h">
       <Filter>PlayList</Filter>
@@ -1290,6 +1294,7 @@
     <ClInclude Include="..\xlights\src-core\utils\xlCrashCapture.h" />
     <ClInclude Include="..\xlights\src-core\utils\xlExceptionDescribe.h" />
     <ClInclude Include="xScheduleConfig.h" />
+    <ClInclude Include="JSONEscape.h" />
     <ClInclude Include="JsonConfig.h" />
     <ClInclude Include="OpenTextFile.h" />
     <ClInclude Include="WindowGeometry.h" />

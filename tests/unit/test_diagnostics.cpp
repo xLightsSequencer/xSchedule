@@ -77,3 +77,22 @@ TEST_CASE("Process statistics read this process", "[diagnostics]") {
     CHECK(stats.rfind("memory ", 0) == 0);
     CHECK(stats.find("threads ") != std::string::npos);
 }
+
+// issue #281
+TEST_CASE("Addresses that CurlManager logs have no login or key", "[diagnostics]") {
+    auto log = [](const std::string& logger, const std::string& text) {
+        auto formatter = Diagnostics::MakeFormatter("%v");
+        spdlog::details::log_msg msg(logger, spdlog::level::info, text);
+        spdlog::memory_buf_t out;
+        formatter->format(msg, out);
+        const std::string res(out.data(), out.size());
+        return res.substr(0, res.size() - std::string(spdlog::details::os::default_eol).size());
+    };
+    CHECK(log("curl", "Adding Synchronous CURL - URL: http://me:hush@host/a?api_key=1 2&x=3    Method: GET") ==
+          "Adding Synchronous CURL - URL: http://me:***@host/a?***    Method: GET");
+    CHECK(log("curl", "Curl request failed: 7 Couldn't connect to server    URL: http://me:hush@host/a?x=1") ==
+          "Curl request failed: 7 Couldn't connect to server    URL: http://me:***@host/a?***");
+    CHECK(log("curl", "Adding CURL - URL: http://host/a    Method: GET") == "Adding CURL - URL: http://host/a    Method: GET");
+    // the other loggers write what they are given
+    CHECK(log("xschedule", "Is it on?  Yes") == "Is it on?  Yes");
+}

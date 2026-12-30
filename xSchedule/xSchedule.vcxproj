@@ -753,6 +753,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="PlayList\PlayListItemTestPanel.h" />
     <ClInclude Include="PlayList\PlayListItemText.h" />
     <ClInclude Include="PlayList\PolledFileText.h" />
+    <ClInclude Include="PlayList\RunCommandTrigger.h" />
     <ClInclude Include="PlayList\TextItemMath.h" />
     <ClInclude Include="PlayList\PlayListItemVideo.h" />
     <ClInclude Include="PlayList\PlayListItemVideoPanel.h" />
@@ -789,6 +790,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="PlayList\StepClock.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />
+    <ClInclude Include="CommandModes.h" />
     <ClInclude Include="CommandParameters.h" />
     <ClInclude Include="SustainDialog.h" />
     <ClInclude Include="SyncArtNet.h" />
@@ -830,6 +832,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="..\xlights\src-core\utils\xlCrashCapture.h" />
     <ClInclude Include="..\xlights\src-core\utils\xlExceptionDescribe.h" />
     <ClInclude Include="xScheduleConfig.h" />
+    <ClInclude Include="JSONEscape.h" />
     <ClInclude Include="JsonConfig.h" />
     <ClInclude Include="OpenTextFile.h" />
     <ClInclude Include="WindowGeometry.h" />

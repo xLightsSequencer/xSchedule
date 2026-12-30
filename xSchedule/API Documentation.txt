@@ -290,7 +290,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This immediately jumps to the next step in the currently playing playlist. When playing queued steps the current one is removed from the queue.
 
 		Restart step in current playlist
-			This jumps back the the beginning of the current step in the currently playing playlist
+			This jumps back to the beginning of the current step in the currently playing playlist. All its items run again, such as Run Command, Run Process, CURL or MQTT. Only when a Run Command item restarts the step, the Run Command items do not run again, as that would never end. The same goes for a jump to the step that is playing.
 
 		Prior step in current playlist
 			This jumps back to the step that played prior to the current step in the currently playing playlist.
@@ -341,7 +341,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This toggles whether the scheduler is actually sending data out to the lights. Off or on stays that way, also for the next show, until it is toggled again. When automatic would give the same (on while a show plays, off while nothing plays), it goes back to automatic instead.
 
 		Toggle current playlist random
-			This toggles whether the current playing playlist is in random mode. Random mode requires at least 4 steps which are not flagged as being start of show or end of show.
+			This toggles whether the current playing playlist is in random mode. Random mode requires at least 4 steps which are not flagged as being start of show or end of show. It fails for a playlist that is set to always shuffle.
 
 		Toggle current playlist loop
 			This toggles whether the currently playing playlist is in looping mode.
@@ -401,7 +401,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This API stops and reloads the currently playing playlist. Play is resumed from the start of the currently playing step (assuming this step still exists in the playlist - if it doesnt the playlist plays from the start). It still stops where it would have, for example at the end of the step after Play playlist step, and what was asked for the end of the step still happens. This is useful to quickly restart a playlist after you have changed it and would generally only be called from a button on the GUI.
 
 		Run command at end of current step <command>,<parameters>
-			This API is a catchall to run any other command gracefully at the end of the currently playing step. Everything after the first comma is passed to the command as its parameters. When this is used several times during a step, all the commands run in the order they were given. A command that is given again while it waits, with the same parameters, runs once.
+			This API is a catchall to run any other command gracefully at the end of the currently playing step. Everything after the first comma is passed to the command as its parameters. When this is used several times during a step, all the commands run in the order they were given. A command that is given again while it waits, with the same parameters, runs once. An unknown command or wrong parameters fail at once.
 
 		Bring to foreground
 			This API forces the scheduler (and all its windows) into the foreground. Why? Good question ... I was asked for it.
@@ -479,7 +479,8 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			Stops any existing background playlist.
 
 		Close xSchedule
-			Shuts down xSchedule
+			Shuts down xSchedule. Unsaved changes are saved first, without asking (see Change show folder below). It fails,
+			and xSchedule stays open, while a window or question of xSchedule is open on the show computer
 
 		Add n Seconds To Current Step Position <seconds>
 			Moves the position within the current step forward (or backward if negative) by n seconds
@@ -493,6 +494,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 		Start test mode <testmode>|<model>|<interval>|<level 1>|<level 2>
 			Puts xSchedule in test mode. This is a single parameter with the values separated by |. Values other than the test mode are optional.
 			If model is blank all channels are tested. If model is specified only that model is tested (models are looked up in the GetModels stash key - see below).
+			A test mode or model that doesn't exist fails and changes nothing.
 			Interval is in milliseconds; the levels are the channel values (0-255) used by the test mode.
 
 		Stop test mode
@@ -505,10 +507,12 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			outside xSchedule since it was loaded, it is left as it is and the show with the changes is kept as a backup in
 			the old show folder: open that show folder first, then use File > Restore from Backup. The log says so; the
 			command still answers ok
+			The plugins are started again with the new folder. It fails while a window or question of xSchedule is open on
+			the show computer, as what is being edited there belongs to the old show
 
 		Set mode <mode|mode|mode>
 			Sets the test/master/remote modes of xSchedule. You can have one remote mode and many master modes. If more than one remote
-			mode is specified the last one listed wins. Modes are not case sensitive and can be:
+			mode is specified the last one listed wins. If one of the modes doesn't exist nothing is changed. Modes are not case sensitive and can be:
 				Standalone
 				Test
 				Master_FPPUnicast
@@ -532,8 +536,9 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			Set the frame interval to the specified ms. This overrides any animation frame rate. Minimum is 15ms. Maximum is 10,000ms. If it is set to zero then the override is disabled and the sequence frame rate is used.
 
 		Fire plugin event <plugin>|<plugin parameters>
-			Fires an event to the named plugin with the specified data
-			If the plugin name is * then the event is sent to all plugins.
+			Fires an event to the named plugin with the specified data. The plugin can be named by its menu item label or its file name
+			without the extension. It fails if there is no such plugin, it isn't started, or it doesn't use the event.
+			If the plugin name is * then the event is sent to all plugins. It fails if no running plugin uses the event.
 			The plugin parameters are interpreted by the plugin
 
 		Start plugin <plugin menu item label>
@@ -543,7 +548,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			Stops the plugin
 
 		Send command to plugin <plugin menu item label>,<command>,<pipe separated parameters>
-			Sends a command to a named plugin ... commands supported and parameters are defined by the plugin. The parameters are optional.
+			Sends a command to a named plugin ... commands supported and parameters are defined by the plugin. The parameters are optional. It fails if the plugin takes no commands.
 
 	Removed or renamed commands (older pages may still use these names; they now fail with "Unknown command."):
 		Play specified playlist if not playing          - now "Play specified playlist if not running"

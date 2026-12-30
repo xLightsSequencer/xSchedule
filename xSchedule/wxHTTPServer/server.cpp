@@ -185,6 +185,11 @@ void HttpServer::HandleQueued(wxSocketBase *socket)
         return; // dropped in the meantime
     HttpConnection *connection = found->second;
     connection->HandleQueuedRequests();
+    if (connection->IsAnsweredAndClosing())
+    {
+        DropConnection(socket);
+        return;
+    }
     connection->UpdateNotify();
     if (connection->HasQueuedRequests())
         CallAfter([this, socket]() { HandleQueued(socket); });
@@ -317,6 +322,11 @@ void HttpServer::OnSocketEvent(wxSocketEvent& event)
 			socket->SetFlags(wxSOCKET_NOWAIT);
 
 			connection->HandleRequest();
+			if (connection->IsAnsweredAndClosing())
+			{
+				DropConnection(socket);
+				break;
+			}
 
 			// Enable input events again (and output events while a reply is still going out).
 			connection->UpdateNotify();
@@ -326,6 +336,8 @@ void HttpServer::OnSocketEvent(wxSocketEvent& event)
 		}
 	case wxSOCKET_OUTPUT:
 		connection->FlushOutbound();
+		if (connection->IsAnsweredAndClosing())
+			DropConnection(socket);
 		break;
 	case wxSOCKET_LOST:
 #ifdef DETAILED_LOGGING

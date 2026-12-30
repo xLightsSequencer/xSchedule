@@ -27,9 +27,12 @@
 #include <wx/protocol/http.h>
 #include <wx/debugrpt.h>
 #include <wx/numdlg.h>
+#include <wx/modalhook.h>
+#include <wx/weakref.h>
 
 #include "xScheduleMain.h"
 #include "CommandParameters.h"
+#include "PlayList/RunCommandTrigger.h"
 #include "Diagnostics.h"
 
 #include <wx/dcmemory.h>
@@ -378,7 +381,7 @@ BEGIN_EVENT_TABLE(xScheduleFrame,wxFrame)
     EVT_COMMAND(wxID_ANY, EVT_DOCHECKSCHEDULE, xScheduleFrame::DoCheckSchedule)
     EVT_COMMAND(wxID_ANY, EVT_DOACTION, xScheduleFrame::DoAction)
     EVT_COMMAND(wxID_ANY, EVT_STOP, xScheduleFrame::DoStop)
-    EVT_COMMAND(wxID_ANY, EVT_QUIT, xScheduleFrame::OnQuit)
+    EVT_COMMAND(wxID_ANY, EVT_QUIT, xScheduleFrame::CloseByCommand)
     EVT_COMMAND(wxID_ANY, EVT_XYZZY, xScheduleFrame::DoXyzzy)
     EVT_COMMAND(wxID_ANY, EVT_XYZZYEVENT, xScheduleFrame::DoXyzzyEvent)
     END_EVENT_TABLE()
@@ -814,7 +817,8 @@ xScheduleFrame::xScheduleFrame(wxWindow* parent, const std::string& showdir, con
     Connect(wxID_ANY, EVT_DOCHECKSCHEDULE, (wxObjectEventFunction)&xScheduleFrame::DoCheckSchedule);
     Connect(wxID_ANY, EVT_DOACTION, (wxObjectEventFunction)&xScheduleFrame::DoAction);
     Connect(wxID_ANY, EVT_STOP, (wxObjectEventFunction)&xScheduleFrame::DoStop);
-    Connect(wxID_ANY, EVT_QUIT, (wxObjectEventFunction)&xScheduleFrame::OnQuit);
+    Connect(wxID_ANY, EVT_QUIT, (wxObjectEventFunction)&xScheduleFrame::CloseByCommand);
+    wxTheApp->Bind(wxEVT_QUERY_END_SESSION, &xScheduleFrame::OnQueryEndSession, this);
     Connect(wxID_ANY, EVT_XYZZY, (wxObjectEventFunction)&xScheduleFrame::DoXyzzy);
     Connect(wxID_ANY, EVT_XYZZYEVENT, (wxObjectEventFunction)&xScheduleFrame::DoXyzzyEvent);
     Connect(wxID_ANY, wxEVT_CHAR_HOOK, (wxObjectEventFunction)&xScheduleFrame::OnKeyDown);
@@ -1277,6 +1281,7 @@ xScheduleFrame::~xScheduleFrame()
     spdlog::debug("xScheduleFrame destructor start.");
     // closing down is not a stall
     Diagnostics::FramesPaused();
+    wxTheApp->Unbind(wxEVT_QUERY_END_SESSION, &xScheduleFrame::OnQueryEndSession, this);
 
     // stop the timers immediately
     _timer.Stop();
@@ -1332,13 +1337,39 @@ void xScheduleFrame::OnQuit(wxCommandEvent& event)
 {
     spdlog::debug("OnQuit called.");
 
-    if (!PromptToSaveSchedule(true)) {
-        return;
-    }
-
     //__schedule->GetListenerManager()->ProcessPacket("State", "Shutdown");
 
-    Close();
+    Close(); // asks in OnClose
+}
+
+bool xScheduleFrame::IsWindowOpen()
+{
+    return wxModalDialogHook::GetOpenCount() > 0;
+}
+
+std::string xScheduleFrame::WindowOpenMessage()
+{
+    return "A window is open on the show computer. Close it first.";
+}
+
+// for the command; the menu item is OnQuit
+void xScheduleFrame::CloseByCommand(wxCommandEvent& event)
+{
+    if (IsWindowOpen()) { // opened after the command was accepted
+        spdlog::warn("xSchedule was not closed by a command. {}", WindowOpenMessage());
+        return;
+    }
+    Close(true); // without asking
+}
+
+// The computer shuts down or the user logs off. A question would hold that up.
+void xScheduleFrame::OnQueryEndSession(wxCloseEvent& event)
+{
+    if (IsWindowOpen()) {
+        SaveScheduleUnattended("the computer shuts down");
+    } else {
+        Close(true);
+    }
 }
 
 void xScheduleFrame::OnAbout(wxCommandEvent& event)
@@ -1455,49 +1486,50 @@ bool xScheduleFrame::CheckForUpdate(bool showMessageBoxes)
     if (!downloadURL.empty()) {
         if ((urlVersion != skipver) && (urlVersion != currentVersion) && IsVersionOlder(urlVersion, currentVersion)) {
             found_update = true;
-            wxDialog dlg(this, wxID_ANY, "xSchedule Update Available");
+            // not modal: nobody may be there to answer it, and an open modal window makes commands such as "Close xSchedule" fail
+            static wxWeakRef<wxDialog> notice;
+            if (notice != nullptr) {
+                notice->Destroy(); // from an earlier check
+            }
+            auto* dlg = new wxDialog(this, wxID_ANY, "xSchedule Update Available");
+            notice = dlg;
             wxBoxSizer* vs = new wxBoxSizer(wxVERTICAL);
-            wxStaticText* lbl = new wxStaticText(&dlg, wxID_ANY,
+            wxStaticText* lbl = new wxStaticText(dlg, wxID_ANY,
                 "You are currently running xSchedule " + currentVersion + "\n" +
                 "Whereas the current release is " + urlVersion,
                 wxDefaultPosition, wxDefaultSize, wxALIGN_CENTRE_HORIZONTAL);
             vs->Add(lbl, 0, wxALL | wxALIGN_CENTER_HORIZONTAL, 10);
             wxBoxSizer* hs = new wxBoxSizer(wxHORIZONTAL);
-            wxButton* btnDownload = new wxButton(&dlg, wxID_OK, "Download new release");
-            wxButton* btnIgnore = new wxButton(&dlg, wxID_NO, "Ignore this version");
-            wxButton* btnSkip = new wxButton(&dlg, wxID_CANCEL, "Skip this time");
+            wxButton* btnDownload = new wxButton(dlg, wxID_OK, "Download new release");
+            wxButton* btnIgnore = new wxButton(dlg, wxID_NO, "Ignore this version");
+            wxButton* btnSkip = new wxButton(dlg, wxID_CANCEL, "Skip this time");
             btnSkip->SetDefault();
-            // wxDialog only auto-closes wxID_OK / wxID_CANCEL; wxID_NO must EndModal itself.
-            btnIgnore->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) {
-                dlg.EndModal(wxID_NO);
-            });
             hs->Add(btnDownload, 1, wxALL, 5);
             hs->Add(btnIgnore, 1, wxALL, 5);
             hs->Add(btnSkip, 1, wxALL, 5);
             vs->Add(hs, 0, wxALL | wxALIGN_CENTER_HORIZONTAL, 5);
-            dlg.SetSizerAndFit(vs);
-            dlg.Centre();
-            int result = dlg.ShowModal();
-            if (result == wxID_OK) {
-                spdlog::info("User downloading xSchedule update to version {}.", urlVersion);
-                wxLaunchDefaultBrowser(downloadURL);
-                if (config != nullptr) {
-                    config->Write("xsSkipVersion", "");
+            dlg->SetSizerAndFit(vs);
+            dlg->Centre();
+            // Esc and the close box press "Skip this time"
+            dlg->Bind(wxEVT_BUTTON, [dlg, downloadURL, urlVersion](wxCommandEvent& event) {
+                wxString skip;
+                if (event.GetId() == wxID_OK) {
+                    spdlog::info("User downloading xSchedule update to version {}.", urlVersion);
+                    wxLaunchDefaultBrowser(downloadURL);
+                } else if (event.GetId() == wxID_NO) {
+                    spdlog::info("User ignoring xSchedule update to version {}.", urlVersion);
+                    skip = urlVersion;
+                } else {
+                    spdlog::info("User skipping xSchedule update to version {}.", urlVersion);
+                }
+                if (wxConfigBase* config = wxConfigBase::Get(); config != nullptr) {
+                    config->Write("xsSkipVersion", skip);
                     config->Flush();
                 }
-            } else if (result == wxID_NO) {
-                spdlog::info("User ignoring xSchedule update to version {}.", urlVersion);
-                if (config != nullptr) {
-                    config->Write("xsSkipVersion", wxString(urlVersion));
-                    config->Flush();
-                }
-            } else {
-                spdlog::info("User skipping xSchedule update to version {}.", urlVersion);
-                if (config != nullptr) {
-                    config->Write("xsSkipVersion", "");
-                    config->Flush();
-                }
-            }
+                dlg->Destroy();
+            });
+            // at startup the main window isn't shown yet
+            dlg->CallAfter([dlg]() { dlg->Show(); });
         }
     } else {
         spdlog::info("xSchedule version update check: no release has a '{}' download.", ASSET_EXT);
@@ -1773,12 +1805,16 @@ bool xScheduleFrame::SaveSchedule()
     return false;
 }
 
-bool xScheduleFrame::PromptToSaveSchedule(bool canCancel)
+bool xScheduleFrame::PromptToSaveSchedule(bool canCancel, const std::string& before)
 {
     if (__schedule == nullptr || !__schedule->IsDirty()) {
         return true;
     }
-    if (wxMessageBox("Unsaved changes to the schedule. Save now?", "Unsaved changes", wxYES_NO, this) == wxYES) {
+    const int answer = wxMessageBox(before + "Unsaved changes to the schedule. Save now?", "Unsaved changes", canCancel ? wxYES_NO | wxCANCEL : wxYES_NO, this);
+    if (canCancel && answer == wxCANCEL) {
+        return false;
+    }
+    if (answer == wxYES) {
         if (!SaveSchedule() && canCancel &&
             wxMessageBox("The schedule was not saved. Continue anyway and lose the changes?", "Save failed", wxYES_NO | wxICON_WARNING, this) != wxYES) {
             return false;
@@ -1789,7 +1825,20 @@ bool xScheduleFrame::PromptToSaveSchedule(bool canCancel)
     return true;
 }
 
-void xScheduleFrame::SaveScheduleUnattended()
+bool xScheduleFrame::ConfirmClose()
+{
+    if (__schedule == nullptr) {
+        return true;
+    }
+    const bool playing = __schedule->GetRunningPlayList() != nullptr || !__schedule->GetEventPlayLists().empty();
+    const std::string stops = "A show is playing. Closing xSchedule stops it.";
+    if (__schedule->IsDirty()) {
+        return PromptToSaveSchedule(true, playing ? stops + "\n\n" : "");
+    }
+    return !playing || wxMessageBox(stops, "Close xSchedule", wxOK | wxCANCEL | wxCANCEL_DEFAULT | wxICON_QUESTION, this) == wxOK;
+}
+
+void xScheduleFrame::SaveScheduleUnattended(const std::string& reason)
 {
     if (__schedule == nullptr || !__schedule->IsDirty()) {
         return;
@@ -1807,7 +1856,7 @@ void xScheduleFrame::SaveScheduleUnattended()
 
     std::string error;
     if (why.empty()) {
-        spdlog::info("Unsaved changes to the schedule were saved without asking, because a command changes the show folder.");
+        spdlog::info("Unsaved changes to the schedule were saved without asking, because {}.", reason);
     }
     else if (__schedule->SaveToBackups(error)) {
         spdlog::warn("Unsaved changes to the schedule are not in the show: {}. The show with them is the newest backup of {}: open that show folder first, then File > Restore from Backup.", why, __schedule->GetShowDir());
@@ -1850,8 +1899,13 @@ void xScheduleFrame::OnMenuItem_ShowFolderSelected(wxCommandEvent& event)
 }
 
 // loads the show folder again: stops the plugins and timers, reloads the schedule and starts them again
-void xScheduleFrame::ReloadShow()
+void xScheduleFrame::ReloadShow(bool unattended)
 {
+    // also those a command or playlist item started, which the settings don't know about
+    std::vector<std::string> running;
+    for (const auto& it : _pluginManager.GetPlugins()) {
+        if (_pluginManager.IsStarted(it)) running.push_back(it);
+    }
     spdlog::debug("ReloadShow: stopping plugins.");
     _pluginManager.StopPlugins();
     spdlog::debug("ReloadShow: plugins stopped. Uninitialising plugins.");
@@ -1860,6 +1914,8 @@ void xScheduleFrame::ReloadShow()
     _timerSchedule.Stop();
     _timer.Stop();
     spdlog::debug("ReloadShow: timers stopped. Loading schedule.");
+    // only now, as a plugin may still have changed the show while it stopped; it goes to the folder it was loaded from
+    if (unattended) SaveScheduleUnattended("a command changes the show folder");
     LoadSchedule();
     spdlog::debug("ReloadShow: schedule loaded. Restarting timers.");
     wxASSERT(__schedule != nullptr);
@@ -1869,6 +1925,10 @@ void xScheduleFrame::ReloadShow()
     spdlog::debug("ReloadShow: timers restarted. Initialising plugins.");
     _pluginManager.Initialise(_showDir);
     RebuildPluginsMenu();
+    for (const auto& it : running) {
+        _pluginManager.StartPlugin(it, _showDir, __schedule->GetOptions()->GetOurURL());
+    }
+    PluginStateChanged();
     spdlog::debug("ReloadShow: plugins initialised.");
 }
 
@@ -2476,21 +2536,20 @@ void xScheduleFrame::RunAction(wxCommandEvent& event)
 // for the command; the menu item is OnMenuItem_ShowFolderSelected
 void xScheduleFrame::ChangeShowFolder(wxCommandEvent& event)
 {
+    if (IsWindowOpen()) { // opened after the command was accepted
+        spdlog::warn("The show folder was not changed by a command. {}", WindowOpenMessage());
+        return;
+    }
+
     auto newShowFolder = event.GetString();
 
     if (newShowFolder == "") {
         newShowFolder = __schedule->GetShowDir();
     }
     spdlog::debug("Changing show folder to {}.", newShowFolder.ToStdString());
-    SaveScheduleUnattended();
     _showDir = newShowFolder.ToStdString();
     SaveShowDir();
-    _timerSchedule.Stop();
-    _timer.Stop();
-    LoadSchedule();
-    _useHalfFrames = true;
-    _timer.Start(50 / 2, false);
-    _timerSchedule.Start(500, false);
+    ReloadShow(true);
     ValidateWindow();
 }
 
@@ -4355,6 +4414,7 @@ void xScheduleFrame::DoAction(wxCommandEvent& event)
     wxString msg = "";
 
     Diagnostics::CommandSource source(amd->_source);
+    RunCommandTrigger::CommandScope scope(amd->_fromRunCommandItem);
     __schedule->Action(amd->_command, amd->_parameters, amd->_data, playlist, step, schedule, rate, msg);
 
     delete amd;
@@ -4910,7 +4970,9 @@ void xScheduleFrame::OnMenuItem_ModeFPPCSVRemoteSelected(wxCommandEvent& event)
 void xScheduleFrame::OnClose(wxCloseEvent& event)
 {
     spdlog::debug("xSchedule frame close.");
-    if (!PromptToSaveSchedule(event.CanVeto()) && event.CanVeto()) {
+    if (!event.CanVeto()) {
+        SaveScheduleUnattended("xSchedule closes without asking");
+    } else if (!ConfirmClose()) {
         event.Veto();
         return;
     }

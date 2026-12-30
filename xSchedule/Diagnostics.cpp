@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "Diagnostics.h"
+#include "ReportSecrets.h"
 
 #include <log.h>
 #include <spdlog/pattern_formatter.h>
@@ -55,6 +56,24 @@ namespace {
         std::unique_ptr<spdlog::custom_flag_formatter> clone() const override
         {
             return std::make_unique<ThreadNameFlag>();
+        }
+    };
+
+    // the message (%v), without logins and keys if it is one of CurlManager's
+    class MessageFlag : public spdlog::custom_flag_formatter {
+    public:
+        void format(const spdlog::details::log_msg& msg, const std::tm&, spdlog::memory_buf_t& dest) override
+        {
+            if (msg.logger_name == "curl") {
+                const std::string safe = ReportSecrets::HideAddresses(std::string(msg.payload.data(), msg.payload.size()));
+                dest.append(safe.data(), safe.data() + safe.size());
+            } else {
+                dest.append(msg.payload.data(), msg.payload.data() + msg.payload.size());
+            }
+        }
+        std::unique_ptr<spdlog::custom_flag_formatter> clone() const override
+        {
+            return std::make_unique<MessageFlag>();
         }
     };
 
@@ -139,7 +158,7 @@ namespace Diagnostics {
     std::unique_ptr<spdlog::formatter> MakeFormatter(const std::string& pattern)
     {
         auto formatter = std::make_unique<spdlog::pattern_formatter>();
-        formatter->add_flag<ThreadNameFlag>('N').set_pattern(pattern);
+        formatter->add_flag<ThreadNameFlag>('N').add_flag<MessageFlag>('v').set_pattern(pattern);
         return formatter;
     }
 
