@@ -727,6 +727,45 @@ TEST_CASE("Looking ahead doesn't make the schedule active", "[schedule]") {
     CHECK_FALSE(s.IsActive());
 }
 
+TEST_CASE("The text for the next run follows from its time", "[schedule]") {
+    Schedule s;
+    A::Times(s, 19, 22);
+    A::ActiveAt(s, D(1, 6, 2026, 12));
+    CHECK(s.GetNextTriggerTime(D(1, 6, 2026, 19, 5)) == "2026-06-01 19:05");
+    CHECK(s.GetNextTriggerTime(wxDateTime((time_t)0)) == "Never");
+    A::ActiveAt(s, D(1, 6, 2026, 20));
+    CHECK(s.GetNextTriggerTime(D(1, 6, 2026, 20)) == "NOW!");
+
+    // without a time it works that out itself, also that the schedule is no longer on
+    s.SetEnabled(false);
+    CHECK(s.GetNextTriggerTime() == "Never");
+}
+
+TEST_CASE("One update of the window works the next run of a schedule out once", "[schedule]") {
+    // seasons starting next month, so that neither is active now
+    const wxDateTime start = wxDateTime::Today() + wxDateSpan::Days(30);
+    Schedule a;
+    Schedule b;
+    for (Schedule* s : { &a, &b }) A::Dates(*s, start, start + wxDateSpan::Days(10));
+    A::Times(a, 19, 22);
+    A::Times(b, 20, 22);
+    const wxDateTime at19 = D(start.GetDay(), start.GetMonth() + 1, start.GetYear(), 19);
+    const wxDateTime at20 = D(start.GetDay(), start.GetMonth() + 1, start.GetYear(), 20);
+
+    NextTriggers update;
+    CHECK(update.Get(&a) == at19);
+    CHECK(update.Get(&b) == at20);
+
+    // the same answer for all of the update, but the next update sees what was edited
+    A::Times(a, 21, 22);
+    b.SetEnabled(false);
+    CHECK(update.Get(&a) == at19);
+    CHECK(update.Get(&b) == at20);
+    NextTriggers next;
+    CHECK(next.Get(&a) == at19 + wxTimeSpan::Hours(2));
+    CHECK(next.Get(&b) == wxDateTime((time_t)0)); // none
+}
+
 TEST_CASE("Fire every N minutes fires at the start time", "[schedule]") {
     const wxDateTime now = wxDateTime::Now(); // read once, as a new minute can begin during the test
     Schedule s;

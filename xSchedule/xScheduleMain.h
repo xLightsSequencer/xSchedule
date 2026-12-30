@@ -48,6 +48,7 @@ class ScheduleManager;
 class PlayList;
 class PlayListStep;
 class WebServer;
+class NextTriggers;
 class Schedule;
 class RunningSchedule;
 class Pinger;
@@ -98,7 +99,7 @@ class xScheduleFrame : public xlFrame {
     void LoadShowDir();
     void SaveShowDir() const;
     void UpdateTree() const;
-    void UpdateUpcoming();
+    void UpdateUpcoming(NextTriggers& nextTriggers);
     // the Calendar tab: works the shown month out again when the tab is showing (or force), redrawing it only if
     // something changed
     void UpdateCalendar(bool force = false);
@@ -106,7 +107,7 @@ class xScheduleFrame : public xlFrame {
     void OpenCalendarNight(const wxDateTime& night);
     void EditScheduleById(wxUint32 id);
     void ShowCalendarNightMenu(const wxDateTime& night);
-    void RefreshTreeStates();
+    void RefreshTreeStates(NextTriggers& nextTriggers);
     bool SaveSchedule();
     // shows the show folder on the main window, or what is wrong with it
     void UpdateShowDirLabel();
@@ -126,10 +127,10 @@ class xScheduleFrame : public xlFrame {
     void LayoutButtons();
     // sizes and places the window and its panes as saved, or as on a first start when nothing is saved
     void LoadWindowLayout();
-    void UpdateStatus(bool force = false);
-    void UpdateNowPlaying();
+    void UpdateStatus(bool force = false, NextTriggers* nextTriggers = nullptr);
+    void UpdateNowPlaying(NextTriggers* nextTriggers = nullptr);
     void UpdateSchedule();
-    std::string GetScheduleName(Schedule* schedule, const std::list<RunningSchedule*>& active) const;
+    std::string GetScheduleName(Schedule* schedule, const std::list<RunningSchedule*>& active, NextTriggers* nextTriggers = nullptr) const;
     void LoadSchedule();
     void RebuildPluginsMenu();
     // unattended: unsaved changes are saved without asking
@@ -138,7 +139,7 @@ class xScheduleFrame : public xlFrame {
     bool HandleSpecialKeys(wxKeyEvent& event);
     void AddPlayList(bool forceadvanced = false);
     void EditSelectedItem(bool forceadvanced = false);
-    void UpdateUI(bool force = false);
+    void UpdateUI(bool force = false, NextTriggers* nextTriggers = nullptr);
     void DoPaste();
     void DoCopy();
     void AddSchedule();

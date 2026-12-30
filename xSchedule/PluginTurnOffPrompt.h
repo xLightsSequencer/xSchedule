@@ -20,6 +20,8 @@
 
 #include <functional>
 
+#include "PluginDialogs.h"
+
 // Asks whether to turn a plugin off when its window's close button is pressed. The question is modeless: a plugin
 // runs its own copy of wxWidgets, and a modal loop in that copy never lets xSchedule's event loop run, so the show
 // would send no frames until someone answered. "Turn off" hides the window and calls turnOff; "Keep running" (or
@@ -58,7 +60,7 @@ inline void AskToTurnOffPlugin(wxFrame* frame, const wxString& title, const wxSt
             frame->Iconize(true);
         };
         keepButton->Bind(wxEVT_BUTTON, [keepRunning](wxCommandEvent&) { keepRunning(); });
-        dlg->Bind(wxEVT_CLOSE_WINDOW, [keepRunning](wxCloseEvent&) { keepRunning(); });
+        dlg->Bind(wxEVT_CLOSE_WINDOW, [keepRunning, keys = PluginDialogs::KeepKeysWorking()](wxCloseEvent&) { keepRunning(); });
         turnOffButton->Bind(wxEVT_BUTTON, [frame, dlg, turnOff](wxCommandEvent&) {
             dlg->Hide();
             frame->Hide();

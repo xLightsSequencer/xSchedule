@@ -47,6 +47,9 @@ XSCHEDULE RELEASE NOTES
     -enh (ryanbuzzanca)        Small windows (output processing, matrices, buttons, OSC, MIDI timecode, IP lists and
                                more): OK and Cancel at the bottom right, Esc and the close box cancel, columns fit
                                their text, and buttons stay visible in a small window (issue #257)
+    -enh (ryanbuzzanca)        Remote Falcon and SMS windows: OK and Cancel at the bottom right, Esc and the close box
+                               cancel, SMS Options fits on a small screen and scrolls, and the coloured messages can
+                               be read in dark mode (issue #257)
     -bug (derwin)              Web interface: the playing step is highlighted as soon as Home opens (issue #40)
     -bug (ryanbuzzanca)        Calendar: the first schedule of a show can be edited from a night's window (issue #257)
     -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command
@@ -127,6 +130,9 @@ XSCHEDULE RELEASE NOTES
                                keeps text after a second | (issue #270)
     -bug (derwin)              Restart step in current playlist, and a jump to the step that plays, run all items of the
                                step again, such as Run Command, Run Process, CURL and MQTT, not only the song (issue #270)
+    -bug (ryanbuzzanca)        Linux: a Run Process item with wait no longer waits forever, or crashes xSchedule when
+                               the playlist is stopped, now and then when its program ends at once or doesn't
+                               exist (issue #306)
     -bug (ryanbuzzanca)        Web server: the connection closes after the answer when a program asks for that,
                                backslashes in stored data and settings are kept, and a line break in a name no longer
                                makes an answer unreadable (issue #280)
@@ -364,7 +370,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every
                                minute while xSchedule works out when they next start (issue #157)
     -bug (ryanbuzzanca)        With hundreds of schedules, the lights are held up for less time every minute and when a
-                               playlist ends: only the rows of the playlist tree that change are updated (issue #293)
+                               playlist ends: only the rows of the playlist tree that change are updated, and when each
+                               schedule runs next is worked out once (issue #293)
     -bug (derwin)              Late starting scheduled sequence uses time: repeating schedules that fire on time start
                                at the beginning, and every 90 minutes keeps to its times if xSchedule starts late (issue #90)
     -bug (ryanbuzzanca)        A queued song, or one chosen to play at the end of the current step, is loaded in the

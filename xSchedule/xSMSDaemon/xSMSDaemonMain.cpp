@@ -28,11 +28,13 @@
 
 #include "../xScheduleVersion.h"
 #include "../WindowGeometry.h"
+#include "../MainWindowRules.h"
 #include "../OpenTextFile.h"
 #include "settings/XLightsConfigAdapter.h"
 #include "xSMSDaemonMain.h"
 #include "../PluginTurnOffPrompt.h"
 #include "../PluginDialogs.h"
+#include "../../xlights/src-ui-wx/shared/utils/wxUtilities.h"
 
 #include "../../xlights/include/xLights.xpm"
 #include "../../xlights/include/xLights-16.xpm"
@@ -789,6 +791,8 @@ void xSMSDaemonFrame::RefreshList()
         auto msgs = _smsService->GetMessages();
         if (msgs.size() > 0)
         {
+            const wxColour waiting = MainWindowRules::RowFill(*wxLIGHT_GREY, IsDarkMode());
+            const wxColour displayed = MainWindowRules::RowFill(*wxYELLOW, IsDarkMode());
             Grid1->Freeze();
             if (Grid1->GetNumberRows() > 0)
             {
@@ -818,17 +822,17 @@ void xSMSDaemonFrame::RefreshList()
                     Grid1->SetCellValue(row, 3, it.IsModeratedOk() ? _("1") : _(""));
                     if (!it.IsModeratedOk())
                     {
-                        Grid1->SetCellBackgroundColour(row, 0, *wxLIGHT_GREY);
-                        Grid1->SetCellBackgroundColour(row, 1, *wxLIGHT_GREY);
-                        Grid1->SetCellBackgroundColour(row, 2, *wxLIGHT_GREY);
+                        Grid1->SetCellBackgroundColour(row, 0, waiting);
+                        Grid1->SetCellBackgroundColour(row, 1, waiting);
+                        Grid1->SetCellBackgroundColour(row, 2, waiting);
                     }
                     Grid1->SetReadOnly(row, 3, false);
                 }
                 if (it._displayed)
                 {
-                    Grid1->SetCellBackgroundColour(row, 0, *wxYELLOW);
-                    Grid1->SetCellBackgroundColour(row, 1, *wxYELLOW);
-                    Grid1->SetCellBackgroundColour(row, 2, *wxYELLOW);
+                    Grid1->SetCellBackgroundColour(row, 0, displayed);
+                    Grid1->SetCellBackgroundColour(row, 1, displayed);
+                    Grid1->SetCellBackgroundColour(row, 2, displayed);
                 }
             }
 
