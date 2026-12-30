@@ -474,7 +474,8 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			Stops any existing background playlist.
 
 		Close xSchedule
-			Shuts down xSchedule
+			Shuts down xSchedule. Unsaved changes are saved first, without asking (see Change show folder below). It fails,
+			and xSchedule stays open, while a window or question of xSchedule is open on the show computer
 
 		Add n Seconds To Current Step Position <seconds>
 			Moves the position within the current step forward (or backward if negative) by n seconds
@@ -500,6 +501,8 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			outside xSchedule since it was loaded, it is left as it is and the show with the changes is kept as a backup in
 			the old show folder: open that show folder first, then use File > Restore from Backup. The log says so; the
 			command still answers ok
+			The plugins are started again with the new folder. It fails while a window or question of xSchedule is open on
+			the show computer, as what is being edited there belongs to the old show
 
 		Set mode <mode|mode|mode>
 			Sets the test/master/remote modes of xSchedule. You can have one remote mode and many master modes. If more than one remote

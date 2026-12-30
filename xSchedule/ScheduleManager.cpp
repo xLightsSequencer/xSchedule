@@ -1846,8 +1846,13 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     wxPostEvent(wxGetApp().GetTopWindow(), event);
                     scheduleChanged = true;
                 } else if (command == "Close xSchedule") {
-                    wxCommandEvent event(EVT_QUIT);
-                    wxPostEvent(wxGetApp().GetTopWindow(), event);
+                    if (xScheduleFrame::IsWindowOpen()) {
+                        msg = xScheduleFrame::WindowOpenMessage();
+                        result = false;
+                    } else {
+                        wxCommandEvent event(EVT_QUIT);
+                        wxPostEvent(wxGetApp().GetTopWindow(), event);
+                    }
                 } else if (command == "Stop") {
                     PlayList* p = GetRunningPlayList();
                     if (p != nullptr) {
@@ -1966,7 +1971,11 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     }
                     scheduleChanged = true;
                 } else if (command == "Change show folder") {
-                    if (parameters == "" || wxDir::Exists(parameters)) {
+                    if (xScheduleFrame::IsWindowOpen()) {
+                        // what is open there belongs to the show that would be unloaded
+                        msg = xScheduleFrame::WindowOpenMessage();
+                        result = false;
+                    } else if (parameters == "" || wxDir::Exists(parameters)) {
                         wxCommandEvent event(EVT_CHANGESHOWFOLDER);
                         event.SetString(parameters);
                         wxPostEvent(wxGetApp().GetTopWindow(), event);

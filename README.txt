@@ -222,6 +222,11 @@ XSCHEDULE RELEASE NOTES
                                longer crash when the show folder is changed while they are open (issue #165)
     -bug (ryanbuzzanca)        Change show folder command: unsaved changes are saved, with a backup, instead of a
                                question that stops the show (issue #127)
+    -bug (ryanbuzzanca)        Change show folder from the web, an event or a schedule no longer crashes xSchedule when
+                               a window is open on the show computer: the command fails and says so (issue #258)
+    -bug (ryanbuzzanca)        Close xSchedule as a command closes without asking and saves your changes, and Change
+                               show folder starts the plugins again with the new show. Closing the window yourself
+                               during a show asks first, and you can cancel (issue #273)
     -bug (ryanbuzzanca)        MIDI timecode and playlist items find their device by name. If the timecode device is
                                missing the show starts without a message box and tries it again (issue #140)
     -bug (ryanbuzzanca)        Changing the mode or closing the Events dialog no longer stops the lights for up to a

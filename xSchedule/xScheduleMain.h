@@ -112,10 +112,13 @@ class xScheduleFrame : public xlFrame {
     // shows the show folder on the main window, or what is wrong with it
     void UpdateShowDirLabel();
     void UpdateWebAddressLabel(bool findAddress);
-    // offers to save unsaved changes before the schedule is unloaded; false if the user chose to keep it (canCancel only)
-    bool PromptToSaveSchedule(bool canCancel);
-    // saves unsaved changes without asking anything, for a command: nobody may be at the computer to answer
-    void SaveScheduleUnattended();
+    // offers to save unsaved changes before the schedule is unloaded; false if the user chose to keep it (canCancel only).
+    // before is what else to tell, above the question
+    bool PromptToSaveSchedule(bool canCancel, const std::string& before = "");
+    // saves unsaved changes without asking anything: nobody may be at the computer to answer
+    void SaveScheduleUnattended(const std::string& reason);
+    // asks the person who closes the window what gets lost by it; false if xSchedule is to stay open
+    bool ConfirmClose();
     void GetActionSelection(PlayList*& playlist, PlayListStep*& step, Schedule*& schedule);
     void DeleteSelectedItem();
     void ValidateWindow();
@@ -200,6 +203,11 @@ public:
     std::string GetShowDir() const {
         return _showDir;
     }
+    // Whether somebody has a window or question of xSchedule open, which may point into the loaded show. The show must
+    // not be unloaded then.
+    static bool IsWindowOpen();
+    // the answer to a command that is refused because of it
+    static std::string WindowOpenMessage();
 
 private:
     //(*Handlers(xScheduleFrame)
@@ -304,6 +312,8 @@ private:
     void StatusMsgNotification(wxCommandEvent& event);
     void RunAction(wxCommandEvent& event);
     void ChangeShowFolder(wxCommandEvent& event);
+    void CloseByCommand(wxCommandEvent& event);
+    void OnQueryEndSession(wxCloseEvent& event);
     void ScheduleChange(wxCommandEvent& event);
     void DoCheckSchedule(wxCommandEvent& event);
     void Sync(wxCommandEvent& event);
