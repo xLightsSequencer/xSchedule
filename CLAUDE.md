@@ -60,7 +60,7 @@ cmake -S tests/app -B build-app-tests -G Ninja && cmake --build build-app-tests
 xvfb-run -a ctest --test-dir build-app-tests --output-on-failure -j 4
 ```
 - Put a test in `tests/unit/` when it can do without the window. This one is for what only shows when the parts work together.
-- `Show` (`support/Show.h`) makes the show from a few lines of XML and turns the event loop: `s.Until(condition)` runs the program until something has happened. Only packets to 127.0.0.1, and ports from `FreePort()`; the tests of protocols with a fixed port get the `[port]` tag.
+- `Show` (`support/Show.h`) makes the show from a few lines of XML and turns the event loop: `s.Until(condition)` runs the program until something has happened. Only packets to 127.0.0.1, and ports from `FreePort()`; the tests of protocols with a fixed port get the `[port]` tag. No FPP listener, so no FPP events or FPP remote mode: it answers every FPP device on the network that asks who is there.
 
 ### Caches on GitHub Actions
 Pushes and pull requests reuse earlier work; the nightly unit tests, the nightly installer, releases, the weekly Ubuntu CI and every run started by hand compile everything. When you change one of these, keep the key complete, so nothing outdated is used:

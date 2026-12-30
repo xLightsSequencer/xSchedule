@@ -8,10 +8,6 @@
 #include <cstring>
 
 namespace {
-std::string OscOptions(int masterPort, int remotePort) {
-    return "<OSC ServerPort=\"" + std::to_string(masterPort) + "\" ClientPort=\"" + std::to_string(remotePort) +
-           "\" IP=\"127.0.0.1\" Time=\"Milliseconds (int)\" TimeBased=\"True\"/>";
-}
 // sends a packet until it has done its work: the first ones can be lost while the listener starts
 bool Reacts(Show& s, const std::function<void()>& send, const std::function<bool()>& done) {
     return s.Until([&] {
@@ -50,7 +46,7 @@ std::string Body(const std::string& response) {
 TEST_CASE("OSC remotes get the time of the step, and one stop when the show is paused or the master goes", "[sync]") {
     const int port = FreePort();
     Receiver remote(port);
-    Show s(Show::List("P", Show::Step("A", Show::Delay(100))), Show::Options("", OscOptions(port, FreePort())));
+    Show s(Show::List("P", Show::Step("A", Show::Delay(100))), Show::Options("", Show::Osc(port, FreePort())));
     std::vector<int> times;
     // the packets that came until now; every one has to be for this step
     auto read = [&] {
@@ -89,7 +85,7 @@ TEST_CASE("OSC remotes get the time of the step, and one stop when the show is p
 
 TEST_CASE("an OSC remote follows its master, also after its port was changed", "[sync]") {
     const int port = FreePort(), other = FreePort();
-    Show s(Show::List("P", Show::Step("A", Show::Delay(100)) + Show::Step("B", Show::Delay(100))), Show::Options("", OscOptions(FreePort(), port)));
+    Show s(Show::List("P", Show::Step("A", Show::Delay(100)) + Show::Step("B", Show::Delay(100))), Show::Options("", Show::Osc(FreePort(), port)));
     REQUIRE(s.Do("Set mode", "remote_osc"));
     CHECK(Reacts(s, [&] { SendUdp(port, Osc("/Timecode/B", 20000)); }, [&] { return s.Running() == "B"; }));
     CHECK((s.Running() == "B" && s.Position() >= 20000));
@@ -104,9 +100,9 @@ TEST_CASE("an OSC remote follows its master, also after its port was changed", "
 // The listeners' sockets belong to threads of their own. When the main loop watched them too, this crashed on Linux.
 TEST_CASE("changing the mode while OSC packets arrive is safe", "[sync]") {
     const int port = FreePort();
-    Show s(Show::List("P", Show::Step("A", Show::Delay(100))), Show::Options("", OscOptions(FreePort(), port)));
+    Show s(Show::List("P", Show::Step("A", Show::Delay(100))), Show::Options("", Show::Osc(FreePort(), port)));
     Sender packets(port, Osc("/x", 1));
-    for (int i = 0; i < 20; ++i) {
+    for (int i = 0; i < 40; ++i) { // one round crashed only now and then
         CAPTURE(i);
         REQUIRE(s.Do("Set mode", "remote_osc"));
         s.Run(0.15);
@@ -127,7 +123,7 @@ TEST_CASE("E1.31, OSC and Art-Net packets run their commands", "[events][port]")
         R"(<Events><EventE131 Universe="5" Channel="3" Command="Set brightness to n%" Name="a" CommandParm1="%CHVALUE100%" CommandParm2="" CommandParm3="" Condition="On Change" Threshold="1"/>)"
         R"(<EventOSC Path="/go" Parm1Type="Integer" Parm2Type="None" Parm3Type="None" Command="Play specified playlist" Name="b" CommandParm1="P" CommandParm2="" CommandParm3="" Condition="Equals" Threshold="0"/>)"
         R"(<EventARTNet Universe="6" Channel="2" Command="Play specified playlist" Name="c" CommandParm1="Q" CommandParm2="" CommandParm3="" Condition="Equals" Threshold="9"/></Events>)";
-    Show s(Show::List("P", Show::Step("A", Show::Delay(100))) + Show::List("Q", Show::Step("Q1", Show::Delay(100))), Show::Options("", events + OscOptions(FreePort(), osc)));
+    Show s(Show::List("P", Show::Step("A", Show::Delay(100))) + Show::List("Q", Show::Step("Q1", Show::Delay(100))), Show::Options("", events + Show::Osc(FreePort(), osc)));
 
     Bytes e131(126 + 512, 0);
     e131[1] = 0x10;

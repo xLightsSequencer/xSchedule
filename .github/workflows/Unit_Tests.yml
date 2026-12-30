@@ -112,8 +112,8 @@ jobs:
     - name: Test the whole program
       if: success() || failure()
       run: |
-        mkdir -p results
-        xvfb-run -a ctest --test-dir build-app-tests --output-on-failure -j $(nproc) --output-junit "$PWD/results/app-linux-x64.xml"
+        mkdir -p results-app
+        xvfb-run -a ctest --test-dir build-app-tests --output-on-failure -j $(nproc) --output-junit "$PWD/results-app/app-linux-x64.xml"
 
     - name: Upload results
       if: always()
@@ -121,6 +121,15 @@ jobs:
       with:
         name: results-unit-linux-x64
         path: results
+        retention-days: 14
+
+    # On its own, so that the report notices when it is missing
+    - name: Upload results of the whole program
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: results-app-linux-x64
+        path: results-app
         retention-days: 14
 
   windows:
@@ -233,7 +242,7 @@ jobs:
       run: |
         mkdir -p results
         python3 nightly_report.py --results results \
-          --expect results-unit-linux-x64,results-unit-windows-x64 \
+          --expect results-unit-linux-x64,results-unit-windows-x64,results-app-linux-x64 \
           --summary "$GITHUB_STEP_SUMMARY" --json nightly-results.json
 
     - name: Upload the aggregate

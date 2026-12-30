@@ -61,6 +61,10 @@ struct Show {
     static std::string List(const std::string& name, const std::string& inner, const std::string& attr = "") {
         return "<PlayList Name=\"" + name + "\" " + attr + ">" + inner + "</PlayList>";
     }
+    static std::string Osc(int masterPort, int remotePort) {
+        return "<OSC ServerPort=\"" + std::to_string(masterPort) + "\" ClientPort=\"" + std::to_string(remotePort) +
+               "\" IP=\"127.0.0.1\" Time=\"Milliseconds (int)\" TimeBased=\"True\"/>";
+    }
     // @PORT@ is replaced by the port of the web server
     static std::string Options(const std::string& attr = "", const std::string& inner = "") {
         return "<Options LogLevel=\"Off\" WebServerPort=\"@PORT@\" " + attr + "><Button Label=\"Stop\" Command=\"Stop\"/>" + inner + "</Options>";
@@ -124,11 +128,13 @@ struct Show {
         return steps;
     }
 
-    bool Do(const std::string& command, const std::string& parameters = "") {
+    std::string message; // what the last command answered
+    bool Do(const std::string& command, const std::string& parameters = "", const std::string& data = "") {
         size_t rate = 0;
         wxString msg;
-        bool r = SM()->Action(wxString::FromUTF8(command), wxString::FromUTF8(parameters), "", nullptr, nullptr, nullptr, rate, msg);
-        UNSCOPED_INFO(command << " " << parameters << " -> " << r << " " << msg.ToStdString());
+        bool r = SM()->Action(wxString::FromUTF8(command), wxString::FromUTF8(parameters), data, nullptr, nullptr, nullptr, rate, msg);
+        message = msg.ToStdString();
+        UNSCOPED_INFO(command << " " << parameters << " -> " << r << " " << message);
         return r;
     }
     std::string Query(const std::string& q, const std::string& p = "") {

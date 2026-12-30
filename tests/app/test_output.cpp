@@ -102,7 +102,7 @@ TEST_CASE("an fseq file is sent frame by frame up to its last one", "[output][po
            Show::Options(), NETWORKS);
     s.LightsOn();
     int last = 0;
-    for (int i = 0; i < 5 && last < 40; ++i) { // a slow computer leaves out frames, also the last one
+    for (int i = 0; i < 15 && last < 40; ++i) { // a slow computer leaves out frames, also the last one
         CAPTURE(i);
         REQUIRE(s.Do("Play specified playlist", "P"));
         std::vector<int> seen;
