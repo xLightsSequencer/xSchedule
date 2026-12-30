@@ -260,6 +260,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Close xSchedule as a command closes without asking and saves your changes, and Change
                                show folder starts the plugins again with the new show. Closing the window yourself
                                during a show asks first, and you can cancel (issue #273)
+    -bug (derwin)              The "Update Available" notice at startup no longer keeps the main window from opening
+                               until somebody answers it
     -bug (ryanbuzzanca)        MIDI timecode and playlist items find their device by name. If the timecode device is
                                missing the show starts without a message box and tries it again (issue #140)
     -bug (ryanbuzzanca)        Changing the mode or closing the Events dialog no longer stops the lights for up to a

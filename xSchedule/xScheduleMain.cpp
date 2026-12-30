@@ -28,6 +28,7 @@
 #include <wx/debugrpt.h>
 #include <wx/numdlg.h>
 #include <wx/modalhook.h>
+#include <wx/weakref.h>
 
 #include "xScheduleMain.h"
 #include "CommandParameters.h"
@@ -1469,49 +1470,50 @@ bool xScheduleFrame::CheckForUpdate(bool showMessageBoxes)
     if (!downloadURL.empty()) {
         if ((urlVersion != skipver) && (urlVersion != currentVersion) && IsVersionOlder(urlVersion, currentVersion)) {
             found_update = true;
-            wxDialog dlg(this, wxID_ANY, "xSchedule Update Available");
+            // not modal: nobody may be there to answer it, and an open modal window makes commands such as "Close xSchedule" fail
+            static wxWeakRef<wxDialog> notice;
+            if (notice != nullptr) {
+                notice->Destroy(); // from an earlier check
+            }
+            auto* dlg = new wxDialog(this, wxID_ANY, "xSchedule Update Available");
+            notice = dlg;
             wxBoxSizer* vs = new wxBoxSizer(wxVERTICAL);
-            wxStaticText* lbl = new wxStaticText(&dlg, wxID_ANY,
+            wxStaticText* lbl = new wxStaticText(dlg, wxID_ANY,
                 "You are currently running xSchedule " + currentVersion + "\n" +
                 "Whereas the current release is " + urlVersion,
                 wxDefaultPosition, wxDefaultSize, wxALIGN_CENTRE_HORIZONTAL);
             vs->Add(lbl, 0, wxALL | wxALIGN_CENTER_HORIZONTAL, 10);
             wxBoxSizer* hs = new wxBoxSizer(wxHORIZONTAL);
-            wxButton* btnDownload = new wxButton(&dlg, wxID_OK, "Download new release");
-            wxButton* btnIgnore = new wxButton(&dlg, wxID_NO, "Ignore this version");
-            wxButton* btnSkip = new wxButton(&dlg, wxID_CANCEL, "Skip this time");
+            wxButton* btnDownload = new wxButton(dlg, wxID_OK, "Download new release");
+            wxButton* btnIgnore = new wxButton(dlg, wxID_NO, "Ignore this version");
+            wxButton* btnSkip = new wxButton(dlg, wxID_CANCEL, "Skip this time");
             btnSkip->SetDefault();
-            // wxDialog only auto-closes wxID_OK / wxID_CANCEL; wxID_NO must EndModal itself.
-            btnIgnore->Bind(wxEVT_BUTTON, [&dlg](wxCommandEvent&) {
-                dlg.EndModal(wxID_NO);
-            });
             hs->Add(btnDownload, 1, wxALL, 5);
             hs->Add(btnIgnore, 1, wxALL, 5);
             hs->Add(btnSkip, 1, wxALL, 5);
             vs->Add(hs, 0, wxALL | wxALIGN_CENTER_HORIZONTAL, 5);
-            dlg.SetSizerAndFit(vs);
-            dlg.Centre();
-            int result = dlg.ShowModal();
-            if (result == wxID_OK) {
-                spdlog::info("User downloading xSchedule update to version {}.", urlVersion);
-                wxLaunchDefaultBrowser(downloadURL);
-                if (config != nullptr) {
-                    config->Write("xsSkipVersion", "");
+            dlg->SetSizerAndFit(vs);
+            dlg->Centre();
+            // Esc and the close box press "Skip this time"
+            dlg->Bind(wxEVT_BUTTON, [dlg, downloadURL, urlVersion](wxCommandEvent& event) {
+                wxString skip;
+                if (event.GetId() == wxID_OK) {
+                    spdlog::info("User downloading xSchedule update to version {}.", urlVersion);
+                    wxLaunchDefaultBrowser(downloadURL);
+                } else if (event.GetId() == wxID_NO) {
+                    spdlog::info("User ignoring xSchedule update to version {}.", urlVersion);
+                    skip = urlVersion;
+                } else {
+                    spdlog::info("User skipping xSchedule update to version {}.", urlVersion);
+                }
+                if (wxConfigBase* config = wxConfigBase::Get(); config != nullptr) {
+                    config->Write("xsSkipVersion", skip);
                     config->Flush();
                 }
-            } else if (result == wxID_NO) {
-                spdlog::info("User ignoring xSchedule update to version {}.", urlVersion);
-                if (config != nullptr) {
-                    config->Write("xsSkipVersion", wxString(urlVersion));
-                    config->Flush();
-                }
-            } else {
-                spdlog::info("User skipping xSchedule update to version {}.", urlVersion);
-                if (config != nullptr) {
-                    config->Write("xsSkipVersion", "");
-                    config->Flush();
-                }
-            }
+                dlg->Destroy();
+            });
+            // at startup the main window isn't shown yet
+            dlg->CallAfter([dlg]() { dlg->Show(); });
         }
     } else {
         spdlog::info("xSchedule version update check: no release has a '{}' download.", ASSET_EXT);
