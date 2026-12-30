@@ -10,6 +10,7 @@
  * License: https://github.com/xLightsSequencer/xLights/blob/master/License.txt
  **************************************************************/
 
+#include <wx/stream.h>
 #include <wx/xml/xml.h>
 
 #include <cstddef>
@@ -62,5 +63,15 @@ namespace XmlText
             removed += RemoveInvalid(n);
         }
         return removed;
+    }
+
+    // writes doc to out. When this returns false, what is in out is incomplete.
+    inline bool Save(const wxXmlDocument& doc, wxOutputStream& out)
+    {
+        // wxWidgets writes every name, value and bracket by itself: tens of thousands of tiny writes for a large show
+        wxBufferedOutputStream buffered(out, 64 * 1024);
+        if (!doc.Save(buffered)) return false;
+        buffered.Sync();
+        return out.IsOk(); // ask out, which keeps its error: the buffer forgets one at the next write
     }
 }

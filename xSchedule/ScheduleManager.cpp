@@ -741,7 +741,7 @@ bool ScheduleManager::Save() {
 
     const std::string file = _showDir + "/" + GetScheduleFile();
     wxTempFileOutputStream out(file);
-    if (!out.IsOk() || !doc.Save(out) || !out.Commit()) {
+    if (!out.IsOk() || !XmlText::Save(doc, out) || !out.Commit()) {
         out.Discard();
         spdlog::error("Unable to save schedule to {}.", file);
         return false;
