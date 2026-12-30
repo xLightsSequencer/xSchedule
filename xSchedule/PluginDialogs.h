@@ -34,7 +34,7 @@
 // next time a dialog is shown instead.
 //
 // On Windows, xSchedule's event loop doesn't know the plugin's windows, so it can't handle Esc, Enter and Tab for them.
-// KeepKeysWorking lets the plugin's copy of wx do that while there are dialogs.
+// KeepKeysWorking lets the plugin's copy of wx do that, from the plugin's first dialog until the plugin is stopped.
 //
 // onClose doesn't run when the dialog is deleted together with its parent, because the plugin is being stopped.
 namespace PluginDialogs {
@@ -76,7 +76,11 @@ inline LRESULT CALLBACK OnMessage(int code, WPARAM removed, LPARAM lParam)
 {
     auto* msg = reinterpret_cast<MSG*>(lParam);
     if (code == HC_ACTION && removed == PM_REMOVE && msg->message >= WM_KEYFIRST && msg->message <= WM_KEYLAST) {
-        wxWindow* focus = wxWindow::FindFocus();
+        // a menu, or moving the window with the keyboard, has a loop of its own in Windows and needs the keys itself
+        GUITHREADINFO info{ sizeof(info) };
+        const bool busy = ::GetGUIThreadInfo(::GetCurrentThreadId(), &info) &&
+                          (info.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE | GUI_SYSTEMMENUMODE | GUI_INMOVESIZE)) != 0;
+        wxWindow* focus = busy ? nullptr : wxWindow::FindFocus();
         if (focus != nullptr && wxDynamicCast(wxGetTopLevelParent(focus), wxDialog) != nullptr && wxGUIEventLoop().PreProcessMessage(msg)) {
             msg->message = WM_NULL;
         }

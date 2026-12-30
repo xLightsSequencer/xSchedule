@@ -151,6 +151,7 @@
 		<Unit filename="../PluginTurnOffPrompt.h" />
 		<Unit filename="../OpenTextFile.h" />
 		<Unit filename="../ShowFileStamp.h" />
+		<Unit filename="../MainWindowRules.h" />
 		<Unit filename="../WindowGeometry.h" />
 		<Unit filename="Bandwidth.h" />
 		<Unit filename="HideSecret.h" />

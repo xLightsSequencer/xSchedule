@@ -258,6 +258,7 @@
     <ClInclude Include="..\PluginTurnOffPrompt.h" />
     <ClInclude Include="..\OpenTextFile.h" />
     <ClInclude Include="..\ShowFileStamp.h" />
+    <ClInclude Include="..\MainWindowRules.h" />
     <ClInclude Include="..\WindowGeometry.h" />
   </ItemGroup>
   <ItemGroup>
