@@ -236,7 +236,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Changing the mode or closing the Events dialog no longer stops the lights for up to a
                                second when there are FPP or FPP CSV events (issue #180)
     -bug (ryanbuzzanca)        Linux: xSchedule no longer crashes when the mode or the events are changed while OSC,
-                               E1.31, Art-Net or FPP packets arrive (issue #285)
+                               E1.31, Art-Net or FPP packets arrive, or by FPP event items that send to all
+                               FPPs (issue #285)
     -bug (ryanbuzzanca)        A serial controller on an FPP that stops answering no longer freezes the lights. It is
                                now pinged once a minute like network controllers, also for Ping events (issue #183)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it

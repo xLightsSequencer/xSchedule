@@ -69,7 +69,8 @@ public:
         } else {
             localaddr.Hostname(_localIP);
         }
-        wxDatagramSocket socket(localaddr, wxSOCKET_NOWAIT | wxSOCKET_BROADCAST);
+        // wxSOCKET_BLOCK: the socket belongs to this thread alone. Without it the main thread's event loop watches it too.
+        wxDatagramSocket socket(localaddr, wxSOCKET_BLOCK | wxSOCKET_BROADCAST);
         if (!socket.IsOk() || socket.Error()) {
             spdlog::error("Error opening datagram to send FPP command {} from {}.", command, localaddr.IPAddress().ToStdString());
             return;
@@ -122,7 +123,8 @@ public:
                 localaddr.Hostname(_localIP);
             }
 
-            wxDatagramSocket* socket = new wxDatagramSocket(localaddr, wxSOCKET_NOWAIT | wxSOCKET_BROADCAST);
+            // wxSOCKET_BLOCK: the socket belongs to this thread alone. Without it the main thread's event loop watches it too.
+            wxDatagramSocket* socket = new wxDatagramSocket(localaddr, wxSOCKET_BLOCK | wxSOCKET_BROADCAST);
             if (socket == nullptr) {
                 spdlog::error("Error opening datagram for FPP Event send. {}", localaddr.IPAddress().ToStdString());
             } else if (!socket->IsOk()) {
