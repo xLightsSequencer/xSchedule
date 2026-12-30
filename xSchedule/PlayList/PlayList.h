@@ -543,7 +543,7 @@ public:
     void TogglePause();
     void RemoveAllSteps();
     bool IsPaused() const;
-    // it runs, but stays where it is: paused by the user, or suspended by its master or behind another playlist
+    // it stays where it is: paused by the user, or suspended by its master or behind another playlist
     bool IsStandingStill() const {
         return IsPaused() || IsSuspended();
     }
