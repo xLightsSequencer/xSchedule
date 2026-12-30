@@ -1,6 +1,7 @@
 // FPP master sync decisions (FPPSyncTracker) and the FPP command packet parser used by the FPP listener.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "Control.h"
 #include "FPPSyncTracker.h"
@@ -121,6 +122,30 @@ TEST_CASE("FPP sync joining part way sends START with the position and a SYNC", 
     CHECK(r.sent[0].type == SYNC_PKT_START);
     CHECK(r.sent[0].pos == 5000);
     CHECK(r.sent[1].type == SYNC_PKT_SYNC);
+}
+
+TEST_CASE("FPP sync of a master that was paused starts the song again where it goes on", "[fpp]") {
+    // the remotes were told to stop, so they need a START as well as the position
+    FPPSyncTracker t;
+    Recorder r;
+    t.Sync(50, 12000, "a.fseq", "a.mp3", 3, r.sender());
+    t.Stop(50, r.sender());
+    t.Stop(50, r.sender()); // every frame of the pause
+    CHECK(r.count(SYNC_PKT_STOP, "a.fseq") == 1);
+    CHECK(r.count(SYNC_PKT_STOP, "a.mp3") == 1);
+
+    // from the same place, or from another after a jump during the pause
+    const uint32_t resumeAt = GENERATE(12000, 3000, 60000);
+    r.sent.clear();
+    t.Sync(50, resumeAt, "a.fseq", "a.mp3", 3, r.sender());
+    REQUIRE(r.sent.size() == 4);
+    for (size_t i = 0; i < 4; ++i) {
+        CHECK(r.sent[i].item == (i < 2 ? "a.fseq" : "a.mp3"));
+        CHECK(r.sent[i].type == (i % 2 == 0 ? SYNC_PKT_START : SYNC_PKT_SYNC));
+        CHECK(r.sent[i].pos == resumeAt);
+    }
+    t.Sync(50, resumeAt + 50, "a.fseq", "a.mp3", 3, r.sender());
+    CHECK(r.sent.size() == 4);
 }
 
 TEST_CASE("FPP command packets parse per FPP's format", "[fpp]") {

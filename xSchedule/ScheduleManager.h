@@ -82,7 +82,7 @@ public:
 
 // Where the running playlist is, for threads that must not touch playlists (see GetPlaybackSnapshot)
 struct PlaybackState {
-    bool playing = false;
+    bool playing = false; // not while it is paused or suspended
     size_t playlistMS = 0;
     size_t stepMS = 0;
     uint32_t stepNo = 0;
@@ -158,7 +158,6 @@ class ScheduleManager {
     // taken on the main thread every frame for the timecode master threads
     mutable std::mutex _playbackSnapshotLock;
     PlaybackState _playbackSnapshot;
-    bool _playbackSnapshotAdvancing = false;
     std::chrono::steady_clock::time_point _playbackSnapshotTaken;
     void UpdatePlaybackSnapshot();
 

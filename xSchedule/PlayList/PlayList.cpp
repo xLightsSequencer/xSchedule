@@ -527,7 +527,7 @@ bool PlayList::IsTimecodeNoAdvance() {
 // return true if done
 bool PlayList::Frame(uint8_t* buffer, size_t size, bool outputframe) {
     if (_currentStep != nullptr) {
-        if (IsPaused() || IsSuspended()) {
+        if (IsStandingStill()) {
             return false;
         }
 
