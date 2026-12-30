@@ -179,6 +179,12 @@ void PlayListItemRunProcess::Start(long stepLengthMS)
     _started = false;
 }
 
+void PlayListItemRunProcess::Restart()
+{
+    ReleaseProcess();
+    _started = false;
+}
+
 void PlayListItemRunProcess::Stop()
 {
     // stop waiting; the process itself is left running as it always was

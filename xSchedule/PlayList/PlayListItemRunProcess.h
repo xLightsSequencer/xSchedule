@@ -59,6 +59,7 @@ public:
     #pragma region Playing
     virtual void Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) override;
     virtual void Start(long stepLengthMS) override;
+    virtual void Restart() override;
     virtual void Stop() override;
     void ProcessEnded(int pid, int status);
     #pragma endregion Playing

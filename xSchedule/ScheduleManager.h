@@ -78,6 +78,7 @@ public:
     std::string _data;
     // who sent the command (see Diagnostics::CommandSource)
     std::string _source;
+    bool _fromRunCommandItem = false; // see RunCommandTrigger
 };
 
 // Where the running playlist is, for threads that must not touch playlists (see GetPlaybackSnapshot)

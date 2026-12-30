@@ -125,6 +125,8 @@ XSCHEDULE RELEASE NOTES
                                mode in Set mode or Start test mode, a model, plugin or command that doesn't exist, or a
                                lone - or + as a number. Fire plugin event takes the plugin's name from the menu and
                                keeps text after a second | (issue #270)
+    -bug (derwin)              Restart step in current playlist, and a jump to the step that plays, run all items of the
+                               step again, such as Run Command, Run Process, CURL and MQTT, not only the song (issue #270)
     -bug (ryanbuzzanca)        Web server: the connection closes after the answer when a program asks for that,
                                backslashes in stored data and settings are kept, and a line break in a name no longer
                                makes an answer unreadable (issue #280)
