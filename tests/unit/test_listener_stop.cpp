@@ -22,6 +22,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <future>
 #include <memory>
 #include <string>
 #include <vector>
@@ -140,31 +141,52 @@ TEST_CASE("A listener for MQTT asks for each message once and lets go of topics 
             return whole;
         };
         using namespace MQTTPacketBuilder;
-        // outside Windows it first tries whether the broker answers, with a connection of its own
-        std::vector<uint8_t> connect;
-        for (int i = 0; i < 2 && connect.empty(); ++i) {
-            REQUIRE(server.WaitForAccept(10));
+        // Outside Windows it first tries whether the broker answers, with a connection of its own. And it connects again when
+        // this test was too slow to answer.
+        std::vector<uint8_t> first;
+        while (first.empty()) {
+            REQUIRE(server.WaitForAccept(60));
             client.reset(server.Accept(false));
             REQUIRE(client != nullptr);
-            connect = next();
+            received.clear();
+            const auto connect = next();
+            if (connect.empty()) continue;
+            REQUIRE(connect == MakeConnect("me", "token", "", 60));
+            const uint8_t accepted[] = { 0x20, 2, 0, 0 };
+            client->Write(accepted, sizeof(accepted));
+            first = next();
         }
-        CHECK(connect == MakeConnect("me", "token", "", 60));
-        const uint8_t accepted[] = { 0x20, 2, 0, 0 };
-        client->Write(accepted, sizeof(accepted));
-        CHECK(next() == MakeSubscribe(1, "house/+/dim"));
-        CHECK(next() == MakeSubscribe(2, "show"));
+        // covered by "house/+/dim", but the broker may still have it from an earlier run
+        CHECK(first == MakeUnsubscribe(1, "house/tree/dim"));
+        CHECK(next() == MakeSubscribe(2, "house/+/dim"));
+        CHECK(next() == MakeSubscribe(3, "show"));
 
         // the same topics again send nothing, or the broker would send its retained messages again: the packets that come
         // next belong to the change after it
         listener.Subscribe({ "house/tree/dim", "house/+/dim", "show", "house/+/dim" });
         CHECK_FALSE(client->WaitForRead(0, 300));
         listener.Subscribe({ "show", "house/#" });
-        CHECK(next() == MakeUnsubscribe(3, "house/+/dim"));
-        CHECK(next() == MakeSubscribe(4, "show"));
-        CHECK(next() == MakeSubscribe(5, "house/#"));
+        CHECK(next() == MakeUnsubscribe(4, "house/+/dim"));
+        CHECK(next() == MakeSubscribe(5, "show"));
+        CHECK(next() == MakeSubscribe(6, "house/#"));
         listener.Stop();
     }
     wxSocketBase::Shutdown();
+}
+
+TEST_CASE("A name server that doesn't answer can't hold up the stop of an MQTT listener", "[listener][mqtt]") {
+    std::atomic<bool> stop = false;
+    auto done = std::make_shared<std::atomic<bool>>(false);
+    CHECK(DoneBeforeStop([done] { *done = true; }, stop));
+    CHECK(*done);
+
+    // work that only ends when this test lets it: without the look at stop this would never come back
+    auto letGo = std::make_shared<std::promise<void>>();
+    auto ended = std::make_shared<std::promise<void>>();
+    stop = true;
+    CHECK_FALSE(DoneBeforeStop([letGo, ended] { letGo->get_future().wait(); ended->set_value(); }, stop));
+    letGo->set_value();
+    ended->get_future().wait();
 }
 
 #ifndef __WXMSW__

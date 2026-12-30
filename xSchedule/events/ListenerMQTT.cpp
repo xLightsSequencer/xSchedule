@@ -136,12 +136,20 @@ void ListenerMQTT::StartProcess(const std::string& localIP)
 
 bool ListenerMQTT::Connect()
 {
-    wxIPV4address addr;
-    if (!addr.Hostname(_ip)) {
+    struct Lookup {
+        wxIPV4address addr;
+        bool found = false;
+    };
+    auto lookup = std::make_shared<Lookup>(); // shared, because an abandoned lookup still uses it
+    if (!DoneBeforeStop([lookup, ip = _ip] { lookup->found = lookup->addr.Hostname(ip); }, _stop)) {
+        return false;
+    }
+    if (!lookup->found) {
         // the address would stay 0.0.0.0, which is this computer on Linux
         spdlog::warn("MQTT broker {} was not found.", _ip);
         return false;
     }
+    wxIPV4address& addr = lookup->addr;
     addr.Service(_port);
 
 #ifndef __WXMSW__
@@ -234,7 +242,8 @@ void ListenerMQTT::Subscribe(const std::list<std::string>& topics)
     _topics = topics;
 
     // Many brokers send a message once for each subscription that covers it, and every time the events would run. So
-    // leave out what another topic covers already ("house/tree/dim" when there is "house/+/dim").
+    // leave out what another topic covers already ("house/tree/dim" when there is "house/+/dim"), and unsubscribe from it
+    // too: with a client id of the user's own the broker may still have it from an earlier run.
     std::list<std::string> wanted;
     for (const auto& topic : topics) {
         if (std::any_of(begin(wanted), end(wanted), [&](const std::string& it) { return MQTTTopicMatches(it, topic); })) continue;
@@ -248,6 +257,7 @@ void ListenerMQTT::Subscribe(const std::list<std::string>& topics)
     for (const auto& topic : _subscribed) {
         if (std::find(begin(wanted), end(wanted), topic) == end(wanted)) _toUnsubscribe.push_back(topic);
     }
+    _toUnsubscribe.insert(end(_toUnsubscribe), begin(topics), end(topics));
     _toUnsubscribe.remove_if([&](const std::string& it) { return std::find(begin(wanted), end(wanted), it) != end(wanted); });
     _toSubscribe = wanted;
     _subscribed = wanted;
@@ -264,7 +274,7 @@ bool ListenerMQTT::SendPendingSubscribes()
     }
 
     for (const auto& topic : gone) {
-        if (topic.length() > MQTTPacketBuilder::MAX_STRING) continue; // was never subscribed to
+        if (topic.empty() || topic.length() > MQTTPacketBuilder::MAX_STRING) continue; // was never subscribed to
         spdlog::info("MQTT unsubscribing from topic {}.", topic);
         if (!Send(MQTTPacketBuilder::MakeUnsubscribe(_msgId, topic))) {
             return false;

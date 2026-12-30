@@ -12,11 +12,15 @@
 
 #include "ListenerBase.h"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <functional>
+#include <future>
 #include <list>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <wx/sckipc.h>
@@ -149,6 +153,20 @@ private:
     Time _retryAt;
     std::chrono::seconds _retryDelay = MIN_RETRY;
 };
+
+// Runs work on a thread of its own and waits for it, but no longer than until stop is set. To look up a name can take many
+// seconds when the name server doesn't answer, and Stop() on the main thread waits for the listener thread. After false
+// the work is still going on, so it may only use what it owns.
+inline bool DoneBeforeStop(std::function<void()> work, const std::atomic<bool>& stop)
+{
+    std::packaged_task<void()> task(std::move(work));
+    const auto done = task.get_future();
+    std::thread(std::move(task)).detach();
+    while (done.wait_for(std::chrono::milliseconds(20)) != std::future_status::ready) {
+        if (stop) return false;
+    }
+    return true;
+}
 
 class ListenerMQTT : public ListenerBase {
     std::string _ip = "127.0.0.1";
