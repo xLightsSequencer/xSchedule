@@ -1,10 +1,11 @@
 var ipAddress = "";
 window.onload = function() {
   checkLogInStatus();
-  window.setInterval(checkLogInStatus, 5000);
+  window.setInterval(function() { checkLogInStatus(); }, 5000);
 }
 
-function checkLogInStatus() {
+// onReady is called when a password can be sent
+function checkLogInStatus(onReady) {
   $.ajax({
     url: '/xScheduleQuery?Query=GetPlayingStatus',
     dataType: "json",
@@ -14,12 +15,25 @@ function checkLogInStatus() {
         console.log("logged in");
       } else if (response.result == "not logged in") {
         ipAddress = response.ip;
+        if (onReady) onReady();
       }
+    },
+    error: function() {
+      if (onReady) $("#error").text("No answer from xSchedule. Try again.");
     }
   });
 }
 
 function loginSubmit() {
+  if (ipAddress == "") {
+    // the password is sent as a hash with this address, which the first answer brings
+    checkLogInStatus(loginSend);
+  } else {
+    loginSend();
+  }
+}
+
+function loginSend() {
   var password = $("#webPassword")[0].value;
   var hash = MD5(ipAddress + password);
   $.ajax({

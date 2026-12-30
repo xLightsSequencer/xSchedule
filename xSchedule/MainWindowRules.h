@@ -95,6 +95,15 @@ inline std::string LightsTooltip(bool on, int manual)
     return on ? "Lights: automatic, on now. Click to switch them off." : "Lights: automatic, off until a show plays. Click to keep them off.";
 }
 
+// What the command "Toggle output to lights" makes of manual. on: data goes out now. automatic: it would without a choice
+// by hand. Goes back to automatic whenever that gives what was asked for, so that switching the lights on and off again
+// doesn't keep the next show dark.
+inline int LightsAfterToggle(bool on, bool automatic)
+{
+    if (on != automatic) return -1;
+    return on ? 0 : 1;
+}
+
 // ---- the IPs to monitor
 
 using MonitoredIP = std::pair<std::string, std::string>; // address, description

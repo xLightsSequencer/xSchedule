@@ -44,7 +44,11 @@ function calendarLoad() {
   $.ajax({
     url: '/xScheduleQuery?Query=GetCalendar&Parameters=' + encodeURIComponent(parameters),
     dataType: "json",
-    success: function(response) {
+    success: onlyLatest('calendar', function(response) {
+      if (response.nights == undefined) {
+        calendarFailed();
+        return;
+      }
       var today = calendarISO(new Date());
       var html = '';
       for (var i = 0; i < response.nights.length; i++) {
@@ -75,11 +79,13 @@ function calendarLoad() {
       $('#calendarBody td.calendar-night').on('click', function() {
         calendarOpenNight($(this).attr('data-night'));
       });
-    },
-    error: function() {
-      $('#calendarBody').html('<tr><td colspan="7">The calendar could not be loaded.</td></tr>');
-    }
+    }),
+    error: onlyLatest('calendarError', calendarFailed)
   });
+}
+
+function calendarFailed() {
+  $('#calendarBody').html('<tr><td colspan="7">The calendar could not be loaded.</td></tr>');
 }
 
 // a night step by step, with its timing findings (the GetNightPlan query)
@@ -95,7 +101,11 @@ function calendarOpenNight(night) {
   $.ajax({
     url: '/xScheduleQuery?Query=GetNightPlan&Parameters=' + encodeURIComponent(night),
     dataType: "json",
-    success: function(response) {
+    success: onlyLatest('night', function(response) {
+      if (response.plays == undefined) {
+        nightFailed();
+        return;
+      }
       if (response.holidays != '') {
         $('#calendarNightTitle').text(title + ' - ' + response.holidays);
       }
@@ -132,9 +142,11 @@ function calendarOpenNight(night) {
         }
       }
       $('#calendarNightPlays').html(rows);
-    },
-    error: function() {
-      $('#calendarNightPlays').html('<tr><td colspan="5">The night could not be loaded.</td></tr>');
-    }
+    }),
+    error: onlyLatest('nightError', nightFailed)
   });
+}
+
+function nightFailed() {
+  $('#calendarNightPlays').html('<tr><td colspan="5">The night could not be loaded.</td></tr>');
 }

@@ -91,6 +91,7 @@ void SyncOSC::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS,
         Replace(path, "%STEPNAME%", stepName);
     if (!timingItemName.empty())
         Replace(path, "%TIMINGITEM%", timingItemName);
+    _sentPath = path;
 
     if (_isTime) {
         switch (_timeType) {
@@ -129,7 +130,16 @@ void SyncOSC::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS,
 }
 
 void SyncOSC::SendStop() const {
-    // Do nothing
+    if (_mode != SYNCMODE::OSCMASTER || _oscSocket == nullptr || _sentPath.empty())
+        return;
+
+    // -1 for the step that was playing, in the kind of number the remotes expect
+    if (OSCPacket::IsDecimal(_isTime, _timeType, _frameCode)) {
+        SendOSC(OSCPacket(_sentPath, -1.0f));
+    } else {
+        SendOSC(OSCPacket(_sentPath, static_cast<int32_t>(-1)));
+    }
+    _sentPath.clear();
 }
 
 void SyncOSC::SendOSC(const OSCPacket& osc) const {

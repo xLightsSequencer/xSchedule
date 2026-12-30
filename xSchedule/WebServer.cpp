@@ -134,7 +134,7 @@ static wxString JSONText(const wxString& s)
     return wxString::FromUTF8(JSONSafe(s.ToStdString(wxConvUTF8)));
 }
 
-wxString ProcessCommand(HttpConnection& connection, const wxString& command, const wxString& parameters, const wxString& data, const wxString& reference, const std::string& pass)
+wxString ProcessCommand(HttpConnection& connection, const wxString& command, const wxString& parameters, const wxString& data, const wxString& reference, const std::string& pass, const std::string& notAfter)
 {
     wxStopWatch sw;
 
@@ -153,7 +153,11 @@ wxString ProcessCommand(HttpConnection& connection, const wxString& command, con
     size_t rate = 0;
     wxString msg = "";
     Diagnostics::CommandSource source("the web interface or API (" + connection.Address().IPAddress().ToStdString() + ")");
-    if (xScheduleFrame::GetScheduleManager()->Action(command, parameters, data, nullptr, nullptr, nullptr, rate, msg)) {
+    const bool late = CommandParameters::IsTooLate(notAfter, wxDateTime::Now().Format("%Y-%m-%d %H:%M:%S").ToStdString());
+    if (late) {
+        msg = "Not carried out: the command arrived after its NotAfter (" + wxString::FromUTF8(notAfter) + "), or that is not YYYY-MM-DD HH:MM:SS.";
+    }
+    if (!late && xScheduleFrame::GetScheduleManager()->Action(command, parameters, data, nullptr, nullptr, nullptr, rate, msg)) {
         wxCommandEvent event(EVT_FRAMEMS);
         event.SetInt(rate);
         wxPostEvent(wxGetApp().GetTopWindow(), event);
@@ -430,7 +434,7 @@ bool MyRequestHandler(HttpConnection& connection, HttpRequest& request)
         wxString parameters = parms["Parameters"];
         wxString reference = parms["Reference"];
 
-        wxString result = ProcessCommand(connection, command, parameters, request.Data(), reference, "");
+        wxString result = ProcessCommand(connection, command, parameters, request.Data(), reference, "", parms["NotAfter"].ToStdString(wxConvUTF8));
 
         HttpResponse response(connection, request, HttpStatus::OK);
         response.MakeFromText(result, "application/json");
@@ -645,7 +649,7 @@ void MyMessageHandler(HttpConnection& connection, WebSocketMessage& message)
                     wxString const d = wxString::FromUTF8(root.value("Data", "").c_str());
                     wxString const r = wxString::FromUTF8(root.value("Reference", "").c_str());
                     wxString const pass = wxString::FromUTF8(root.value("Pass", "").c_str());
-                    result = ProcessCommand(connection, c, p, d, r, pass.ToStdString());
+                    result = ProcessCommand(connection, c, p, d, r, pass.ToStdString(), root.value("NotAfter", ""));
                 } else if (type == "query") {
                     wxString const q = wxString::FromUTF8(root.value("Query", "").c_str());
                     wxString const p = wxString::FromUTF8(root.value("Parameters", "").c_str());

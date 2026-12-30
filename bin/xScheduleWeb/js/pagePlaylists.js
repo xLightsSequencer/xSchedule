@@ -1,6 +1,7 @@
 $(document).ready(function() {
   if (getQueryVariable("args") == false) {
     playlistsLoadPlaylists();
+    pageOnStatus(markPlayingPlaylist);
   } else {
     playlistsLoadPlaylistsSteps(getQueryVariable("args"));
   }
@@ -12,7 +13,7 @@ function playlistsLoadPlaylists() {
   $.ajax({
     url: '/xScheduleQuery?Query=GetPlayLists&Parameters=',
     dataType: "json",
-    success: function(response) {
+    success: onlyLatest('playlists', function(response) {
 
       $('#currentPlaylist').html("Available Playlists");
 
@@ -20,7 +21,7 @@ function playlistsLoadPlaylists() {
       for (var i = 0; i < response.playlists.length; i++) {
         var activeclass = "";
         var notPlaying =
-          `<tr>
+          `<tr data-playlist-id="` + escapeHtml(response.playlists[i].id) + `">
             <td>` + escapeHtml(response.playlists[i].name) +
           `</td>
             <td class="col-md-2">` + escapeHtml(response.playlists[i].length.split(
@@ -42,8 +43,21 @@ function playlistsLoadPlaylists() {
           "info": false,
         });
       }
-    }
+      markPlayingPlaylist();
+    })
   });
+}
+
+// Shows which playlist plays, so that Play has a visible result
+function markPlayingPlaylist() {
+  var shown = $('#playlist tr[data-playlist-id]');
+  shown.removeClass('success').find('.playing-mark').remove();
+  if (playingStatus.status == 'playing' || playingStatus.status == 'paused') {
+    shown.filter(function() {
+      return $(this).attr('data-playlist-id') == playingStatus.playlistid;
+    }).addClass('success').children().first().append(' <span class="label label-primary playing-mark">' +
+      (playingStatus.status == 'paused' ? 'Paused' : 'Playing') + '</span>');
+  }
 }
 
 // The playlist is passed to the server by id: the server can't take a name with "&" in a URL, and "Play playlist
@@ -54,7 +68,7 @@ function playlistsLoadPlaylistsSteps(playlist, currentStep) {
   $.ajax({
     url: '/xScheduleQuery?Query=GetPlayLists',
     dataType: "json",
-    success: function(lists) {
+    success: onlyLatest('playlists', function(lists) {
       var found = lists.playlists.find(function(p) {
         return p.name == playlist;
       });
@@ -66,11 +80,11 @@ function playlistsLoadPlaylistsSteps(playlist, currentStep) {
       $.ajax({
         url: '/xScheduleQuery?Query=GetPlayListSteps&Parameters=' + encodeURIComponent('id:' + found.id),
         dataType: "json",
-        success: function(response) {
+        success: onlyLatest('playlistSteps', function(response) {
           playlistsShowSteps(playlist, response);
-        }
+        })
       });
-    }
+    })
   });
 }
 

@@ -109,4 +109,11 @@ inline std::pair<wxString, wxString> SplitAction(const wxString& action) {
     return { action.BeforeFirst('|'), action.AfterFirst('|') };
 }
 
+// A phone that loses its connection can keep a command and deliver it minutes later, so a page may say until when it
+// counts. Both are "YYYY-MM-DD HH:MM:SS" on this computer's clock, which compare as text. Blank means no limit.
+inline bool IsTooLate(const std::string& notAfter, const std::string& now) {
+    if (notAfter.empty()) return false;
+    return notAfter.size() != now.size() || notAfter.find_first_not_of("0123456789-: ") != std::string::npos || now > notAfter;
+}
+
 } // namespace CommandParameters

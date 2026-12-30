@@ -180,7 +180,7 @@ OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, S
     CheckBox_DisableOutputOnPingFailure = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX15, _("Disable output on local ping failure"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX15"));
     CheckBox_DisableOutputOnPingFailure->SetValue(false);
     FlexGridSizer7->Add(CheckBox_DisableOutputOnPingFailure, 1, wxALL | wxEXPAND, 5);
-    CheckBox_SongMMSSFormat = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX16, _("Use Song#:MM:SS timecode format"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX16"));
+    CheckBox_SongMMSSFormat = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX16, _("Use Song#:MM:SS timecode format (MIDI: up to 32 steps)"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX16"));
     CheckBox_SongMMSSFormat->SetValue(false);
     FlexGridSizer7->Add(CheckBox_SongMMSSFormat, 1, wxALL | wxEXPAND, 5);
     CheckBox_TimecodeWaitForNextSong = new wxCheckBox(ScrolledWindow_Fields, ID_CHECKBOX17, _("Timecode remote wait for next song"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_CHECKBOX17"));

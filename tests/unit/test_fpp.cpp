@@ -155,3 +155,31 @@ TEST_CASE("FPP command packets that are cut short are rejected", "[fpp]") {
     std::vector<uint8_t> h(sizeof(ControlPkt), 0);
     CHECK_FALSE(ParseFPPCommandPacket(h.data(), h.size(), fields));
 }
+
+TEST_CASE("FPP CSV messages keep a comma in the name of the sequence", "[fpp]") {
+    for (const std::string name : { "Song.fseq", "Song, part 2.fseq", "a,b,,c.fseq", ",12,500.fseq" }) {
+        CAPTURE(name);
+        FPPCSVSync sync;
+        REQUIRE(ParseFPPCSVSync("FPP,1,0,0," + name + "\n", sync));
+        CHECK(sync.type == SYNC_PKT_START);
+        CHECK(sync.sequence == name);
+
+        REQUIRE(ParseFPPCSVSync("FPP,1,0,1," + name, sync));
+        CHECK(sync.type == SYNC_PKT_STOP);
+        CHECK(sync.sequence == name);
+
+        REQUIRE(ParseFPPCSVSync("FPP,1,0,2," + name + ",12,500\n", sync));
+        CHECK(sync.type == SYNC_PKT_SYNC);
+        CHECK(sync.sequence == name);
+        CHECK(sync.ms == 12500);
+    }
+}
+
+TEST_CASE("FPP CSV messages that are cut off are ignored", "[fpp]") {
+    FPPCSVSync sync;
+    for (const std::string message : { "", "FPP", "FPP,1,0", "FPP,1,0,2", "FPP,1,0,2,", "FPP,1,0,2,Song.fseq", "FPP,1,0,2,Song.fseq,12", "FPP,1,0,2,,", "FPP,3\n" }) {
+        CAPTURE(message);
+        const bool cutOff = !ParseFPPCSVSync(message, sync) || sync.sequence.empty();
+        CHECK(cutOff);
+    }
+}

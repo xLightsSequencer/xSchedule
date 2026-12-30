@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "BranchCondition.h"
+#include "PlayListRequests.h"
 #include "../UnknownXmlNodes.h"
 
 class OutputManager;
@@ -90,8 +91,7 @@ protected:
     int _changeCount;
     std::string _name;
     bool _stopAtEndOfCurrentStep;
-    std::string _commandAtEndOfCurrentStep;
-    std::string _commandParametersAtEndOfCurrentStep;
+    StepEndCommands _commandsAtEndOfCurrentStep;
     bool _firstOnlyOnce;
     bool _lastOnlyOnce;
     bool _alwaysShuffle;
@@ -157,9 +157,14 @@ public:
 
 #pragma region Getters and Setters
     void RemoveEmptySteps();
-    void SetCommandAtEndOfCurrentStep(const std::string& command, const std::string& parameters) {
-        _commandAtEndOfCurrentStep = command;
-        _commandParametersAtEndOfCurrentStep = parameters;
+    void AddCommandAtEndOfCurrentStep(const std::string& command, const std::string& parameters) {
+        _commandsAtEndOfCurrentStep.Add(command, parameters);
+    }
+    const StepEndCommands& GetCommandsAtEndOfCurrentStep() const {
+        return _commandsAtEndOfCurrentStep;
+    }
+    void SetCommandsAtEndOfCurrentStep(const StepEndCommands& commands) {
+        _commandsAtEndOfCurrentStep = commands;
     }
     wxUint32 GetId() const {
         return _id;
@@ -183,6 +188,7 @@ public:
     void JumpToStepAtEndOfCurrentStep(const std::string& step) {
         _forceNextStep = step;
     }
+    std::string GetStepAtEndOfCurrentStep();
     PlayListStep* GetNextStep(bool& didloop) {
         return NextStep(didloop, false);
     }
@@ -364,6 +370,25 @@ public:
         played.push_back(res->GetId());
         return res;
     }
+    // One step for a command that asks for a random one. Shuffling needs at least four steps, but this takes any number.
+    // Null if there are none. A playlist that doesn't run has no current step: the one picked last counts as that, so it
+    // doesn't come twice in a row either.
+    template <typename Steps>
+    static typename Steps::value_type PickStepForCommand(const Steps& steps, bool firstOnlyOnce, bool lastOnlyOnce, std::list<wxUint32>& played, const typename Steps::value_type current, unsigned int random) {
+        auto choices = RandomSteps(steps, firstOnlyOnce, lastOnlyOnce);
+        if (choices.empty()) {
+            choices.assign(steps.begin(), steps.end()); // only steps that shuffling leaves out, but one has to play
+        }
+        if (choices.size() < 2) {
+            return choices.empty() ? nullptr : choices.front();
+        }
+        typename Steps::value_type last = current;
+        if (last == nullptr && !played.empty()) {
+            const auto it = std::find_if(choices.begin(), choices.end(), [&](const auto& step) { return step->GetId() == played.back(); });
+            if (it != choices.end()) last = *it;
+        }
+        return PickRandomStep(choices, played, last, random);
+    }
     // Lets go of the audio that was loaded ahead for any of steps but keep. A song takes about 0.5 MB a second.
     template <typename Steps>
     static void DiscardPreloadsExcept(const Steps& steps, const typename Steps::value_type keep) {
@@ -505,11 +530,18 @@ public:
     void StopAtEndOfCurrentStep() {
         _stopAtEndOfCurrentStep = true;
     }
+    bool IsStoppingAtEndOfCurrentStep() const {
+        return _stopAtEndOfCurrentStep;
+    }
     void ClearStopAtEndOfCurrentStep() {
         _stopAtEndOfCurrentStep = false;
     }
-    bool IsStoppingAtEndOfCurrentStep() const {
-        return _stopAtEndOfCurrentStep;
+    // the last step plays only once and has started, but the playlist was told to go on after it
+    bool IsGoingOnAfterLastStep() const {
+        return _ending.goOnAfterLastStep;
+    }
+    void GoOnAfterLastStep() {
+        _ending.goOnAfterLastStep = true;
     }
     void TogglePause();
     void RemoveAllSteps();
@@ -526,7 +558,8 @@ public:
     PlayListItem* GetItem(wxUint32 id);
     PlayListStep* GetStepWithFSEQ(const std::string fseqFile);
     PlayListStep* GetStepWithTimingName(const std::string timingName);
-    PlayListStep* GetRandomStep();
+    PlayListStep* GetRandomStep(); // the next step of a shuffled playlist
+    PlayListStep* GetRandomStepForCommand();
     bool LoopStep(const std::string step);
     PlayListItemText* GetRunningText(const std::string& name);
     bool IsFirstStepPlaying();

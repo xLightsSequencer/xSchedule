@@ -11,6 +11,13 @@ $(document).ready(function() {
   // redraw when a new status arrives (about once a second), only while this page is shown
   pageOnStatus(checkForUpdate);
   checkForUpdate();
+  // while nothing plays the status stays the same when a schedule is changed, so ask what comes next
+  pageSetInterval(function() {
+    if (playingStatus.status == 'idle' && !document.hidden) {
+      dashboardLoadStatus();
+      populateTableIdle(true);
+    }
+  }, 10000);
 
   if (/Android|webOS|iPhone|iPad|iPod|BlackBerry/i.test(navigator.userAgent)) {
     $('#sideNav').html("");
@@ -20,6 +27,8 @@ $(document).ready(function() {
 });
 
 var oldPlayingStatus = '';
+var shownRestartButton = '';
+var shownPlaylists = '';
 
 function checkForUpdate() {
   //update Clock begining
@@ -34,8 +43,9 @@ function checkForUpdate() {
   if (oldPlayingStatus.status != playingStatus.status) {
     //status changed redraw page
     if (playingStatus.status == 'idle') {
-      populateTableIdle();
+      populateTableIdle(false);
       $("#controlButtonContainer").html("");
+      shownRestartButton = '';
     } else if (playingStatus.status == 'playing') {
       if (oldPlayingStatus.status != 'paused') {
         populateTablePlaying();
@@ -117,8 +127,9 @@ function dashboardLoadStatus() {
     $.ajax({
       url: '/xScheduleQuery?Query=GetNextScheduledPlayList',
       dataType: "json",
-      indexValue: status,
-      success: function(response) {
+      success: onlyLatest('homeNext', function(response) {
+        if (playingStatus.status != 'idle') return;
+        var restartButton = '';
         if (response.start == "Never") {
           var notPlaying = '<p><center>Show Not Running!</center></p>';
           $('#currentStep').html(notPlaying);
@@ -135,15 +146,14 @@ function dashboardLoadStatus() {
           $('#currentStep').html(awaitingSchedule);
 
           if (response.start == "NOW!") {
-            var restartButton = `<hr><p><b>Looks like your schedule should be running, please restart!</b></p><button onclick="runCommand('Restart playlist schedules','id:` + response.playlistid + `')" class="btn btn-warning glyphicon glyphicon-triangle-right" title='Back' type="button">Restart</button>`;
-            $("#controlButtonContainer").html(restartButton);
-            console.log("Button Loaded");
+            restartButton = `<hr><p><b>Looks like your schedule should be running, please restart!</b></p><button onclick="runCommand('Restart playlist schedules','id:` + response.playlistid + `')" class="btn btn-warning glyphicon glyphicon-triangle-right" title='Back' type="button">Restart</button>`;
           }
         }
-
-        console.log(response);
-        //$("#controlButtonContainer").html("");
-      }
+        if (restartButton != shownRestartButton) {
+          $("#controlButtonContainer").html(restartButton);
+          shownRestartButton = restartButton;
+        }
+      })
     });
 
 
@@ -176,13 +186,17 @@ function dashboardLoadStatus() {
 
 
 
-function populateTableIdle(status, query) {
+// onlyChanges: leaves the list, with its search and page, as it is when nothing in it is new
+function populateTableIdle(onlyChanges) {
+  if (!onlyChanges) shownPlaylists = '';
 
   $.ajax({
     url: '/xScheduleQuery?Query=GetPlayLists',
     dataType: "json",
-    indexValue: status,
-    success: function(response) {
+    success: onlyLatest('homeList', function(response) {
+      var playlists = JSON.stringify(response.playlists);
+      if (onlyChanges && playlists == shownPlaylists) return;
+      shownPlaylists = playlists;
       populatePlaylistBox('playlists', 'Available Playlists');
 
       for (var i = 0; i < response.playlists.length; i++) {
@@ -210,17 +224,18 @@ function populateTableIdle(status, query) {
       });
 
 
-    }
+    })
   });
 }
 
 function populateTablePlaying() {
 
+  var playlistid = playingStatus.playlistid;
   $.ajax({
     // by id: the server can't take a name with "&" in a URL
-    url: '/xScheduleQuery?Query=GetPlayListSteps&Parameters=' + encodeURIComponent('id:' + playingStatus.playlistid),
+    url: '/xScheduleQuery?Query=GetPlayListSteps&Parameters=' + encodeURIComponent('id:' + playlistid),
     dataType: "json",
-    success: function(response) {
+    success: onlyLatest('homeList', function(response) {
 
 	  if (playingStatus.scheduleend == 'N/A') {
 	    populatePlaylistBox('steps', escapeHtml(playingStatus.playlist) + ': ');
@@ -235,7 +250,7 @@ function populateTablePlaying() {
               <td class="col-md-8">` + escapeHtml(response.steps[i].name) + `</td>
               <td class="col-md-1">` + escapeHtml(response.steps[i].length.split(".")[0]) + `</td>
               <td class="col-md-2">
-                  <button type="button" onclick="runCommand('Play playlist starting at step', 'id:` + playingStatus.playlistid + `,id:` + response.steps[i].id + `')" class="btn btn-info btn-xs " name="button" title="Jump to this step">Play</button>
+                  <button type="button" onclick="runCommand('Play playlist starting at step', 'id:` + playlistid + `,id:` + response.steps[i].id + `')" class="btn btn-info btn-xs " name="button" title="Jump to this step">Play</button>
               </td>
            </tr>`;
         $("#playlistItems").append(playing);
@@ -250,7 +265,7 @@ function populateTablePlaying() {
       markSteps(true);
 
 
-    }
+    })
   });
 }
 

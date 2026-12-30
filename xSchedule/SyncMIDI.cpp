@@ -115,6 +115,11 @@ public:
             auto wake = std::min(next, std::chrono::steady_clock::now() + std::chrono::milliseconds(20));
             std::this_thread::sleep_until(wake);
         }
+        if (_toSendStop) {
+            // the master is switched off or closed while a song plays
+            std::lock_guard<std::mutex> lock(_lock);
+            _syncMidi->SendStop();
+        }
         spdlog::info("MIDI Timecode thread stopped.");
         return nullptr;
     }
@@ -263,6 +268,7 @@ SyncMIDI::SyncMIDI(SyncMIDI&& from) :
         std::lock_guard<std::mutex> lock(from._sendMutex);
         _lastmsec = from._lastmsec;
         _quarterFrames = from._quarterFrames;
+        _warnedStep = from._warnedStep;
     }
 
     // the device is in place before the threads are pointed at this object
@@ -390,6 +396,11 @@ void SyncMIDI::SendSync(uint32_t frameMS, uint32_t stepLengthMS, uint32_t stepMS
     }
 
     lastmsec = playlistMS;
+
+    if (!_warnedStep && _useStepMMSSFormat && overridetimeSecs < 0 && !StepTimecode::FitsMIDI((long)stepno, _stepOffsetMS)) {
+        _warnedStep = true;
+        spdlog::warn("MIDI timecode with the song number in the hours only has room for {} steps. Step {} of this playlist is not one of them: remotes show another step.", StepTimecode::MIDI_HOURS, stepno + 1);
+    }
 
     // send the packet
 

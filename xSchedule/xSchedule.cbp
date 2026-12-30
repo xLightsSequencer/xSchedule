@@ -369,6 +369,7 @@
 		<Unit filename="PlayList/AudioPreload.h" />
 		<Unit filename="PlayList/DelayedAudio.h" />
 		<Unit filename="PlayList/FrameClock.h" />
+		<Unit filename="PlayList/BackgroundAndEvents.h" />
 		<Unit filename="PlayList/BranchCondition.cpp" />
 		<Unit filename="PlayList/BranchCondition.h" />
 		<Unit filename="PlayList/FseqCheck.h" />
@@ -506,6 +507,7 @@
 		<Unit filename="PlayList/PlayListItemVideoPanel.h" />
 		<Unit filename="PlayList/PlayListPanel.cpp" />
 		<Unit filename="PlayList/PlayListPanel.h" />
+		<Unit filename="PlayList/PlayListRequests.h" />
 		<Unit filename="PlayList/PlayListSimpleDialog.cpp" />
 		<Unit filename="PlayList/PlayListSimpleDialog.h" />
 		<Unit filename="PlayList/PlayListStep.cpp" />

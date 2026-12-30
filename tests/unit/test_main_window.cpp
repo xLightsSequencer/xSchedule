@@ -106,6 +106,14 @@ TEST_CASE("The lights tooltip tells automatic from switched by hand", "[mainwind
     CHECK(LightsTooltip(true, -1) != LightsTooltip(true, 1));
 }
 
+TEST_CASE("Toggle output to lights goes back to automatic when that gives the same", "[mainwindow]") {
+    // while a show plays automatic means on, otherwise off
+    CHECK(LightsAfterToggle(true, true) == 0);    // dark on purpose during a show
+    CHECK(LightsAfterToggle(false, true) == -1);  // and back
+    CHECK(LightsAfterToggle(false, false) == 1);  // on while nothing plays
+    CHECK(LightsAfterToggle(true, false) == -1);  // and off again: the next show must have lights
+}
+
 TEST_CASE("IPs that are no longer monitored", "[mainwindow]") {
     const std::vector<MonitoredIP> before = { { "192.0.2.1", "Camera" }, { "192.0.2.2", "Gate" } };
 

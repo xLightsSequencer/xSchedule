@@ -181,6 +181,11 @@ function xyzzy2Command(c, p) {
   if (c == 'close') {
     xyzzy2Status = "0"; // not to keep a game open that somebody else starts
   }
+  if (connectionLost()) {
+    // xSchedule closes a game by itself when it hears nothing
+    if (c != 'close') sayOnce('No connection to xSchedule: the game has to wait.');
+    return;
+  }
   if (socket.readyState <= '1') {
     if (p != undefined) {
       socket.send('{"Type":"xyzzy2","c":"' + c + '","p":"' + p + '"}');
