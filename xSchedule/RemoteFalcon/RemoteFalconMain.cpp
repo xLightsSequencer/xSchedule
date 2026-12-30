@@ -216,8 +216,8 @@ void RemoteFalconFrame::SendPlaylists()
         CALL_KIND::CK_BACKGROUND);
 }
 
-// Follows playlists that were renamed. Returns true if the chosen one is there; if not, the window says so once.
-bool RemoteFalconFrame::CheckPlaylists()
+// Follows playlists that were renamed, and gives a choice that an older version saved its name
+void RemoteFalconFrame::FollowPlaylists()
 {
     const auto playlists = xSchedule::GetPlaylists();
     if (!playlists.empty()) { // or xSchedule didn't answer
@@ -226,6 +226,12 @@ bool RemoteFalconFrame::CheckPlaylists()
             SaveOptions();
         }
     }
+}
+
+// Returns true if the chosen playlist is there; if not, the window says so once
+bool RemoteFalconFrame::CheckPlaylists()
+{
+    FollowPlaylists();
     if (_playlist != _options.GetPlaylistName()) {
         _playlist = _options.GetPlaylistName();
         AddMessage(MESSAGE_LEVEL::ML_INFO, "Playlist selected: " + _playlist);
@@ -477,6 +483,7 @@ void RemoteFalconFrame::ValidateWindow()
 
 void RemoteFalconFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
 {
+    FollowPlaylists(); // nothing does while the plugin is stopped
     auto* dlg = new RemoteFalconSettingsDialog(this, &_options);
 
     if (_running) Stop();

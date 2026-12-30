@@ -101,6 +101,7 @@ class RemoteFalconFrame : public wxFrame
     void StartOrStopByUser(bool start);
     bool IsOptionsValid() const;
     void SendPlaylists();
+    void FollowPlaylists();
     bool CheckPlaylists();
     void GetAndPlayRequest(const std::string& playing);
 
