@@ -127,6 +127,8 @@ XSCHEDULE RELEASE NOTES
                                keeps text after a second | (issue #270)
     -bug (derwin)              Restart step in current playlist, and a jump to the step that plays, run all items of the
                                step again, such as Run Command, Run Process, CURL and MQTT, not only the song (issue #270)
+    -bug (ryanbuzzanca)        Linux: a Run Process item with wait no longer waits forever now and then when its
+                               program ends at once or doesn't exist (issue #306)
     -bug (ryanbuzzanca)        Web server: the connection closes after the answer when a program asks for that,
                                backslashes in stored data and settings are kept, and a line break in a name no longer
                                makes an answer unreadable (issue #280)
