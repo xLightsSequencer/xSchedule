@@ -11,7 +11,9 @@
  **************************************************************/
 
 #include <list>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 // saved as a number and used as the settings dialog's list index: keep the order, and the dialog's labels in step
@@ -28,6 +30,8 @@ enum class MESSAGE_LEVEL {
     ML_DEBUG
 };
 
+using RemoteFalconPlaylists = std::list<std::pair<std::string, int>>; // the name, and xSchedule's number until it is closed
+
 class RemoteFalconOptions
 {
     public:
@@ -40,7 +44,8 @@ class RemoteFalconOptions
 
     std::string _token = "";
     std::string _playDuring = "";
-    int _playlist = -1;
+    std::string _playlistName = "";
+    int _playlist = -1; // what versions before 2027.01 saved: xSchedule can have another number for it now
     int _leadTime = 5;
     bool _immediatelyInterrupt = true;
     bool _clearQueueOnStart = true;
@@ -56,7 +61,20 @@ class RemoteFalconOptions
         void SetToken(std::string token) { if (token != _token) { _token = token; _changeCount++; } }
 
         int GetPlaylist() const { return _playlist; }
-        void SetPlaylist(int playlist) { if (playlist != _playlist) { _playlist = playlist; _changeCount++; } }
+        bool HasPlaylist() const { return _playlistName != "" || _playlist != -1; } // it can be gone
+        std::string GetPlaylistName() const { return _playlistName; }
+        void SetPlaylist(const std::string& name, int playlist)
+        {
+            if (name != _playlistName || playlist != _playlist) {
+                _playlistName = name;
+                _playlist = playlist;
+                _changeCount++;
+            }
+        }
+        // gives a choice that an older version saved its name; returns true if it did
+        bool NamePlaylist(const RemoteFalconPlaylists& playlists);
+        // old name -> new name; returns true if that changed an option
+        bool RenamePlaylists(const std::map<std::string, std::string>& renamed);
 
         bool GetImmediatelyInterrupt() const { return _immediatelyInterrupt; }
         void SetImmediatelyInterrupt(bool interrupt) { if (interrupt != _immediatelyInterrupt) { _immediatelyInterrupt = interrupt; _changeCount++; } }

@@ -66,6 +66,9 @@ set(XS_TEST_SOURCES
     ${XS_SRC}/xSMSDaemon/SMSDaemonOptions.cpp
     ${XS_SRC}/xSMSDaemon/SMSMessage.cpp
 
+    # Remote Falcon plugin
+    ${XS_SRC}/RemoteFalcon/RemoteFalconOptions.cpp
+
     # log diagnostics: thread names, command sources, watchdog
     ${XS_SRC}/Diagnostics.cpp
 

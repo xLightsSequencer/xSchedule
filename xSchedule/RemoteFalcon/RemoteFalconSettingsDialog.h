@@ -53,6 +53,7 @@ class RemoteFalconSettingsDialog: public wxDialog
 		wxStaticText* StaticText3;
 		wxStaticText* StaticText4;
 		wxStaticText* StaticText5;
+		wxStaticText* StaticText_Hint;
 		wxStaticText* StaticText_Token;
 		wxTextCtrl* TextCtrl_Token;
 		//*)
@@ -77,6 +78,7 @@ class RemoteFalconSettingsDialog: public wxDialog
 		static const long ID_CHECKLISTBOX1;
 		static const long ID_STATICTEXT6;
 		static const long ID_CHOICE3;
+		static const long ID_STATICTEXT7;
 		static const long ID_BUTTON1;
 		static const long ID_BUTTON2;
 		//*)
@@ -104,4 +106,5 @@ class RemoteFalconSettingsDialog: public wxDialog
 		void OnPopupCommand(wxCommandEvent& event);
 
         void ValidateWindow();
+        void SetHint(const wxString& hint);
 };

@@ -52,19 +52,9 @@ public:
 	{
 		return Action("GetPlayingStatus");
 	}
-	static std::string DecodePlayList(int plid)
+	static RemoteFalconPlaylists GetPlaylists()
 	{
-		auto pls = GetPlaylists();
-
-		for (const auto& it : pls) {
-			if (it.second == plid) return it.first;
-		}
-
-		return "Unknown playlist.";
-	}
-	static std::list<std::pair<std::string, int>> GetPlaylists()
-	{
-		std::list<std::pair<std::string, int>> res;
+		RemoteFalconPlaylists res;
 
 		auto const json = Action("getplaylists");
 

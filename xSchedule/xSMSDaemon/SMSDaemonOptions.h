@@ -49,6 +49,7 @@ class SMSDaemonOptions
     // magic words in them. The lock is never held while a magic word's command runs: that waits for the main thread.
     std::list<MagicWord*> _magicWords;
     mutable std::mutex _magicWordsLock;
+    std::string _showDir;
 
     template <typename T>
     T ReadText(const T& text) const
@@ -142,6 +143,7 @@ class SMSDaemonOptions
         SMSDaemonOptions();
         ~SMSDaemonOptions();
         void Load(const std::string& showDir);
+        std::string GetShowDir() const { return _showDir; } // where they were loaded from, "" before that
         //virtual ~SMSDaemonOptions();
         bool Save(const std::string& showDir); // false when the file can't be written
         bool IsValid() const;

@@ -63,8 +63,10 @@ class RemoteFalconFrame : public wxFrame
     RemoteFalconOptions _options;
     std::string _showDir;
     bool _running;
+    bool _stoppedByUser = false; // nothing but the user starts it again
     std::string _oldSteps;
     std::string _playlist;
+    RemoteFalconPlaylistNames _playlistNames;
     std::string _mode;
     std::string _subdomain;
     std::shared_ptr<RemoteFalconMailbox> _mailbox = std::make_shared<RemoteFalconMailbox>();
@@ -96,8 +98,11 @@ class RemoteFalconFrame : public wxFrame
     void SaveOptions();
     void Start(bool keepViewerControlStopped = false);
     void Stop(bool suppressMessage = false);
+    void StartOrStopByUser(bool start);
     bool IsOptionsValid() const;
     void SendPlaylists();
+    void FollowPlaylists();
+    bool CheckPlaylists();
     void GetAndPlayRequest(const std::string& playing);
 
 public:

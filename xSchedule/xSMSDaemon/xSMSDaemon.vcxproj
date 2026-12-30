@@ -231,6 +231,7 @@
     <ClInclude Include="MagicWordDialog.h" />
     <ClInclude Include="MagicWordsDialog.h" />
     <ClInclude Include="SMSDaemonoptions.h" />
+    <ClInclude Include="SMSHandled.h" />
     <ClInclude Include="SMSMessage.h" />
     <ClInclude Include="SMSQueueAnswer.h" />
     <ClInclude Include="SMSReplyQueue.h" />
@@ -256,6 +257,7 @@
     <ClInclude Include="..\PluginDialogs.h" />
     <ClInclude Include="..\PluginTurnOffPrompt.h" />
     <ClInclude Include="..\OpenTextFile.h" />
+    <ClInclude Include="..\ShowFileStamp.h" />
     <ClInclude Include="..\WindowGeometry.h" />
   </ItemGroup>
   <ItemGroup>

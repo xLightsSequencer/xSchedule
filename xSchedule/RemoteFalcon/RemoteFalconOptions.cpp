@@ -28,6 +28,7 @@ void RemoteFalconOptions::Load()
     wxConfigBase* config = wxConfigBase::Get();
     _token = config->Read(_("RemoteFalconToken"), wxEmptyString).ToStdString();
     _playDuring = config->Read(_("RemoteFalconPlayDuring"), wxEmptyString).ToStdString();
+    _playlistName = config->Read(_("RemoteFalconPlaylistName"), wxEmptyString).ToStdString();
     _playlist = config->ReadLong(_("RemoteFalconPlaylist"), -1);
     _immediatelyInterrupt = config->ReadBool(_("RemoteFalconImmediatelyInterrupt"), true);
     _clearQueueOnStart = config->ReadBool(_("RemoteFalconClearQueueOnStart"), true);
@@ -45,6 +46,7 @@ void RemoteFalconOptions::Save()
     wxConfigBase* config = wxConfigBase::Get();
     config->Write(_("RemoteFalconToken"), wxString(_token));
     config->Write(_("RemoteFalconPlayDuring"), wxString(_playDuring));
+    config->Write(_("RemoteFalconPlaylistName"), wxString(_playlistName));
     config->Write(_("RemoteFalconPlaylist"), _playlist);
     config->Write(_("RemoteFalconLeadTime"), _leadTime);
     config->Write(_("RemoteFalconImmediatelyInterrupt"), _immediatelyInterrupt);
@@ -59,7 +61,40 @@ void RemoteFalconOptions::Save()
 
 bool RemoteFalconOptions::IsValid() const
 {
-    return _token != "" && _playlist != -1;
+    return _token != "" && HasPlaylist();
+}
+
+bool RemoteFalconOptions::NamePlaylist(const RemoteFalconPlaylists& playlists)
+{
+    if (_playlistName != "" || _playlist == -1) return false;
+    for (const auto& it : playlists) {
+        if (it.second == _playlist) {
+            SetPlaylist(it.first, it.second);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool RemoteFalconOptions::RenamePlaylists(const std::map<std::string, std::string>& renamed)
+{
+    const int before = _changeCount;
+    if (const auto it = renamed.find(_playlistName); it != renamed.end()) {
+        SetPlaylist(it->second, _playlist);
+    }
+    if (!renamed.empty() && _playDuring != "") {
+        // |one|two|
+        std::string res = "|";
+        size_t start = 1;
+        for (size_t end = _playDuring.find('|', start); end != std::string::npos; end = _playDuring.find('|', start)) {
+            const std::string name = _playDuring.substr(start, end - start);
+            const auto it = renamed.find(name);
+            res += (it == renamed.end() ? name : it->second) + "|";
+            start = end + 1;
+        }
+        SetPlayDuring(res);
+    }
+    return _changeCount != before;
 }
 
 bool RemoteFalconOptions::IsPlayDuring(const std::string& playlist)

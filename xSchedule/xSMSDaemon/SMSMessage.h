@@ -8,11 +8,11 @@
 
 #include "utils/CurlManager.h"
 
+#include "../ShowFileStamp.h"
 #include "string_utils.h"
 
 #include <wx/wx.h>
 #include <wx/uri.h>
-#include <wx/regex.h>
 #include <wx/filename.h>
 
 // percent-encodes text (as UTF-8) for use as a URL query value
@@ -34,9 +34,17 @@ inline std::string SMSUrlEncode(const std::string& value)
 
 class SMSMessage
 {
-    static std::set<std::string> _phoneBlacklist;
-    static std::set<std::string> _blacklist;
-    static std::set<std::string> _whitelist;
+    // the entries of a list file, as it was when it was last read
+    struct List {
+        std::string name;
+        std::set<std::string> entries;
+        std::string path;
+        ShowFileStamp stamp;
+        bool searched = false;
+    };
+    static List _phoneBlacklist;
+    static List _blacklist;
+    static List _whitelist;
     static std::string _showDir;
     static int __nextId;
 
@@ -45,6 +53,8 @@ class SMSMessage
     public:
     // list files in the show folder are used before the ones installed with xSchedule; a new folder reloads them
     static void SetShowDir(const std::string& showDir);
+    // the entries of a list, read again when its file was changed
+    static const std::set<std::string>& GetEntries(List& list);
     // where a list file such as Blacklist.txt is found, or an empty name when it is nowhere
     static wxFileName FindList(const std::string& name);
 
@@ -91,31 +101,17 @@ class SMSMessage
         _answered = earlier._answered;
     }
     int IsFirstModeratedOk() const { return _moderatedOkCount == 1 && _moderatedOk; }
-    void Censor(bool reject)
+    // what to ask the PurgoMalum profanity service about this message. reject: whether there is profanity in it;
+    // otherwise for the text with that replaced
+    std::string GetCensorURL(bool reject) const
     {
-        if (reject)
-        {
-            // the text must be encoded: unencoded, a message starting with '#' or holding '&' would send PurgoMalum
-            // only part of it (or nothing), get "false" back and be accepted unchecked
-            auto msg = CurlManager::HTTPSGet("https://www.purgomalum.com/service/containsprofanity?text=" + SMSUrlEncode(_rawMessage));
-            if (msg == "false")
-            {
-                _message = _rawMessage;
-            }
-            else
-            {
-                _filtered = true;
-            }
-        }
-        else
-        {
-            auto msg = CurlManager::HTTPSGet("https://www.purgomalum.com/service/xml?text=" + SMSUrlEncode(_rawMessage));
-
-            wxRegEx regex("result>([^<]*)<\\/result");
-            regex.Matches(msg);
-            _message = regex.GetMatch(msg, 1);
-        }
+        // the text must be encoded: unencoded, a message starting with '#' or holding '&' would send PurgoMalum
+        // only part of it (or nothing), get "false" back and be accepted unchecked
+        return std::string("https://www.purgomalum.com/service/") + (reject ? "containsprofanity" : "xml") + "?text=" + SMSUrlEncode(_rawMessage);
     }
+    // Takes the service's answer to that. Returns false if it isn't one, as when the service is down: then the message
+    // is not checked.
+    bool Censor(bool reject, const std::string& answer);
 
     wxString GetLog() const
     {
@@ -183,7 +179,7 @@ class SMSMessage
     // the same message, also when it was retrieved with another Timezone Adjust
 	bool operator==(const SMSMessage& other) const
 	{
-        return GetSentTime() == other.GetSentTime() && _rawMessage == other._rawMessage;
+        return GetSentTime() == other.GetSentTime() && _from == other._from && _rawMessage == other._rawMessage;
 	}
 
     bool operator<(const SMSMessage& other) const
@@ -199,37 +195,13 @@ class SMSMessage
         return false;
     }
 
-    static void LoadList(std::set<std::string>& set, const wxFileName& file);
+    static bool LoadList(std::set<std::string>& set, const wxFileName& file); // false if it can't be read
 
-    static void LoadBlackList()
-    {
-        if (_blacklist.size() > 0) return;
-
-        wxFileName fn = FindList("Blacklist.txt");
-        if (!fn.IsOk()) return;
-
-        LoadList(_blacklist, fn);
-    }
-
-    static void LoadPhoneBlackList()
-    {
-        if (_phoneBlacklist.size() > 0) return;
-
-        wxFileName fn = FindList("PhoneBlacklist.txt");
-        if (!fn.IsOk()) return;
-
-        LoadList(_phoneBlacklist, fn);
-    }
-
-    static void LoadWhiteList()
-    {
-        if (_whitelist.size() > 0) return;
-
-        wxFileName fn = FindList("Whitelist.txt");
-        if (!fn.IsOk()) return;
-
-        LoadList(_whitelist, fn);
-    }
+    // A text as magic words are compared: as it is shown, in small letters and with plain spaces and apostrophes. Not
+    // with wxString::Lower, which doesn't know accented letters on every computer.
+    static std::string ForComparing(const std::string& text);
+    // the text in capitals, also the letters the service sent as \uXXXX
+    static std::string InCapitals(const std::string& text);
 
     // commas cause issues in messages; one between two words becomes a space, so they stay apart
     static std::string WithoutCommas(const std::string& text);
@@ -241,9 +213,8 @@ class SMSMessage
 
     bool PassesPhoneBlacklist() const
     {
-        LoadPhoneBlackList();
-
-        if (_phoneBlacklist.find(_from) == _phoneBlacklist.end())
+        const auto& phones = GetEntries(_phoneBlacklist);
+        if (phones.find(_from) == phones.end())
         {
             return true;
         }

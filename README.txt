@@ -75,6 +75,13 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        SMS plugin: a new Message Retrieve Interval is used as soon as you press Ok (issue #194)
     -bug (ryanbuzzanca)        SMS plugin: Ok in Options no longer answers visitors a second time, and messages you
                                allowed stay allowed (issue #217)
+    -bug (ryanbuzzanca)        SMS plugin: after a restart messages are not answered or played a second time, and two
+                               visitors can send the same text at once. Magic words and Display in upper case work with
+                               accented letters, and a message that can't be read no longer holds up the others (issue
+                               #276)
+    -bug (ryanbuzzanca)        SMS plugin: changes to the blacklist, whitelist and phone blacklist files are used at
+                               once. Messages wait while the profanity service gives no answer instead of being
+                               refused, and "&" and "<" are shown as sent (issue #277)
     -bug (israrali-dev/derwin) Plugin playlist item: the Event Parm is saved with the show, and its box can be
                                filled in as soon as Event is picked as the Action
     -bug (ryanbuzzanca)        The song queue no longer stays paused after Stop all now, Clear playlist queue or Next
@@ -211,6 +218,12 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Remote Falcon: viewer_control stop holds until viewer_control start, or until the plugin
                                is started again with "Enable/Disable Remote Falcon Website" on (issue #192)
     -bug (ryanbuzzanca)        Remote Falcon: after the token is changed, the new account also gets the playlist
+    -bug (ryanbuzzanca)        Remote Falcon keeps the chosen playlist when another one is deleted, the show is loaded
+                               again or it is renamed. If it is gone, the window says so and no requests are fetched
+                               (issue #268)
+    -bug (ryanbuzzanca)        Remote Falcon and SMS plugins: after Stop or Pause they no longer start again when
+                               Options is closed, the button always says what they do, and Options says why Ok is
+                               grey. The link to the visitor page and long messages can be read (issue #278)
     -bug (derwin)              Remote Falcon and SMS plugins: opening Options, About, Magic Words or Insert Test
                                Messages no longer stops the show while the window is open (issue #98)
     -bug (ryanbuzzanca)        Remote Falcon and SMS plugins: turning the plugin off or closing xSchedule while the

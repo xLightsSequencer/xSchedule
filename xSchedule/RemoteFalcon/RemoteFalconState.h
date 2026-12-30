@@ -20,6 +20,7 @@
 #include <nlohmann/json.hpp>
 
 #include "../PluginThreadCall.h"
+#include "RemoteFalconOptions.h"
 
 // The plugin's decisions about what to ask Remote Falcon and when, without any web calls or windows.
 
@@ -73,6 +74,35 @@ private:
     bool _done = false;
     std::chrono::seconds _pause = FIRST_PAUSE;
     std::optional<Clock::time_point> _askAgain;
+};
+
+// The names of xSchedule's playlists. They get new numbers whenever xSchedule starts or loads a show, so options
+// hold names, and the numbers only tell which playlist was renamed in the meantime.
+class RemoteFalconPlaylistNames
+{
+public:
+    // returns the playlists that were renamed since the last time: old name -> new name
+    std::map<std::string, std::string> Update(const RemoteFalconPlaylists& playlists)
+    {
+        std::map<int, std::string> names;
+        std::map<std::string, std::string> renamed;
+        for (const auto& [name, id] : playlists) {
+            names[id] = name;
+            if (const auto it = _names.find(id); it != _names.end() && it->second != name) {
+                renamed[it->second] = name;
+            }
+        }
+        _names = std::move(names);
+        return renamed;
+    }
+
+    bool Has(const std::string& name) const
+    {
+        return std::any_of(_names.begin(), _names.end(), [&name](const auto& it) { return it.second == name; });
+    }
+
+private:
+    std::map<int, std::string> _names;
 };
 
 // Whether viewer control should be on, and whether Remote Falcon has to be told

@@ -150,11 +150,13 @@
 		<Unit filename="../PluginDialogs.h" />
 		<Unit filename="../PluginTurnOffPrompt.h" />
 		<Unit filename="../OpenTextFile.h" />
+		<Unit filename="../ShowFileStamp.h" />
 		<Unit filename="../WindowGeometry.h" />
 		<Unit filename="Bandwidth.h" />
 		<Unit filename="HideSecret.h" />
 		<Unit filename="SMSDaemonOptions.cpp" />
 		<Unit filename="SMSDaemonoptions.h" />
+		<Unit filename="SMSHandled.h" />
 		<Unit filename="SMSMessage.cpp" />
 		<Unit filename="SMSQueueAnswer.h" />
 		<Unit filename="SMSReplyQueue.h" />

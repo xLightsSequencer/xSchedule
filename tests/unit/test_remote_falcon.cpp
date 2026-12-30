@@ -3,8 +3,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "RemoteFalcon/RemoteFalconOptions.h"
 #include "RemoteFalcon/RemoteFalconState.h"
 #include "RemoteFalcon/RemoteFalconWorker.h"
+
+#include <wx/config.h>
+#include <wx/fileconf.h>
+#include <wx/sstream.h>
 
 #include <future>
 #include <stdexcept>
@@ -256,4 +261,83 @@ TEST_CASE("Remote Falcon worker: when the time is up, Finish only makes the call
     post('e', CALL_KIND::CK_NORMAL);
     w.Finish(0ms);
     CHECK(order == "d");
+}
+
+namespace {
+// the plugin's settings, in memory
+struct Settings {
+    wxStringInputStream empty{ "" };
+    wxFileConfig config{ empty };
+    wxConfigBase* before = wxConfigBase::Set(&config);
+    ~Settings() { wxConfigBase::Set(before); }
+};
+}
+
+TEST_CASE("Remote Falcon playlist: the choice is kept by name", "[remotefalcon]")
+{
+    Settings settings;
+    RemoteFalconOptions options;
+    options.SetToken("t");
+    CHECK_FALSE(options.IsValid());
+    options.SetPlaylist("Requests", 1);
+    options.Save();
+
+    RemoteFalconOptions again;
+    again.Load();
+    CHECK(again.IsValid());
+    CHECK(again.GetPlaylistName() == "Requests");
+    // after a restart the number is another playlist's
+    CHECK_FALSE(again.NamePlaylist({ { "Requests", 0 }, { "Main", 1 } }));
+    CHECK(again.GetPlaylistName() == "Requests");
+}
+
+TEST_CASE("Remote Falcon playlist: the number an older version saved is turned into a name", "[remotefalcon]")
+{
+    Settings settings;
+    settings.config.Write("RemoteFalconToken", "t");
+    settings.config.Write("RemoteFalconPlaylist", 1);
+    RemoteFalconOptions options;
+    options.Load();
+    CHECK(options.IsValid());
+    CHECK(options.HasPlaylist());
+    CHECK(options.GetPlaylistName() == "");
+    CHECK_FALSE(options.NamePlaylist({ { "Main", 5 } })); // it is gone, and no other one is taken
+    CHECK(options.GetPlaylistName() == "");
+    CHECK(options.NamePlaylist({ { "Main", 0 }, { "Requests", 1 } }));
+    CHECK(options.GetPlaylistName() == "Requests");
+}
+
+TEST_CASE("Remote Falcon playlist: a rename is followed", "[remotefalcon]")
+{
+    RemoteFalconOptions options;
+    options.SetPlaylist("Requests", 1);
+    options.SetPlayDuring("|Main|Requests|");
+    RemoteFalconPlaylistNames names;
+    CHECK(names.Update({ { "Main", 0 }, { "Requests", 1 } }).empty());
+    CHECK(names.Has("Requests"));
+    CHECK_FALSE(options.RenamePlaylists(names.Update({ { "Main", 0 }, { "Requests", 1 } })));
+
+    // two that swap their names
+    CHECK(options.RenamePlaylists(names.Update({ { "Requests", 0 }, { "Main", 1 }, { "New", 2 } })));
+    CHECK(options.GetPlaylistName() == "Main");
+    CHECK(options.GetPlayDuring() == "|Requests|Main|");
+
+    // the show is loaded again: other numbers, the same names
+    CHECK_FALSE(options.RenamePlaylists(names.Update({ { "Requests", 10 }, { "Main", 11 } })));
+    CHECK(options.GetPlaylistName() == "Main");
+    CHECK(names.Has("Main"));
+
+    // another one than the chosen one, and then the chosen one is deleted
+    CHECK(options.RenamePlaylists(names.Update({ { "Requests 2026", 10 }, { "Main", 11 } })));
+    CHECK(options.GetPlaylistName() == "Main");
+    CHECK(options.GetPlayDuring() == "|Requests 2026|Main|");
+    CHECK_FALSE(options.RenamePlaylists(names.Update({ { "Requests 2026", 10 } })));
+    CHECK_FALSE(names.Has("Main"));
+
+    // all playlists
+    RemoteFalconOptions all;
+    all.SetPlaylist("Main", 0);
+    CHECK(all.RenamePlaylists({ { "Main", "Show" } }));
+    CHECK(all.GetPlayDuring() == "");
+    CHECK(all.GetPlaylistName() == "Show");
 }

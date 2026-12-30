@@ -27,6 +27,7 @@ SMSDaemonOptions::~SMSDaemonOptions()
 
 void SMSDaemonOptions::Load(const std::string& showDir)
 {
+    _showDir = showDir;
     wxString options = showDir;
     if (options != "" && !options.EndsWith("/") && !options.EndsWith("\\"))
     {

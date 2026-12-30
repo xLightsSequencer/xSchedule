@@ -4,14 +4,15 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <utility>
 #include <vector>
 
-std::set<std::string> SMSMessage::_phoneBlacklist;
-std::set<std::string> SMSMessage::_blacklist;
-std::set<std::string> SMSMessage::_whitelist;
+SMSMessage::List SMSMessage::_phoneBlacklist{ "PhoneBlacklist.txt" };
+SMSMessage::List SMSMessage::_blacklist{ "Blacklist.txt" };
+SMSMessage::List SMSMessage::_whitelist{ "Whitelist.txt" };
 std::string SMSMessage::_showDir;
 int SMSMessage::__nextId = 1;
 
@@ -20,38 +21,70 @@ void SMSMessage::SetShowDir(const std::string& showDir)
     if (showDir == _showDir) return;
     _showDir = showDir;
     // load them again from the new folder the next time they are needed
-    _blacklist.clear();
-    _phoneBlacklist.clear();
-    _whitelist.clear();
+    for (auto* list : { &_blacklist, &_phoneBlacklist, &_whitelist }) {
+        *list = List{ list->name };
+    }
 }
 
-wxFileName SMSMessage::FindList(const std::string& name)
+namespace {
+std::vector<wxString> ListFolders(const std::string& showDir)
 {
     // the plugin runs inside xSchedule, so this is xSchedule's program folder
     const wxString exeDir = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath();
 
     std::vector<wxString> folders;
-    if (!_showDir.empty()) folders.push_back(_showDir); // the user's own copy, kept with the show
+    if (!showDir.empty()) folders.push_back(showDir); // the user's own copy, kept with the show
     folders.push_back(exeDir);                          // Windows: installed next to xSchedule.exe
     folders.push_back(exeDir + wxFileName::GetPathSeparator() + ".." + wxFileName::GetPathSeparator() + "share" + wxFileName::GetPathSeparator() + "xSchedule"); // Linux: make install and the AppImage
     folders.push_back(wxGetCwd());                      // where older versions looked
+    return folders;
+}
+} // namespace
 
-    for (const auto& folder : folders) {
+wxFileName SMSMessage::FindList(const std::string& name)
+{
+    for (const auto& folder : ListFolders(_showDir)) {
         wxFileName fn(folder, name);
         if (fn.FileExists()) {
             fn.Normalize(wxPATH_NORM_DOTS | wxPATH_NORM_ABSOLUTE);
-            spdlog::info("SMS list {} loaded from {}.", name, fn.GetFullPath().ToStdString());
             return fn;
         }
     }
-
-    std::string searched;
-    for (const auto& folder : folders) {
-        if (!searched.empty()) searched += ", ";
-        searched += folder.ToStdString();
-    }
-    spdlog::error("SMS list {} not found. Looked in: {}.", name, searched);
     return wxFileName();
+}
+
+const std::set<std::string>& SMSMessage::GetEntries(List& list)
+{
+    const wxFileName fn = FindList(list.name);
+    if (!fn.IsOk()) {
+        // one that was there before can be on its way back, as when an editor saves it: until then it still holds
+        if (!list.searched) {
+            std::string searched;
+            for (const auto& folder : ListFolders(_showDir)) {
+                if (!searched.empty()) searched += ", ";
+                searched += folder.ToStdString();
+            }
+            spdlog::error("SMS list {} not found. Looked in: {}.", list.name, searched);
+        }
+        list.searched = true;
+        return list.entries;
+    }
+    list.searched = true;
+
+    const std::string path = fn.GetFullPath().ToStdString();
+    if (path == list.path && !list.stamp.ChangedSince()) return list.entries;
+
+    const ShowFileStamp stamp(path); // before it is read, so that a change in the meantime is seen the next time
+    std::set<std::string> entries;
+    if (LoadList(entries, fn)) {
+        list.entries = std::move(entries);
+        list.path = path;
+        list.stamp = stamp;
+        spdlog::info("SMS list {} loaded from {}.", list.name, path);
+    } else {
+        spdlog::warn("SMS list {} can't be read.", path);
+    }
+    return list.entries;
 }
 
 namespace {
@@ -277,6 +310,17 @@ char32_t LowerCharacter(char32_t c)
     return c == 0x0130 ? 'i' : c == 0x0178 ? 0xFF : c == 0x1E9E ? 0xDF : c;
 }
 
+// the capital of a small letter: the other way round
+char32_t UpperCharacter(char32_t c)
+{
+    if (c == 0xDF || c == 0x03C2) return c == 0xDF ? c : 0x03A3; // a sharp s stays, both small sigmas have one capital
+    if (c == 'i') return 'I';                                    // not the Turkish one
+    for (const char32_t offset : { 32, 1, 80, 48, 37, 38, 63, 64, 15, 202, 203, 205, 206, 207, 210 }) {
+        if (c > offset && LowerCharacter(c - offset) == c) return c - offset;
+    }
+    return c == 0xFF ? 0x0178 : c;
+}
+
 bool IsBlankCharacter(char32_t c)
 {
     return c == ' ' || (c >= '\t' && c <= '\r') || c == 0x85 || c == 0xA0 || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
@@ -409,10 +453,63 @@ std::string WithoutJoiners(const std::string& text)
 
 } // namespace
 
-void SMSMessage::LoadList(std::set<std::string>& set, const wxFileName& file)
+std::string SMSMessage::ForComparing(const std::string& text)
+{
+    return Normal(WithoutInvisible(WithoutEscapes(text, false)));
+}
+
+std::string SMSMessage::InCapitals(const std::string& text)
+{
+    std::string res;
+    for (size_t pos = 0; pos < text.size();) {
+        const size_t start = pos;
+        if (text.compare(pos, 5, "!!u!!") == 0 && pos + 9 <= text.size() && text.find_first_not_of("0123456789abcdefABCDEF", pos + 5) >= pos + 9) {
+            const auto c = (char32_t)strtoul(text.substr(pos + 5, 4).c_str(), nullptr, 16);
+            res += wxString::Format("!!u!!%04x", (unsigned)UpperCharacter(c)).ToStdString();
+            pos += 9;
+            continue;
+        }
+        const char32_t c = NextCharacter(text, pos);
+        if (c >= 0x80 && pos - start == 1) {
+            res += text[start]; // not UTF-8
+        } else {
+            AppendCharacter(res, UpperCharacter(c));
+        }
+    }
+    return res;
+}
+
+bool SMSMessage::Censor(bool reject, const std::string& answer)
+{
+    if (reject) {
+        const wxString found = wxString(answer).Trim().Trim(false);
+        if (found != "true" && found != "false") return false;
+        if (found == "true") {
+            _filtered = true;
+        } else {
+            _message = _rawMessage;
+        }
+        return true;
+    }
+
+    const std::string tag = "<result>";
+    const size_t start = answer.find(tag);
+    const size_t end = answer.find("</result>");
+    if (start == std::string::npos || end == std::string::npos || end < start) return false;
+    std::string text = answer.substr(start + tag.size(), end - start - tag.size());
+    // it is XML; the ampersand last, or "&amp;lt;" would become "<"
+    for (const auto& [code, character] : { std::pair{ "&lt;", "<" }, { "&gt;", ">" }, { "&quot;", "\"" }, { "&#34;", "\"" }, { "&apos;", "'" }, { "&#39;", "'" }, { "&amp;", "&" } }) {
+        Replace(text, code, character);
+    }
+    _message = text;
+    return true;
+}
+
+bool SMSMessage::LoadList(std::set<std::string>& set, const wxFileName& file)
 {
     std::ifstream t;
     t.open(file.GetFullPath().ToStdString());
+    if (!t.is_open()) return false;
     std::string line;
     while (t) {
         std::getline(t, line);
@@ -424,6 +521,7 @@ void SMSMessage::LoadList(std::set<std::string>& set, const wxFileName& file)
         set.insert(line);
     }
     t.close();
+    return true;
 }
 
 std::string SMSMessage::WithoutCommas(const std::string& text)
@@ -469,7 +567,7 @@ std::string SMSMessage::WithoutCommas(const std::string& text)
 
 bool SMSMessage::HasBlacklisted(const std::string& message)
 {
-    LoadBlackList();
+    const auto& blacklist = GetEntries(_blacklist);
 
     std::set<std::string> texts = AsSeen(message);
     for (const auto& text : AsSeen(message)) {
@@ -485,19 +583,19 @@ bool SMSMessage::HasBlacklisted(const std::string& message)
             words.push_back(word);
         }
         for (const auto& word : words) {
-            if (IsListed(_blacklist, word)) {
+            if (IsListed(blacklist, word)) {
                 spdlog::debug("Blacklist failed on '{}'", word);
                 return true;
             }
         }
-        if (HasEntryWithPunctuation(_blacklist, text)) {
+        if (HasEntryWithPunctuation(blacklist, text)) {
             spdlog::debug("Blacklist failed on '{}'", text);
             return true;
         }
     }
     // as it came too: next to a \uXXXX, a backslash in the message is shown between all letters after it
     for (const auto& word : SplitAt(message, BLACKLIST_SEPARATORS)) {
-        if (IsListed(_blacklist, word)) {
+        if (IsListed(blacklist, word)) {
             spdlog::debug("Blacklist failed on '{}'", word);
             return true;
         }
@@ -520,20 +618,20 @@ bool SMSMessage::ShownPassesBlacklist() const
 
 bool SMSMessage::PassesWhitelist() const
 {
-    LoadWhiteList();
+    const auto& whitelist = GetEntries(_whitelist);
 
     for (const auto& text : AsSeen(_rawMessage)) {
         if (IsBlank(text) && !IsBlank(_rawMessage)) {
             spdlog::debug("Whitelist failed on a message that shows nothing");
             return false;
         }
-        const std::string rest = WithoutPhrases(_whitelist, text);
+        const std::string rest = WithoutPhrases(whitelist, text);
         bool hasWord = rest != Normal(text), hasSymbol = false;
         for (const auto& part : SplitAt(rest, WHITELIST_SEPARATORS)) {
             const auto words = Words(part, [](char32_t c) { return IsPunctuation(c) && !IsLetterSymbol(c); });
-            if (!IsListed(_whitelist, part)) { // an entry can be an emoji
+            if (!IsListed(whitelist, part)) { // an entry can be an emoji
                 for (const auto& word : words) {
-                    if (!IsListed(_whitelist, word)) {
+                    if (!IsListed(whitelist, word)) {
                         spdlog::debug("Whitelist failed on '{}'", word);
                         return false;
                     }

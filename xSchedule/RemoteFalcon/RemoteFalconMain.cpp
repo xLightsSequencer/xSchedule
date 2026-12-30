@@ -93,6 +93,7 @@ static const std::string ASK_MODE = "mode";
 static const std::string ASK_VIEWER_CONTROL = "viewer control";
 static const std::string ASK_PLAYLIST = "playlist";
 static const std::string ASK_REQUEST = "request";
+static const std::string NO_PLAYLIST = "no playlist";
 static const std::string ASK_COMMAND = "command"; // each is given once, so each error is logged
 
 static bool IsHttpErrorCode(int responseCode)
@@ -213,6 +214,37 @@ void RemoteFalconFrame::SendPlaylists()
             }
         },
         CALL_KIND::CK_BACKGROUND);
+}
+
+// Follows playlists that were renamed, and gives a choice that an older version saved its name
+void RemoteFalconFrame::FollowPlaylists()
+{
+    const auto playlists = xSchedule::GetPlaylists();
+    if (!playlists.empty()) { // or xSchedule didn't answer
+        const bool named = _options.NamePlaylist(playlists);
+        if (_options.RenamePlaylists(_playlistNames.Update(playlists)) || named) {
+            SaveOptions();
+        }
+    }
+}
+
+// Returns true if the chosen playlist is there; if not, the window says so once
+bool RemoteFalconFrame::CheckPlaylists()
+{
+    FollowPlaylists();
+    if (_playlist != _options.GetPlaylistName()) {
+        _playlist = _options.GetPlaylistName();
+        AddMessage(MESSAGE_LEVEL::ML_INFO, "Playlist selected: " + _playlist);
+    }
+
+    if (_playlistNames.Has(_playlist)) {
+        if (_errors.WentWell(NO_PLAYLIST)) {
+            AddMessage(MESSAGE_LEVEL::ML_WARN, "The playlist " + _playlist + " is there again.");
+        }
+        return true;
+    }
+    LogError(NO_PLAYLIST, "The chosen playlist" + (_playlist.empty() ? "" : " " + _playlist) + " is not there any more, so no requests are taken. Choose another one in Edit, Options.");
+    return false;
 }
 
 void RemoteFalconFrame::AddMessage(MESSAGE_LEVEL msgLevel, const std::string& msg)
@@ -388,8 +420,6 @@ RemoteFalconFrame::RemoteFalconFrame(wxWindow* parent, const std::string& showDi
 
     LoadOptions();
 
-    _playlist = xSchedule::DecodePlayList(_options.GetPlaylist());
-
     _remoteFalcon = new RemoteFalcon(_options);
 
     Start();
@@ -439,6 +469,8 @@ void RemoteFalconFrame::OnAbout(wxCommandEvent& event)
 
 void RemoteFalconFrame::ValidateWindow()
 {
+    Button_Pause->SetLabel(_running ? _("Stop") : _("Start"));
+
     if (IsOptionsValid())
     {
         Button_Pause->Enable();
@@ -451,9 +483,10 @@ void RemoteFalconFrame::ValidateWindow()
 
 void RemoteFalconFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
 {
+    FollowPlaylists(); // nothing does while the plugin is stopped
     auto* dlg = new RemoteFalconSettingsDialog(this, &_options);
 
-    Stop();
+    if (_running) Stop();
     // not modal: a modal loop in the plugin would stop the show (issue #98)
     ShowPluginDialog(dlg, dlg->Button_Ok->GetId(), [this](bool ok) {
         if (ok) {
@@ -466,12 +499,10 @@ void RemoteFalconFrame::OnMenuItem_OptionsSelected(wxCommandEvent& event)
                 _viewerControl.ChangeAccount();
             }
 
-            _playlist = xSchedule::DecodePlayList(_options.GetPlaylist());
+            _playlist = _options.GetPlaylistName();
             AddMessage(MESSAGE_LEVEL::ML_INFO, "Playlist selected: " + _playlist);
-
-            SendPlaylists();
         }
-        Start(true);
+        if (!_stoppedByUser) Start(true);
 
         ValidateWindow();
     });
@@ -486,16 +517,19 @@ void RemoteFalconFrame::OnButton_CloseClick(wxCommandEvent& event)
 
 void RemoteFalconFrame::OnButton_PauseClick(wxCommandEvent& event)
 {
-    if (Button_Pause->GetLabel() == "Stop")
-    {
-        Stop();
-        Button_Pause->SetLabel("Start");
-    }
-    else
-    {
+    StartOrStopByUser(!_running);
+}
+
+// the button, and the enable command
+void RemoteFalconFrame::StartOrStopByUser(bool start)
+{
+    _stoppedByUser = !start;
+    if (start) {
         Start();
-        Button_Pause->SetLabel("Stop");
+    } else {
+        Stop();
     }
+    ValidateWindow();
 }
 
 void RemoteFalconFrame::OnMenuItem_ViewLogSelected(wxCommandEvent& event)
@@ -568,9 +602,10 @@ void RemoteFalconFrame::Start(bool keepViewerControlStopped)
     MenuItem_VisitorWebPage->Enable(false);
     GetMode();
 
+    const bool hasPlaylist = CheckPlaylists();
     SendPlaylists();
 
-    if (_options.IsEnableDisable() && !_viewerControl.IsStoppedByCommand()) {
+    if (hasPlaylist && _options.IsEnableDisable() && !_viewerControl.IsStoppedByCommand()) {
         AskViewerControl(true);
     }
 
@@ -659,6 +694,9 @@ bool RemoteFalconFrame::SetMode(const Answer& answer)
             HyperlinkCtrl1->SetURL("https://" + _subdomain + "." + SpecialOptions::GetOption("RemoteFalconURL", "remotefalcon.com"));
             AddMessage(MESSAGE_LEVEL::ML_INFO, "SUBDOMAIN: " + _subdomain);
         }
+        // the control keeps its size otherwise, too small for a longer address
+        HyperlinkCtrl1->InvalidateBestSize();
+        Layout();
         WentWell(ASK_MODE);
         return true;
     } catch (const std::exception& ex) {
@@ -789,6 +827,7 @@ void RemoteFalconFrame::DoNotifyStatus(const std::string& status)
     if (_modeQuestion.IsDue(now)) {
         GetMode();
     }
+    const bool hasPlaylist = CheckPlaylists();
 
     try {
         nlohmann::json const val = nlohmann::json::parse(status);
@@ -814,8 +853,9 @@ void RemoteFalconFrame::DoNotifyStatus(const std::string& status)
             const bool scheduled = trigger == "scheduled" || trigger == "queued";
             const std::string playlist = scheduled ? JsonAsString(val, "playlist") : "";
 
-            // we can only play a song if the playlist playing allows
-            const bool requestsAllowed = scheduled && (_options.IsPlayDuring(playlist) || playlist == "Song Queue");
+            // we can only play a song if the playlist playing allows, and a request that is fetched is gone, so none is
+            // fetched without a playlist to play it from
+            const bool requestsAllowed = hasPlaylist && scheduled && (_options.IsPlayDuring(playlist) || playlist == "Song Queue");
 
             if (auto enable = _viewerControl.GetNext(_options.IsEnableDisable(), requestsAllowed, now); enable.has_value()) {
                 AskViewerControl(*enable);
@@ -878,14 +918,13 @@ bool RemoteFalconFrame::SendCommand(const std::string& command, const std::strin
         auto playlists = xSchedule::GetPlaylists();
         for (const auto& it : playlists) {
             if (it.first == parameters) {
-                Stop();
-                _options.SetPlaylist(it.second);
+                if (_running) Stop();
+                _options.SetPlaylist(it.first, it.second);
                 SaveOptions();
                 LoadOptions();
                 _playlist = parameters;
                 AddMessage(MESSAGE_LEVEL::ML_INFO, "Playlist selected: " + parameters);
-                SendPlaylists();
-                Start(true);
+                if (!_stoppedByUser) Start(true);
                 ValidateWindow();
                 return true;
             }
@@ -932,13 +971,11 @@ bool RemoteFalconFrame::SendCommand(const std::string& command, const std::strin
     } else if (command == "enable") {
         if (parameters == "start") {
             AddMessage(MESSAGE_LEVEL::ML_INFO, "Asking remote falcon to start Listener.");
-            Start();
-            Button_Pause->SetLabel("Stop");
+            StartOrStopByUser(true);
             return true;
         } else if (parameters == "stop") {
             AddMessage(MESSAGE_LEVEL::ML_INFO, "Asking remote falcon to stop Listener.");
-            Stop();
-            Button_Pause->SetLabel("Start");
+            StartOrStopByUser(false);
             return true;
         } else {
             msg = "Remote Falcon: Listener unknown: " + parameters;

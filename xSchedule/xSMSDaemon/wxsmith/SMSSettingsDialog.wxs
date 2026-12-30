@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <wxsmith>
 	<object class="wxDialog" name="SMSSettingsDialog">
+		<title>SMS Options</title>
 		<pos_arg>1</pos_arg>
 		<size_arg>1</size_arg>
 		<object class="wxFlexGridSizer" variable="FlexGridSizer1" member="no">
@@ -425,6 +426,12 @@
 				</object>
 				<flag>wxALL|wxEXPAND</flag>
 				<border>2</border>
+				<option>1</option>
+			</object>
+			<object class="sizeritem">
+				<object class="wxStaticText" name="ID_STATICTEXT18" variable="StaticText_Hint" member="yes" />
+				<flag>wxALL|wxEXPAND</flag>
+				<border>5</border>
 				<option>1</option>
 			</object>
 			<object class="sizeritem">
