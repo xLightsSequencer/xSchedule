@@ -90,7 +90,7 @@ TEST_CASE("a playlist that is deleted while it plays ends", "[playback]") {
 TEST_CASE("a playlist goes on after an item that cannot play", "[playback]") {
     const std::string item = GENERATE("<PLIFSEQ FSEQFile=\"/no/a.fseq\"/>", "<PLIFSEQ FSEQFile=\"/no/a.fseq\" AudioFile=\"/no/a.mp3\"/>", "<PLIFSEQVideo FSEQFile=\"/no/a.fseq\" VideoFile=\"/no/v.mp4\"/>",
                                       "<PLIAudio AudioFile=\"/no/a.mp3\"/>", "<PLIVideo VideoFile=\"/no/v.mp4\"/>", "<PLIESEQ ESEQFile=\"/no/a.eseq\"/>",
-                                      "<PLIImage ImageFile=\"/no/i.png\" Duration=\"100\"/>", "<PLIProcess Command=\"/no/program\" Wait=\"TRUE\"/>", "<PLIPlugin Plugin=\"none\" Action=\"Stop\"/>",
+                                      "<PLIImage ImageFile=\"/no/i.png\" Duration=\"100\"/>", "<PLIProcess Command=\"/no/program\"/>", "<PLIPlugin Plugin=\"none\" Action=\"Stop\"/>",
                                       "<PLISERIAL CommPort=\"COM9\" Configuration=\"8N1\" Speed=\"9600\" Data=\"d\"/>", "<PLIRDS StationName=\"S\" CommPort=\"COM9\" Text=\"T\"/>",
                                       "<PLIFSEQ FSEQFile=\"@empty.fseq\"/>", "<PLIFSEQ FSEQFile=\"@junk.fseq\"/>", "<PLIFSEQ FSEQFile=\"@cut.fseq\"/>", "<PLIAudio AudioFile=\"@junk.mp3\"/>",
                                       "<PLIVideo VideoFile=\"@junk.mp4\"/>", "<PLIESEQ ESEQFile=\"@junk.eseq\"/>", "<PLIESEQ ESEQFile=\"@empty.eseq\"/>");

@@ -67,6 +67,19 @@ TEST_CASE("every command can be used with songs in the queue", "[commands]") {
     UseEveryCommand([](Show& s) { s.Do("Enqueue playlist step", "P,A"); });
 }
 
+TEST_CASE("a mistake in a command changes nothing and is told", "[commands]") {
+    Show s(Lists());
+    REQUIRE(s.Do("Set mode", "remote_osc"));
+    CHECK_FALSE(s.Do("Set mode", "remote_oscc"));
+    int mode = 0;
+    REMOTEMODE remote = REMOTEMODE::DISABLED;
+    s.SM()->GetMode(mode, remote);
+    CHECK(remote == REMOTEMODE::OSCSLAVE);
+    REQUIRE(s.Do("Set brightness to n%", "50"));
+    CHECK_FALSE(s.Do("Set brightness to n%", "-"));
+    CHECK(s.SM()->GetBrightness() == 50);
+}
+
 TEST_CASE("every query answers with valid JSON", "[commands]") {
     Show s(Lists(), Show::Options("", "<Button Label=\"" + ODD + "\" Command=\"Stop\"/>"));
     SECTION("nothing plays") {
