@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <wx/colour.h>
+#include <wx/string.h>
 
 // The rules of the main window that need no window, so the unit tests can check them.
 namespace MainWindowRules {
@@ -57,15 +58,33 @@ inline wxColour RowFill(const wxColour& light, bool dark)
     return dark ? light.ChangeLightness(45) : light;
 }
 
+// ---- copies
+
+// The name of a copy: "Main Show (copy)", then "Main Show (copy 2)". Buttons and commands find a playlist by its name,
+// whatever the case, so no other one may have it.
+inline std::string CopyName(const std::string& name, const std::vector<std::string>& taken)
+{
+    std::string base = name;
+    if (const size_t p = base.rfind(" (copy"); p != std::string::npos && p > 0 && base.back() == ')') {
+        const std::string number = base.substr(p + 6, base.size() - p - 7);
+        if (number.empty() || (number[0] == ' ' && number.size() > 1 && number.find_first_not_of("0123456789", 1) == std::string::npos)) base = base.substr(0, p);
+    }
+    for (int i = 1;; ++i) {
+        const std::string res = base + (i == 1 ? std::string(" (copy)") : " (copy " + std::to_string(i) + ")");
+        if (std::none_of(taken.begin(), taken.end(), [&](const std::string& it) { return wxString(it).Lower() == wxString(res).Lower(); })) return res;
+    }
+}
+
 // ---- words
 
-inline std::string DeleteQuestion(bool isPlayList, const std::string& name, size_t schedules)
+inline std::string DeleteQuestion(bool isPlayList, const std::string& name, size_t schedules, bool playing = false)
 {
-    if (!isPlayList) return "Delete the schedule '" + name + "'?";
+    const std::string end = playing ? "?\n\nIt is playing now, and will be stopped." : "?";
+    if (!isPlayList) return "Delete the schedule '" + name + "'" + end;
     std::string res = "Delete the playlist '" + name + "'";
     if (schedules == 1) res += " and its schedule";
     if (schedules > 1) res += " and its " + std::to_string(schedules) + " schedules";
-    return res + "?";
+    return res + end;
 }
 
 // manual: -1 automatic, 0 switched off, 1 switched on. Says what a click does: it goes from automatic to off, on and back.

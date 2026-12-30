@@ -69,7 +69,7 @@ public:
     MatrixMapper(OutputManager* outputManager);
     virtual ~MatrixMapper() {
     }
-    // Map's answer for a place in a custom model that has no node
+    // Map's answer for a place in a custom model that has no node, and for a matrix whose start channel can't be worked out
     static constexpr size_t NO_PIXEL = 0;
     // the first channel (from 1) of the pixel at x, y, where y = 0 is the bottom row
     size_t Map(int x, int y) const;

@@ -104,4 +104,17 @@ TEST_CASE("A saved number outside the range of its box is kept", "[devices]") {
     SavedChoice::SetValue(usual, 100);
     CHECK(usual.value == 100);
     CHECK(usual.max == 1920);
+
+    // a number of channels: more than the network has now, or no network at all (issue #267)
+    TestSpin fewer{ 1, 300, 1 };
+    SavedChoice::SetCount(fewer, 1500);
+    CHECK(fewer.value == 1500);
+    TestSpin none{ 1, 0, 0 };
+    SavedChoice::SetCount(none, 1500);
+    CHECK(none.value == 1500);
+    // nothing saved yet: 1, as before
+    TestSpin fresh{ 1, 300, 1 };
+    SavedChoice::SetCount(fresh, 0);
+    CHECK(fresh.value == 1);
+    CHECK(fresh.min == 1);
 }

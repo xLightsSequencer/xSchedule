@@ -15,6 +15,7 @@
 #include <wx/wx.h>
 #include <wx/xml/xml.h>
 #include <string>
+#include <utility>
 
 class wxXmlNode;
 class OutputManager;
@@ -59,6 +60,13 @@ class VirtualMatrix {
     std::string _displayAs = "";
 
 public:
+    // the size of the window when it is taken from the matrix: a quarter turn swaps the sides
+    static wxSize GetWindowSize(int width, int height, int multiplier, VMROTATION rotation) {
+        if (rotation == VMROTATION::VM_90 || rotation == VMROTATION::VM_270) {
+            std::swap(width, height);
+        }
+        return wxSize(width * multiplier, height * multiplier);
+    }
     static VMROTATION EncodeRotation(const std::string rotation);
     static std::string DecodeRotation(VMROTATION rotation);
     static VMPIXELCHANNELS EncodePixelChannels(const std::string pixelChannels);

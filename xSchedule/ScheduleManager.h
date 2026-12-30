@@ -149,8 +149,6 @@ class ScheduleManager {
     void MakeShowXml(wxXmlDocument& doc);
     void ManageBackground();
     bool DoText(PlayListItemText* pliText, const wxString& text, const wxString& properties);
-    void StartVirtualMatrices();
-    void StopVirtualMatrices();
     void StartStep(const std::string stepName);
     PlayListItem* FindRunProcessNamed(const std::string& item) const;
     void TestFrame(uint8_t* buffer, long totalChannels, long msec);
@@ -269,6 +267,9 @@ public:
     // every frame and moved on by the time since.
     PlaybackState GetPlaybackSnapshot() const;
     PlayList* GetRunningPlayList(int id) const;
+    bool HasSchedule(wxUint32 id) const;
+    // true while a copy of it plays, or is paused or put aside: started by hand, by a schedule or as an event
+    bool IsPlaying(const PlayList* playlist) const;
     std::list<PlayList*> GetPlayLists();
     // a snapshot of the playlists and schedules for ScheduleCalendar; main thread
     ScheduleCalendar::Show GetCalendarShow();
@@ -337,6 +338,8 @@ private:
     // requests are what was asked of the playlist that this one takes the place of, if any
     bool StartManualPlayList(PlayList* playlist, size_t& rate, bool loop = false, const std::string& step = "", bool forcelast = false, int loops = -1, bool random = false, int steploops = -1, const PlayListRequests* requests = nullptr);
     void ClearInterruptedPlays();
+    // those of one playlist, or all of them
+    void StopEventPlayLists(std::optional<wxUint32> id = std::nullopt);
     void CancelPlayNext();
     // StopPlayList without forgetting a "play next" or interrupted playlist waiting on it. By id, as it can delete the
     // playlist it stops.
@@ -362,6 +365,8 @@ public:
         return _immediatePlay == nullptr && running != nullptr && running != _queuedSongs;
     }
     void SetOutputToLights(xScheduleFrame* frame, bool otl, bool interactive);
+    void StartVirtualMatrices();
+    void StopVirtualMatrices();
     void CheckScheduleIntegrity(bool display);
     void ImportxLightsSchedule(const std::string& filename);
     bool DoXyzzy(const wxString& command, const wxString& parameters, wxString& result, const wxString& reference);

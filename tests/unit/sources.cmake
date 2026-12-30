@@ -36,6 +36,7 @@ set(XS_TEST_SOURCES
 
     # matrices built from xLights models (RGBEffects is provided by test_matrix_mapper.cpp)
     ${XS_SRC}/MatrixMapper.cpp
+    ${XS_SRC}/ModelStartChannel.cpp
 
     # reading xLights' settings
     ${XS_SRC}/xScheduleConfig.cpp

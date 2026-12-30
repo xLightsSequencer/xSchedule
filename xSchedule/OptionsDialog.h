@@ -31,6 +31,9 @@ class OptionsDialog: public wxDialog
     ScheduleOptions* _options;
     bool _dragging;
     CommandManager* _commandManager;
+    // the default video window, set in the options when OK is pressed
+    wxPoint _defaultVideoPos;
+    wxSize _defaultVideoSize;
 
     void LoadButtons();
     void ValidateWindow();

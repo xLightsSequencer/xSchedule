@@ -19,6 +19,7 @@
 #include "ScheduleOptions.h"
 #include "UserButton.h"
 #include "WindowGeometry.h"
+#include "XmlText.h"
 #include "xScheduleMain.h"
 #include "../xlights/src-core/media/AudioManager.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
@@ -113,6 +114,8 @@ END_EVENT_TABLE()
 OptionsDialog::OptionsDialog(wxWindow* parent, CommandManager* commandManager, ScheduleOptions* options, wxWindowID id, const wxPoint& pos, const wxSize& size) :
     _commandManager(commandManager) {
     _options = options;
+    _defaultVideoPos = options->GetDefaultVideoPos();
+    _defaultVideoSize = options->GetDefaultVideoSize();
     _dragging = false;
 
     //(*Initialize(OptionsDialog)
@@ -523,6 +526,8 @@ void OptionsDialog::OnButton_OkClick(wxCommandEvent& event) {
 #endif
     xScheduleFrame::SetCheckForUpdatesAtStartup(CheckBox_CheckForUpdates->GetValue());
 
+    _options->SetDefaultVideoPos(_defaultVideoPos);
+    _options->SetDefaultVideoSize(_defaultVideoSize);
     _options->SetSync(CheckBox_Sync->GetValue());
     _options->SetSendOffWhenNotRunning(CheckBox_SendOffWhenNotRunning->GetValue());
     _options->SetParallelTransmission(CheckBox_MultithreadedTransmission->GetValue());
@@ -890,43 +895,34 @@ void OptionsDialog::OnButton_ExportClick(wxCommandEvent& event) {
 
     int row = ListView_Buttons->GetFirstSelected();
 
-    std::string label = ListView_Buttons->GetItemText(row, 0).ToStdString();
-    std::string command = ListView_Buttons->GetItemText(row, 1).ToStdString();
-    std::string parameter = ListView_Buttons->GetItemText(row, 2).ToStdString();
-    char hotkey = '~';
-    if (ListView_Buttons->GetItemText(row, 3).Length() > 0) {
-        hotkey = ListView_Buttons->GetItemText(row, 3)[0];
-    }
-    std::string color = ListView_Buttons->GetItemText(row, 4).ToStdString();
-    wxString v = xschedule_version_string;
+    const wxString label = ListView_Buttons->GetItemText(row, 0);
+    const wxString hotkey = ListView_Buttons->GetItemText(row, 3);
 
     wxString filename = wxFileSelector(_("Choose output file"), wxEmptyString, label, wxEmptyString, "xSchedule Button files (*.xbutton)|*.xbutton", wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
     if (filename.IsEmpty())
         return;
 
-    wxFile f(filename);
-    //    bool isnew = !wxFile::Exists(filename);
-    if (!f.Create(filename, true) || !f.IsOpened()) {
-        wxMessageBox(wxString::Format("Unable to create file %s. Error %d\n", filename, f.GetLastError()));
-        return;
-    }
+    wxXmlNode* root = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, "xschedulebutton");
+    root->AddAttribute("label", label);
+    root->AddAttribute("command", ListView_Buttons->GetItemText(row, 1));
+    root->AddAttribute("parameter", ListView_Buttons->GetItemText(row, 2));
+    root->AddAttribute("hotkey", hotkey.empty() ? wxString("~") : hotkey.Left(1));
+    root->AddAttribute("colour", ListView_Buttons->GetItemText(row, 4));
+    root->AddAttribute("version", xschedule_version_string);
+    XmlText::RemoveInvalid(root);
 
-    f.Write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xschedulebutton \n");
-    f.Write(wxString::Format("label=\"%s\" ", label));
-    f.Write(wxString::Format("command=\"%s\" ", command));
-    f.Write(wxString::Format("parameter=\"%s\" ", parameter));
-    f.Write(wxString::Format("hotkey=\"%c\" ", hotkey));
-    f.Write(wxString::Format("colour=\"%s\" ", color));
-    f.Write(wxString::Format("version=\"%s\" ", v));
-    f.Write("/>");
-    f.Close();
+    wxXmlDocument doc;
+    doc.SetRoot(root);
+    if (!doc.Save(filename)) {
+        wxMessageBox(wxString::Format("Unable to create file %s.", filename));
+    }
 }
 
 void OptionsDialog::OnButton_DefaultWindowLocationClick(wxCommandEvent& event) {
-    VideoWindowPositionDialog dlg(this, _options, wxID_ANY, _options->GetDefaultVideoPos(), _options->GetDefaultVideoSize());
+    VideoWindowPositionDialog dlg(this, _options, wxID_ANY, _defaultVideoPos, _defaultVideoSize);
 
     if (dlg.ShowModal() == wxID_OK) {
-        _options->SetDefaultVideoPos(dlg.GetDesiredPosition());
-        _options->SetDefaultVideoSize(dlg.GetDesiredSize());
+        _defaultVideoPos = dlg.GetDesiredPosition();
+        _defaultVideoSize = dlg.GetDesiredSize();
     }
 }

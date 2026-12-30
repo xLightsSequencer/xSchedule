@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "PlayListItemFadePanel.h"
+#include "../SavedChoice.h"
 #include "PlayListItemFade.h"
 #include "../xScheduleMain.h"
 #include "../ScheduleManager.h"
@@ -129,7 +130,7 @@ PlayListItemFadePanel::PlayListItemFadePanel(wxWindow* parent, OutputManager* ou
     else
     {
         CheckBox_LimitChannels->SetValue(true);
-        SpinCtrl_Channels->SetValue(Fade->GetChannels());
+        SavedChoice::SetCount(*SpinCtrl_Channels, Fade->GetChannels());
     }
     CheckBox_RemainderOfStepTime->SetValue(Fade->GetRestOfStep());
 

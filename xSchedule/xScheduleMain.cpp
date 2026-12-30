@@ -1597,14 +1597,29 @@ void xScheduleFrame::OnTreeCtrlMenu(wxCommandEvent &event)
     {
         PlayList* playlist = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
 
-        PlayList* newpl = new PlayList(*playlist, true);
+        PlayList* newpl = CopyPlayList(playlist);
 
-        wxTreeItemId  newitem = TreeCtrl_PlayListsSchedules->AppendItem(TreeCtrl_PlayListsSchedules->GetRootItem(), PlayListLabel(playlist), -1, -1, new MyTreeItemData(newpl));
+        wxTreeItemId  newitem = TreeCtrl_PlayListsSchedules->AppendItem(TreeCtrl_PlayListsSchedules->GetRootItem(), PlayListLabel(newpl), -1, -1, new MyTreeItemData(newpl));
         TreeCtrl_PlayListsSchedules->Expand(newitem);
         TreeCtrl_PlayListsSchedules->EnsureVisible(newitem);
-        __schedule->AddPlayList(newpl);
     }
     UpdateUI(true);
+}
+
+// Adds a copy of a playlist to the show, under a name of its own. Its schedules aren't copied: both would play.
+PlayList* xScheduleFrame::CopyPlayList(PlayList* playlist)
+{
+    PlayList* newpl = new PlayList(*playlist, true);
+    if (playlist->GetRawName() != "") {
+        std::vector<std::string> taken;
+        for (const auto& it : __schedule->GetPlayLists()) taken.push_back(it->GetNameNoTime());
+        newpl->SetName(CopyName(playlist->GetRawName(), taken));
+    }
+    __schedule->AddPlayList(newpl);
+    if (!playlist->GetSchedules().empty()) {
+        SetTempMessage("'" + newpl->GetNameNoTime() + "' is a copy without the schedules.");
+    }
+    return newpl;
 }
 
 void xScheduleFrame::DeleteSelectedItem()
@@ -1614,8 +1629,10 @@ void xScheduleFrame::DeleteSelectedItem()
     {
         void* data = ((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
         const bool isPlayList = IsPlayList(treeitem);
-        const std::string question = isPlayList ? DeleteQuestion(true, ((PlayList*)data)->GetNameNoTime(), ((PlayList*)data)->GetSchedules().size())
-                                                : DeleteQuestion(false, ((Schedule*)data)->GetName(), 0);
+        const RunningSchedule* running = isPlayList ? nullptr : __schedule->GetRunningSchedule((Schedule*)data);
+        const bool playing = isPlayList ? __schedule->IsPlaying((PlayList*)data) : running != nullptr && running->GetPlayList()->IsRunning();
+        const std::string question = isPlayList ? DeleteQuestion(true, ((PlayList*)data)->GetNameNoTime(), ((PlayList*)data)->GetSchedules().size(), playing)
+                                                : DeleteQuestion(false, ((Schedule*)data)->GetName(), 0, playing);
         if (wxMessageBox(question, isPlayList ? "Delete Playlist" : "Delete Schedule", wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION, this) == wxYES)
         {
             wxTreeItemId parent = TreeCtrl_PlayListsSchedules->GetItemParent(treeitem);
@@ -1636,6 +1653,7 @@ void xScheduleFrame::DeleteSelectedItem()
                 TreeCtrl_PlayListsSchedules->Delete(treeitem);
             }
             TreeCtrl_PlayListsSchedules->SelectItem(parent);
+            UpdateSchedule(); // ends it if it was playing
         }
     }
 }
@@ -1666,8 +1684,7 @@ void xScheduleFrame::DoPaste()
                 PlayList* playlist = __schedule->GetPlayList(wxAtoi(copy[1]));
                 if (playlist != nullptr)
                 {
-                    PlayList* newpl = new PlayList(*playlist, true);
-                    __schedule->AddPlayList(newpl);
+                    CopyPlayList(playlist);
                     UpdateTree();
                 }
             }
@@ -4409,31 +4426,25 @@ void xScheduleFrame::UpdateUI(bool force)
 
     logger_frame->debug("        Web request status updated {}ms", sw.Time());
 
-    if (!_suspendOTL) {
-        if (!__schedule->GetOptions()->IsSendOffWhenNotRunning() && __schedule->GetManualOutputToLights() == -1) {
-            if (!__schedule->NeedsOutputToLights()) {
-                if (__schedule->IsOutputToLights())
-                    __schedule->SetOutputToLights(this, false, false);
-            }
-            else {
-                if (!__schedule->IsOutputToLights())
-                    __schedule->SetOutputToLights(this, true, false);
-            }
+    if (!__schedule->GetOptions()->IsSendOffWhenNotRunning() && __schedule->GetManualOutputToLights() == -1) {
+        if (!__schedule->NeedsOutputToLights()) {
+            if (__schedule->IsOutputToLights())
+                __schedule->SetOutputToLights(this, false, false);
         }
         else {
-            if (__schedule->GetManualOutputToLights() == 0) {
-                if (__schedule->IsOutputToLights())
-                    __schedule->SetOutputToLights(this, false, false);
-            }
-            else if (__schedule->GetManualOutputToLights() == 1) {
-                if (!__schedule->IsOutputToLights())
-                    __schedule->SetOutputToLights(this, true, false);
-            }
+            if (!__schedule->IsOutputToLights())
+                __schedule->SetOutputToLights(this, true, false);
         }
     }
     else {
-        if (__schedule->IsOutputToLights())
-            __schedule->SetOutputToLights(this, false, false);
+        if (__schedule->GetManualOutputToLights() == 0) {
+            if (__schedule->IsOutputToLights())
+                __schedule->SetOutputToLights(this, false, false);
+        }
+        else if (__schedule->GetManualOutputToLights() == 1) {
+            if (!__schedule->IsOutputToLights())
+                __schedule->SetOutputToLights(this, true, false);
+        }
     }
 
     logger_frame->debug("        Managed output to lights {}ms", sw.Time());
@@ -4714,27 +4725,18 @@ void xScheduleFrame::OnMenuItem_ImportxLightsSelected(wxCommandEvent& event)
 
 void xScheduleFrame::OnMenuItem_VirtualMatricesSelected(wxCommandEvent& event)
 {
-    // suspend output to lights as we may make a change not compatible with outputting to lights
-    bool ol = __schedule->IsOutputToLights();
-    _suspendOTL = true;
-    if (ol)
-    {
-        __schedule->SetOutputToLights(this, false, true);
-    }
-
     auto vmatrices = __schedule->GetOptions()->GetVirtualMatrices();
     VirtualMatricesDialog dlg(this, __schedule->GetOutputManager(), vmatrices, __schedule->GetOptions());
 
+    // the lights stay on. OK closes the windows of the old matrices and replaces the list in one go, between two frames.
     if (dlg.ShowModal() == wxID_OK)
     {
         // it is updated directly
         __schedule->SetDirty();
-    }
-
-    _suspendOTL = false;
-    if (ol)
-    {
-        __schedule->SetOutputToLights(this, true, true);
+        if (__schedule->IsOutputToLights())
+        {
+            __schedule->StartVirtualMatrices();
+        }
     }
 
     UpdateUI();

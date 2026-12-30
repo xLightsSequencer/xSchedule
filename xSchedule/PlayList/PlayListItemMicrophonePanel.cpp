@@ -129,7 +129,7 @@ PlayListItemMicrophonePanel::PlayListItemMicrophonePanel(wxWindow* parent, Outpu
     Choice_Mode->SetStringSelection(_microphone->GetMode());
     ColourPickerCtrl1->SetColour(_microphone->GetColour());
     TextCtrl_StartChannel->SetValue(_microphone->GetStartChannel());
-    SpinCtrl_Channels->SetValue(_microphone->GetPixels());
+    SavedChoice::SetCount(*SpinCtrl_Channels, _microphone->GetPixels());
     TextCtrl_Duration->SetValue(wxString::Format(wxT("%.3f"), (float)_microphone->GetDurationMS() / 1000));
     Choice_BlendMode->SetSelection(_microphone->GetBlendMode());
     SpinCtrl_Priority->SetValue(_microphone->GetPriority());

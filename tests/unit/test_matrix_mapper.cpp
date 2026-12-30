@@ -88,7 +88,7 @@ void LoadControllers(OutputManager& om, int houseChannels = 510) {
 // every way to write a start channel, all of them channel 1535 with the controllers above
 const std::vector<std::string> SAME_START = { "1535", "!Tree:515", "#4:5", "#127.0.1.2:4:5" };
 // these can't be found and give 0
-const std::vector<std::string> NO_START = { "", "junk", "9:1", "!Gone:1", "#9:1", "#127.0.1.9:4:5" };
+const std::vector<std::string> NO_START = { "", "junk", "9:1", "!Gone:1", "#9:1", "#127.0.1.9:4:5", "@Gone:1", ">Gone:1" };
 
 // the first channel of the pixel at x, y (y = 0 is the bottom row), worked out strand by strand
 size_t WiredChannel(bool vertical, const std::string& corner, int strings, int strands, int stringLength, size_t start, int x, int y) {
@@ -239,7 +239,8 @@ TEST_CASE("Every pixel of a matrix gets its own channel", "[matrixmapper][map]")
                         for (int y = 0; y < mm.GetHeight(); ++y) {
                             const size_t channel = mm.Map(x, y);
                             if (mm.Map(x, y, (long)start) != channel) ++wrong;
-                            if (channel != WiredChannel(vertical, corner, 3, strands, 5 * strands, start, x, y)) ++wrong;
+                            // without a start channel it lights nothing, not the props on the first channels (issue #266)
+                            if (channel != (start == 0 ? MatrixMapper::NO_PIXEL : WiredChannel(vertical, corner, 3, strands, 5 * strands, start, x, y))) ++wrong;
                         }
                     }
                     CHECK(wrong == 0);
@@ -545,4 +546,51 @@ TEST_CASE("A matrix saved before the corners were right keeps its picture", "[ma
     SetLayout(R"(<model name="M" DisplayAs="Horiz Matrix" parm1="3" parm2="10" parm3="2" StartSide="T" Dir="L" StartChannel="1"/>)");
     CHECK(FromModel("M")->GetStartLocation() == "Top Left");
     CHECK(FromModel("M")->Map(0, 5) == 1);
+}
+
+TEST_CASE("A model that starts at or after another model", "[matrixmapper][startchannel]") {
+    OutputManager om;
+    LoadControllers(om);
+    const std::string size = " DisplayAs=\"Matrix\" NumStrings=\"2\" NodesPerString=\"10\" StrandsPerString=\"1\" StringType=\"RGB Nodes\"";
+    // Base has 60 channels, from channel 5 of the controller Tree (1025)
+    auto start = [&](const std::string& startChannel, const std::string& more = "") {
+        SetLayout("<model name=\"Base\"" + size + " StartChannel=\"!Tree:5\"/><model name=\"M\"" + size + " StartChannel=\"" + startChannel + "\"/>" + more);
+        return FromModel("M", om)->GetStartChannelAsNumber();
+    };
+    CHECK(start("!Tree:5") == 1025);
+    CHECK(start("@Base:1") == 1025);
+    CHECK(start("@Base:31") == 1055);
+    CHECK(start("&gt;Base:1") == 1085);
+    CHECK(start("&gt;Base:4") == 1088);
+    CHECK(start(" @ Base:1") == 1025);
+    // through others, whatever way they are written
+    CHECK(start("&gt;Next:1", "<model name=\"Next\"" + size + " StartChannel=\"@Base:7\"/>") == 1091);
+    CHECK(start("&gt;A:1", "<model name=\"A\"" + size + " StartChannel=\"100\"/>") == 160);
+    CHECK(start("&gt;A:1", "<model name=\"A\"" + size + " StartChannel=\"#127.0.1.2:4:5\"/>") == 1595);
+
+    // these have no start: no such model, no size in the layout, round in a circle, strings that start all over the place
+    CHECK(start("@Gone:1") == 0);
+    CHECK(start("@M:1") == 0);
+    CHECK(start("@A:1", "<model name=\"A\" StartChannel=\"@M:1\"/>") == 0);
+    CHECK(start("&gt;A:1", "<model name=\"A\" DisplayAs=\"Poly Line\" StartChannel=\"1\"/>") == 0);
+    CHECK(start("@A:1", "<model name=\"A\" DisplayAs=\"Poly Line\" StartChannel=\"7\"/>") == 7);
+    CHECK(start("&gt;A:1", "<model name=\"A\" Advanced=\"1\"" + size + " StartChannel=\"1\"/>") == 0);
+    CHECK(start("@A:1", "<model name=\"A\" StartChannel=\"!Gone:1\"/>") == 0);
+    // the matrix keeps what the layout says, for the log
+    start("@Gone:1");
+    CHECK(FromModel("M", om)->GetStartChannel() == "@Gone:1");
+}
+
+TEST_CASE("How many channels a model has", "[startchannel]") {
+    CHECK(GetModelChannels(Model({ { "DisplayAs", "Tree 360" }, { "parm1", "4" }, { "parm2", "50" } }).get()) == 600);
+    CHECK(GetModelChannels(Model({ { "DisplayAs", "Star" }, { "NumStrings", "2" }, { "NodesPerString", "50" }, { "StringType", "RGBW Nodes" } }).get()) == 400);
+    CHECK(GetModelChannels(Model({ { "DisplayAs", "Single Line" }, { "NumStrings", "2" }, { "NodesPerString", "50" }, { "StringType", "Node Single Color" } }).get()) == 100);
+    // a string of plain lights is one node
+    CHECK(GetModelChannels(Model({ { "DisplayAs", "Icicles" }, { "NumStrings", "2" }, { "NodesPerString", "50" }, { "StringType", "3 Channel RGB" } }).get()) == 6);
+    CHECK(GetModelChannels(Model({ { "DisplayAs", "Icicles" }, { "NumStrings", "2" }, { "NodesPerString", "50" }, { "StringType", "Single Color White" } }).get()) == 2);
+    CHECK(GetModelChannels(Model({ { "DisplayAs", "Arches" }, { "NumArches", "3" }, { "NodesPerArch", "25" } }).get()) == 225);
+    CHECK(GetModelChannels(Model({ { "DisplayAs", "Window Frame" }, { "TopNodes", "10" }, { "SideNodes", "20" }, { "BottomNodes", "5" } }).get()) == 165);
+    CHECK(GetModelChannels(Model({ { "DisplayAs", "DmxFloodlight" }, { "DmxChannelCount", "6" }, { "StringType", "Single Color White" } }).get()) == 6);
+    CHECK(GetModelChannels(Model({ { "DisplayAs", "Custom" }, { "CustomModel", "1,2;,7" } }).get()) == 21);
+    CHECK(GetModelChannels(Model({ { "DisplayAs", "Cube" }, { "NumStrings", "2" }, { "NodesPerString", "50" } }).get()) == 0);
 }

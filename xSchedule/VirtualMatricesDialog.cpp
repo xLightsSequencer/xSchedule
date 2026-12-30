@@ -146,6 +146,8 @@ void VirtualMatricesDialog::OnButton_OkClick(wxCommandEvent& event) {
     while (_vmatrices->size() > 0) {
         auto todelete = _vmatrices->front();
         _vmatrices->remove(todelete);
+        // closes its window, as the lights may be on
+        todelete->Stop();
         delete todelete;
     }
 

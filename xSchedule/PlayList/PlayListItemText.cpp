@@ -230,6 +230,9 @@ void PlayListItemText::Start(long stepLengthMS)
     _matrixMapper = FindMatrix();
     if (_matrixMapper != nullptr) {
         spdlog::debug("PlayListItemText {} matrix {}", GetNameNoTime(), _matrixMapper->GetConfigDescription());
+        if (_matrixMapper->GetStartChannelAsNumber() < 1) {
+            spdlog::warn("Text item '{}' shows nothing: the start channel '{}' of matrix '{}' can't be worked out.", GetNameNoTime(), _matrixMapper->GetStartChannel(), _matrixMapper->GetName());
+        }
         spdlog::debug("    0,0 = {}", _matrixMapper->Map(0, 0));
         spdlog::debug("    0,{} = {}", _matrixMapper->GetHeight() - 1, _matrixMapper->Map(0, _matrixMapper->GetHeight() - 1));
         spdlog::debug("    {},0 = {}", _matrixMapper->GetWidth() - 1, _matrixMapper->Map(_matrixMapper->GetWidth()-1, 0));

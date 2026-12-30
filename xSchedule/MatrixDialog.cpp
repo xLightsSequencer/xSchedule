@@ -148,7 +148,7 @@ MatrixDialog::MatrixDialog(wxWindow* parent, OutputManager* outputManager, std::
         RGBEffects effects;
         wxXmlNode* node = effects.GetModel(Choice_FromModel->GetStringSelection().ToStdString());
         // the model may have been renamed or deleted in xLights
-        TextCtrl_StartChannel->SetValue(node == nullptr ? wxString() : node->GetAttribute("StartChannel", ""));
+        TextCtrl_StartChannel->SetValue(node == nullptr ? std::string() : effects.GetStartChannel(node));
         long sc = _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString());
         if (sc == 0 || (size_t)sc > xScheduleFrame::GetScheduleManager()->GetTotalChannels()) {
             StaticText8->SetLabel("Invalid");
@@ -251,6 +251,9 @@ void MatrixDialog::ValidateWindow() {
 
     if (StaticText8->GetLabel() == "Invalid") {
         valid = false;
+        StaticText8->SetToolTip(_("This start channel can't be worked out. Check the controller or model in xLights, or type in the start channel."));
+    } else {
+        StaticText8->UnsetToolTip();
     }
 
     Button_Ok->Enable(valid);
@@ -264,7 +267,7 @@ void MatrixDialog::OnChoice_FromModelSelect(wxCommandEvent& event) {
             ValidateWindow();
             return;
         }
-        TextCtrl_StartChannel->SetValue(node->GetAttribute("StartChannel", ""));
+        TextCtrl_StartChannel->SetValue(effects.GetStartChannel(node));
         long sc = _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString());
         if (sc == 0 || (size_t)sc > xScheduleFrame::GetScheduleManager()->GetTotalChannels()) {
             StaticText8->SetLabel("Invalid");

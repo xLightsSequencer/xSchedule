@@ -216,6 +216,9 @@ public:
     std::list<PlayListStep*> GetSteps() const {
         return _steps;
     }
+    std::list<PlayListStep*> GetEverySteps() const {
+        return _everySteps;
+    }
     int GetStepCount() const {
         return _steps.size();
     }

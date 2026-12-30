@@ -73,7 +73,6 @@ class xScheduleFrame : public xlFrame {
     std::string _showDir;
     wxDateTime _statusSetAt;
     bool _timerOutputFrame = false;
-    bool _suspendOTL = false;
     Pinger* _pinger = nullptr;
     // Local serial ports aren't covered by the pinger, so the status list checks them itself. With output off a
     // check opens and closes the port, so the checks are throttled and the list shows the last result.
@@ -118,6 +117,7 @@ class xScheduleFrame : public xlFrame {
     void SaveScheduleUnattended();
     void GetActionSelection(PlayList*& playlist, PlayListStep*& step, Schedule*& schedule);
     void DeleteSelectedItem();
+    PlayList* CopyPlayList(PlayList* playlist);
     void ValidateWindow();
     void CreateButtons();
     void LayoutButtons();

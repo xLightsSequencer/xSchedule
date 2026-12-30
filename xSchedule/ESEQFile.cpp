@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "ESEQFile.h"
+#include "PlayList/FseqCheck.h"
 #include <wx/file.h>
 #include <wx/filename.h>
 
@@ -140,7 +141,12 @@ void ESEQFile::Load(const std::string& filename)
         else if (std::string(tag) == "PSEQ")
         {
             Close();
-            _fseq = FSEQFile::openFSEQFile(filename);
+            const FseqCheck check = FseqCheck::File(filename);
+            if (check.IsCut()) {
+                spdlog::error("ESEQ file {}: {}", _filename, check.Describe());
+            }
+            // without one whole frame there is nothing to play; in one that is not compressed, a damaged header may ask for a huge one
+            _fseq = check.hasFrame ? FSEQFile::openFSEQFile(filename) : nullptr;
             if (_fseq == nullptr || _fseq->getChannelCount() == 0) {
                 spdlog::error("ESEQ file {} could not be read as an FSEQ file.", _filename);
                 Close();

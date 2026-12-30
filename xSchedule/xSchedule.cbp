@@ -339,6 +339,8 @@
 		<Unit filename="MIDIQuarterFrames.h" />
 		<Unit filename="MatrixMapper.cpp" />
 		<Unit filename="MatrixMapper.h" />
+		<Unit filename="ModelStartChannel.cpp" />
+		<Unit filename="ModelStartChannel.h" />
 		<Unit filename="OSCPacket.cpp" />
 		<Unit filename="OSCPacket.h" />
 		<Unit filename="OptionsDialog.cpp" />
@@ -370,6 +372,7 @@
 		<Unit filename="PlayList/BackgroundAndEvents.h" />
 		<Unit filename="PlayList/BranchCondition.cpp" />
 		<Unit filename="PlayList/BranchCondition.h" />
+		<Unit filename="PlayList/FseqCheck.h" />
 		<Unit filename="PlayList/PlayList.cpp" />
 		<Unit filename="PlayList/PlayList.h" />
 		<Unit filename="PlayList/PlayListDialog.cpp" />

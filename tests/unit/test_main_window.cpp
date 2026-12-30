@@ -91,6 +91,10 @@ TEST_CASE("Deleting asks what exactly is deleted", "[mainwindow]") {
     CHECK(DeleteQuestion(true, "Main Show", 1) == "Delete the playlist 'Main Show' and its schedule?");
     CHECK(DeleteQuestion(true, "Main Show", 3) == "Delete the playlist 'Main Show' and its 3 schedules?");
     CHECK(DeleteQuestion(false, "Every evening", 0) == "Delete the schedule 'Every evening'?");
+
+    // and that it is playing (issue #264)
+    CHECK(DeleteQuestion(true, "Main Show", 1, true) == "Delete the playlist 'Main Show' and its schedule?\n\nIt is playing now, and will be stopped.");
+    CHECK(DeleteQuestion(false, "Every evening", 0, true) == "Delete the schedule 'Every evening'?\n\nIt is playing now, and will be stopped.");
 }
 
 TEST_CASE("The lights tooltip tells automatic from switched by hand", "[mainwindow]") {
@@ -174,4 +178,13 @@ TEST_CASE("Saved window positions are read, and gone after a reset", "[mainwindo
 
     delete wxConfigBase::Set(old.release());
     wxRemoveFile(file);
+}
+
+TEST_CASE("The copy of a playlist gets a name of its own", "[mainwindow]") {
+    CHECK(CopyName("Main", { "Main" }) == "Main (copy)");
+    CHECK(CopyName("Main", { "Main", "main (COPY)" }) == "Main (copy 2)"); // names are found whatever the case
+    CHECK(CopyName("Main (copy)", { "Main", "Main (copy)" }) == "Main (copy 2)");
+    CHECK(CopyName("Main (copy 2)", { "Main", "Main (copy)", "Main (copy 2)" }) == "Main (copy 3)");
+    CHECK(CopyName("Main (copyright)", { "Main (copyright)" }) == "Main (copyright) (copy)");
+    CHECK(CopyName("(copy)", { "(copy)" }) == "(copy) (copy)");
 }

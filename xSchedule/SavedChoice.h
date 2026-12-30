@@ -60,4 +60,11 @@ namespace SavedChoice {
         if (saved < spin.GetMin() || saved > spin.GetMax()) spin.SetRange(std::min(spin.GetMin(), saved), std::max(spin.GetMax(), saved));
         spin.SetValue(saved);
     }
+
+    // The same for a number of channels, pixels or nodes. The box goes up to what the network has, which is too few
+    // while the network file or a controller is missing.
+    template <class Spin>
+    void SetCount(Spin& spin, size_t saved) {
+        SetValue(spin, (int)std::max<size_t>(1, saved));
+    }
 }

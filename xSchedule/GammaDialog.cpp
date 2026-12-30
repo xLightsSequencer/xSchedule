@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "GammaDialog.h"
+#include "SavedChoice.h"
 #include "xScheduleMain.h"
 #include "ScheduleManager.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
@@ -130,7 +131,7 @@ GammaDialog::GammaDialog(wxWindow* parent, OutputManager* outputManager, std::st
     SpinCtrl_Nodes->SetRange(1, chs / 3);
 
     TextCtrl_StartChannel->SetValue(_startChannel);
-    SpinCtrl_Nodes->SetValue(_nodes);
+    SavedChoice::SetCount(*SpinCtrl_Nodes, _nodes);
     if (_gamma == 0.0)
     {
         CheckBox_Simple->SetValue(false);

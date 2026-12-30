@@ -15,6 +15,7 @@
 #include "PlayListItemFSEQVideo.h"
 #include "PlayListItemFSEQVideoPanel.h"
 #include "PlayListStep.h"
+#include "FseqCheck.h"
 #include "PlayerFrame.h"
 #include "PlayerWindow.h"
 #include "../xlights/src-core/media/AudioManager.h"
@@ -183,7 +184,12 @@ void PlayListItemFSEQVideo::LoadFiles(bool doCache) {
     CloseFiles();
 
     if (wxFile::Exists(_fseqFileName)) {
-        _fseqFile = FSEQFile::openFSEQFile(_fseqFileName);
+        const FseqCheck check = FseqCheck::File(_fseqFileName);
+        if (check.IsCut()) {
+            spdlog::error("FSEQ Video: '{}': {}", _fseqFileName, check.Describe());
+        }
+        // without one whole frame there is nothing to play; in one that is not compressed, a damaged header may ask for a huge one
+        _fseqFile = check.hasFrame ? FSEQFile::openFSEQFile(_fseqFileName) : nullptr;
         if (_fseqFile != nullptr) {
             _msPerFrame = _fseqFile->getStepTime();
             _durationMS = _fseqFile->getTotalTimeMS();
@@ -507,6 +513,10 @@ size_t PlayListItemFSEQVideo::GetPositionMS() const {
 
 // Maximum milliseconds a media player file can be out of sync with the sequence
 #define MAXMEDIAJITTER (3 * framems)
+
+bool PlayListItemFSEQVideo::Done() const {
+    return PlayListStep::IsSequenceOver(GetPositionMS(), GetDurationMS(), GetFrameMS(), ControlsTiming() && _audioManager != nullptr);
+}
 
 void PlayListItemFSEQVideo::Frame(uint8_t* buffer, size_t size, size_t ms, size_t framems, bool outputframe) {
     size_t adjustedMS = ms - _delay;

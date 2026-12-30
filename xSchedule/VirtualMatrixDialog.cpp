@@ -11,6 +11,7 @@
 #include "VirtualMatrixDialog.h"
 #include "RGBEffects.h"
 #include "ScheduleManager.h"
+#include "VirtualMatrix.h"
 #include "xScheduleMain.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
 #include "PlayList/VideoWindowPositionDialog.h"
@@ -184,7 +185,7 @@ VirtualMatrixDialog::VirtualMatrixDialog(wxWindow* parent, OutputManager* output
         RGBEffects effects;
         wxXmlNode* node = effects.GetModel(Choice_FromModel->GetStringSelection().ToStdString());
         // the model may have been renamed or deleted in xLights
-        TextCtrl_StartChannel->SetValue(node == nullptr ? wxString() : node->GetAttribute("StartChannel", ""));
+        TextCtrl_StartChannel->SetValue(node == nullptr ? std::string() : effects.GetStartChannel(node));
         long sc = _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString());
         if (sc == 0 || sc > (long)xScheduleFrame::GetScheduleManager()->GetTotalChannels()) {
             StaticText6->SetLabel("Invalid");
@@ -254,7 +255,10 @@ void VirtualMatrixDialog::OnButton_CancelClick(wxCommandEvent& event) {
 }
 
 void VirtualMatrixDialog::OnButton_PositionClick(wxCommandEvent& event) {
-    VideoWindowPositionDialog dlg(this, _options, wxID_ANY, _tempLocation, _tempSize, wxSize(SpinCtrl_Width->GetValue(), SpinCtrl_Height->GetValue()), _useMatrixSize, _matrixMultiplier);
+    // a matrix made from a model has no rotation
+    const VMROTATION rotation = Choice_Rotation->GetSelection() == wxNOT_FOUND ? VMROTATION::VM_NORMAL : VirtualMatrix::EncodeRotation(Choice_Rotation->GetStringSelection().ToStdString());
+    const wxSize matrixSize = VirtualMatrix::GetWindowSize(SpinCtrl_Width->GetValue(), SpinCtrl_Height->GetValue(), 1, rotation);
+    VideoWindowPositionDialog dlg(this, _options, wxID_ANY, _tempLocation, _tempSize, matrixSize, _useMatrixSize, _matrixMultiplier);
 
     if (dlg.ShowModal() == wxID_OK) {
         _tempLocation = dlg.GetDesiredPosition();
@@ -301,6 +305,9 @@ void VirtualMatrixDialog::ValidateWindow() {
 
     if (StaticText6->GetLabel() == "Invalid") {
         valid = false;
+        StaticText6->SetToolTip(_("This start channel can't be worked out. Check the controller or model in xLights, or type in the start channel."));
+    } else {
+        StaticText6->UnsetToolTip();
     }
 
     Button_Ok->Enable(valid);
@@ -314,7 +321,7 @@ void VirtualMatrixDialog::OnChoice_FromModelSelect(wxCommandEvent& event) {
             ValidateWindow();
             return;
         }
-        TextCtrl_StartChannel->SetValue(node->GetAttribute("StartChannel", ""));
+        TextCtrl_StartChannel->SetValue(effects.GetStartChannel(node));
         long sc = _outputManager->DecodeStartChannel(TextCtrl_StartChannel->GetValue().ToStdString());
         if (sc == 0 || sc > (long)xScheduleFrame::GetScheduleManager()->GetTotalChannels()) {
             StaticText6->SetLabel("Invalid");

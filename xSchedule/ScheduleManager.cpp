@@ -24,6 +24,7 @@
 #include "OutputProcess.h"
 #include "OutputProcessExcludeDim.h"
 #include "Pinger.h"
+#include "RGBEffects.h"
 #include "RemovedItems.h"
 #include "RemoteSync.h"
 #include "RunningSchedule.h"
@@ -57,15 +58,18 @@
 #include "PlayList/PlayList.h"
 #include "PlayList/PlayListItemAudio.h"
 #include "PlayList/PlayListItemBranch.h"
+#include "PlayList/PlayListItemESEQ.h"
 #include "PlayList/PlayListItemFSEQ.h"
 #include "PlayList/PlayListItemFSEQVideo.h"
 #include "PlayList/PlayListItemText.h"
 #include "PlayList/PlayListItemVideo.h"
+#include "PlayList/FseqCheck.h"
 #include "PlayList/PlayListStep.h"
 #include "events/ListenerManager.h"
 #include "Diagnostics.h"
 #include <wx/stdpaths.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <memory>
@@ -770,6 +774,23 @@ void ScheduleManager::ClearDirty() {
 }
 
 void ScheduleManager::RemovePlayList(PlayList* playlist) {
+    // What plays is a copy of it. Those put aside for another playlist, and events, which can loop forever, go now.
+    const wxUint32 id = playlist->GetId();
+    for (auto it = _interruptedPlays.begin(); it != _interruptedPlays.end();) {
+        if ((*it)->GetId() == id) {
+            (*it)->Stop();
+            delete *it;
+            it = _interruptedPlays.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    // One started by hand ends after its step, or now when it is paused and would never get there. CheckSchedule() ends
+    // the one of a schedule.
+    if (_immediatePlay != nullptr && _immediatePlay->GetId() == id) {
+        StopPlayList(playlist, !_immediatePlay->IsPaused());
+    }
+
     spdlog::info("Deleting playlist {}.", playlist->GetNameNoTime());
     if (_playNext == playlist->GetId()) {
         CancelPlayNext();
@@ -777,8 +798,27 @@ void ScheduleManager::RemovePlayList(PlayList* playlist) {
     if (_backgroundPlayList != nullptr && _backgroundPlayList->GetId() == playlist->GetId()) {
         SetBackgroundPlayList(nullptr);
     }
+    StopEventPlayLists(id);
     _playLists.remove(playlist);
     _changeCount++;
+}
+
+void ScheduleManager::StopEventPlayLists(std::optional<wxUint32> id) {
+    bool stopped = false;
+    for (auto it = _eventPlayLists.begin(); it != _eventPlayLists.end();) {
+        if (!id.has_value() || (*it)->GetId() == *id) {
+            spdlog::info("Stopped event playlist {}.", (*it)->GetNameNoTime());
+            (*it)->Stop();
+            delete *it;
+            it = _eventPlayLists.erase(it);
+            stopped = true;
+        } else {
+            ++it;
+        }
+    }
+    if (stopped && _eventPlayLists.empty() && GetRunningPlayList() == nullptr) {
+        AllOff(); // no other frame may follow, and its lights would stay on
+    }
 }
 
 // The background is a copy of its playlist. No command loads it again, as "Refresh current playlist" does for a show, so
@@ -802,6 +842,23 @@ PlayList* ScheduleManager::GetRunningPlayList(int id) const {
         }
     }
     return nullptr;
+}
+
+bool ScheduleManager::HasSchedule(wxUint32 id) const {
+    for (const auto& it : _playLists) {
+        for (const auto& it2 : it->GetSchedules()) {
+            if (it2->GetId() == id) return true;
+        }
+    }
+    return false;
+}
+
+bool ScheduleManager::IsPlaying(const PlayList* playlist) const {
+    const auto plays = [playlist](const PlayList* it) { return it != nullptr && it->GetId() == playlist->GetId() && it->IsRunning(); };
+    if (plays(_immediatePlay)) return true;
+    if (std::any_of(_interruptedPlays.begin(), _interruptedPlays.end(), plays)) return true;
+    if (std::any_of(_eventPlayLists.begin(), _eventPlayLists.end(), plays)) return true;
+    return std::any_of(_activeSchedules.begin(), _activeSchedules.end(), [&plays](const RunningSchedule* it) { return plays(it->GetPlayList()); });
 }
 
 PlayList* ScheduleManager::GetRunningPlayList() const {
@@ -1518,6 +1575,15 @@ int ScheduleManager::CheckSchedule() {
         }
     }
 
+    // a show plays its own copy of the playlist and the schedule: one whose schedule was deleted, alone or with its
+    // playlist, ends as if the schedule was switched off
+    for (const auto& it : _activeSchedules) {
+        if (it->GetSchedule()->GetEnabled() && !HasSchedule(it->GetSchedule()->GetId())) {
+            spdlog::info("   Schedule {} of playlist {} was deleted.", it->GetSchedule()->GetName(), it->GetPlayList()->GetNameNoTime());
+            it->GetSchedule()->SetEnabled(false);
+        }
+    }
+
     std::list<RunningSchedule*> todelete;
     for (const auto& it : _activeSchedules) {
         if (!it->GetSchedule()->CheckActive()) {
@@ -1526,15 +1592,17 @@ int ScheduleManager::CheckSchedule() {
                 // this shouldnt be in the list any longer
                 todelete.push_back(it);
             } else {
-                if (!it->GetPlayList()->IsFinishingUp()) {
-                    if (it->GetSchedule()->IsHardStop()) {
-                        spdlog::info("   Scheduler telling playlist {} due to schedule {} it is time to hard stop.", it->GetPlayList()->GetNameNoTime(), it->GetSchedule()->GetName());
-                        // only the schedule's own copy ends: anything else playing, even the same playlist started by
-                        // hand, carries on without a black frame
-                        it->Stop();
-                        cutShort = true;
-                        todelete.push_back(it);
-                    } else if (it->GetSchedule()->IsStopAtEndOfLoop()) {
+                const bool finishing = it->GetPlayList()->IsFinishingUp();
+                const bool playing = !it->GetPlayList()->IsPaused() && !it->GetPlayList()->IsSuspended();
+                if (RunningSchedule::EndsAtOnce(it->GetSchedule()->IsHardStop(), it->GetSchedule()->GetEnabled(), playing, finishing)) {
+                    spdlog::info("   Scheduler telling playlist {} due to schedule {} it is time to hard stop.", it->GetPlayList()->GetNameNoTime(), it->GetSchedule()->GetName());
+                    // only the schedule's own copy ends: anything else playing, even the same playlist started by
+                    // hand, carries on without a black frame
+                    it->Stop();
+                    cutShort = true;
+                    todelete.push_back(it);
+                } else if (!finishing) {
+                    if (it->GetSchedule()->IsStopAtEndOfLoop()) {
                         // finish the current pass through the playlist (and its end steps) then stop
                         if (!it->GetPlayList()->IsStoppingAtEndOfThisLoop()) {
                             spdlog::info("   Scheduler telling playlist {} due to schedule {} to stop at the end of this loop.", it->GetPlayList()->GetNameNoTime(), it->GetSchedule()->GetName());
@@ -2362,33 +2430,13 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     SetBackgroundPlayList(nullptr);
                     spdlog::info("Clear background playlist.");
                 } else if (command == "Stop all event playlists") {
-                    auto it2 = _eventPlayLists.begin();
-                    while (it2 != _eventPlayLists.end()) {
-                        spdlog::info("Stopped event playlist {}.", (*it2)->GetNameNoTime());
-                        auto temp = it2;
-                        ++it2;
-                        (*temp)->Stop();
-                        delete *temp;
-                        _eventPlayLists.remove(*temp);
-                    }
+                    StopEventPlayLists();
                 } else if (command == "Stop event playlist") {
                     std::string pl = DecodePlayList(parameters);
 
                     PlayList* p = GetPlayList(pl);
                     if (p != nullptr) {
-                        auto it2 = _eventPlayLists.begin();
-                        while (it2 != _eventPlayLists.end()) {
-                            if ((*it2)->GetId() == p->GetId()) {
-                                auto temp = it2;
-                                ++it2;
-                                (*temp)->Stop();
-                                delete *temp;
-                                _eventPlayLists.remove(*temp);
-                                spdlog::info("Stopped event playlist {}.", p->GetNameNoTime());
-                            } else {
-                                ++it2;
-                            }
-                        }
+                        StopEventPlayLists(p->GetId());
                     }
                 } else if (command == "Run event playlist step unique looped") {
                     wxString parameter = parameters;
@@ -4643,6 +4691,34 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
     errcountsave = errcount;
     warncountsave = warncount;
 
+    // Sequence files that are shorter than their header says
+    LogAndWrite(f, "");
+    LogAndWrite(f, "Incomplete sequence files");
+
+    for (const auto& pl : _playLists) {
+        std::list<PlayListStep*> steps = pl->GetSteps();
+        for (const auto& s : pl->GetEverySteps()) steps.push_back(s);
+        for (const auto& s : steps) {
+            for (const auto& i : s->GetItems()) {
+                std::string file;
+                if (auto fseq = dynamic_cast<PlayListItemFSEQ*>(i); fseq != nullptr) file = fseq->GetFSEQFileName();
+                if (auto video = dynamic_cast<PlayListItemFSEQVideo*>(i); video != nullptr) file = video->GetFSEQFileName();
+                if (auto eseq = dynamic_cast<PlayListItemESEQ*>(i); eseq != nullptr) file = eseq->GetESEQFileName();
+                if (file == "") continue;
+                if (const FseqCheck check = FseqCheck::File(file); check.IsCut()) {
+                    LogAndWrite(f, "    ERR: Playlist '" + pl->GetNameNoTime() + "' has step '" + s->GetNameNoTime() + "' with '" + file + "': " + check.Describe());
+                    errcount++;
+                }
+            }
+        }
+    }
+
+    if (errcount + warncount == errcountsave + warncountsave) {
+        LogAndWrite(f, "    No problems found");
+    }
+    errcountsave = errcount;
+    warncountsave = warncount;
+
     // Multiple Audio in one step
     LogAndWrite(f, "");
     LogAndWrite(f, "Steps with multiple audio");
@@ -4740,6 +4816,39 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
             wxString msg = wxString::Format("    ERR: Matrix '%s' is meant to finish at channel %ld but last available channel is %ld.", (*n)->GetName().c_str(), lastChannel, (long)_outputManager->GetTotalChannels());
             LogAndWrite(f, msg.ToStdString());
             errcount++;
+        }
+    }
+
+    if (errcount + warncount == errcountsave + warncountsave) {
+        LogAndWrite(f, "    No problems found");
+    }
+    errcountsave = errcount;
+    warncountsave = warncount;
+
+    // Matrices whose start channel can't be worked out
+    LogAndWrite(f, "");
+    LogAndWrite(f, "Matrices without a start channel");
+
+    for (const auto& it : *GetOptions()->GetMatrices()) {
+        if (it->GetStartChannelAsNumber() < 1) {
+            LogAndWrite(f, "    ERR: Matrix '" + it->GetName() + "' starts at '" + it->GetStartChannel() + "', which can't be worked out, so nothing is shown on it. Check the controller or model in xLights, or type in the start channel.");
+            errcount++;
+        }
+    }
+    {
+        std::optional<RGBEffects> effects; // the layout can be large: only read when it is needed
+        for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
+            // one made from a model takes the model's start channel each time it starts
+            const wxXmlNode* model = nullptr;
+            if (it->GetFromModel() != "") {
+                if (!effects) effects.emplace();
+                model = effects->GetModel(it->GetFromModel());
+            }
+            const std::string start = model == nullptr ? it->GetStartChannel() : effects->GetStartChannel(model);
+            if (_outputManager->DecodeStartChannel(start) < 1) {
+                LogAndWrite(f, "    ERR: Virtual Matrix '" + it->GetName() + "' starts at '" + start + "', which can't be worked out, so nothing is shown in it. Check the controller or model in xLights, or type in the start channel.");
+                errcount++;
+            }
         }
     }
 

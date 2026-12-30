@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "SetDialog.h"
+#include "SavedChoice.h"
 #include "xScheduleMain.h"
 #include "ScheduleManager.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
@@ -99,7 +100,7 @@ SetDialog::SetDialog(wxWindow* parent, OutputManager* outputManager, std::string
     SpinCtrl_Channels->SetRange(1, chs);
 
     TextCtrl_StartChannel->SetValue(_startChannel);
-    SpinCtrl_Channels->SetValue(_channels);
+    SavedChoice::SetCount(*SpinCtrl_Channels, _channels);
     SpinCtrl_Value->SetValue(_value);
     TextCtrl_Description->SetValue(_description);
     CheckBox_Enabled->SetValue(_enabled);

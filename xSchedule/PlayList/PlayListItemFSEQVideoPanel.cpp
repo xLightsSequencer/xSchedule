@@ -280,7 +280,7 @@ PlayListItemFSEQVideoPanel::PlayListItemFSEQVideoPanel(wxWindow* parent, OutputM
         CheckBox_LimitChannels->SetValue(false);
     } else {
         CheckBox_LimitChannels->SetValue(true);
-        SpinCtrl_Channels->SetValue(fseq->GetChannels());
+        SavedChoice::SetCount(*SpinCtrl_Channels, fseq->GetChannels());
     }
 
     if (!CheckBox_OverrideAudio->GetValue()) {

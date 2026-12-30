@@ -169,9 +169,7 @@ public:
     virtual size_t GetFrameMS() const override {
         return _msPerFrame;
     }
-    virtual bool Done() const override {
-        return GetPositionMS() >= GetDurationMS() - GetFrameMS();
-    }
+    virtual bool Done() const override;
     virtual std::string GetSyncItemFSEQ() const override {
         return GetFSEQFileName();
     }

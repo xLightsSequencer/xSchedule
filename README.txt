@@ -147,10 +147,16 @@ XSCHEDULE RELEASE NOTES
                                tree is in use, not while you are in another list. The question before deleting says
                                what goes, and No is the default (issue #257)
     -bug (ryanbuzzanca)        Deleting an IP to monitor is saved, and it is no longer pinged (issue #257)
+    -bug (ryanbuzzanca)        A playlist or schedule that is deleted while it plays stops, instead of playing on until
+                               its off time or forever. The question before deleting says so (issue #264)
+    -bug (ryanbuzzanca)        Stop event playlist and Stop all event playlists turn their lights off, also when
+                               nothing else plays
     -bug (ryanbuzzanca)        Reset Window Locations puts the main window and its lists back at once (issue #257)
     -bug (ryanbuzzanca)        Main window: the playback buttons are greyed out when they do nothing, such as Stop
                                during a queued song (issue #257)
     -bug (ryanbuzzanca)        A & in the name of a button shows (issue #257)
+    -bug (ryanbuzzanca)        Options: a button with & < or " in it can be exported and imported again, and Cancel
+                               also undoes a new default video window location (issue #282)
     -bug (derwin)              Typing in the playlist filter box no longer runs button hotkeys or asks to delete the
                                selected playlist, and Ctrl+C/Ctrl+V copy the text (issue #104)
     -bug (derwin)              Button hotkeys: letters work without Shift on Linux, Ctrl/Alt combinations no longer
@@ -215,10 +221,19 @@ XSCHEDULE RELEASE NOTES
                                (issue #167)
     -bug (ryanbuzzanca)        Text and Screen Map items work on a matrix made from a custom model, which stayed dark
                                (issue #161)
+    -bug (ryanbuzzanca)        Matrices work with a model that starts at another model (@Tree:1), or after one of most
+                               kinds (>Tree:1). One whose start channel can't be worked out lights nothing, instead of
+                               the props on the first channels, and Check Schedule reports it (issue #266)
+    -bug (ryanbuzzanca)        A virtual matrix turned a quarter (90 CW or 90 CCW) gets a window of the right shape
+                               (issue #266)
     -bug (ryanbuzzanca)        Virtual matrices no longer flicker while nothing is playing or in test mode, when output
                                processing is used (issue #163)
+    -bug (ryanbuzzanca)        The lights stay on while the Virtual Matrices window is open (issue #262)
     -bug (ryanbuzzanca)        Playlist editor: Add FSEQ, Add FSEQ + Video and Add Audio Only put the songs after the
                                current step also when an item in it is selected (issue #168)
+    -bug (ryanbuzzanca)        The copy of a playlist gets a name of its own, such as "Main (copy)", so buttons and
+                               commands find the right one. The status bar says when it had schedules, which aren't
+                               copied (issue #282)
     -bug (ryanbuzzanca)        Check Schedule no longer reports a matrix that ends exactly at the last channel as too
                                long (issue #161)
     -bug (derwin)              Text item File Read: the file is read once a second in the background instead of
@@ -229,6 +244,8 @@ XSCHEDULE RELEASE NOTES
                                xSchedule when the MIDI device is opened (issue #119)
     -bug (ryanbuzzanca)        Check Schedule reports an FSEQ & Video item whose sequence is damaged or in use, instead
                                of crashing (issue #155)
+    -bug (ryanbuzzanca)        Check Schedule and the log report a sequence file that is shorter than it should be,
+                               such as one that was only half copied: its lights stay dark from there on (issue #272)
     -bug (ryanbuzzanca)        Settings are no longer lost when the disk is full while they are saved (issue #159)
     -bug (ryanbuzzanca)        Settings are no longer replaced by old ones when another program, such as a virus
                                scanner, has the settings file open while xSchedule starts (issue #169)
@@ -291,6 +308,7 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Every step items pause and wait together with their playlist (issue #152)
     -bug (ryanbuzzanca)        A step with a rest of step Fade gets shorter when its longest item does, and no longer
                                loads with a random length (issue #156)
+    -bug (ryanbuzzanca)        An FSEQ without sound plays its last frame too
     -bug (derwin)              Set step position and the frame interval commands keep negative or too large values within
                                their limits, and buttons that press each other no longer crash xSchedule (issue #112)
     -bug (derwin)              Every nth day keeps its pattern through New Year, by counting from the year the season
@@ -308,6 +326,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        A scheduled show that was paused and still is when its next time comes starts again by
                                itself, instead of staying dark. If its last song still plays then, it starts again
                                after that song (issue #238)
+    -bug (ryanbuzzanca)        A paused show whose schedule is deactivated ends, so it starts again when you activate
+                               it the same evening
     -bug (derwin)              The end time shown for a schedule that runs past midnight is no longer a day late after
                                midnight (issue #91)
     -bug (ryanbuzzanca)        Many "Every year" schedules that are out of season no longer hold up the lights every
@@ -338,6 +358,9 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        A saved sound, MIDI or serial device, Local IP or matrix that isn't there now stays
                                chosen when you open an item, event or the Options, and is shown as "(not connected)" or
                                "(missing)" (issue #240)
+    -bug (ryanbuzzanca)        Opening an item or an output process with more channels than the controllers have now,
+                               for example with a new xlights_networks.xml, no longer cuts its number of channels
+                               (issue #267)
     -bug (ryanbuzzanca)        An item added to a playlist step goes behind the items with the same priority. The
                                other items keep their order (issue #244)
     -bug (ryanbuzzanca)        An ESEQ item keeps its blend mode when you look at it in the playlist editor, and can
