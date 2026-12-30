@@ -939,6 +939,9 @@
     <ClInclude Include="PlayList\FrameClock.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\FseqCheck.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="PlayList\PlayListItemFSEQ.h">
       <Filter>PlayList</Filter>
     </ClInclude>

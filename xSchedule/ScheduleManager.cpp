@@ -56,10 +56,12 @@
 #include "PlayList/PlayList.h"
 #include "PlayList/PlayListItemAudio.h"
 #include "PlayList/PlayListItemBranch.h"
+#include "PlayList/PlayListItemESEQ.h"
 #include "PlayList/PlayListItemFSEQ.h"
 #include "PlayList/PlayListItemFSEQVideo.h"
 #include "PlayList/PlayListItemText.h"
 #include "PlayList/PlayListItemVideo.h"
+#include "PlayList/FseqCheck.h"
 #include "PlayList/PlayListStep.h"
 #include "events/ListenerManager.h"
 #include "Diagnostics.h"
@@ -4682,6 +4684,34 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
                         LogAndWrite(f, msg.ToStdString());
                         warncount++;
                     }
+                }
+            }
+        }
+    }
+
+    if (errcount + warncount == errcountsave + warncountsave) {
+        LogAndWrite(f, "    No problems found");
+    }
+    errcountsave = errcount;
+    warncountsave = warncount;
+
+    // Sequence files that are shorter than their header says
+    LogAndWrite(f, "");
+    LogAndWrite(f, "Incomplete sequence files");
+
+    for (const auto& pl : _playLists) {
+        std::list<PlayListStep*> steps = pl->GetSteps();
+        for (const auto& s : pl->GetEverySteps()) steps.push_back(s);
+        for (const auto& s : steps) {
+            for (const auto& i : s->GetItems()) {
+                std::string file;
+                if (auto fseq = dynamic_cast<PlayListItemFSEQ*>(i); fseq != nullptr) file = fseq->GetFSEQFileName();
+                if (auto video = dynamic_cast<PlayListItemFSEQVideo*>(i); video != nullptr) file = video->GetFSEQFileName();
+                if (auto eseq = dynamic_cast<PlayListItemESEQ*>(i); eseq != nullptr) file = eseq->GetESEQFileName();
+                if (file == "") continue;
+                if (const FseqCheck check = FseqCheck::File(file); check.IsCut()) {
+                    LogAndWrite(f, "    ERR: Playlist '" + pl->GetNameNoTime() + "' has step '" + s->GetNameNoTime() + "' with '" + file + "': " + check.Describe());
+                    errcount++;
                 }
             }
         }

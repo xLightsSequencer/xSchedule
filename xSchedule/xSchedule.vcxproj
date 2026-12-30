@@ -684,6 +684,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="PlayList\AudioPreload.h" />
     <ClInclude Include="PlayList\DelayedAudio.h" />
     <ClInclude Include="PlayList\FrameClock.h" />
+    <ClInclude Include="PlayList\FseqCheck.h" />
     <ClInclude Include="PlayList\PlayerFrame.h" />
     <ClInclude Include="PlayList\PlayerWindow.h" />
     <ClInclude Include="PlayList\PlayListItemAllOff.h" />

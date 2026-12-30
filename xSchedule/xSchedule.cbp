@@ -371,6 +371,7 @@
 		<Unit filename="PlayList/FrameClock.h" />
 		<Unit filename="PlayList/BranchCondition.cpp" />
 		<Unit filename="PlayList/BranchCondition.h" />
+		<Unit filename="PlayList/FseqCheck.h" />
 		<Unit filename="PlayList/PlayList.cpp" />
 		<Unit filename="PlayList/PlayList.h" />
 		<Unit filename="PlayList/PlayListDialog.cpp" />
