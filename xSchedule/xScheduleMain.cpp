@@ -170,8 +170,8 @@ static void SetLabelIfChanged(wxStaticText* label, const wxString& text)
     }
 }
 
-// Changes a row of the tree only where it shows something else. With hundreds of schedules, setting the text of every
-// row takes 10 ms or more, and so does a Freeze and Thaw of the tree. No light frames go out meanwhile.
+// Changes a row of the tree only where it shows something else. With hundreds of schedules, setting every row can take
+// longer than a frame, and no light frames go out in that time.
 static void SetTreeRowIfChanged(wxTreeCtrl* tree, const wxTreeItemId& row, const wxString& text, const wxColour& back, const wxColour& fore)
 {
     if (tree->GetItemText(row) != text) {
@@ -2233,6 +2233,8 @@ void xScheduleFrame::UpdateSchedule()
 
     logger_frame->debug("Schedule checked {}ms", sw.Time());
 
+    // no Freeze and Thaw of the tree here: with hundreds of schedules they take longer than a frame, and a row that
+    // changes is redrawn by itself
     RefreshTreeStates();
 
     logger_frame->debug("    Tree updated {}ms", sw.Time());
@@ -2255,8 +2257,6 @@ void xScheduleFrame::UpdateSchedule()
     logger_frame->debug("    Timers sorted {}ms", sw.Time());
 
     UpdateUI();
-
-    logger_frame->debug("    UI updated {}ms", sw.Time());
 
     logger_frame->debug("    Schedule updated {}ms", sw.Time());
 }
