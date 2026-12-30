@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "PlayListItemSetColourPanel.h"
+#include "../SavedChoice.h"
 #include "PlayListItemSetColour.h"
 #include "../xScheduleMain.h"
 #include "../ScheduleManager.h"
@@ -130,7 +131,7 @@ PlayListItemSetColourPanel::PlayListItemSetColourPanel(wxWindow* parent, OutputM
     else
     {
         CheckBox_LimitNodes->SetValue(true);
-        SpinCtrl_Nodes->SetValue(SetColour->GetNodes());
+        SavedChoice::SetCount(*SpinCtrl_Nodes, SetColour->GetNodes());
     }
 
     ValidateWindow();

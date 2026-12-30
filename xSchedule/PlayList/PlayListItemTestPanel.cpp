@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "PlayListItemTestPanel.h"
+#include "../SavedChoice.h"
 #include "PlayListItemTest.h"
 #include "PlayListDialog.h"
 #include "../xScheduleMain.h"
@@ -121,7 +122,7 @@ PlayListItemTestPanel::PlayListItemTestPanel(wxWindow* parent, OutputManager* ou
     SpinCtrl_Value1->SetValue(test->GetValue1());
     SpinCtrl_Value2->SetValue(test->GetValue2());
     TextCtrl_StartChannel->SetValue(test->GetStartChannel());
-    SpinCtrl_Channels->SetValue(test->GetChannels());
+    SavedChoice::SetCount(*SpinCtrl_Channels, test->GetChannels());
     TextCtrl_Duration->SetValue(wxString::Format(wxT("%.3f"), (float)test->GetDurationMS() / 1000));
     TextCtrl_FrameDuration->SetValue(wxString::Format(wxT("%.3f"), (float)test->GetFrameDuration() / 1000));
 

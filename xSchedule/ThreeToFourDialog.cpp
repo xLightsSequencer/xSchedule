@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "ThreeToFourDialog.h"
+#include "SavedChoice.h"
 #include "xScheduleMain.h"
 #include "ScheduleManager.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
@@ -101,7 +102,7 @@ ThreeToFourDialog::ThreeToFourDialog(wxWindow* parent, OutputManager* outputMana
     SpinCtrl_Nodes->SetRange(1, chs / 3);
 
     TextCtrl_StartChannel->SetValue(_startChannel);
-    SpinCtrl_Nodes->SetValue(_nodes);
+    SavedChoice::SetCount(*SpinCtrl_Nodes, _nodes);
     Choice_ColourOrder->SetStringSelection(_colourOrder);
     TextCtrl_Description->SetValue(_description);
     CheckBox_Enabled->SetValue(_enabled);

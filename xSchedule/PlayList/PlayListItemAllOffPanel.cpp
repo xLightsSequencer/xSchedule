@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "PlayListItemAllOffPanel.h"
+#include "../SavedChoice.h"
 #include "PlayListItemAllOff.h"
 #include "../xScheduleMain.h"
 #include "../ScheduleManager.h"
@@ -131,7 +132,7 @@ PlayListItemAllOffPanel::PlayListItemAllOffPanel(wxWindow* parent, OutputManager
     else
     {
         CheckBox_LimitChannels->SetValue(true);
-        SpinCtrl_Channels->SetValue(alloff->GetChannels());
+        SavedChoice::SetCount(*SpinCtrl_Channels, alloff->GetChannels());
     }
 
     ValidateWindow();

@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "PlayListItemDimPanel.h"
+#include "../SavedChoice.h"
 #include "PlayListItemDim.h"
 #include "PlayListDialog.h"
 #include "../xScheduleMain.h"
@@ -99,7 +100,7 @@ PlayListItemDimPanel::PlayListItemDimPanel(wxWindow* parent, OutputManager* outp
     TextCtrl_Name->SetValue(dim->GetRawName());
     SpinCtrl_Dim->SetValue(dim->GetDim());
     TextCtrl_StartChannel->SetValue(dim->GetStartChannel());
-    SpinCtrl_Channels->SetValue(dim->GetChannels());
+    SavedChoice::SetCount(*SpinCtrl_Channels, dim->GetChannels());
     TextCtrl_Duration->SetValue(wxString::Format(wxT("%.3f"), (float)dim->GetDurationMS() / 1000));
     SpinCtrl_Priority->SetValue(dim->GetPriority());
 

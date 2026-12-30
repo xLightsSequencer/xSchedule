@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "AddReverseDialog.h"
+#include "SavedChoice.h"
 #include "ScheduleManager.h"
 #include "xScheduleMain.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
@@ -103,7 +104,7 @@ AddReverseDialog::AddReverseDialog(wxWindow* parent, OutputManager* outputManage
     SpinCtrl_Nodes->SetRange(1, chs / 3);
 
     TextCtrl_StartChannel->SetValue(_startChannel);
-    SpinCtrl_Nodes->SetValue(_nodes);
+    SavedChoice::SetCount(*SpinCtrl_Nodes, _nodes);
     TextCtrl_Description->SetValue(_description);
     CheckBox_Enabled->SetValue(_enabled);
 

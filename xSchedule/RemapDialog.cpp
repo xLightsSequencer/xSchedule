@@ -9,6 +9,7 @@
  **************************************************************/
 
 #include "RemapDialog.h"
+#include "SavedChoice.h"
 #include "xScheduleMain.h"
 #include "ScheduleManager.h"
 #include "../xlights/src-core/outputs/OutputManager.h"
@@ -126,7 +127,7 @@ RemapDialog::RemapDialog(wxWindow* parent, OutputManager* outputManager, std::st
 
     TextCtrl_FromChannel->SetValue(_from);
     TextCtrl_ToChannel->SetValue(_to);
-    SpinCtrl_Channels->SetValue(_channels);
+    SavedChoice::SetCount(*SpinCtrl_Channels, _channels);
     TextCtrl_Description->SetValue(_description);
     CheckBox_Enabled->SetValue(_enabled);
 

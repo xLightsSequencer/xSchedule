@@ -156,7 +156,7 @@ PlayListItemColourOrganPanel::PlayListItemColourOrganPanel(wxWindow* parent, Out
     Choice_Mode->SetStringSelection(_ColourOrgan->GetMode());
     ColourPickerCtrl1->SetColour(_ColourOrgan->GetColour());
     TextCtrl_StartChannel->SetValue(_ColourOrgan->GetStartChannel());
-    SpinCtrl_Channels->SetValue(_ColourOrgan->GetPixels());
+    SavedChoice::SetCount(*SpinCtrl_Channels, _ColourOrgan->GetPixels());
     TextCtrl_Duration->SetValue(wxString::Format(wxT("%.3f"), (float)_ColourOrgan->GetDurationMS() / 1000));
     Choice_BlendMode->SetSelection(_ColourOrgan->GetBlendMode());
     SpinCtrl_StartNote->SetValue(_ColourOrgan->GetStartNote());

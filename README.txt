@@ -289,6 +289,9 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        A saved sound, MIDI or serial device, Local IP or matrix that isn't there now stays
                                chosen when you open an item, event or the Options, and is shown as "(not connected)" or
                                "(missing)" (issue #240)
+    -bug (ryanbuzzanca)        Opening an item or an output process with more channels than the controllers have now,
+                               for example with a new xlights_networks.xml, no longer cuts its number of channels
+                               (issue #267)
     -bug (ryanbuzzanca)        An item added to a playlist step goes behind the items with the same priority. The
                                other items keep their order (issue #244)
     -bug (ryanbuzzanca)        An ESEQ item keeps its blend mode when you look at it in the playlist editor, and can
