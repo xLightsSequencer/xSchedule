@@ -22,7 +22,9 @@
 struct FseqCheck {
     uint64_t expected = 0; // the size that the header asks for, 0 if this isn't a sequence whose size can be worked out
     uint64_t actual = 0;
-    bool hasFrame = true; // false if there isn't one whole frame in it, so there is nothing to play
+    // false if there isn't one whole frame in it, so there is nothing to play. In a compressed one only seen when nothing
+    // follows the header.
+    bool hasFrame = true;
 
     bool IsCut() const {
         return actual < expected;

@@ -269,7 +269,7 @@ public:
     PlaybackState GetPlaybackSnapshot() const;
     PlayList* GetRunningPlayList(int id) const;
     bool HasSchedule(wxUint32 id) const;
-    // true while a copy of it plays, or is paused or put aside: started by hand or by a schedule
+    // true while a copy of it plays, or is paused or put aside: started by hand, by a schedule or as an event
     bool IsPlaying(const PlayList* playlist) const;
     std::list<PlayList*> GetPlayLists();
     // a snapshot of the playlists and schedules for ScheduleCalendar; main thread
@@ -339,6 +339,8 @@ private:
     // requests are what was asked of the playlist that this one takes the place of, if any
     bool StartManualPlayList(PlayList* playlist, size_t& rate, bool loop = false, const std::string& step = "", bool forcelast = false, int loops = -1, bool random = false, int steploops = -1, const PlayListRequests* requests = nullptr);
     void ClearInterruptedPlays();
+    // those of one playlist, or all of them
+    void StopEventPlayLists(std::optional<wxUint32> id = std::nullopt);
     void CancelPlayNext();
     // StopPlayList without forgetting a "play next" or interrupted playlist waiting on it. By id, as it can delete the
     // playlist it stops.

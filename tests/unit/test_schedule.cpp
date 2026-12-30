@@ -470,14 +470,14 @@ TEST_CASE("A show that is still there when its next time begins", "[schedule]") 
     }
 }
 
-TEST_CASE("A paused show whose schedule is switched off ends at once", "[schedule]") {
-    // as { hard stop, switched on, paused, already finishing }. A deleted schedule counts as switched off (issue #264).
-    CHECK(RunningSchedule::EndsAtOnce(false, false, true, false)); // it would never finish its song
-    CHECK(RunningSchedule::EndsAtOnce(false, false, true, true));
-    CHECK_FALSE(RunningSchedule::EndsAtOnce(false, false, false, false)); // plays: after its song
-    CHECK_FALSE(RunningSchedule::EndsAtOnce(false, true, true, false)); // paused over its off time: it can go on later
-    CHECK(RunningSchedule::EndsAtOnce(true, true, false, false));
-    CHECK_FALSE(RunningSchedule::EndsAtOnce(true, true, false, true));
+TEST_CASE("A paused or waiting show whose schedule is switched off ends at once", "[schedule]") {
+    // as { hard stop, switched on, playing, already finishing }. A deleted schedule counts as switched off (issue #264).
+    CHECK(RunningSchedule::EndsAtOnce(false, false, false, false)); // it would never finish its song, or come back later
+    CHECK(RunningSchedule::EndsAtOnce(false, false, false, true));
+    CHECK_FALSE(RunningSchedule::EndsAtOnce(false, false, true, false)); // plays: after its song
+    CHECK_FALSE(RunningSchedule::EndsAtOnce(false, true, false, false)); // over its off time: it can go on later
+    CHECK(RunningSchedule::EndsAtOnce(true, true, true, false));
+    CHECK_FALSE(RunningSchedule::EndsAtOnce(true, true, true, true));
 }
 
 TEST_CASE("Next start looks further than a week ahead", "[schedule]") {

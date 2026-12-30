@@ -188,7 +188,7 @@ void PlayListItemFSEQVideo::LoadFiles(bool doCache) {
         if (check.IsCut()) {
             spdlog::error("FSEQ Video: '{}': {}", _fseqFileName, check.Describe());
         }
-        // without one whole frame there is nothing to play, and a damaged header may ask for a huge one
+        // without one whole frame there is nothing to play; in one that is not compressed, a damaged header may ask for a huge one
         _fseqFile = check.hasFrame ? FSEQFile::openFSEQFile(_fseqFileName) : nullptr;
         if (_fseqFile != nullptr) {
             _msPerFrame = _fseqFile->getStepTime();

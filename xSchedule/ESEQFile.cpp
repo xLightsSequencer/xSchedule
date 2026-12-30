@@ -145,7 +145,7 @@ void ESEQFile::Load(const std::string& filename)
             if (check.IsCut()) {
                 spdlog::error("ESEQ file {}: {}", _filename, check.Describe());
             }
-            // without one whole frame there is nothing to play, and a damaged header may ask for a huge one
+            // without one whole frame there is nothing to play; in one that is not compressed, a damaged header may ask for a huge one
             _fseq = check.hasFrame ? FSEQFile::openFSEQFile(filename) : nullptr;
             if (_fseq == nullptr || _fseq->getChannelCount() == 0) {
                 spdlog::error("ESEQ file {} could not be read as an FSEQ file.", _filename);

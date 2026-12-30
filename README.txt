@@ -138,6 +138,8 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Deleting an IP to monitor is saved, and it is no longer pinged (issue #257)
     -bug (ryanbuzzanca)        A playlist or schedule that is deleted while it plays stops, instead of playing on until
                                its off time or forever. The question before deleting says so (issue #264)
+    -bug (ryanbuzzanca)        Stop event playlist and Stop all event playlists turn their lights off, also when
+                               nothing else plays
     -bug (ryanbuzzanca)        Reset Window Locations puts the main window and its lists back at once (issue #257)
     -bug (ryanbuzzanca)        Main window: the playback buttons are greyed out when they do nothing, such as Stop
                                during a queued song (issue #257)
@@ -204,9 +206,9 @@ XSCHEDULE RELEASE NOTES
                                (issue #167)
     -bug (ryanbuzzanca)        Text and Screen Map items work on a matrix made from a custom model, which stayed dark
                                (issue #161)
-    -bug (ryanbuzzanca)        Matrices work with a model that starts at or after another model (@Tree:1, >Tree:1). One
-                               whose start channel can't be found lights nothing, instead of the props on the first
-                               channels, and Check Schedule reports it (issue #266)
+    -bug (ryanbuzzanca)        Matrices work with a model that starts at another model (@Tree:1), or after one of most
+                               kinds (>Tree:1). One whose start channel can't be worked out lights nothing, instead of
+                               the props on the first channels, and Check Schedule reports it (issue #266)
     -bug (ryanbuzzanca)        A virtual matrix turned a quarter (90 CW or 90 CCW) gets a window of the right shape
                                (issue #266)
     -bug (ryanbuzzanca)        Virtual matrices no longer flicker while nothing is playing or in test mode, when output
@@ -286,7 +288,7 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        Every step items pause and wait together with their playlist (issue #152)
     -bug (ryanbuzzanca)        A step with a rest of step Fade gets shorter when its longest item does, and no longer
                                loads with a random length (issue #156)
-    -bug (ryanbuzzanca)        An FSEQ without sound plays its last two frames too
+    -bug (ryanbuzzanca)        An FSEQ without sound plays its last frame too
     -bug (derwin)              Set step position and the frame interval commands keep negative or too large values within
                                their limits, and buttons that press each other no longer crash xSchedule (issue #112)
     -bug (derwin)              Every nth day keeps its pattern through New Year, by counting from the year the season

@@ -305,7 +305,7 @@ void VirtualMatrixDialog::ValidateWindow() {
 
     if (StaticText6->GetLabel() == "Invalid") {
         valid = false;
-        StaticText6->SetToolTip(_("No controller has this start channel. Was a controller or model renamed in xLights?"));
+        StaticText6->SetToolTip(_("This start channel can't be worked out. Check the controller or model in xLights, or type in the start channel."));
     } else {
         StaticText6->UnsetToolTip();
     }

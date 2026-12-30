@@ -777,12 +777,21 @@ void ScheduleManager::ClearDirty() {
 }
 
 void ScheduleManager::RemovePlayList(PlayList* playlist) {
-    // One started by hand, also when another one interrupted it, plays its own copy. It ends after its step, or now
-    // when it is paused and would never get there. CheckSchedule() ends the one of a schedule.
+    // What plays is a copy of it. Those put aside for another playlist, and events, which can loop forever, go now.
     const wxUint32 id = playlist->GetId();
-    const bool byHand = _immediatePlay != nullptr && _immediatePlay->GetId() == id;
-    if (byHand || std::any_of(_interruptedPlays.begin(), _interruptedPlays.end(), [id](const PlayList* it) { return it->GetId() == id; })) {
-        StopPlayList(playlist, !(byHand && _immediatePlay->IsPaused()));
+    for (auto it = _interruptedPlays.begin(); it != _interruptedPlays.end();) {
+        if ((*it)->GetId() == id) {
+            (*it)->Stop();
+            delete *it;
+            it = _interruptedPlays.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    // One started by hand ends after its step, or now when it is paused and would never get there. CheckSchedule() ends
+    // the one of a schedule.
+    if (_immediatePlay != nullptr && _immediatePlay->GetId() == id) {
+        StopPlayList(playlist, !_immediatePlay->IsPaused());
     }
 
     spdlog::info("Deleting playlist {}.", playlist->GetNameNoTime());
@@ -792,8 +801,27 @@ void ScheduleManager::RemovePlayList(PlayList* playlist) {
     if (_backgroundPlayList != nullptr && _backgroundPlayList->GetId() == playlist->GetId()) {
         SetBackgroundPlayList(nullptr);
     }
+    StopEventPlayLists(id);
     _playLists.remove(playlist);
     _changeCount++;
+}
+
+void ScheduleManager::StopEventPlayLists(std::optional<wxUint32> id) {
+    bool stopped = false;
+    for (auto it = _eventPlayLists.begin(); it != _eventPlayLists.end();) {
+        if (!id.has_value() || (*it)->GetId() == *id) {
+            spdlog::info("Stopped event playlist {}.", (*it)->GetNameNoTime());
+            (*it)->Stop();
+            delete *it;
+            it = _eventPlayLists.erase(it);
+            stopped = true;
+        } else {
+            ++it;
+        }
+    }
+    if (stopped && _eventPlayLists.empty() && GetRunningPlayList() == nullptr) {
+        AllOff(); // no other frame may follow, and its lights would stay on
+    }
 }
 
 // The background is a copy of its playlist. No command loads it again, as "Refresh current playlist" does for a show, so
@@ -829,10 +857,11 @@ bool ScheduleManager::HasSchedule(wxUint32 id) const {
 }
 
 bool ScheduleManager::IsPlaying(const PlayList* playlist) const {
-    if (_immediatePlay != nullptr && _immediatePlay->GetId() == playlist->GetId() && _immediatePlay->IsRunning()) return true;
-    return std::any_of(_activeSchedules.begin(), _activeSchedules.end(), [playlist](const RunningSchedule* it) {
-        return it->GetPlayList()->GetId() == playlist->GetId() && it->GetPlayList()->IsRunning();
-    });
+    const auto plays = [playlist](const PlayList* it) { return it != nullptr && it->GetId() == playlist->GetId() && it->IsRunning(); };
+    if (plays(_immediatePlay)) return true;
+    if (std::any_of(_interruptedPlays.begin(), _interruptedPlays.end(), plays)) return true;
+    if (std::any_of(_eventPlayLists.begin(), _eventPlayLists.end(), plays)) return true;
+    return std::any_of(_activeSchedules.begin(), _activeSchedules.end(), [&plays](const RunningSchedule* it) { return plays(it->GetPlayList()); });
 }
 
 PlayList* ScheduleManager::GetRunningPlayList() const {
@@ -1566,7 +1595,8 @@ int ScheduleManager::CheckSchedule() {
                 todelete.push_back(it);
             } else {
                 const bool finishing = it->GetPlayList()->IsFinishingUp();
-                if (RunningSchedule::EndsAtOnce(it->GetSchedule()->IsHardStop(), it->GetSchedule()->GetEnabled(), it->GetPlayList()->IsPaused(), finishing)) {
+                const bool playing = !it->GetPlayList()->IsPaused() && !it->GetPlayList()->IsSuspended();
+                if (RunningSchedule::EndsAtOnce(it->GetSchedule()->IsHardStop(), it->GetSchedule()->GetEnabled(), playing, finishing)) {
                     spdlog::info("   Scheduler telling playlist {} due to schedule {} it is time to hard stop.", it->GetPlayList()->GetNameNoTime(), it->GetSchedule()->GetName());
                     // only the schedule's own copy ends: anything else playing, even the same playlist started by
                     // hand, carries on without a black frame
@@ -2402,33 +2432,13 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     SetBackgroundPlayList(nullptr);
                     spdlog::info("Clear background playlist.");
                 } else if (command == "Stop all event playlists") {
-                    auto it2 = _eventPlayLists.begin();
-                    while (it2 != _eventPlayLists.end()) {
-                        spdlog::info("Stopped event playlist {}.", (*it2)->GetNameNoTime());
-                        auto temp = it2;
-                        ++it2;
-                        (*temp)->Stop();
-                        delete *temp;
-                        _eventPlayLists.remove(*temp);
-                    }
+                    StopEventPlayLists();
                 } else if (command == "Stop event playlist") {
                     std::string pl = DecodePlayList(parameters);
 
                     PlayList* p = GetPlayList(pl);
                     if (p != nullptr) {
-                        auto it2 = _eventPlayLists.begin();
-                        while (it2 != _eventPlayLists.end()) {
-                            if ((*it2)->GetId() == p->GetId()) {
-                                auto temp = it2;
-                                ++it2;
-                                (*temp)->Stop();
-                                delete *temp;
-                                _eventPlayLists.remove(*temp);
-                                spdlog::info("Stopped event playlist {}.", p->GetNameNoTime());
-                            } else {
-                                ++it2;
-                            }
-                        }
+                        StopEventPlayLists(p->GetId());
                     }
                 } else if (command == "Run event playlist step unique looped") {
                     wxString parameter = parameters;
@@ -4823,18 +4833,22 @@ void ScheduleManager::CheckScheduleIntegrity(bool display) {
 
     for (const auto& it : *GetOptions()->GetMatrices()) {
         if (it->GetStartChannelAsNumber() < 1) {
-            LogAndWrite(f, "    ERR: Matrix '" + it->GetName() + "' starts at '" + it->GetStartChannel() + "', which isn't on any controller. Nothing is shown on it.");
+            LogAndWrite(f, "    ERR: Matrix '" + it->GetName() + "' starts at '" + it->GetStartChannel() + "', which can't be worked out, so nothing is shown on it. Check the controller or model in xLights, or type in the start channel.");
             errcount++;
         }
     }
     {
-        RGBEffects effects;
+        std::optional<RGBEffects> effects; // the layout can be large: only read when it is needed
         for (const auto& it : *GetOptions()->GetVirtualMatrices()) {
             // one made from a model takes the model's start channel each time it starts
-            const wxXmlNode* model = it->GetFromModel() == "" ? nullptr : effects.GetModel(it->GetFromModel());
-            const std::string start = model == nullptr ? it->GetStartChannel() : effects.GetStartChannel(model);
+            const wxXmlNode* model = nullptr;
+            if (it->GetFromModel() != "") {
+                if (!effects) effects.emplace();
+                model = effects->GetModel(it->GetFromModel());
+            }
+            const std::string start = model == nullptr ? it->GetStartChannel() : effects->GetStartChannel(model);
             if (_outputManager->DecodeStartChannel(start) < 1) {
-                LogAndWrite(f, "    ERR: Virtual Matrix '" + it->GetName() + "' starts at '" + start + "', which isn't on any controller. Nothing is shown in it.");
+                LogAndWrite(f, "    ERR: Virtual Matrix '" + it->GetName() + "' starts at '" + start + "', which can't be worked out, so nothing is shown in it. Check the controller or model in xLights, or type in the start channel.");
                 errcount++;
             }
         }

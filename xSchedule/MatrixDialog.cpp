@@ -251,7 +251,7 @@ void MatrixDialog::ValidateWindow() {
 
     if (StaticText8->GetLabel() == "Invalid") {
         valid = false;
-        StaticText8->SetToolTip(_("No controller has this start channel. Was a controller or model renamed in xLights?"));
+        StaticText8->SetToolTip(_("This start channel can't be worked out. Check the controller or model in xLights, or type in the start channel."));
     } else {
         StaticText8->UnsetToolTip();
     }
