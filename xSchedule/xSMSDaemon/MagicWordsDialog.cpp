@@ -73,6 +73,8 @@ MagicWordsDialog::MagicWordsDialog(wxWindow* parent, SMSDaemonOptions* options, 
 	Connect(ID_BUTTON4,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&MagicWordsDialog::OnButton_CloseClick);
 	//*)
 
+    SetEscapeId(ID_BUTTON4);
+
     LoadList();
 
     ValidateWindow();
@@ -170,8 +172,8 @@ void MagicWordsDialog::ValidateWindow()
     }
 
     ListView_Words->SetColumnWidth(0, wxLIST_AUTOSIZE);
-    if (ListView_Words->GetColumnWidth(0) < 80)
-        ListView_Words->SetColumnWidth(0, 80);
+    if (ListView_Words->GetColumnWidth(0) < FromDIP(80))
+        ListView_Words->SetColumnWidth(0, FromDIP(80));
 }
 
 void MagicWordsDialog::OnListView_EventsItemSelect(wxListEvent& event)

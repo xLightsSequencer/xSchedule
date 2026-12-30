@@ -47,6 +47,9 @@ XSCHEDULE RELEASE NOTES
     -enh (ryanbuzzanca)        Small windows (output processing, matrices, buttons, OSC, MIDI timecode, IP lists and
                                more): OK and Cancel at the bottom right, Esc and the close box cancel, columns fit
                                their text, and buttons stay visible in a small window (issue #257)
+    -enh (ryanbuzzanca)        Remote Falcon and SMS windows: OK and Cancel at the bottom right, Esc and the close box
+                               cancel, SMS Options fits on a small screen and scrolls, and the coloured messages can
+                               be read in dark mode (issue #257)
     -bug (derwin)              Web interface: the playing step is highlighted as soon as Home opens (issue #40)
     -bug (ryanbuzzanca)        Calendar: the first schedule of a show can be edited from a night's window (issue #257)
     -bug (ryanbuzzanca)        Playlist and song names with a comma work in Remote Falcon requests, events, Run Command

@@ -14,6 +14,10 @@
 #include <wx/dialog.h>
 #include <wx/sizer.h>
 #include <wx/weakref.h>
+#ifdef __WXMSW__
+#include <wx/evtloop.h>
+#include <wx/msw/wrapwin.h>
+#endif
 
 #include <functional>
 #include <memory>
@@ -28,6 +32,9 @@
 // OK/Cancel handlers can stay as they are: EndDialog on a dialog that isn't modal hides it. Create the dialog with
 // new. The plugin's copy of wx never runs the idle processing Destroy() relies on, so a closed dialog is deleted the
 // next time a dialog is shown instead.
+//
+// On Windows, xSchedule's event loop doesn't know the plugin's windows, so it can't handle Esc, Enter and Tab for them.
+// KeepKeysWorking lets the plugin's copy of wx do that, from the plugin's first dialog until the plugin is stopped.
 //
 // onClose doesn't run when the dialog is deleted together with its parent, because the plugin is being stopped.
 namespace PluginDialogs {
@@ -62,6 +69,42 @@ inline void WatchButtons(wxWindow* window, const std::shared_ptr<int>& pressed)
         WatchButtons(child, pressed);
     }
 }
+
+#ifdef __WXMSW__
+// sees each message as xSchedule's event loop takes it, and does what the plugin's own event loop would do with a key
+inline LRESULT CALLBACK OnMessage(int code, WPARAM removed, LPARAM lParam)
+{
+    auto* msg = reinterpret_cast<MSG*>(lParam);
+    if (code == HC_ACTION && removed == PM_REMOVE && msg->message >= WM_KEYFIRST && msg->message <= WM_KEYLAST) {
+        // a menu, or moving the window with the keyboard, has a loop of its own in Windows and needs the keys itself
+        GUITHREADINFO info{ sizeof(info) };
+        const bool busy = ::GetGUIThreadInfo(::GetCurrentThreadId(), &info) &&
+                          (info.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE | GUI_SYSTEMMENUMODE | GUI_INMOVESIZE)) != 0;
+        wxWindow* focus = busy ? nullptr : wxWindow::FindFocus();
+        if (focus != nullptr && wxDynamicCast(wxGetTopLevelParent(focus), wxDialog) != nullptr && wxGUIEventLoop().PreProcessMessage(msg)) {
+            msg->message = WM_NULL;
+        }
+    }
+    return ::CallNextHookEx(nullptr, code, removed, lParam);
+}
+#endif
+
+// one for all dialogs of the plugin, for as long as one of them holds it
+inline std::shared_ptr<void> KeepKeysWorking()
+{
+    std::shared_ptr<void> keys;
+#ifdef __WXMSW__
+    static std::weak_ptr<void> current;
+    keys = current.lock();
+    if (keys == nullptr) {
+        keys.reset(::SetWindowsHookExW(WH_GETMESSAGE, OnMessage, nullptr, ::GetCurrentThreadId()), [](void* hook) {
+            if (hook != nullptr) ::UnhookWindowsHookEx(static_cast<HHOOK>(hook));
+        });
+        current = keys;
+    }
+#endif
+    return keys;
+}
 } // namespace PluginDialogs
 
 inline void ShowPluginDialog(wxDialog* dlg, int okButtonId, std::function<void(bool ok)> onClose = nullptr)
@@ -77,7 +120,7 @@ inline void ShowPluginDialog(wxDialog* dlg, int okButtonId, std::function<void(b
     }
 
     auto closed = std::make_shared<bool>(false);
-    dlg->Bind(wxEVT_SHOW, [dlg, parent, pressed, closed, okButtonId, onClose](wxShowEvent& event) {
+    dlg->Bind(wxEVT_SHOW, [dlg, parent, pressed, closed, okButtonId, onClose, keys = PluginDialogs::KeepKeysWorking()](wxShowEvent& event) {
         event.Skip();
         // Windows also sends this when the owner is minimised; Hide() has already cleared IsShown() when it is closed
         if (event.IsShown() || dlg->IsShown() || *closed) return;

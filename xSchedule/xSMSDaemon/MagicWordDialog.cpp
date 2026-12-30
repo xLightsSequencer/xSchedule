@@ -10,6 +10,7 @@
 
 #include "MagicWordDialog.h"
 #include "MagicWord.h"
+#include "../WindowGeometry.h"
 
 //(*InternalHeaders(MagicWordDialog)
 #include <wx/intl.h>
@@ -44,9 +45,10 @@ MagicWordDialog::MagicWordDialog(wxWindow* parent, MagicWord* magicWord, wxWindo
 	wxFlexGridSizer* FlexGridSizer1;
 	wxFlexGridSizer* FlexGridSizer2;
 
-	Create(parent, wxID_ANY, _("Magic Word"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxMAXIMIZE_BOX, _T("wxID_ANY"));
+	Create(parent, wxID_ANY, _("Magic Word"), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxRESIZE_BORDER|wxCLOSE_BOX|wxMAXIMIZE_BOX, _T("wxID_ANY"));
 	FlexGridSizer2 = new wxFlexGridSizer(0, 2, 0, 0);
 	FlexGridSizer2->AddGrowableCol(1);
+	FlexGridSizer2->AddGrowableRow(5);
 	StaticText5 = new wxStaticText(this, ID_STATICTEXT5, _("Magic Words:"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT5"));
 	FlexGridSizer2->Add(StaticText5, 1, wxALL|wxEXPAND, 5);
 	TextCtrl_Name = new wxTextCtrl(this, ID_TEXTCTRL4, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_TEXTCTRL4"));
@@ -54,7 +56,7 @@ MagicWordDialog::MagicWordDialog(wxWindow* parent, MagicWord* magicWord, wxWindo
 	StaticText1 = new wxStaticText(this, ID_STATICTEXT1, _("Command :"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT1"));
 	FlexGridSizer2->Add(StaticText1, 1, wxALL|wxEXPAND, 5);
 	Choice_Command = new wxChoice(this, ID_CHOICE1, wxDefaultPosition, wxDefaultSize, 0, 0, 0, wxDefaultValidator, _T("ID_CHOICE1"));
-	Choice_Command->SetMinSize(wxSize(300,-1));
+	Choice_Command->SetMinSize(wxDLG_UNIT(this,wxSize(175,-1)));
 	FlexGridSizer2->Add(Choice_Command, 1, wxALL|wxEXPAND, 5);
 	StaticText4 = new wxStaticText(this, ID_STATICTEXT4, _("Parameter 1 :"), wxDefaultPosition, wxDefaultSize, 0, _T("ID_STATICTEXT4"));
 	FlexGridSizer2->Add(StaticText4, 1, wxALL|wxEXPAND, 5);
@@ -70,12 +72,12 @@ MagicWordDialog::MagicWordDialog(wxWindow* parent, MagicWord* magicWord, wxWindo
 	FlexGridSizer2->Add(TextCtrl_P3, 1, wxALL|wxEXPAND, 5);
 	FlexGridSizer2->Add(0,0,1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	FlexGridSizer1 = new wxFlexGridSizer(0, 3, 0, 0);
-	Button_Ok = new wxButton(this, ID_BUTTON1, _("Ok"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
+	Button_Ok = new wxButton(this, ID_BUTTON1, _("OK"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON1"));
 	Button_Ok->SetDefault();
 	FlexGridSizer1->Add(Button_Ok, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
 	Button_Cancel = new wxButton(this, ID_BUTTON2, _("Cancel"), wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, _T("ID_BUTTON2"));
 	FlexGridSizer1->Add(Button_Cancel, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
-	FlexGridSizer2->Add(FlexGridSizer1, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+	FlexGridSizer2->Add(FlexGridSizer1, 1, wxALL|wxALIGN_RIGHT|wxALIGN_BOTTOM, 5);
 	SetSizer(FlexGridSizer2);
 	FlexGridSizer2->Fit(this);
 	FlexGridSizer2->SetSizeHints(this);
@@ -88,6 +90,8 @@ MagicWordDialog::MagicWordDialog(wxWindow* parent, MagicWord* magicWord, wxWindo
 	Connect(ID_BUTTON1,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&MagicWordDialog::OnButton_OkClick);
 	Connect(ID_BUTTON2,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&MagicWordDialog::OnButton_CancelClick);
 	//*)
+
+    SetEscapeId(ID_BUTTON2);
 
     auto commands = _commandManager.GetCommands();
     for (const auto& it : commands)
@@ -107,8 +111,9 @@ MagicWordDialog::MagicWordDialog(wxWindow* parent, MagicWord* magicWord, wxWindo
         TextCtrl_Name->SetValue(_magicWord->GetMagicWord());
     }
 
-    SetMinSize(FromDIP(wxSize(800, 600)));
-    SetSize(FromDIP(wxSize(800, 600)));
+    // the list is filled now
+    GetSizer()->SetSizeHints(this);
+    OpenOnScreen(this, wxSize(FromDIP(800), GetMinSize().y));
 
     ValidateWindow();
 }
