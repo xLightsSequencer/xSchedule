@@ -557,6 +557,7 @@
 		<Unit filename="StashKey.h" />
 		<Unit filename="StepTimecode.h" />
 		<Unit filename="CommandLimits.h" />
+		<Unit filename="CommandModes.h" />
 		<Unit filename="CommandParameters.h" />
 		<Unit filename="SustainDialog.cpp" />
 		<Unit filename="SustainDialog.h" />

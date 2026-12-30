@@ -1139,6 +1139,7 @@
     <ClInclude Include="StashKey.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />
+    <ClInclude Include="CommandModes.h" />
     <ClInclude Include="CommandParameters.h" />
     <ClInclude Include="PlayList\PlayListItemMIDIPanel.h">
       <Filter>PlayList</Filter>

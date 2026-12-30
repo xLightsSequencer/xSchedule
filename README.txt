@@ -99,6 +99,10 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        A web server port that is in use no longer holds up the show with a message box. The
                                main window shows it, and the port is tried again every few seconds (issue #124)
     -bug (ryanbuzzanca)        Web requests to a plugin are answered once, not twice (issue #128)
+    -bug (ryanbuzzanca)        A mistake in a command changes nothing and is answered with what is wrong: an unknown
+                               mode in Set mode or Start test mode, a model, plugin or command that doesn't exist, or a
+                               lone - or + as a number. Fire plugin event takes the plugin's name from the menu and
+                               keeps text after a second | (issue #270)
     -bug (ryanbuzzanca)        A new web password logs out the pages that used the old one (issue #130)
     -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no
                                longer cut short (issue #96)

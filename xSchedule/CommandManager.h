@@ -38,9 +38,15 @@ class Command
     bool _userSelectable;
     bool _uiOnly;
 	std::vector<PARMTYPE> _parmtype;
+#ifndef EXCLUDE_COMMAND_VALIDATION
+    bool IsParameterCountValid(size_t count, wxString& msg) const;
+    bool AreValuesValid(const wxArrayString& components, ScheduleManager* scheduleManager, wxString& msg) const;
+#endif
 	Command(const std::string& name, int parms, const PARMTYPE *parmtypes, bool reqSelPL, bool reqSelPLS, bool reqSelSch, bool reqPlayPL, bool reqPlaySch, bool worksInSlaveMode, bool worksInQueuedMode, bool userSelectable, bool uiOnly);
 #ifndef EXCLUDE_COMMAND_VALIDATION
     bool IsValid(wxString parms, PlayList* selectedPlayList, PlayListStep* selectedPlayListStep, Schedule* selectedSchedule, ScheduleManager* scheduleManager, wxString& msg, bool queueMode) const;
+    // only the parameters: their number, and that what they name exists
+    bool AreParametersValid(const wxString& parms, ScheduleManager* scheduleManager, wxString& msg) const;
 #endif
     bool IsUserSelectable() const { return _userSelectable; }
     bool IsUIOnly() const { return _uiOnly; }

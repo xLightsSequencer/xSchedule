@@ -784,6 +784,7 @@ IF EXIST "$(SolutionDir)..\bin\*.cfg" copy "$(SolutionDir)..\bin\*.cfg" "$(Targe
     <ClInclude Include="PlayList\StepClock.h" />
     <ClInclude Include="StepTimecode.h" />
     <ClInclude Include="CommandLimits.h" />
+    <ClInclude Include="CommandModes.h" />
     <ClInclude Include="CommandParameters.h" />
     <ClInclude Include="SustainDialog.h" />
     <ClInclude Include="SyncArtNet.h" />

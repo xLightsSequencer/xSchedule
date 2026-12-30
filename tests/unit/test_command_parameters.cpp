@@ -46,6 +46,18 @@ TEST_CASE("Parameters are counted as they are split", "[command]") {
     }
 }
 
+// issue #270
+TEST_CASE("A sign alone or nothing is no number", "[command]") {
+    CHECK(CommandParameters::IsWholeNumber("0"));
+    CHECK(CommandParameters::IsWholeNumber("80"));
+    CHECK(CommandParameters::IsWholeNumber("-5"));
+    CHECK(CommandParameters::IsWholeNumber("+5"));
+    for (const char* it : { "", "-", "+", " ", "--5", "5-", "1e3", "1.5", "80%" }) {
+        INFO("'" << it << "'");
+        CHECK_FALSE(CommandParameters::IsWholeNumber(it));
+    }
+}
+
 TEST_CASE("Event and Run Command parameters with a comma", "[command]") {
     // a playlist with a comma in its name, for a command that takes one
     CHECK(CommandParameters::JoinEntered("Kids, Early", "", "", 1) == "Kids\\, Early");

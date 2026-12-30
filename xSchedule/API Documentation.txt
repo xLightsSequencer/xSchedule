@@ -489,6 +489,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 		Start test mode <testmode>|<model>|<interval>|<level 1>|<level 2>
 			Puts xSchedule in test mode. This is a single parameter with the values separated by |. Values other than the test mode are optional.
 			If model is blank all channels are tested. If model is specified only that model is tested (models are looked up in the GetModels stash key - see below).
+			A test mode or model that doesn't exist fails and changes nothing.
 			Interval is in milliseconds; the levels are the channel values (0-255) used by the test mode.
 
 		Stop test mode
@@ -506,7 +507,7 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 
 		Set mode <mode|mode|mode>
 			Sets the test/master/remote modes of xSchedule. You can have one remote mode and many master modes. If more than one remote
-			mode is specified the last one listed wins. Modes are not case sensitive and can be:
+			mode is specified the last one listed wins. If one of the modes doesn't exist nothing is changed. Modes are not case sensitive and can be:
 				Standalone
 				Test
 				Master_FPPUnicast
@@ -530,7 +531,8 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			Set the frame interval to the specified ms. This overrides any animation frame rate. Minimum is 15ms. Maximum is 10,000ms. If it is set to zero then the override is disabled and the sequence frame rate is used.
 
 		Fire plugin event <plugin>|<plugin parameters>
-			Fires an event to the named plugin with the specified data
+			Fires an event to the named plugin with the specified data. The plugin can be named by its menu item label or its file name
+			without the extension. It fails if there is no such plugin, it isn't started, or it doesn't use the event.
 			If the plugin name is * then the event is sent to all plugins.
 			The plugin parameters are interpreted by the plugin
 

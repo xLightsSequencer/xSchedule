@@ -91,6 +91,12 @@ inline std::string JoinEntered(const std::string& p1, const std::string& p2, con
     return escaped;
 }
 
+// digits, with a sign in front at most. wxString::IsNumber also accepts nothing at all, or only the sign.
+inline bool IsWholeNumber(const std::string& value) {
+    const size_t from = value[0] == '-' || value[0] == '+' ? 1 : 0;
+    return value.size() > from && value.find_first_not_of("0123456789", from) == std::string::npos;
+}
+
 // The value of a command that takes one parameter: only \, is changed. Everything else stays as it is written,
 // so a network folder keeps its two backslashes.
 inline wxString Single(const wxString& parameters) {

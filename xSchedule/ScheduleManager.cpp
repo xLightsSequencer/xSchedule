@@ -33,6 +33,7 @@
 #include "Holidays.h"
 #include "StashKey.h"
 #include "CommandLimits.h"
+#include "CommandModes.h"
 #include "CommandParameters.h"
 #include "ShowBackups.h"
 #include "UserButton.h"
@@ -1988,15 +1989,27 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     if (ep.size() > 0) {
                         std::string plugin = ep[0];
 
+                        // everything after the plugin is for the plugin, also when it holds a | of its own
                         std::string eps = "";
-                        if (ep.size() > 1) {
-                            eps = ep[1];
+                        for (size_t i = 1; i < ep.size(); ++i) {
+                            eps += (i > 1 ? "|" : "") + ep[i].ToStdString();
                         }
 
+                        PluginManager& plugins = ((xScheduleApp*)wxTheApp)->GetFrame()->GetPluginManager();
                         if (plugin == "*") {
-                            ((xScheduleApp*)wxTheApp)->GetFrame()->GetPluginManager().FireEvent("Command", eps);
-                        } else {
-                            ((xScheduleApp*)wxTheApp)->GetFrame()->GetPluginManager().FirePluginEvent(plugin, "Command", eps);
+                            result = plugins.FireEvent("Command", eps);
+                            if (!result) {
+                                msg = "No running plugin used the event";
+                            }
+                        } else if (const std::string found = plugins.FindPlugin(plugin); found == "") {
+                            msg = "Plugin not found";
+                            result = false;
+                        } else if (!plugins.IsStarted(found)) {
+                            msg = "Plugin is not started";
+                            result = false;
+                        } else if (!plugins.FirePluginEvent(found, "Command", eps)) {
+                            msg = "The plugin did not use the event";
+                            result = false;
                         }
                     } else {
                         msg = "No plugin specified";
@@ -2053,51 +2066,14 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         }
                     }
                 } else if (command == "Set mode") {
-                    int mode = (int)SYNCMODE::STANDALONE;
-                    REMOTEMODE remote = REMOTEMODE::DISABLED;
-                    bool test = false;
-                    wxArrayString modes = wxSplit(parameters, '|');
-                    for (const auto& it : modes) {
-                        auto m = it.Lower().Trim().Trim(false);
-                        if (m == "test") {
-                            test = true;
-                        } else if (m == "master_fppunicast") {
-                            mode |= (int)SYNCMODE::FPPUNICASTMASTER;
-                        } else if (m == "master_fppunicastcsv") {
-                            mode |= (int)SYNCMODE::FPPUNICASTCSVMASTER;
-                        } else if (m == "master_artnet") {
-                            mode |= (int)SYNCMODE::ARTNETMASTER;
-                        } else if (m == "master_fppbroadcast") {
-                            mode |= (int)SYNCMODE::FPPBROADCASTMASTER;
-                        } else if (m == "master_midi") {
-                            mode |= (int)SYNCMODE::MIDIMASTER;
-                        } else if (m == "master_osc") {
-                            mode |= (int)SYNCMODE::OSCMASTER;
-                        } else if (m == "remote_fppunicast") {
-                            remote = REMOTEMODE::FPPSLAVE;
-                        } else if (m == "remote_artnet") {
-                            remote = REMOTEMODE::ARTNETSLAVE;
-                        } else if (m == "remote_fppbroadcast") {
-                            remote = REMOTEMODE::FPPSLAVE;
-                        } else if (m == "remote_fpp") {
-                            remote = REMOTEMODE::FPPSLAVE;
-                        } else if (m == "remote_fppcsv") {
-                            remote = REMOTEMODE::FPPCSVSLAVE;
-                        } else if (m == "remote_midi") {
-                            remote = REMOTEMODE::MIDISLAVE;
-                        } else if (m == "remote_smpte") {
-                            remote = REMOTEMODE::SMPTESLAVE;
-                        } else if (m == "remote_osc") {
-                            remote = REMOTEMODE::OSCSLAVE;
-                        } else if (m == "standalone") {
-                            // no need to do anything
-                        } else {
-                            result = false;
-                            msg = "Invalid mode set '" + m + "'";
-                        }
+                    std::string unknown;
+                    if (const auto modes = CommandModes::Parse(parameters.ToStdString(), unknown); modes.has_value()) {
+                        SetTestMode(modes->test);
+                        SetMode(modes->mode, modes->remote);
+                    } else {
+                        result = false;
+                        msg = "Invalid mode set '" + unknown + "'";
                     }
-                    SetTestMode(test);
-                    SetMode(mode, remote);
                 } else if (command == "Play specified playlist if nothing running") {
                     PlayList* running = GetRunningPlayList();
                     PlayList* p = GetPlayList(DecodePlayList(parameters));
@@ -2760,18 +2736,24 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     }
                 } else if (command == "Start test mode") {
                     wxArrayString pp = wxSplit(parameters, '|');
-                    if (pp.size() > 0) {
-                        GetOptions()->GetTestOptions()->SetMode(pp[0]);
+                    // nothing is changed when the mode or the model isn't known
+                    std::string testMode;
+                    if (pp.size() > 0 && pp[0] != "") {
+                        testMode = TestOptions::FindMode(pp[0].ToStdString());
+                        if (testMode == "") {
+                            result = false;
+                            msg = "Unknown test mode '" + pp[0] + "'.";
+                        }
                     }
-                    if (pp.size() > 1) {
-                        long start = -1;
-                        long end = -1;
+                    long start = -1;
+                    long end = -1;
+                    if (result && pp.size() > 1 && pp[1] != "") {
                         wxString data1;
                         wxString msg1;
                         RetrieveData("GetModels", data1, msg1);
                         try {
                             nlohmann::json root = nlohmann::json::parse(data1.ToStdString());
-                        
+
                             if (root.contains("models") && root["models"].is_array()) {
                                 auto models = root["models"];
                                 for (const auto& m : models) {
@@ -2788,6 +2770,18 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                         } catch (const std::exception& ex) {
                             spdlog::error("Unable to load models JSON: {}", ex.what());
                         }
+                        if (start == -1) {
+                            result = false;
+                            msg = "Unknown model '" + pp[1] + "'.";
+                        }
+                    }
+                    if (!result) {
+                        pp.clear();
+                    }
+                    if (pp.size() > 0) {
+                        GetOptions()->GetTestOptions()->SetMode(testMode == "" ? "Alternate" : testMode);
+                    }
+                    if (pp.size() > 1) {
                         GetOptions()->GetTestOptions()->SetBounds(start, end);
                     }
                     if (pp.size() > 2) {
@@ -2802,7 +2796,9 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     if (pp.size() > 4) {
                         GetOptions()->GetTestOptions()->SetLevel2(wxAtoi(pp[4]));
                     }
-                    SetTestMode(true);
+                    if (result) {
+                        SetTestMode(true);
+                    }
                 } else if (command == "Stop test mode") {
                     GetOptions()->GetTestOptions()->ClearBounds();
                     SetTestMode(false);
@@ -2846,7 +2842,16 @@ bool ScheduleManager::Action(const wxString& command, const wxString& parameters
                     }
                     scheduleChanged = true;
                 } else if (command == "Run command at end of current step") {
-                    PlayList* p = GetRunningPlayList();
+                    // a mistake in it is told now, not when it runs
+                    const auto [checkCommand, checkParameters] = CommandParameters::SplitCommand(parameters);
+                    if (const Command* check = _commandManager.GetCommand(checkCommand.ToStdString()); check == nullptr) {
+                        result = false;
+                        msg = "Unknown command '" + checkCommand + "'.";
+                    } else {
+                        result = check->AreParametersValid(checkParameters, this, msg);
+                    }
+
+                    PlayList* p = result ? GetRunningPlayList() : nullptr;
 
                     if (p != nullptr) {
                         const auto [stepCommand, stepParameters] = CommandParameters::SplitCommand(parameters);
@@ -3931,6 +3936,10 @@ bool ScheduleManager::ToggleCurrentPlayListRandom(wxString& msg) {
     PlayList* p = GetRunningPlayList();
 
     if (p != nullptr) {
+        if (p->GetShuffle()) {
+            msg = "The playlist is set to always shuffle.";
+            return false;
+        }
         return p->SetRandom(!p->IsRandom());
     } else {
         msg = "No playlist currently playing.";

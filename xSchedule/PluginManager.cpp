@@ -263,6 +263,11 @@ std::string PluginManager::GetPluginFromLabel(const std::string& label) const
     return "";
 }
 
+std::string PluginManager::FindPlugin(const std::string& name) const
+{
+    return _plugins.find(name) != _plugins.end() ? name : GetPluginFromLabel(name);
+}
+
 bool PluginManager::SendCommand(const std::string& plugin, const std::string& command, const std::string& parameters, bool* success, std::string* msg)
 {
     if (_plugins.find(plugin) == _plugins.end()) {
@@ -282,6 +287,11 @@ bool PluginManager::SendCommand(const std::string& plugin, const std::string& co
         *success = fn(command.c_str(), parameters.c_str(), message, sizeof(message));
         message[sizeof(message) - 1] = 0x00;
         *msg = message;
+    }
+    else {
+        *success = false;
+        *msg = "This plugin takes no commands";
+        return false;
     }
     return true;
 }
