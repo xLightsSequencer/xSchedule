@@ -3351,7 +3351,7 @@ void ScheduleManager::StopRunningPlayList(wxUint32 id, bool atendofcurrentstep, 
     }
 }
 
-void ScheduleManager::GetNextScheduledPlayList(PlayList** p, Schedule** s) {
+void ScheduleManager::GetNextScheduledPlayList(PlayList** p, Schedule** s, NextTriggers& nextTriggers) {
     *p = nullptr;
     *s = nullptr;
     ;
@@ -3359,7 +3359,7 @@ void ScheduleManager::GetNextScheduledPlayList(PlayList** p, Schedule** s) {
     for (const auto& pit : _playLists) {
         auto schedules = pit->GetSchedules();
         for (const auto& sit : schedules) {
-            wxDateTime n = sit->GetNextTriggerDateTime();
+            wxDateTime n = nextTriggers.Get(sit);
             if (n != wxDateTime((time_t)0)) {
                 if (next == wxDateTime((time_t)0)) {
                     *p = pit;
@@ -3568,7 +3568,8 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
     } else if (c == "getnextscheduledplaylist") {
         PlayList* p = nullptr;
         Schedule* s = nullptr;
-        GetNextScheduledPlayList(&p, &s);
+        NextTriggers nextTriggers;
+        GetNextScheduledPlayList(&p, &s, nextTriggers);
 
         if (p == nullptr) {
             data = "{\"playlistname\":\"\",\"playlistid\":\"\",\"schedulename\":\"\",\"scheduleid\":\"\",\"start\":\"Never\",\"end\":\"\",\"reference\":\"" + reference + "\"}";
@@ -3577,7 +3578,7 @@ bool ScheduleManager::Query(const wxString& command, const wxString& parameters,
                    "\"playlistid\":\"" + wxString::Format("%i", p->GetId()).ToStdString() + "\"," +
                    "\"schedulename\":\"" + JSONSafe(s->GetName()) + "\"," +
                    "\"scheduleid\":\"" + wxString::Format("%i", s->GetId()).ToStdString() + "\"," +
-                   "\"start\":\"" + s->GetNextTriggerTime() + "\"," +
+                   "\"start\":\"" + s->GetNextTriggerTime(nextTriggers.Get(s)) + "\"," +
                    "\"end\":\"" + s->GetEndTimeAsString() + "\"," +
                    "\"reference\":\"" + reference + "\"" +
                    "}";

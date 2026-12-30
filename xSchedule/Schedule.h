@@ -13,6 +13,7 @@
 #include <wx/wx.h>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 class wxWindow;
@@ -208,7 +209,9 @@ class Schedule
         // inactive schedule or a skip date still gets its window (skipped is set for a skip date) so a calendar can
         // show it; check GetEnabled() and skipped before treating it as one that runs.
         bool GetWindowStartingOn(const wxDateTime& night, wxDateTime& start, wxDateTime& end, bool& skipped) const;
-        std::string GetNextTriggerTime();
+        std::string GetNextTriggerTime() { return GetNextTriggerTime(GetNextTriggerDateTime()); }
+        // the same as text, for what GetNextTriggerDateTime just gave
+        std::string GetNextTriggerTime(const wxDateTime& next) const;
         std::string GetNextEndTime(const wxDateTime& now = wxDateTime::Now()) const;
         void AddMinsToEndTime(int mins);
         // the same for a show that runs at now; true if its off time had passed and it is on again
@@ -225,4 +228,20 @@ class Schedule
         bool ShouldFireAgain(const wxDateTime& now = wxDateTime::Now()) const { return _fireFrequency != "Fire once" && ShouldFire(now); }
         // the playlist was (re)started at now, so a repeating schedule doesn't fire again in that minute
         void DidFire(const wxDateTime& now = wxDateTime::Now());
+};
+
+// When schedules run next, each worked out only once. For one update of the window, which shows it in several places;
+// don't keep it any longer, as time goes on and schedules are edited.
+class NextTriggers
+{
+    std::unordered_map<Schedule*, wxDateTime> _next;
+
+    public:
+
+        wxDateTime Get(Schedule* schedule)
+        {
+            const auto [it, added] = _next.try_emplace(schedule);
+            if (added) it->second = schedule->GetNextTriggerDateTime();
+            return it->second;
+        }
 };

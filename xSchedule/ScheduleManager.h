@@ -211,7 +211,7 @@ public:
         return _outputManager;
     }
     int GetNonStoppedCount() const;
-    void GetNextScheduledPlayList(PlayList** p, Schedule** s);
+    void GetNextScheduledPlayList(PlayList** p, Schedule** s, NextTriggers& nextTriggers);
     RunningSchedule* GetRunningSchedule() const;
     RunningSchedule* GetRunningSchedule(const std::string& schedulename) const;
     RunningSchedule* GetRunningSchedule(Schedule* schedule) const;

@@ -977,9 +977,9 @@ std::string Schedule::GetNextNthDay(const wxDateTime& from) const
     return "Unknown";
 }
 
-std::string Schedule::GetNextTriggerTime()
+std::string Schedule::GetNextTriggerTime(const wxDateTime& next) const
 {
-    if (CheckActive())
+    if (_active)
     {
         if (GetFireFrequency() == "Fire once")
         {
@@ -996,7 +996,6 @@ std::string Schedule::GetNextTriggerTime()
         }
     }
 
-    wxDateTime next = GetNextStartAfter(wxDateTime::Now());
     if (next == wxDateTime((time_t)0))
     {
         return "Never";
