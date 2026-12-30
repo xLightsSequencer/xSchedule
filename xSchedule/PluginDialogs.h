@@ -28,6 +28,8 @@
 // OK/Cancel handlers can stay as they are: EndDialog on a dialog that isn't modal hides it. Create the dialog with
 // new. The plugin's copy of wx never runs the idle processing Destroy() relies on, so a closed dialog is deleted the
 // next time a dialog is shown instead.
+//
+// onClose doesn't run when the dialog is deleted together with its parent, because the plugin is being stopped.
 namespace PluginDialogs {
 inline std::vector<wxWeakRef<wxDialog>>& Closed()
 {
@@ -80,6 +82,8 @@ inline void ShowPluginDialog(wxDialog* dlg, int okButtonId, std::function<void(b
         // Windows also sends this when the owner is minimised; Hide() has already cleared IsShown() when it is closed
         if (event.IsShown() || dlg->IsShown() || *closed) return;
         *closed = true;
+        // the plugin is being stopped and its window takes this dialog with it: nothing is left for onClose to work with
+        if (parent != nullptr && parent->IsBeingDeleted()) return;
 
         if (parent != nullptr) {
             parent->Enable();

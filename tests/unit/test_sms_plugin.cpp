@@ -12,8 +12,11 @@
 #include <atomic>
 #include <chrono>
 #include <cwchar>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <future>
+#include <iterator>
 #include <set>
 #include <stdexcept>
 #include <thread>
@@ -447,6 +450,33 @@ TEST_CASE("SMS options are the same after saving and loading", "[sms]") {
         next.Load(folder);
         CHECK(next.GetMagicWords().size() == 3);
     }
+}
+
+TEST_CASE("Saving the SMS options replaces the old file instead of writing over it", "[sms]") {
+    TempDir dir;
+    const std::string folder = dir.path.string();
+    const auto file = dir.path / "xSMSDaemon.xSMSDaemon";
+    const auto old = dir.path / "old";
+
+    SMSDaemonOptions options;
+    options.SetToken("made-up-1");
+    REQUIRE(options.Save(folder));
+    // a second name for the same file: it shows what happens to the old one
+    std::filesystem::create_hard_link(file, old);
+
+    options.SetToken("made-up-2");
+    REQUIRE(options.Save(folder));
+
+    std::ifstream in(old, std::ios::binary);
+    const std::string content{ std::istreambuf_iterator<char>(in), {} };
+    CHECK(content.find("made-up-1") != std::string::npos);
+    CHECK(content.find("made-up-2") == std::string::npos);
+
+    SMSDaemonOptions next;
+    next.Load(folder);
+    CHECK(next.GetToken() == "made-up-2");
+    // no temporary file stays behind
+    CHECK(std::distance(std::filesystem::directory_iterator(dir.path), {}) == 2);
 }
 
 TEST_CASE("A magic word's parameters keep their accents", "[sms]") {
