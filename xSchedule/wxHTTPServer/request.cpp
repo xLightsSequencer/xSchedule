@@ -28,12 +28,24 @@ HttpRequest::HttpRequest(HttpConnection &connection, const wxString &input) :
 
 void HttpRequest::Parse(const wxString &input)
 {
-	wxArrayString rows = wxSplit(input, '\n');
-    _data = "";
+	// the rows end at the empty one, what follows is the data. No escape character: a backslash is only a backslash
+	size_t headersEnd = input.length();
+	size_t dataStart = input.length();
+	for (size_t from = 0, lf; (lf = input.find('\n', from)) != wxString::npos; from = lf + 1)
+	{
+		if (lf == from || (lf == from + 1 && input[from] == '\r'))
+		{
+			headersEnd = from;
+			dataStart = lf + 1;
+			break;
+		}
+	}
+	wxArrayString rows = wxSplit(input.Left(headersEnd), '\n', '\0');
+    _data = input.Mid(dataStart);
 
 	if (rows.Count() > 0)
 	{
-		wxArrayString tokens = wxSplit(rows[0], ' ');
+		wxArrayString tokens = wxSplit(rows[0], ' ', '\0');
 
 		if (tokens.Count() > 0)
 			_method = tokens[0].Trim(true).Trim(false);
@@ -44,36 +56,36 @@ void HttpRequest::Parse(const wxString &input)
 
 		wxLogMessage("new request: Method '%s', URI '%s', Version '%s'", _method, _uri, _version);
 
-        int state = 0; // processing headers
-
 		for (size_t i = 1; i < rows.Count(); i++)
 		{
-            if (state == 0)
-            {
-                if (rows[i] == "" || rows[i] == "\r") state = 1;
+			int index = rows[i].Find(':');
 
-                int index = rows[i].Find(':');
+			if (index != -1)
+			{
+				wxString key = rows[i].Mid(0, index);
+				key.Trim(true).Trim(false);
 
-                if (index != -1)
-                {
-                    wxString key = rows[i].Mid(0, index);
-                    key.Trim(true).Trim(false);
+				wxString value = rows[i].Mid(index + 1);
+				value.Trim(true).Trim(false);
 
-                    wxString value = rows[i].Mid(index + 1);
-                    value.Trim(true).Trim(false);
-
-                    _headers.Add(key, value);
-                }
-            }
-            else if (state == 1)
-            {
-                _data += rows[i];
-
-                // dont add a carriage return to the last line
-                if (i < rows.Count() - 1) _data += "\n";
-            }
+				_headers.Add(key, value);
+			}
 		}
 	}
+}
+
+bool HttpRequest::WantsClose() const
+{
+	bool keep = _version.CmpNoCase("HTTP/1.0") != 0;
+	for (auto option : wxSplit(_headers["Connection"], ',', '\0'))
+	{
+		option.Trim(true).Trim(false);
+		if (option.CmpNoCase("close") == 0)
+			return true;
+		if (option.CmpNoCase("keep-alive") == 0)
+			keep = true;
+	}
+	return !keep;
 }
 
 bool HttpIsCrossSiteRequest(const HttpRequest &request)

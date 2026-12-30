@@ -121,6 +121,13 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        A web server port that is in use no longer holds up the show with a message box. The
                                main window shows it, and the port is tried again every few seconds (issue #124)
     -bug (ryanbuzzanca)        Web requests to a plugin are answered once, not twice (issue #128)
+    -bug (ryanbuzzanca)        A mistake in a command changes nothing and is answered with what is wrong: an unknown
+                               mode in Set mode or Start test mode, a model, plugin or command that doesn't exist, or a
+                               lone - or + as a number. Fire plugin event takes the plugin's name from the menu and
+                               keeps text after a second | (issue #270)
+    -bug (ryanbuzzanca)        Web server: the connection closes after the answer when a program asks for that,
+                               backslashes in stored data and settings are kept, and a line break in a name no longer
+                               makes an answer unreadable (issue #280)
     -bug (ryanbuzzanca)        A new web password logs out the pages that used the old one (issue #130)
     -bug (derwin)              Web API stash: stored text with accented or other non-ASCII characters is no
                                longer cut short (issue #96)
@@ -150,6 +157,8 @@ XSCHEDULE RELEASE NOTES
     -bug (derwin)              Serial events using the DMX protocol now fire; the packets were misread and
                                dropped (issue #101)
     -bug (ryanbuzzanca)        Crash reports: passwords in the show file and the log are replaced by *** (issue #226)
+    -bug (ryanbuzzanca)        URL items: the log no longer shows logins, what comes after the ? in the address, or the
+                               whole answer. If you shared an older log, change that password or key (issue #281)
     -bug (ryanbuzzanca)        Main window: Delete, Ctrl+C and Ctrl+V only work on a playlist or schedule while the
                                tree is in use, not while you are in another list. The question before deleting says
                                what goes, and No is the default (issue #257)
@@ -293,6 +302,13 @@ XSCHEDULE RELEASE NOTES
                                longer crash when the show folder is changed while they are open (issue #165)
     -bug (ryanbuzzanca)        Change show folder command: unsaved changes are saved, with a backup, instead of a
                                question that stops the show (issue #127)
+    -bug (ryanbuzzanca)        Change show folder from the web, an event or a schedule no longer crashes xSchedule when
+                               a window is open on the show computer: the command fails and says so (issue #258)
+    -bug (ryanbuzzanca)        Close xSchedule as a command closes without asking and saves your changes, and Change
+                               show folder starts the plugins again with the new show. Closing the window yourself
+                               during a show asks first, and you can cancel (issue #273)
+    -bug (derwin)              The "Update Available" notice at startup no longer keeps the main window from opening
+                               until somebody answers it
     -bug (ryanbuzzanca)        MIDI timecode and playlist items find their device by name. If the timecode device is
                                missing the show starts without a message box and tries it again (issue #140)
     -bug (ryanbuzzanca)        Changing the mode or closing the Events dialog no longer stops the lights for up to a

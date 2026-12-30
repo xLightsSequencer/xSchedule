@@ -80,6 +80,8 @@ private:
         bool FireEvent(const std::string& eventType, const std::string& eventParam);
         bool IsStarted(const std::string& plugin) const;
         std::string GetPluginFromLabel(const std::string& label) const;
+        // by the name of its file or by its label in the menu, empty if there is none
+        std::string FindPlugin(const std::string& name) const;
         bool SendCommand(const std::string& plugin, const std::string& command, const std::string& parameters, bool* success, std::string* msg);
 };
 #endif

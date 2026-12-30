@@ -18,6 +18,7 @@
 #include <log.h>
 #include "City.h"
 #include "Holidays.h"
+#include "JSONEscape.h"
 #include "../xlights/src-core/utils/UtilFunctions.h"
 
 int __scheduleid = 0;
@@ -300,7 +301,7 @@ std::string Schedule::GetJSON(const std::string& reference)
  
     if (reference != "")
     {
-        res += "\",\"reference\":\"" + JSONSafe(reference);
+        res += "\",\"reference\":\"" + JSONEscape(reference);
     }
 
     res += "\",\"scheduleend\":\"" + (CheckActive() ? GetNextEndTime() : "N/A") +

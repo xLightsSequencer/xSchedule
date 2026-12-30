@@ -104,10 +104,8 @@ std::tuple<size_t,size_t> Command::GetMandatoryParametersCount() const
 #ifndef EXCLUDE_COMMAND_VALIDATION
 bool Command::IsValid(wxString parms, PlayList* selectedPlayList, PlayListStep* selectedPlayListStep, Schedule* selectedSchedule, ScheduleManager* scheduleManager, wxString& msg, bool queuedMode) const
 {
-    auto components = wxSplit(parms, ',');
-    auto [minp, maxp ] = GetMandatoryParametersCount();
-    if (_parms != -1 && (minp > components.Count() || maxp < components.Count())) {
-        msg = wxString::Format("Invalid number of parameters. Found %d when there should be between %d and %d.", (int)components.Count(), (int)minp, (int)maxp).ToStdString();
+    const auto components = wxSplit(parms, ',');
+    if (!IsParameterCountValid(components.Count(), msg)) {
         return false;
     }
 
@@ -148,8 +146,30 @@ bool Command::IsValid(wxString parms, PlayList* selectedPlayList, PlayListStep* 
         return false;
     }
 
+    return AreValuesValid(components, scheduleManager, msg);
+}
+
+bool Command::AreParametersValid(const wxString& parms, ScheduleManager* scheduleManager, wxString& msg) const
+{
+    const auto components = wxSplit(parms, ',');
+    return IsParameterCountValid(components.Count(), msg) && AreValuesValid(components, scheduleManager, msg);
+}
+
+bool Command::IsParameterCountValid(size_t count, wxString& msg) const
+{
+    auto [minp, maxp] = GetMandatoryParametersCount();
+    if (_parms != -1 && (minp > count || maxp < count)) {
+        msg = wxString::Format("Invalid number of parameters. Found %d when there should be between %d and %d.", (int)count, (int)minp, (int)maxp).ToStdString();
+        return false;
+    }
+    return true;
+}
+
+bool Command::AreValuesValid(const wxArrayString& components, ScheduleManager* scheduleManager, wxString& msg) const
+{
+    PlayList* pl = nullptr;
     for (int i = 0; i < _parms; i++) {
-        if (_parmtype[i] == PARMTYPE::INTEGER && !components[i].IsNumber()) {
+        if (_parmtype[i] == PARMTYPE::INTEGER && !CommandParameters::IsWholeNumber(components[i].ToStdString())) {
             msg = wxString::Format("Parameter %d: '%s' is not a number.", i + 1, components[i].c_str()).ToStdString();
             return false;
         } else if (_parmtype[i] == PARMTYPE::PLAYLIST && scheduleManager->GetPlayList(components[i].ToStdString()) == nullptr && scheduleManager->GetPlayList(scheduleManager->DecodePlayList(components[i].ToStdString())) == nullptr) {

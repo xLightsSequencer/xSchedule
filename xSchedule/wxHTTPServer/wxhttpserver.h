@@ -234,6 +234,8 @@ public:
 	bool HasQueuedRequests() const { return _queuedRequests; }
 	// handles requests already received, without reading more
 	bool HandleQueuedRequests();
+	// the client asked to close the connection after the answer, and all of the answer has been sent
+	bool IsAnsweredAndClosing() const { return _closeAfterAnswer && _closing && !HasOutbound(); }
 
 	// properties
 	inline bool IsOpen() { return (_socket && _socket->IsOk()); }
@@ -246,6 +248,7 @@ protected:
 	bool ParseFrames();
 	bool HandlePending();
 	bool HandleHttpRequest(const wxString &content);
+	bool AnswerHttpRequest(HttpRequest &request);
 	bool WebSocketHandshake(HttpRequest &request);
 	bool Queue(const void *data, size_t length);
 	// answers with an error and closes the connection once that has been sent
@@ -276,6 +279,7 @@ protected:
 	std::chrono::steady_clock::time_point _lastActivity;
 	bool              _failed = false;
 	bool              _closing = false;
+	bool              _closeAfterAnswer = false;
 };
 
 //WX_DECLARE_EXPORTED_HASH_MAP(wxSocketBase *, HttpConnection *, wxPointerHash, wxPointerEqual, ConnectionMap);
@@ -315,6 +319,9 @@ public:
 
 	inline wxString operator[](int index) const { return _headers[index]; }
 	inline wxString operator[](const wxString &key) const { return _headers[key]; }
+
+	// whether the client waits for the connection to close: it says so, or it uses HTTP/1.0 and doesn't ask to keep it
+	bool WantsClose() const;
 
 protected:
 	HttpConnection &_connection;

@@ -238,6 +238,16 @@ public:
     TestOptions(wxXmlNode* node);
     virtual ~TestOptions() {
     }
+    // the mode with this name in any case, empty if there is none
+    static std::string FindMode(const std::string& name) {
+        for (int m = TEST_ALTERNATE; m <= TEST_C; ++m) {
+            const std::string mode = DecodeMode((TESTMODE)m);
+            if (wxString(mode).IsSameAs(name, false)) {
+                return mode;
+            }
+        }
+        return "";
+    }
     void SetMode(std::string mode) {
         if (EncodeMode(mode) != _mode) {
             _mode = EncodeMode(mode);
