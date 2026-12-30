@@ -148,8 +148,6 @@ class ScheduleManager {
     void MakeShowXml(wxXmlDocument& doc);
     void ManageBackground();
     bool DoText(PlayListItemText* pliText, const wxString& text, const wxString& properties);
-    void StartVirtualMatrices();
-    void StopVirtualMatrices();
     void StartStep(const std::string stepName);
     PlayListItem* FindRunProcessNamed(const std::string& item) const;
     void TestFrame(uint8_t* buffer, long totalChannels, long msec);
@@ -358,6 +356,8 @@ public:
         return _immediatePlay == nullptr && running != nullptr && running != _queuedSongs;
     }
     void SetOutputToLights(xScheduleFrame* frame, bool otl, bool interactive);
+    void StartVirtualMatrices();
+    void StopVirtualMatrices();
     void CheckScheduleIntegrity(bool display);
     void ImportxLightsSchedule(const std::string& filename);
     bool DoXyzzy(const wxString& command, const wxString& parameters, wxString& result, const wxString& reference);

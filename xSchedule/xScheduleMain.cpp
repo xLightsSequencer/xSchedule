@@ -4399,31 +4399,25 @@ void xScheduleFrame::UpdateUI(bool force)
 
     logger_frame->debug("        Web request status updated {}ms", sw.Time());
 
-    if (!_suspendOTL) {
-        if (!__schedule->GetOptions()->IsSendOffWhenNotRunning() && __schedule->GetManualOutputToLights() == -1) {
-            if (__schedule->GetRunningPlayList() == nullptr && !__schedule->IsXyzzy() && !__schedule->IsTest()) {
-                if (__schedule->IsOutputToLights())
-                    __schedule->SetOutputToLights(this, false, false);
-            }
-            else {
-                if (!__schedule->IsOutputToLights())
-                    __schedule->SetOutputToLights(this, true, false);
-            }
+    if (!__schedule->GetOptions()->IsSendOffWhenNotRunning() && __schedule->GetManualOutputToLights() == -1) {
+        if (__schedule->GetRunningPlayList() == nullptr && !__schedule->IsXyzzy() && !__schedule->IsTest()) {
+            if (__schedule->IsOutputToLights())
+                __schedule->SetOutputToLights(this, false, false);
         }
         else {
-            if (__schedule->GetManualOutputToLights() == 0) {
-                if (__schedule->IsOutputToLights())
-                    __schedule->SetOutputToLights(this, false, false);
-            }
-            else if (__schedule->GetManualOutputToLights() == 1) {
-                if (!__schedule->IsOutputToLights())
-                    __schedule->SetOutputToLights(this, true, false);
-            }
+            if (!__schedule->IsOutputToLights())
+                __schedule->SetOutputToLights(this, true, false);
         }
     }
     else {
-        if (__schedule->IsOutputToLights())
-            __schedule->SetOutputToLights(this, false, false);
+        if (__schedule->GetManualOutputToLights() == 0) {
+            if (__schedule->IsOutputToLights())
+                __schedule->SetOutputToLights(this, false, false);
+        }
+        else if (__schedule->GetManualOutputToLights() == 1) {
+            if (!__schedule->IsOutputToLights())
+                __schedule->SetOutputToLights(this, true, false);
+        }
     }
 
     logger_frame->debug("        Managed output to lights {}ms", sw.Time());
@@ -4704,27 +4698,18 @@ void xScheduleFrame::OnMenuItem_ImportxLightsSelected(wxCommandEvent& event)
 
 void xScheduleFrame::OnMenuItem_VirtualMatricesSelected(wxCommandEvent& event)
 {
-    // suspend output to lights as we may make a change not compatible with outputting to lights
-    bool ol = __schedule->IsOutputToLights();
-    _suspendOTL = true;
-    if (ol)
-    {
-        __schedule->SetOutputToLights(this, false, true);
-    }
-
     auto vmatrices = __schedule->GetOptions()->GetVirtualMatrices();
     VirtualMatricesDialog dlg(this, __schedule->GetOutputManager(), vmatrices, __schedule->GetOptions());
 
+    // the lights stay on. OK closes the windows of the old matrices and replaces the list in one go, between two frames.
     if (dlg.ShowModal() == wxID_OK)
     {
         // it is updated directly
         __schedule->SetDirty();
-    }
-
-    _suspendOTL = false;
-    if (ol)
-    {
-        __schedule->SetOutputToLights(this, true, true);
+        if (__schedule->IsOutputToLights())
+        {
+            __schedule->StartVirtualMatrices();
+        }
     }
 
     UpdateUI();
