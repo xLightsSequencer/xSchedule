@@ -19,6 +19,7 @@
 
 // XML 1.0 has no way to write some characters, not even escaped: a file with one of them in it can't be read again.
 // They are invisible and can come in with a paste, such as character 11 for a line break copied from Word.
+// Save() writes a document to a file in large pieces.
 namespace XmlText
 {
     // text without the characters XML 1.0 does not allow

@@ -5,7 +5,6 @@
 #include "XmlText.h"
 #include "support/TempDir.h"
 
-#include <wx/log.h>
 #include <wx/mstream.h>
 #include <wx/wfstream.h>
 #include <wx/xml/xml.h>
@@ -19,7 +18,7 @@
 #include <string>
 
 namespace {
-// 5 steps are smaller than the buffer, 1500 are about 300 KB
+// 5 steps are smaller than the buffer, 1500 are about 260 KB
 std::unique_ptr<wxXmlDocument> MakeDoc(int steps) {
     auto doc = std::make_unique<wxXmlDocument>();
     auto* root = new wxXmlNode(nullptr, wxXML_ELEMENT_NODE, "xSchedule");
@@ -102,7 +101,7 @@ TEST_CASE("A saved show has the bytes wxXmlDocument writes", "[xmlsave]") {
         REQUIRE(out.IsOk());
         REQUIRE(XmlText::Save(*doc, out));
         REQUIRE(out.Commit());
-        CHECK((ReadAll(file) == Expected(*doc))); // extra parentheses: don't print 300 KB
+        CHECK((ReadAll(file) == Expected(*doc))); // extra parentheses: don't print 260 KB
     }
 }
 
@@ -132,13 +131,21 @@ TEST_CASE("A save that fails leaves the show file as it was", "[xmlsave]") {
             INFO(steps << " steps, room for " << room);
             FullDiskTempFile out(wxString(file.string()), room);
             REQUIRE(out.IsOk());
-            CHECK_FALSE(XmlText::Save(*doc, out));
-            out.Discard();
+            // as ScheduleManager::Save() does it
+            const bool saved = XmlText::Save(*doc, out) && out.Commit();
+            CHECK_FALSE(saved);
+            if (!saved) out.Discard();
             CHECK(ReadAll(file) == "the show before");
             const auto files = std::distance(std::filesystem::directory_iterator(file.parent_path()), std::filesystem::directory_iterator());
             CHECK(files == 1); // no temporary file is left behind
         }
     }
+}
+
+TEST_CASE("A document that can't be written is not saved", "[xmlsave]") {
+    const wxXmlDocument doc; // no root
+    SmallDisk disk;
+    CHECK_FALSE(XmlText::Save(doc, disk));
 }
 
 TEST_CASE("A show is written in large pieces", "[xmlsave]") {
