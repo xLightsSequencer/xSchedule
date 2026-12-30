@@ -272,6 +272,19 @@ XSCHEDULE RELEASE NOTES
                                at the beginning, and every 90 minutes keeps to its times if xSchedule starts late (issue #90)
     -bug (ryanbuzzanca)        A queued song, or one chosen to play at the end of the current step, is loaded in the
                                background too, so the lights no longer stop for a moment when it starts (issue #158)
+    -bug (ryanbuzzanca)        An event playlist step lights up and ends while no show plays, also when only "Send data
+                               when not running sequence" is on. A show that ends while one plays no longer turns its
+                               lights off for a moment (issue #239)
+    -bug (ryanbuzzanca)        Play one random step and Jump to random step also pick at random when the playlist has
+                               fewer than 4 steps, and no longer crash xSchedule when it has none (issue #242)
+    -bug (ryanbuzzanca)        Run command at end of current step: when it is used several times during a step, all the
+                               commands run in that order, instead of only the last one (issue #243)
+    -bug (ryanbuzzanca)        Refresh current playlist: a single step still stops at its end instead of playing the
+                               whole playlist, a step that loops keeps looping, and commands, songs and playlists
+                               waiting for the end of the step still wait for it (issue #248)
+    -bug (ryanbuzzanca)        The background playlist is still the background after it was renamed and the show is
+                               opened again. Changes to it are seen when you press Ok, and deleting it ends the
+                               background (issue #247)
     -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
                                also excluded from random (issue #89)
     -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept

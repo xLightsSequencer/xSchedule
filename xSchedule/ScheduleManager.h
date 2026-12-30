@@ -32,6 +32,7 @@
 class PlayListItemText;
 class ScheduleOptions;
 class PlayList;
+struct PlayListRequests;
 class OutputManager;
 class RunningSchedule;
 class PlayListStep;
@@ -262,6 +263,7 @@ public:
     void AddPlayList(PlayList* playlist);
     bool IsQueuedPlaylistRunning() const;
     void RemovePlayList(PlayList* playlist);
+    void PlayListEdited(PlayList* playlist);
     PlayList* GetRunningPlayList() const;
     // The running playlist's position, safe to call from any thread. The Art-Net and MIDI timecode master threads
     // use it instead of GetRunningPlayList(): the main thread stops and deletes playlists while they run. Taken
@@ -333,7 +335,8 @@ public:
     void StopPlayList(PlayList* playlist, bool atendofcurrentstep, bool sustain = false, bool stopSchedules = false);
     bool ReleaseFinishedImmediatePlay();
 private:
-    bool StartManualPlayList(PlayList* playlist, size_t& rate, bool loop = false, const std::string& step = "", bool forcelast = false, int loops = -1, bool random = false, int steploops = -1);
+    // requests are what was asked of the playlist that this one takes the place of, if any
+    bool StartManualPlayList(PlayList* playlist, size_t& rate, bool loop = false, const std::string& step = "", bool forcelast = false, int loops = -1, bool random = false, int steploops = -1, const PlayListRequests* requests = nullptr);
     void ClearInterruptedPlays();
     void CancelPlayNext();
     // StopPlayList without forgetting a "play next" or interrupted playlist waiting on it. By id, as it can delete the

@@ -38,8 +38,6 @@ bool compare_sched(const Schedule* first, const Schedule* second) {
 
 PlayList::PlayList(OutputManager* outputManager, wxXmlNode* node) {
     _reentrancyCounter = 0;
-    _commandAtEndOfCurrentStep = "";
-    _commandParametersAtEndOfCurrentStep = "";
     _loops = -1;
     _id = __playlistid++;
     _forceNextStep = "";
@@ -73,8 +71,7 @@ void PlayList::ForgetChildren() {
 }
 
 PlayList& PlayList::operator=(PlayList& playlist) {
-    _commandAtEndOfCurrentStep = "";
-    _commandParametersAtEndOfCurrentStep = "";
+    _commandsAtEndOfCurrentStep = {};
     _lastSavedChangeCount = playlist._lastSavedChangeCount;
     _changeCount = playlist._changeCount;
     _firstOnlyOnce = playlist._firstOnlyOnce;
@@ -124,8 +121,6 @@ PlayList::PlayList(PlayList& playlist, bool newid, const PlayListStep* onlyStep)
     spdlog::debug("Copying playlist {} steps {}.", (const char*)playlist.GetName().c_str(), onlyStep == nullptr ? playlist.GetSteps().size() : 1);
 
     _reentrancyCounter = 0;
-    _commandAtEndOfCurrentStep = "";
-    _commandParametersAtEndOfCurrentStep = "";
     _forceNextStep = "";
     _suspendAtEndOfStep = false;
     _loopStep = false;
@@ -164,8 +159,6 @@ PlayList::PlayList(PlayList& playlist, bool newid, const PlayListStep* onlyStep)
 
 PlayList::PlayList() {
     _reentrancyCounter = 0;
-    _commandAtEndOfCurrentStep = "";
-    _commandParametersAtEndOfCurrentStep = "";
     _loops = -1;
     _id = __playlistid++;
     _forceNextStep = "";
@@ -928,7 +921,7 @@ void PlayList::TogglePause() {
 
 int PlayList::Suspend(bool suspend) {
     // it makes way now, so it doesn't have to at the end of its step, unless that is for a song requested there
-    if (suspend && _commandAtEndOfCurrentStep != "Enqueue playlist step")
+    if (suspend && !_commandsAtEndOfCurrentStep.IsQueuingSong())
         _suspendAtEndOfStep = false;
 
     if (_currentStep == nullptr)
@@ -1036,15 +1029,12 @@ bool PlayList::MoveToNextStep(bool suppressNext) {
     _currentStep->Stop();
     StopEveryStep();
 
-    if (_commandAtEndOfCurrentStep != "") {
-        spdlog::info("Step completed so running command: '{}' parameters: '{}'.", (const char*)_commandAtEndOfCurrentStep.c_str(), (const char*)_commandParametersAtEndOfCurrentStep.c_str());
+    for (const auto& [command, parameters] : _commandsAtEndOfCurrentStep.Take()) {
+        spdlog::info("Step completed so running command: '{}' parameters: '{}'.", command, parameters);
 
         wxCommandEvent event(EVT_RUNACTION);
-        event.SetString(_commandAtEndOfCurrentStep + "|" + _commandParametersAtEndOfCurrentStep);
+        event.SetString(command + "|" + parameters);
         wxPostEvent(wxGetApp().GetTopWindow(), event);
-
-        _commandAtEndOfCurrentStep = "";
-        _commandParametersAtEndOfCurrentStep = "";
     }
 
     if (!suppressNext) {
@@ -1223,6 +1213,13 @@ PlayListStep* PlayList::GetStep(const std::string& step) {
     return nullptr;
 }
 
+// The step that was asked for with a jump at the end of the current one, empty if none was. By id, as it may be renamed
+// in the playlist this one was copied from.
+std::string PlayList::GetStepAtEndOfCurrentStep() {
+    const PlayListStep* step = _forceNextStep.empty() ? nullptr : GetStep(_forceNextStep);
+    return step == nullptr ? _forceNextStep : PlayListStep::GetStepNameWithId(step->GetId());
+}
+
 PlayListStep* PlayList::GetStep(wxUint32 step) {
     {
         ReentrancyCounter rec(_reentrancyCounter);
@@ -1282,6 +1279,15 @@ PlayListStep* PlayList::GetRandomStep() {
             return next;
         }
     }
+}
+
+PlayListStep* PlayList::GetRandomStepForCommand() {
+    ReentrancyCounter rec(_reentrancyCounter);
+    PlayListStep* step = PickStepForCommand(_steps, _firstOnlyOnce, _lastOnlyOnce, _played, _currentStep, rand());
+    if (step != nullptr) {
+        spdlog::info("Playlist {}: a command randomly chose step {}.", GetNameNoTime(), step->GetNameNoTime());
+    }
+    return step;
 }
 
 bool PlayList::LoopStep(const std::string step) {

@@ -291,13 +291,13 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This jumps back to the step that played prior to the current step in the currently playing playlist.
 
 		Jump to random step in current playlist
-			This stops the current step and jumps to a randomly chosen alternative step in the playlist (excluding any steps flagged as being only played at the beginning or end of the playlist). Randomness requires at least 4 non play-once steps or it will not act randomly.
+			This stops the current step and jumps to a randomly chosen alternative step in the playlist (excluding any steps flagged as being only played at the beginning or end of the playlist or as excluded from random, unless there are no others).
 
 		Jump to random step in specified playlist <playlist name>
-			This starts the named playlist at a random step (excluding any steps flagged as being only played at the beginning or end of the playlist). Randomness requires at least 4 non play-once steps or it will not act randomly. At the end of the step the playlist will continue to play.
+			This starts the named playlist at a random step (excluding any steps flagged as being only played at the beginning or end of the playlist or as excluded from random, unless there are no others). At the end of the step the playlist will continue to play. If the playlist has no steps an error is returned.
 
 		Play one random step in specified playlist <playlist name>
-			This plays the named playlist at a random step (excluding any steps flagged as being only played at the beginning or end of the playlist). Randomness requires at least 4 non play-once steps or it will not act randomly. At the end of the step the playlist will stop.
+			This plays the named playlist at a random step (excluding any steps flagged as being only played at the beginning or end of the playlist or as excluded from random, unless there are no others). At the end of the step the playlist will stop. If the playlist has no steps an error is returned.
 
 		Jump to specified step in current playlist <step name>
 			This jumps to the named step in the currently playing playlist. At the end of the step the playlist will continue to play.
@@ -393,10 +393,10 @@ http://<host:port>/xScheduleCommand?Command=<command>&Parameters=<parameters>
 			This API clears out the list of queued songs.
 
 		Refresh current playlist
-			This API stops and reloads the currently playing playlist. Play is resumed from the start of the currently playing step (assuming this step still exists in the playlist - if it doesnt the playlist plays from the start). This is useful to quickly restart a playlist after you have changed it and would generally only be called from a button on the GUI.
+			This API stops and reloads the currently playing playlist. Play is resumed from the start of the currently playing step (assuming this step still exists in the playlist - if it doesnt the playlist plays from the start). It still stops where it would have, for example at the end of the step after Play playlist step, and what was asked for the end of the step still happens. This is useful to quickly restart a playlist after you have changed it and would generally only be called from a button on the GUI.
 
 		Run command at end of current step <command>,<parameters>
-			This API is a catchall to run any other command gracefully at the end of the currently playing step. Everything after the first comma is passed to the command as its parameters.
+			This API is a catchall to run any other command gracefully at the end of the currently playing step. Everything after the first comma is passed to the command as its parameters. When this is used several times during a step, all the commands run in the order they were given. A command that is given again while it waits, with the same parameters, runs once.
 
 		Bring to foreground
 			This API forces the scheduler (and all its windows) into the foreground. Why? Good question ... I was asked for it.
