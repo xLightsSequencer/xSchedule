@@ -221,6 +221,8 @@ XSCHEDULE RELEASE NOTES
                                longer makes the saved show unreadable (issue #171)
     -bug (derwin)              A show file that can't be read is reported on the main window, and xSchedule asks
                                before saving over it, instead of quietly opening an empty show (issue #102)
+    -enh (ryanbuzzanca)        Saving a large show while it plays holds up the lights for a much shorter time
+                               (issue #291)
     -bug (derwin)              Calendar: a night shown step by step, and Check Season, follow Branch steps instead of
                                listing them as steps of their own (issue #95)
     -enh (ryanbuzzanca)        Text and Screen Map items and the games use less processor time on a matrix whose start
