@@ -71,6 +71,15 @@ inline long PositionForFrame(int32_t frame, size_t frameMS) {
     return (long)std::min((long long)frame * (long long)frameMS, (long long)MAX_POSITION_MS);
 }
 
+// Where an FPP sync packet is in the song. Its frame number counts frames of the master's file, which may have another
+// frame rate than this computer's copy, so the seconds are used when there are any, as FPP itself does.
+inline long PositionForFPPSync(float seconds, uint32_t frame, size_t frameMS) {
+    if (seconds > 0.0001f) {
+        return (long)std::min((double)seconds * 1000.0 + 0.5, (double)MAX_POSITION_MS);
+    }
+    return PositionForFrame((int32_t)std::min(frame, (uint32_t)MAX_POSITION_MS), frameMS);
+}
+
 // Where a progress from 0 to 1 is in a step of this length
 inline long PositionForProgress(float progress, size_t lengthMS) {
     if (!(progress > 0.0f)) return 0;

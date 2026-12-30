@@ -26,6 +26,7 @@ class SyncOSC : public SyncBase
     OSCTIME _timeType = OSCTIME::TIME_MILLISECONDS;
     OSCFRAME _frameCode = OSCFRAME::FRAME_DEFAULT;
     wxIPV4address _remoteAddr;
+    mutable std::string _sentPath; // of the last time sent, until the stop
 
     void SendOSC(const OSCPacket& osc) const;
 

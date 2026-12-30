@@ -892,6 +892,9 @@
     <ClInclude Include="PlayList\PlayListItemAudioPanel.h">
       <Filter>PlayList</Filter>
     </ClInclude>
+    <ClInclude Include="PlayList\BackgroundAndEvents.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
     <ClInclude Include="PlayList\BranchCondition.h">
       <Filter>PlayList</Filter>
     </ClInclude>
@@ -1022,6 +1025,9 @@
       <Filter>PlayList</Filter>
     </ClInclude>
     <ClInclude Include="PlayList\PlayListPanel.h">
+      <Filter>PlayList</Filter>
+    </ClInclude>
+    <ClInclude Include="PlayList\PlayListRequests.h">
       <Filter>PlayList</Filter>
     </ClInclude>
     <ClInclude Include="PlayList\PlayListSimpleDialog.h">

@@ -251,3 +251,56 @@ TEST_CASE("Shuffle plays every eligible step", "[playlist][shuffle]") {
     played = { 2, 3, 4 };
     CHECK(PlayList::PickRandomStep(eligible, played, static_cast<const ShuffleStep*>(&d), 0u) == &a);
 }
+
+TEST_CASE("A command that asks for a random step takes any number of steps", "[playlist][shuffle]") {
+    // issue #242: the rule for shuffling was used, so with three steps or fewer it was always the first one
+    ShuffleStep a{ 1 }, b{ 2 }, c{ 3 }, d{ 4 }, out{ 5, true }, other{ 6, true }, branch{ 7, false, true };
+    std::list<wxUint32> played;
+    auto pick = [&](const std::list<ShuffleStep*>& steps, ShuffleStep* current = nullptr, unsigned int random = 0, bool once = false) {
+        return PlayList::PickStepForCommand(steps, once, once, played, current, random);
+    };
+
+    for (const std::list<ShuffleStep*>& steps : { std::list<ShuffleStep*>{ &a, &b }, { &a, &b, &c }, { &a, &b, &c, &d } }) {
+        INFO(steps.size() << " steps");
+        played.clear();
+        std::set<ShuffleStep*> firsts;
+        for (unsigned int random = 0; random < 12; ++random) {
+            played.clear();
+            firsts.insert(pick(steps, nullptr, random)); // the first time the button is pressed
+        }
+        CHECK(firsts.size() == steps.size());
+
+        std::set<ShuffleStep*> pass;
+        played.clear();
+        for (size_t i = 0; i < steps.size(); ++i) pass.insert(pick(steps, nullptr, (unsigned int)i * 7919));
+        CHECK(pass.size() == steps.size()); // each of them before one comes again
+
+        ShuffleStep* last = nullptr;
+        int twice = 0;
+        for (unsigned int random = 0; random < 60; ++random) {
+            ShuffleStep* step = pick(steps, nullptr, random * 7919 / 3);
+            if (step == last) ++twice;
+            last = step;
+        }
+        CHECK(twice == 0); // nor twice in a row when all of them have had their turn
+    }
+
+    // another step than the one that plays, if there is one
+    played.clear();
+    for (unsigned int random = 0; random < 6; ++random) CHECK(pick({ &a, &b }, &b, random) == &a);
+    CHECK(pick({ &a }, &a) == &a);
+
+    // the steps shuffling leaves out aren't picked, unless there is nothing else
+    played.clear();
+    for (unsigned int random = 0; random < 6; ++random) CHECK(pick({ &out, &a, &branch }, nullptr, random) == &a);
+    std::set<ShuffleStep*> left;
+    for (unsigned int random = 0; random < 6; ++random) left.insert(pick({ &out, &other }, nullptr, random));
+    CHECK(left.size() == 2);
+    CHECK(pick({ &a }, nullptr, 0, true) == &a);
+
+    // no steps, as in a playlist that has only "every step" steps
+    CHECK(pick({}) == nullptr);
+
+    // shuffling itself still needs four
+    CHECK(PlayList::RandomSteps(std::list<ShuffleStep*>{ &a, &b, &c }, false, false).size() < 4);
+}

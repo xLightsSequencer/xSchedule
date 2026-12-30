@@ -109,33 +109,25 @@ void ListenerCSVFPP::Poll() {
 
         if (_socket->GetLastIOReadSize() != 0) {
             if (IsValidHeader(buffer)) {
-                char* cr = strchr((char*)buffer, '\n');
-                if (cr != nullptr) {
-                    *cr = 0x00;
-                }
-
-                wxString msg = wxString((const char*)buffer);
+                std::string msg((const char*)buffer);
+                msg = msg.substr(0, msg.find('\n'));
 
                 if (msg == _lastMessage) {
                     // we dont want to double process
                 } else {
-                    spdlog::debug("Pkt {}.", (const char*)msg.c_str());
+                    spdlog::debug("Pkt {}.", msg);
                     _lastMessage = msg;
-                    wxArrayString components = wxSplit(msg, ',');
 
-                    if (components.size() >= 5) {
-                        // uint8_t packetType = wxAtoi(components[3]);
-                        std::string fileName = components[4].ToStdString();
-                        int action = wxAtoi(components[3]);
-                        if (components.size() >= 7 && action == SYNC_PKT_SYNC) {
-                            int secondsElapsed = wxAtoi(components[5]) * 1000 + wxAtoi(components[6]);
-                            _listenerManager->Sync(fileName, secondsElapsed, GetType());
-                        } else if (action == SYNC_PKT_STOP) {
-                            spdlog::debug("!!!!!!!!!!!!!!!!!!!!!!!!!!! Remote stop {}.", (const char*)fileName.c_str());
-                            _listenerManager->Sync(fileName, 0xFFFFFFFF, GetType());
-                        } else if (action == SYNC_PKT_START) {
-                            spdlog::debug("!!!!!!!!!!!!!!!!!!!!!!!!!!! Remote start {}.", (const char*)fileName.c_str());
-                            _listenerManager->Sync(fileName, 0, GetType());
+                    FPPCSVSync sync;
+                    if (ParseFPPCSVSync(msg, sync)) {
+                        if (sync.type == SYNC_PKT_SYNC) {
+                            _listenerManager->Sync(sync.sequence, sync.ms, GetType());
+                        } else if (sync.type == SYNC_PKT_STOP) {
+                            spdlog::debug("!!!!!!!!!!!!!!!!!!!!!!!!!!! Remote stop {}.", sync.sequence);
+                            _listenerManager->Sync(sync.sequence, 0xFFFFFFFF, GetType());
+                        } else if (sync.type == SYNC_PKT_START) {
+                            spdlog::debug("!!!!!!!!!!!!!!!!!!!!!!!!!!! Remote start {}.", sync.sequence);
+                            _listenerManager->Sync(sync.sequence, 0, GetType());
                         }
                     }
                     spdlog::debug("Pkt dispatched.");

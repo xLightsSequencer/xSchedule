@@ -4261,6 +4261,7 @@ void xScheduleFrame::EditSelectedItem(bool forceadvanced)
         PlayList* playlist = (PlayList*)((MyTreeItemData*)TreeCtrl_PlayListsSchedules->GetItemData(treeitem))->GetData();
         if (playlist->Configure(this, __schedule->GetOutputManager(), __schedule->GetOptions(), forceadvanced || __schedule->GetOptions()->IsAdvancedMode()) != nullptr)
         {
+            __schedule->PlayListEdited(playlist);
             TreeCtrl_PlayListsSchedules->SetItemText(treeitem, PlayListLabel(playlist));
         }
     }
@@ -4456,7 +4457,7 @@ void xScheduleFrame::UpdateUI(bool force)
 
     if (!_suspendOTL) {
         if (!__schedule->GetOptions()->IsSendOffWhenNotRunning() && __schedule->GetManualOutputToLights() == -1) {
-            if (__schedule->GetRunningPlayList() == nullptr && !__schedule->IsXyzzy() && !__schedule->IsTest()) {
+            if (!__schedule->NeedsOutputToLights()) {
                 if (__schedule->IsOutputToLights())
                     __schedule->SetOutputToLights(this, false, false);
             }

@@ -124,3 +124,15 @@ TEST_CASE("Nothing is left of a step that runs past its length", "[playlist][ste
     CHECK(PlayListStep::GetTimeLeft(1000, 1000) == 0);
     CHECK(PlayListStep::GetTimeLeft(1000, 5000) == 0); // used to wrap around to a huge number
 }
+
+TEST_CASE("A command that arrives after its time is refused", "[command]") {
+    const std::string now = "2026-12-24 18:00:10";
+    CHECK_FALSE(CommandParameters::IsTooLate("", now)); // no limit
+    CHECK_FALSE(CommandParameters::IsTooLate("2026-12-24 18:00:10", now));
+    CHECK_FALSE(CommandParameters::IsTooLate("2026-12-25 00:00:01", now));
+    CHECK(CommandParameters::IsTooLate("2026-12-24 18:00:09", now));
+    CHECK(CommandParameters::IsTooLate("2025-12-31 23:59:59", now));
+    // not a time: refused, not carried out without a limit
+    CHECK(CommandParameters::IsTooLate("tomorrow", now));
+    CHECK(CommandParameters::IsTooLate("2026-12-24T18:00:20", now));
+}

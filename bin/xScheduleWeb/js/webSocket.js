@@ -1,6 +1,6 @@
 // Create WebSocket connection.
 url = (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + location.hostname + (location.port ? ':' + location.port : '');
-const socket = new ReconnectingWebSocket(url);
+const socket = new ReconnectingWebSocket(url, null, { maxReconnectInterval: 2000 });
 // Connection opened
 socket.addEventListener('open', function(event) {
   console.log("Socket Opened");
@@ -8,6 +8,7 @@ socket.addEventListener('open', function(event) {
 
 socket.addEventListener('message', function(event) {
   var response = JSON.parse(event.data);
+  heardFromServer(response, true);
 
   if (response.result == 'not logged in') {
     window.location.href = "login.html";
@@ -28,6 +29,7 @@ socket.addEventListener('message', function(event) {
     if (response.result == 'failed' && !(asked && asked.showsFailure)) {
       notification('Failed: ' + response.message, 'danger', '0');
     }
+    if (response.result == 'ok') commandCarriedOut(response.command);
   }
 
   //Run Fuction if refrence is set

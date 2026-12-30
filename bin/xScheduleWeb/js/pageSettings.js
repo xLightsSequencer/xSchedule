@@ -62,10 +62,14 @@ function updateSettings() {
     }]
   };
   //Save settings, Update UI
-  storeKey('uiSettings', JSON.stringify(updatedSettings));
-  uiSettings = updatedSettings;
-  populateUI();
-  populateSideBar();
+  storeKey('uiSettings', JSON.stringify(updatedSettings), '', function() {
+    uiSettings = updatedSettings;
+    populateUI();
+  });
+}
 
-
+function resetSettings() {
+  if (window.confirm('Reset the web settings to the defaults? The name, the color and the buttons change on every phone and computer, and this cannot be undone.')) {
+    loadUISettings(true);
+  }
 }

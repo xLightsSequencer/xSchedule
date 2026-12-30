@@ -16,7 +16,7 @@ function loadSMSData(){
 	
   if (pausedSMS) return;
 	
-  if (socket.readyState == 1) {
+  if (socketAlive()) {
     socket.send('{"Type":"xSMSDaemon","Command":"GetSMSQueue", "Reference":"populateSMS"}');
   }else{
     $.ajax({
@@ -35,6 +35,7 @@ function loadSMSData(){
 function AMR(response)
 {
   console.log(response);	
+  unansweredCommands = unansweredCommands.filter(function(name) { return name != 'Allow' && name != 'Suppress'; });
   loadSMSData();
 }
 
@@ -42,11 +43,15 @@ function AllowMessage(message, allow, id)
 {
   var all = "y";
   if (!allow) all = "n";
-  if (socket.readyState == 1) {
+  var name = allow ? 'Allow' : 'Suppress';
+  if (connectionLost()) {
+    sayNotSent(name);
+  } else if (socketAlive()) {
 	var msg = '{"Type":"xSMSDaemon","Command":"ModerateSMS", "Reference":"AMR", "Data":"'+all+',' + message.substring(0, 40)+'"}';
 	//console.log(msg);
 	//console.log(msg.length);
     socket.send(msg);
+    unansweredCommands.push(name);
 	
 	if (pausedSMS)
 	{
@@ -75,7 +80,7 @@ function AllowMessage(message, allow, id)
           notification('Failed: ' + response.message, 'danger', '0');
       },
       error: function(response) {
-        notification(response.result + ': ' + response.message, 'danger', '1');
+        sayNoAnswer(name);
       }
     });
   }

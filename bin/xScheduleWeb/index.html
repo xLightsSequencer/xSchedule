@@ -86,6 +86,20 @@
       </div>
     </header>
 
+    <div class="container" id="connectionBar">
+      <div id="connectionLost" class="alert alert-danger" role="alert" style="display: none"></div>
+    </div>
+    <div class="container" id="pageNotices">
+      <div id="lightsOff" class="alert alert-warning" role="alert" style="display: none">
+        <span id="lightsOffText"></span>
+        <button type="button" class="btn btn-default btn-sm" onclick="runCommand('Toggle output to lights')">Switch the lights on</button>
+      </div>
+      <div id="overlaysOn" class="alert alert-warning" role="alert" style="display: none">
+        A test color, from the Test page or the API, lies over the show.
+        <button type="button" class="btn btn-default btn-sm" onclick="updatePage('plugin', 'Test')">Open the Test page</button>
+      </div>
+    </div>
+
 <div id="pageContent"></div>
 
     <footer class="footer-box" id="footer">
@@ -135,6 +149,7 @@
     <script src="js/core.js"></script>
     <script src="js/toggleButtons.js"></script>
     <script src="js/webSocket.js"></script>
+    <script src="js/connection.js"></script>
     <script src="js/xyzzy.js"></script>
     <script src="js/xyzzy2.js"></script>
     <script src="js/sidebar.js"></script>

@@ -1,10 +1,14 @@
 $(document).ready(function() {
-  // fall back to polling whenever the web socket is not connected (it may drop and reconnect at any time)
+  // fall back to polling whenever the web socket gives no news (it may drop and reconnect at any time)
   window.setInterval(function() {
-    if (socket.readyState != 1) {
+    if (!socketAlive()) {
       updateStatus();
     }
   }, 1000);
+  // a phone that wakes up asks at once, instead of a second later
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) updateStatus();
+  });
 
   loadUISettings();
   navLoadPlaylists();
@@ -28,26 +32,28 @@ $(document).ready(function() {
       'col-md-5 text-center nav-buttons');
     $('#nutcrackerLogo').attr('height',
       '30px');
-    isMobile = true;
-
   }
 
 });
-var isMobile;
 //global status
 var playingStatus = `{status: "unknown"}`;
 
-function updateStatus() {
+// answered and failed are optional
+function updateStatus(answered, failed) {
   $.ajax({
     url: '/xScheduleQuery?Query=GetPlayingStatus',
     dataType: "json",
+    timeout: CONNECTION_LOST_MS,
     success: function(response) {
+      heardFromServer(response, false);
       playingStatus = response;
       updateNavStatus();
       if (response.status != undefined) {
         callRegisteredForStatus(response);
       }
-    }
+      if (answered) answered();
+    },
+    error: failed
   });
 }
 
@@ -66,7 +72,13 @@ function loadUISettings(resetToDefault) {
       if (response.result == "not logged in") {
         window.location.href = "login.html";
       } else {
-        if (response.result == 'failed' && response.message == '' || resetToDefault == true) {
+        var stored;
+        try {
+          stored = (typeof response === "string") ? JSON.parse(response) : response;
+        } catch (e) {
+          // can't be read: the same as nothing stored
+        }
+        if (stored == undefined || response.result == 'failed' && response.message == '' || resetToDefault == true) {
           var defaultSettings = {
             "webName": "xLights Scheduler",
             "webColor": "#004800",
@@ -92,6 +104,19 @@ function loadUISettings(resetToDefault) {
             }]
           };
 
+          if (resetToDefault == true) {
+            // only what was saved is shown: a failed reset leaves everything as it was
+            storeKey('uiSettings', JSON.stringify(defaultSettings), '10', function() {
+              notification("Loaded Default Settings", "info", "0");
+              uiSettings = defaultSettings;
+              if (currentPage == 'settings')
+                loadSettings();
+              populateUI();
+            });
+            window.scrollTo(0, 0);
+            return;
+          }
+          // nothing is stored yet: the page works with the defaults, also when they can't be saved
           storeKey('uiSettings', JSON.stringify(defaultSettings), '10');
           notification("Loaded Default Settings", "info", "0");
           uiSettings = defaultSettings;
@@ -105,12 +130,7 @@ function loadUISettings(resetToDefault) {
           if (getQueryVariable("plugin") == false) {
             populateSideBar();
           }
-          try {
-            uiSettings = (typeof response === "string") ? JSON.parse(response) : response;
-          } catch (e) {
-            loadUISettings(true);
-            return;
-          }
+          uiSettings = stored;
         }
         populateUI();
       }
@@ -151,26 +171,15 @@ function populateUI() {
     $('#toggleButtonContainer').append(`<button onclick="runCommand('Toggle loop current step')" id="steplooping" title="Loop Current Step" class="btn btn-default glyphicon glyphicon-repeat" disabled></button>`);
   if (uiSettings.navbuttons[0].playlistlooping == true)
     $('#toggleButtonContainer').append(`<button onclick="runCommand('Toggle current playlist loop')" id="playlistlooping" title="Loop Playlist" class="btn btn-default glyphicon glyphicon-refresh " disabled></button>`);
-  // On a computer the volume and brightness buttons are dragged up and down; a phone has no drag, so a tap
-  // opens a slider instead.
+  // the volume and brightness buttons open a slider
   if (uiSettings.navbuttons[0].volumeMute == true) {
-    if (isMobile == true) {
-      $('#toggleButtonContainer').append(levelControl('volumeMute', 'Volume', 'glyphicon-volume-off', 'volume',
-        `<button type="button" class="btn btn-default btn-block" onclick="runCommand('Toggle mute')">Mute / unmute</button>`));
-      wireLevelSlider('volume', 'Set volume to');
-    } else {
-      $('#toggleButtonContainer').append(`<button id="volumeMute" title="Volume Control" class="btn btn-default glyphicon glyphicon-volume-off"></button>`);
-      smartVolume();
-    }
+    $('#toggleButtonContainer').append(levelControl('volumeMute', 'Volume', 'glyphicon-volume-off', 'volume',
+      `<button type="button" class="btn btn-default btn-block" onclick="runCommand('Toggle mute')">Mute / unmute</button>`));
+    wireLevelSlider('volume', 'Set volume to');
   }
   if (uiSettings.navbuttons[0].brightnessLevel == true) {
-    if (isMobile == true) {
-      $('#toggleButtonContainer').append(levelControl('brightnessLevel', 'Brightness', 'glyphicon-flash', 'brightness', ''));
-      wireLevelSlider('brightness', 'Set brightness to n%');
-    } else {
-      $('#toggleButtonContainer').append(`<button id="brightnessLevel" title="Adjust Brightness" class="btn btn-default glyphicon glyphicon-flash"></button>`);
-      smartBrightness();
-    }
+    $('#toggleButtonContainer').append(levelControl('brightnessLevel', 'Brightness', 'glyphicon-flash', 'brightness', ''));
+    wireLevelSlider('brightness', 'Set brightness to n%');
   }
   if (uiSettings.navbuttons[0].outputtolights == true)
     $('#toggleButtonContainer').append(`<button onclick="runCommand('Toggle output to lights')" class="btn btn-danger glyphicon glyphicon-eye-open" id="outputtolights" title="Toggle Output to lights" type="button"></button>`);
@@ -253,7 +262,9 @@ function navLoadPlugins() {
 }
 
 function logout() {
-  if (socket.readyState == 1) {
+  if (connectionLost()) {
+    sayNotSent('Logout');
+  } else if (socketAlive()) {
     socket.send('{"Type":"Login","Credential":"Log Out"}');
   } else {
 
@@ -285,32 +296,57 @@ function playlistPlayButton(id) {
               </div>`;
 }
 
-function runCommand(name, param, reference) {
+// The commands of a Play button, and what to say when xSchedule has carried one out: Playlists has no player to see it
+var playedTexts = {
+  'Play specified playlist': 'The playlist was started.',
+  'Play specified playlist next': 'The playlist plays when the current step ends.',
+  'Play specified playlist now then resume': 'The playlist was started. What it interrupted carries on afterwards.',
+  'Play specified playlist now then restart interrupted step': 'The playlist was started. The step it interrupted starts again afterwards.'
+};
 
-  //if websocket if open use that
-  if (socket.readyState == 1) {
-    var message = {
-      "Type": "Command",
-      "Command": name
-    };
-    if (param != undefined) message.Parameters = String(param);
-    if (reference != undefined) message.Reference = reference;
-    socket.send(JSON.stringify(message));
+function commandCarriedOut(name) {
+  if (playedTexts[name] != undefined) {
+    notification(playedTexts[name], 'success', '1');
+  }
+}
+
+function runCommand(name, param, reference) {
+  if (!connectionLost()) {
+    sendCommand(name, param, reference);
+  } else if (lostShown) {
+    sayNotSent(name);
+    updateStatus();
+  } else {
+    // a phone that just woke up has old news, but maybe a connection
+    updateStatus(function() {
+      sendCommand(name, param, reference);
+    }, function() {
+      sayNotSent(name);
+    });
+  }
+}
+
+function sendCommand(name, param, reference) {
+  if (socketAlive()) {
+    sendSocketCommand(name, param, reference);
   } else {
     var command = encodeURIComponent(name);
     if (param != undefined)
       command += '&Parameters=' + encodeURIComponent(param);
+    if (commandNotAfter() != undefined)
+      command += '&NotAfter=' + encodeURIComponent(commandNotAfter());
 
     $.ajax({
       url: '/xScheduleCommand?Command=' + command,
+      timeout: CONNECTION_LOST_MS,
       success: function(response) {
         if (response.result == 'ok')
-          notification(response.result + ': ' + response.message, 'success', '2');
+          commandCarriedOut(name);
         if (response.result == 'failed')
           notification('Failed: ' + response.message, 'danger', '0');
       },
-      error: function(response) {
-        notification(response.result + ': ' + response.message, 'danger', '1');
+      error: function() {
+        sayNoAnswer(name);
       }
     });
   }
@@ -351,7 +387,8 @@ function escapeHtml(text) {
 }
 
 
-function storeKey(key, value, notificationLevel) {
+// onStored is called only when the server has saved it
+function storeKey(key, value, notificationLevel, onStored) {
   // written by cp16net so blame him.
   if (notificationLevel == undefined) {
     notificationLevel = "";
@@ -361,11 +398,16 @@ function storeKey(key, value, notificationLevel) {
     url: '/xScheduleStash?Command=Store&Key=' + key,
     data: value,
     success: function(response) {
+      // the server also says so with status 200 when it could not save them
+      if (response.result != 'ok') {
+        notification("Saving failed: " + (response.message || response.result), "danger", '0');
+        return;
+      }
       notification("Settings Saved", "success", notificationLevel);
-      notification(response.result + response.message, "success", "2");
+      if (onStored) onStored();
     },
     error: function(error) {
-      notification("Saving failed", "danger", '0');
+      notification("Saving failed: no answer from xSchedule", "danger", '0');
     }
   });
 }

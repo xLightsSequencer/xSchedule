@@ -137,7 +137,7 @@
 								</object>
 								<object class="sizeritem">
 									<object class="wxCheckBox" name="ID_CHECKBOX16" variable="CheckBox_SongMMSSFormat" member="yes">
-										<label>Use Song#:MM:SS timecode format</label>
+										<label>Use Song#:MM:SS timecode format (MIDI: up to 32 steps)</label>
 									</object>
 									<flag>wxALL|wxEXPAND</flag>
 									<border>5</border>

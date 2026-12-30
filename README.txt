@@ -30,6 +30,19 @@ XSCHEDULE RELEASE NOTES
                                playlists scrolls and can be searched, the list on Home follows the playing song
                                beyond the tenth, a light Nav Color gets dark text, and the menu, the settings and the
                                zoom of the browser work with the keyboard and on a phone (issue #257)
+    -bug (ryanbuzzanca)        Web interface: the eye button goes back to automatic, so lights switched on and off
+                               again while nothing plays no longer keep the next show dark. Every page says when the
+                               lights are switched off by hand. The same goes for the command Toggle output to lights
+                               (issue #259)
+    -bug (ryanbuzzanca)        Web interface: the pages, the guest buttons too, say when there is no connection to
+                               xSchedule, and a command that arrives late no longer stops a later show (issue #260)
+    -bug (ryanbuzzanca)        Web interface: the Test page shows which models are on and can switch all of them off,
+                               and Home says when a test color lies over the show (issue #265)
+    -bug (ryanbuzzanca)        Web interface: "Settings Saved" only appears when they were saved, and Reset to default
+                               asks first (issue #269)
+    -bug (ryanbuzzanca)        Web interface: volume and brightness are sliders on every device, Home follows a changed
+                               schedule, Playlists marks what plays, late answers no longer replace newer ones, and a
+                               quick login is not refused (issue #279)
     -enh (dkulp)               Date and time fields follow Windows dark mode (issue #42)
     -enh (ryanbuzzanca)        Small windows (output processing, matrices, buttons, OSC, MIDI timecode, IP lists and
                                more): OK and Cancel at the bottom right, Esc and the close box cancel, columns fit
@@ -146,6 +159,13 @@ XSCHEDULE RELEASE NOTES
                                for a moment or stopping the next one (issue #153)
     -bug (ryanbuzzanca)        FPP remotes no longer stop the next song as it starts, which left the lights off for up
                                to 0.2 seconds when the master went from one song to the next (issue #206)
+    -bug (ryanbuzzanca)        FPP remotes stop when a schedule with a hard stop ends in the middle of a song
+                               (issue #261)
+    -bug (ryanbuzzanca)        Remotes stop when their master is switched off or closed in the middle of a song
+                               (issue #263)
+    -bug (ryanbuzzanca)        FPP remotes are at the right place in the song when their copy of the sequence has
+                               another frame rate than the master's (issue #271)
+    -bug (ryanbuzzanca)        FPP CSV remotes play sequences with a comma in the name (issue #271)
     -bug (ryanbuzzanca)        OSC remotes follow the time or frame number an xSchedule master sends, at any frame
                                rate, instead of jumping to the start or stopping (issue #138)
     -bug (ryanbuzzanca)        OSC remotes no longer go back to the start of a song again and again when the name of
@@ -153,11 +173,15 @@ XSCHEDULE RELEASE NOTES
     -bug (ryanbuzzanca)        OSC remotes follow a master that sends Progress (issue #172)
     -bug (ryanbuzzanca)        OSC remotes with the /Timecode/%TIMINGITEM% path find the step by its timing item, also
                                when the step has a name of its own (issue #174)
+    -bug (ryanbuzzanca)        OSC remotes stop when their master stops: an OSC master now sends -1. Remotes that get
+                               seconds, frames or progress need this version as well (issue #263)
     -bug (ryanbuzzanca)        Choosing another sequence for an FSEQ step with Fast start audio updates its length
     -bug (ryanbuzzanca)        Art-Net timecode master: a looping playlist no longer tells remotes to stop each time it
                                starts again (issue #173)
     -bug (ryanbuzzanca)        MIDI timecode master: the time is no longer a minute ahead for a moment when the minute
                                changes (issue #139)
+    -bug (ryanbuzzanca)        Song#:MM:SS timecode over MIDI has room for 32 steps. The Options say so, and the log
+                               and Check Schedule warn about a step that has none (issue #271)
     -bug (derwin)              Timecode remotes (Art-Net, MIDI, SMPTE, OSC) stop and pause when the master does,
                                instead of jumping into the first song or starting the first playlist (issue #108)
     -bug (ryanbuzzanca)        MQTT events stay connected when an MQTT playlist item plays or another computer uses
@@ -286,6 +310,19 @@ XSCHEDULE RELEASE NOTES
                                at the beginning, and every 90 minutes keeps to its times if xSchedule starts late (issue #90)
     -bug (ryanbuzzanca)        A queued song, or one chosen to play at the end of the current step, is loaded in the
                                background too, so the lights no longer stop for a moment when it starts (issue #158)
+    -bug (ryanbuzzanca)        An event playlist step lights up and ends while no show plays, also when only "Send data
+                               when not running sequence" is on. A show that ends while one plays no longer turns its
+                               lights off for a moment (issue #239)
+    -bug (ryanbuzzanca)        Play one random step and Jump to random step also pick at random when the playlist has
+                               fewer than 4 steps, and no longer crash xSchedule when it has none (issue #242)
+    -bug (ryanbuzzanca)        Run command at end of current step: when it is used several times during a step, all the
+                               commands run in that order, instead of only the last one (issue #243)
+    -bug (ryanbuzzanca)        Refresh current playlist: a single step still stops at its end instead of playing the
+                               whole playlist, a step that loops keeps looping, and commands, songs and playlists
+                               waiting for the end of the step still wait for it (issue #248)
+    -bug (ryanbuzzanca)        The background playlist is still the background after it was renamed and the show is
+                               opened again. Changes to it are seen when you press Ok, and deleting it ends the
+                               background (issue #247)
     -bug (derwin)              Shuffle no longer leaves out a song when the first or last step plays only once and is
                                also excluded from random (issue #89)
     -bug (ryanbuzzanca)        Jumping between songs no longer fills the memory: only the song expected next is kept

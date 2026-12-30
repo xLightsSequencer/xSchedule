@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -74,6 +75,34 @@ inline bool ParseFPPCommandPacket(const uint8_t* buffer, size_t len, std::vector
         pos += slen + 1;
     }
     return fields.size() == numArgs + 2;
+}
+
+// A message of the FPP CSV protocol: "FPP,1,0,type,sequence" and a new line. A sync also has ",seconds,milliseconds" at
+// the end. The sequence name is sent as it is and can have commas of its own.
+struct FPPCSVSync {
+    int type = -1; // SYNC_PKT_*
+    std::string sequence;
+    long ms = 0;
+};
+
+inline bool ParseFPPCSVSync(const std::string& message, FPPCSVSync& sync)
+{
+    std::string rest = message.substr(0, message.find('\n'));
+    for (int i = 0; i < 4; i++) {
+        size_t comma = rest.find(',');
+        if (comma == std::string::npos) return false;
+        if (i == 3) sync.type = atoi(rest.substr(0, comma).c_str());
+        rest.erase(0, comma + 1);
+    }
+    if (sync.type == SYNC_PKT_SYNC) {
+        size_t milliseconds = rest.rfind(',');
+        size_t seconds = milliseconds == std::string::npos || milliseconds == 0 ? std::string::npos : rest.rfind(',', milliseconds - 1);
+        if (seconds == std::string::npos) return false;
+        sync.ms = atol(rest.c_str() + seconds + 1) * 1000 + atol(rest.c_str() + milliseconds + 1);
+        rest.erase(seconds);
+    }
+    sync.sequence = rest;
+    return true;
 }
 
 #endif /* _CONTROL_H */

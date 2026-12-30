@@ -181,7 +181,7 @@ OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options) {
         }
 
         // without a number that the options can use there is no position to go to, and it is no sync
-        const bool isFloat = options->IsTime() ? options->GetTimeCode() == OSCTIME::TIME_SECONDS : options->GetFrameCode() == OSCFRAME::FRAME_PROGRESS;
+        const bool isFloat = IsDecimal(options->IsTime(), options->GetTimeCode(), options->GetFrameCode());
         const size_t tags = roundTo4(path.size() + 1);
         if (tags >= (size_t)buffsize || buffer[tags] != ',')
             return;
@@ -195,23 +195,29 @@ OSCPacket::OSCPacket(uint8_t* buffer, int buffsize, OSCOptions* options) {
             return;
         }
 
+        // -1 is a stop in every format
+        bool stop = false;
         int32_t i = 0;
         float f = 0;
         const uint32_t value = ReadBE32(&buffer[number]);
         if (isFloat) {
             memcpy(&f, &value, sizeof(f));
-            if (!(f >= 0)) // or not a number at all
+            stop = f == -1.0f;
+            if (!(f >= 0) && !stop) // or not a number at all
                 return;
         } else {
             memcpy(&i, &value, sizeof(i));
-            // -1, -2 and -3 ms are a stop, pause and resume, as they are for the other listeners
+            stop = i == -1;
+            // -2 and -3 ms are a pause and resume, as they are for the other listeners
             const bool isMS = options->IsTime() && options->GetTimeCode() == OSCTIME::TIME_MILLISECONDS;
-            if (i < 0 && !(isMS && RemoteSync::IsCode(i)))
+            if (i < 0 && !stop && !(isMS && RemoteSync::IsCode(i)))
                 return;
         }
         _isSync = true;
 
-        if (options->IsTime()) {
+        if (stop) {
+            _ms = -1;
+        } else if (options->IsTime()) {
             switch (options->GetTimeCode()) {
             case OSCTIME::TIME_SECONDS:
                 _ms = ToMS(f * 1000);
@@ -374,6 +380,10 @@ void OSCPacket::Send(const std::string& ip, int port, const std::string& localIP
     socket.SendTo(remoteAddr, GetBuffer(), GetBuffSize());
 
     socket.Close();
+}
+
+bool OSCPacket::IsDecimal(bool isTime, OSCTIME time, OSCFRAME frame) {
+    return isTime ? time == OSCTIME::TIME_SECONDS : frame == OSCFRAME::FRAME_PROGRESS;
 }
 
 bool OSCPacket::IsPathValid(const std::string& path) {
