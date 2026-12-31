@@ -326,8 +326,8 @@ XSCHEDULE RELEASE NOTES
                                FPPs (issue #285)
     -bug (ryanbuzzanca)        A serial controller on an FPP that stops answering no longer freezes the lights. It is
                                now pinged once a minute like network controllers, also for Ping events (issue #183)
-    -bug (ryanbuzzanca)        Linux and macOS: xSchedule no longer crashes now and then when it closes or another show
-                               folder is chosen while it pings controllers or other addresses
+    -bug (ryanbuzzanca)        Linux: xSchedule no longer crashes now and then when it closes or loads another show
+                               while it pings controllers or other addresses (issue #308)
     -bug (derwin)              Serial playlist item: sending no longer holds up the lights while the port opens or if it
                                hangs (issue #97)
     -bug (derwin)              Song#:MM:SS timecode: a remote plays the same song as the master when the MIDI timecode
