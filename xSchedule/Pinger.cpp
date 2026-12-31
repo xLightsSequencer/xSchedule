@@ -32,6 +32,7 @@ class PingThread : public wxThread {
     std::atomic<bool> _running;
     std::mutex _lock;
     std::condition_variable _wake;
+    bool _started = false;
 
 public:
     PingThread(APinger* pinger) :
@@ -54,6 +55,22 @@ public:
         std::unique_lock<std::mutex> lock(_lock);
         _stop = true;
         _wake.notify_all();
+    }
+
+    void Start() {
+        _started = Create() == wxTHREAD_NO_ERROR && Run() == wxTHREAD_NO_ERROR;
+        if (!_started) {
+            spdlog::error("Failed to start pinging thread {}", _pinger->GetName());
+        }
+    }
+
+    // Call before deleting it. Not Delete(): outside Windows that doesn't wait for a thread that is just ending, and
+    // wxWidgets still uses the thread object then.
+    void StopAndWait() {
+        Stop();
+        if (_started) {
+            Wait();
+        }
     }
 
     // if ping fails try this many times before setting the result
@@ -111,8 +128,7 @@ APinger::APinger(ListenerManager* lm, Controller* controller, bool tellsEvents) 
     _lastResult = Output::PINGSTATE::PING_UNKNOWN;
     _failCount = 0;
     _pingThread = new PingThread(this);
-    _pingThread->Create();
-    _pingThread->Run();
+    _pingThread->Start();
 }
 
 APinger::APinger(ListenerManager* lm, const std::string ip, const std::string why) {
@@ -126,8 +142,7 @@ APinger::APinger(ListenerManager* lm, const std::string ip, const std::string wh
 
     _failCount = 0;
     _pingThread = new PingThread(this);
-    _pingThread->Create();
-    _pingThread->Run();
+    _pingThread->Start();
 }
 
 APinger::~APinger() {
@@ -220,8 +235,7 @@ void APinger::AskToStop() {
 void APinger::Stop() {
     // tell it to stop ... but it may take a bit of time to stop
     if (_pingThread != nullptr) {
-        _pingThread->Stop();
-        _pingThread->Delete();
+        _pingThread->StopAndWait();
         delete _pingThread;
         _pingThread = nullptr;
     }
