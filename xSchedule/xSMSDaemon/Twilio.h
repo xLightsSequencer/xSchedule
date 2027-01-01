@@ -44,7 +44,7 @@ class Twilio : public SMSService
                           number,
                           GetPhone(),
                           message);
-            std::string res = CurlManager::HTTPSPost(url, vars, user, token);
+            std::string res = WebPostForm(url, vars, user, token);
             //logger_base.debug("%s", (const char*)url.c_str());
             spdlog::debug("{}", HideSecret(res, { BasicLogin(user, token), token }));
             return IsAccepted(res);
@@ -69,7 +69,7 @@ class Twilio : public SMSService
             Replace(url, "{token}", token);
 
             spdlog::debug("Retrieving messages using basic auth {Account SID:Auth Token}.");
-            std::string res = CurlManager::HTTPSGet(url, user, token);
+            std::string res = WebGet(url, user, token, false);
             //logger_base.debug("%s", (const char*)url.c_str());
             const std::string logRes = HideSecret(res, { BasicLogin(user, token), token });
             spdlog::debug("{}", logRes);
