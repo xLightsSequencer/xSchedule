@@ -288,6 +288,7 @@ TEST_CASE("an FPP CSV remote plays the step with the sequence of its master", "[
     SendText(FPP_CTRL_CSV_PORT, "FPP,1,0,1,b, 2.fseq\n");
     s.Run(0.5);
     CHECK(s.Running() == "A");
+    CHECK(s.Position() >= 5250); // its time isn't taken for the song that plays
 
     SendText(FPP_CTRL_CSV_PORT, "FPP,1,0,2,b, 2.fseq,9,0\n");
     CHECK(s.Until([&] { return s.Running() == "B" && s.Position() >= 9000; }, 5));
