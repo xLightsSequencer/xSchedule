@@ -62,7 +62,7 @@ public:
         spdlog::debug("HTTPS Get {}", logURL);
         spdlog::debug("Sending SMS response did:'{}' dst:'{}' message:'{}'", GetPhone(), number, message);
         // quiet: CurlManager would otherwise log the URL, password included, at info level
-        std::string res = CurlManager::HTTPSGet(url, "", "", 10, {}, nullptr, true);
+        std::string res = WebGet(url, "", "", true);
         spdlog::debug("{}", HideSecret(res, { SMSUrlEncode(password), password }));
         return Contains(res, "status\":\"success");
     }
@@ -82,7 +82,7 @@ public:
         std::string logURL;
         std::string url = BuildURL(password, "getSMS", vars, logURL);
         spdlog::debug("Retrieving messages: {}", logURL);
-        std::string res = CurlManager::HTTPSGet(url, "", "", 10, {}, nullptr, true);
+        std::string res = WebGet(url, "", "", true);
         const std::string logRes = HideSecret(res, { SMSUrlEncode(password), password });
         spdlog::debug("Result '{}'", logRes);
         return AddAnswer(res, logRes);

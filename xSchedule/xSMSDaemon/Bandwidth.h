@@ -39,7 +39,7 @@ class Bandwidth : public SMSService
                           GetPhone(),
                           message);
             int code = 0;
-            std::string res = CurlManager::HTTPSPost(url, GetBody(GetPhone(), number, message), sid, token, "JSON", 10, {}, &code);
+            std::string res = WebPostJSON(url, GetBody(GetPhone(), number, message), sid, token, code);
 
             //logger_base.debug("%s", (const char*)url.c_str());
             spdlog::debug("{}", HideSecret(res, { BasicLogin(sid, token), token }));
@@ -63,7 +63,7 @@ class Bandwidth : public SMSService
             Replace(url, "{token}", token);
             url += "/messages?page=0&size=100";
             spdlog::debug("Retrieving messages.");
-            std::string res = CurlManager::HTTPSGet(url, sid, token);
+            std::string res = WebGet(url, sid, token, false);
             const std::string logRes = HideSecret(res, { BasicLogin(sid, token), token });
             spdlog::debug("{}", logRes);
             return AddAnswer(res, logRes);

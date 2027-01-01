@@ -127,6 +127,21 @@ class SMSService
         return std::find(counted.begin(), counted.end(), msg) != counted.end();
     }
 
+    // The services make their web calls through these, so that a test can answer in place of the service.
+    // quiet: the address has a password in it and must not be logged
+    virtual std::string WebGet(const std::string& url, const std::string& user, const std::string& password, bool quiet)
+    {
+        return CurlManager::HTTPSGet(url, user, password, 10, {}, nullptr, quiet);
+    }
+    virtual std::string WebPostForm(const std::string& url, const std::vector<CurlManager::Var>& vars, const std::string& user, const std::string& password)
+    {
+        return CurlManager::HTTPSPost(url, vars, user, password);
+    }
+    virtual std::string WebPostJSON(const std::string& url, const std::string& body, const std::string& user, const std::string& password, int& responseCode)
+    {
+        return CurlManager::HTTPSPost(url, body, user, password, "JSON", 10, {}, &responseCode);
+    }
+
     public:
 
         // The retrieve thread and the replies call virtual functions, so the thread is started by Start() once the
