@@ -1,6 +1,7 @@
 name: Unit Tests
 
-# Catch2 tests in tests/unit (see tests/unit/CMakeLists.txt). Runs on changes to the
+# Catch2 tests in tests/unit, and on Linux of the whole program in tests/app (see the
+# CMakeLists.txt in there). Runs on changes to the
 # code under test and every night, so a new build container, runner image or xlights
 # submodule bump that breaks something shows up even on days nothing was pushed. Nightly
 # and manual runs compile everything; pushes and pull requests reuse compiler output with
@@ -45,7 +46,7 @@ jobs:
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
-      CCACHE_MAXSIZE: 100M   # one build is about 25 MB
+      CCACHE_MAXSIZE: 250M   # one build is about 115 MB
 
     steps:
     - uses: actions/checkout@v5
@@ -64,11 +65,11 @@ jobs:
 
     - name: Tools
       run: |
-        for t in cmake ninja; do
+        for t in cmake ninja xvfb-run; do
           command -v $t >/dev/null || NEED="$NEED $t"
         done
         if [ -n "$NEED" ]; then
-          apt-get update -qq && apt-get install -y -qq $(echo $NEED | sed 's/ninja/ninja-build/')
+          apt-get update -qq && apt-get install -y -qq $(echo $NEED | sed 's/ninja/ninja-build/; s/xvfb-run/xvfb/')
         fi
         cmake --version | head -1
         wx-config --version
@@ -87,13 +88,6 @@ jobs:
         cmake --build build-tests -j $(nproc)
         ccache --show-stats
 
-    - name: Save ccache
-      if: github.event_name == 'push' && steps.ccache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
-      with:
-        path: ${{ github.workspace }}/.ccache
-        key: ccache-linux-unit-tests-${{ github.sha }}
-
     # With TZ unset, glibc looks at /etc/localtime again on every time conversion, and the schedule tests do
     # millions of them. This names the same file, and has it read once.
     - name: Test
@@ -103,12 +97,47 @@ jobs:
         mkdir -p results
         ctest --test-dir build-tests --output-on-failure -j $(nproc) --output-junit "$PWD/results/unit-linux-x64.xml"
 
+    # After the unit tests, so that they still run when this doesn't build
+    - name: Build the whole program
+      id: build-app
+      if: success() || failure()
+      run: |
+        cmake -S tests/app -B build-app-tests -G Ninja \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        cmake --build build-app-tests -j $(nproc)
+        ccache --show-stats
+
+    # Also when a test failed
+    - name: Save ccache
+      if: (success() || failure()) && steps.build-app.outcome == 'success' && github.event_name == 'push' && steps.ccache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ github.workspace }}/.ccache
+        key: ccache-linux-unit-tests-${{ github.sha }}
+
+    # It needs a display: Xvfb is one that nobody sees
+    - name: Test the whole program
+      if: (success() || failure()) && steps.build-app.outcome == 'success'
+      run: |
+        mkdir -p results-app
+        xvfb-run -a ctest --test-dir build-app-tests --output-on-failure -j $(nproc) --output-junit "$PWD/results-app/app-linux-x64.xml"
+
     - name: Upload results
       if: always()
       uses: actions/upload-artifact@v6
       with:
         name: results-unit-linux-x64
         path: results
+        retention-days: 14
+
+    # On its own, so that the report notices when it is missing
+    - name: Upload results of the whole program
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: results-app-linux-x64
+        path: results-app
         retention-days: 14
 
   windows:
@@ -221,7 +250,7 @@ jobs:
       run: |
         mkdir -p results
         python3 nightly_report.py --results results \
-          --expect results-unit-linux-x64,results-unit-windows-x64 \
+          --expect results-unit-linux-x64,results-unit-windows-x64,results-app-linux-x64 \
           --summary "$GITHUB_STEP_SUMMARY" --json nightly-results.json
 
     - name: Upload the aggregate

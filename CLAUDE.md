@@ -53,6 +53,15 @@ On Windows, run `xlights\ci_scripts\fetch_dependencies.ps1 -Only Dependencies` f
 - A test must also pass on a busy computer: wait for a condition with a generous limit instead of sleeping, and measure a time limit as the quickest of a few tries. Tests that need a fixed port get the `[port]` tag, so that `ctest -j` runs them one at a time.
 - Don't mix fixed dates with the real clock. A new `Schedule`'s last firing is two hours before now, and every-year holiday seasons are worked out from `Today()`. Pass the time in instead (`ShouldFireAt`, `CheckActiveAt`, `GetNextStartAfter`, `DidFire(when)`): a fixed-date test that reads the clock starts failing once its date has passed (PR #34).
 
+### Tests of the whole program
+`tests/app/` (Linux only, a CMake project of its own) links every source of `xSchedule.cbp` and runs the real `xScheduleFrame`, never shown, on a temporary show folder: commands, playback, what a controller on 127.0.0.1 receives, sync, events, the web API, and saving and editing. The same CI job runs it.
+```bash
+cmake -S tests/app -B build-app-tests -G Ninja && cmake --build build-app-tests
+xvfb-run -a ctest --test-dir build-app-tests --output-on-failure -j 4
+```
+- Put a test in `tests/unit/` when it can do without the window. This one is for what only shows when the parts work together.
+- `Show` (`support/Show.h`) makes the show from a few lines of XML and turns the event loop: `s.Until(condition)` runs the program until something has happened. Only packets to 127.0.0.1, and ports from `FreePort()`; the tests of protocols with a fixed port get the `[port]` tag. No FPP listener, so no FPP events or FPP remote mode: it answers every FPP device on the network that asks who is there.
+
 ### Caches on GitHub Actions
 Pushes and pull requests reuse earlier work; the nightly unit tests, the nightly installer, releases, the weekly Ubuntu CI and every run started by hand compile everything. When you change one of these, keep the key complete, so nothing outdated is used:
 - Compiler output (`ccache-*`): ccache itself compares the source, the headers it included, the options and the compiler. A new header that hides another one of the same name is not noticed; the builds from scratch find that. On Windows `ci_scripts/install_ccache.ps1` installs it and gives it a name for the whole compiler, because it only looks at `cl.exe`; `build_scripts/msw/ccache.props` puts it in front of the compiler for `win_CI.yml`.

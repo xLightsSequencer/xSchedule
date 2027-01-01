@@ -23,8 +23,8 @@ MAX_LISTED = 10
 RECENT = 14
 REPO = os.environ.get("GITHUB_REPOSITORY") or "xLightsSequencer/xSchedule"
 SERIES_COLORS = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)"]
-LABELS = {"unit": "Unit tests"}
-SUITE_ORDER = ["unit"]
+LABELS = {"unit": "Unit tests", "app": "Whole program"}
+SUITE_ORDER = ["unit", "app"]
 PLATFORMS = {"linux-x64": "Linux x64", "windows-x64": "Windows x64", "macos-arm64": "macOS arm64"}
 
 CSS = """
@@ -183,7 +183,7 @@ def render(history):
              '<meta name="viewport" content="width=device-width, initial-scale=1">',
              "<title>xSchedule tests</title><style>%s</style></head><body><main>" % CSS,
              "<h1>xSchedule tests</h1>",
-             '<p class="sub">Nightly runs of the xSchedule unit tests (Catch2, <code>tests/unit</code>) '
+             '<p class="sub">Nightly runs of the xSchedule tests (Catch2, <code>tests/unit</code> and <code>tests/app</code>) '
              "on Linux and Windows from GitHub Actions. Last run %s" % esc(latest["date"].replace("T", " ")),
              (", commit %s" % commit_link(sha)) if sha else "",
              (' (<a href="%s">run log</a>)' % esc(latest["run"])) if latest.get("run") else "", ".</p>"]

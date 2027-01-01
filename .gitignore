@@ -10,7 +10,8 @@ xSchedule/xSchedule.cbp.mak.orig
 *.json
 *.wsuo
 
-# unit test build (tests/unit)
+# test builds (tests/unit, tests/app)
 build-tests/
+build-app-tests/
 AppImage/
 AppImageBuild/
