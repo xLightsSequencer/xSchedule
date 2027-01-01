@@ -82,22 +82,11 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-        cmake -S tests/app -B build-app-tests -G Ninja \
-          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
     - name: Build
       run: |
         cmake --build build-tests -j $(nproc)
-        cmake --build build-app-tests -j $(nproc)
         ccache --show-stats
-
-    - name: Save ccache
-      if: github.event_name == 'push' && steps.ccache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
-      with:
-        path: ${{ github.workspace }}/.ccache
-        key: ccache-linux-unit-tests-${{ github.sha }}
 
     # With TZ unset, glibc looks at /etc/localtime again on every time conversion, and the schedule tests do
     # millions of them. This names the same file, and has it read once.
@@ -108,9 +97,28 @@ jobs:
         mkdir -p results
         ctest --test-dir build-tests --output-on-failure -j $(nproc) --output-junit "$PWD/results/unit-linux-x64.xml"
 
+    # After the unit tests, so that they still run when this doesn't build
+    - name: Build the whole program
+      id: build-app
+      if: success() || failure()
+      run: |
+        cmake -S tests/app -B build-app-tests -G Ninja \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        cmake --build build-app-tests -j $(nproc)
+        ccache --show-stats
+
+    # Also when a test failed
+    - name: Save ccache
+      if: (success() || failure()) && steps.build-app.outcome == 'success' && github.event_name == 'push' && steps.ccache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ github.workspace }}/.ccache
+        key: ccache-linux-unit-tests-${{ github.sha }}
+
     # It needs a display: Xvfb is one that nobody sees
     - name: Test the whole program
-      if: success() || failure()
+      if: (success() || failure()) && steps.build-app.outcome == 'success'
       run: |
         mkdir -p results-app
         xvfb-run -a ctest --test-dir build-app-tests --output-on-failure -j $(nproc) --output-junit "$PWD/results-app/app-linux-x64.xml"
